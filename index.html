@@ -964,6 +964,8 @@ function onNetData(m) {
       if (net.role !== 'host') break;
       net.remoteIn.thr = clamp(+m.thr || 0, -1, 1); net.remoteIn.rot = clamp(+m.rot || 0, -1, 1);
       net.remoteIn.fire = Math.min(3, net.remoteIn.fire + (m.f ? 1 : 0));
+      // Host-Tab im Hintergrund: requestAnimationFrame pausiert, also treiben die Client-Eingaben die Simulation
+      if (document.hidden) step(performance.now(), false);
       break;
     case 'pause': if (net.role === 'host' && state === 'play') { paused = !paused; SFX.click(); } break;
     case 'rematch': if (net.role === 'host' && state === 'over') newGame(); break;
@@ -1062,8 +1064,12 @@ function ambient(dt) {
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
-  if (cv.width !== Math.round(W * Math.min(innerWidth / W, innerHeight / H) * Math.min(devicePixelRatio || 1, 2))) resize();
-  const dt = Math.min(0.033, (now - last) / 1000); last = now; time += dt;
+  step(now, true);
+}
+function step(now, draw) {
+  if (draw && cv.width !== Math.round(W * Math.min(innerWidth / W, innerHeight / H) * Math.min(devicePixelRatio || 1, 2))) resize();
+  // rAF- und performance.now()-Zeitstempel können sich beim Tab-Wechsel überholen → dt nie negativ
+  const dt = clamp((now - last) / 1000, 0, 0.033); last = Math.max(last, now); time += dt;
   pollPads();
   handleMeta();
   if (net && net.role === 'client') {
@@ -1075,9 +1081,13 @@ function frame(now) {
   else ambient(dt);
   if (notice) notice.t -= dt;
   netTick(dt, now);
-  render();
+  if (draw) render();
   pressed.clear();
 }
+// Client-Tab geht in den Hintergrund: Eingabe beim Host nullen, sonst fährt sein Panzer mit der letzten Taste weiter
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && net && net.role === 'client') netSend({ t: 'in', thr: 0, rot: 0, f: 0 });
+});
 mkPlayers(); genMaze(); resize();
 if (document.fonts) document.fonts.ready.then(() => renderWalls());
 requestAnimationFrame(frame);
