@@ -222,3 +222,14 @@ test('Fahne/Feuerwerk: ambient läuft mit Sieger 5 bei 6 Panzern', () => {
   G(`tankCount=6; newGame(true); winner=5; state='over'; fwT=0; ambient(0.1)`);
   ok(true);
 });
+test('Mehrspieler-HUD zeigt Online-Zeile (Rolle, Ping) und Computer-Stufe', () => {
+  G(`tankCount=4; newGame(true); state='play'; freezeT=0`);
+  const ai = textsOf(`render();`);
+  ok(ai.some(t => t.includes('Computer · ' + G(`AI_LEVELS[aiLevel].name`))), 'Computer-Stufe: ' + ai.join('|'));
+  G(`window.__net0 = net; net = { role: 'host', connected: true, ping: 42, conn: {} }`);
+  try {
+    const on = textsOf(`render();`);
+    ok(on.some(t => t.includes('du bist')), 'du bist');
+    ok(on.some(t => t.includes('42')), 'Ping');
+  } finally { G(`net = window.__net0`); }
+});

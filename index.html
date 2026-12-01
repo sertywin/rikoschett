@@ -695,12 +695,12 @@ function respawn(p) {
 }
 function returnFlag(f) {
   f.carrier = null; f.home = true; f.x = f.hx; f.y = f.hy; f.dropT = 0;
-  ring(f.hx, f.hy, 8, 0.4, PDEF[f.i].color);
+  ring(f.hx, f.hy, 8, 0.4, players[f.i].def.color);
 }
 function dropFlags(p) {
   for (const f of flags) if (f.carrier === p) {
     f.carrier = null; f.home = false; f.x = p.x; f.y = p.y; f.dropT = 10;
-    floatText(p.x, p.y - 40, 'Fahne verloren', PDEF[f.i].color);
+    floatText(p.x, p.y - 40, 'Fahne verloren', players[f.i].def.color);
   }
 }
 function updMode(dt) {
@@ -1815,6 +1815,14 @@ function drawHudMulti() {
   }
   const mid = (MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round) + ' · Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name;
   text(mid, W / 2, 84, 12, MUTED, 500);
+  // Online-/Computer-Zeile rechts neben dem Mitteltext (links von „Zeitraffer“)
+  let sx = W / 2 + textW(mid, 12, 500) / 2 + 18;
+  if (net && net.connected) {
+    const me = net.role === 'host' ? 0 : 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
+    const t1 = 'Online · du bist ' + players[me].def.name;
+    text(t1, sx, 84, 12, players[me].def.ink, 500, 'left');
+    text('· ' + Math.round(net.ping) + ' ms', sx + textW(t1, 12, 500) + 8, 84, 12, pc, 500, 'left');
+  } else if (aiCtl.some(Boolean)) text('Computer · ' + AI_LEVELS[aiCtl.find(Boolean).lvl].name, sx, 84, 12, players[aiCtl.findIndex(Boolean)].def.ink, 500, 'left');
   if (timeScale() > 1) text('Zeitraffer', W - 40, 84, 14, INK, 600, 'right');
 }
 function drawHud() {
@@ -2141,7 +2149,7 @@ function drawModeBack() {
     text(own === NOBODY_SPECIAL ? 'umkämpft' : 'Hügel', ZONE.x, ZONE.y + ZONE.r + 14, 12, own === NOBODY_SPECIAL ? INK : MUTED, 600);
   } else if (modeKey === 'ctf') {
     for (const f of flags) {
-      const p = PDEF[f.i];
+      const p = players[f.i].def;
       ctx.save(); ctx.strokeStyle = p.color; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
       ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.roundRect(f.hx - 26, f.hy - 26, 52, 52, 8); ctx.stroke();
       ctx.globalAlpha = 0.1; ctx.fillStyle = p.color; ctx.fill();
@@ -2152,7 +2160,7 @@ function drawModeBack() {
 }
 function drawFlags() {
   for (const f of flags) {
-    const p = PDEF[f.i], carried = !!f.carrier;
+    const p = players[f.i].def, carried = !!f.carrier;
     if (!f.home && !carried && f.dropT < 3 && Math.sin(time * 20) > 0) continue; // kurz vor der Rückkehr blinken
     const x = f.x + (carried ? 10 : 0), y = f.y - (carried ? 16 : 0);
     ctx.save();
