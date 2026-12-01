@@ -1,10 +1,11 @@
 # Rikoschett
 
-Neon-Panzerduell für zwei Spieler im Browser. Kugeln prallen von den Wänden ab – pass auf dich selbst auf.
+Panzerduell für zwei Spieler im Browser. Kugeln prallen von den Wänden ab – pass auf dich selbst auf.
 
 **Spielen:** https://sertywin.github.io/rikoschett/
 
 - **An einer Tastatur:** Spieler 1 = WASD + Leertaste, Spieler 2 = Pfeiltasten + Enter
+- **Gegen den Computer:** Im Menü mit `3` die Stärke wählen (Leicht, Mittel, Schwer), dann `K` drücken. Du steuerst mit WASD oder den Pfeiltasten.
 - **Online:** Im Menü `O` drücken → „Spiel erstellen“ → Einladungslink an einen Freund schicken
 
 Online-Verbindung per WebRTC (PeerJS), direkt zwischen den beiden Browsern.
