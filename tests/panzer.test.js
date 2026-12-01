@@ -52,3 +52,12 @@ test('Panzerzahl wechseln: 6 → 2 → 4', () => {
   for (const n of [6,2,4]) { G(`tankCount=${n}; newGame(true)`); sim(1);
     eq(G(`players.length`), n); eq(G(`aiCtl.length`), n); }
 });
+test('Festungen ab 3 Panzern: Platz 1/2 in den Burgen', () => {
+  for (const n of [3,4,5,6]) {
+    G(`tankCount=${n}; mapKind='fort'; newGame(true)`);
+    const [c, r] = G(`spawnCell`);
+    const cell = i => G(`[(players[${i}].x-OX)/CS|0, (players[${i}].y-OY)/CS|0]`);
+    eq(cell(0), [c, r], `n=${n}: Platz 0`);
+    eq(cell(1), [G('COLS')-1-c, G('ROWS')-1-r], `n=${n}: Platz 1`);
+  }
+});
