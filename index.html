@@ -765,12 +765,12 @@ function floatText(x, y, text, color) { rec(['f', r1(x), r1(y), text, color]); f
 
 // ================== Aktionen ==================
 const enemies = p => players.filter(q => q.team !== p.team);
-function nearestEnemy(p, { alive = true, sight = false } = {}) {
+function nearestEnemy(p, { alive = true, sight = false, from = p } = {}) {
   let best = null, bd = Infinity;
   for (const q of enemies(p)) {
     if (alive && !q.alive) continue;
-    if (sight && !clearLine(p.x, p.y, q.x, q.y)) continue;
-    const d = Math.hypot(q.x - p.x, q.y - p.y);
+    if (sight && !clearLine(from.x, from.y, q.x, q.y)) continue;
+    const d = Math.hypot(q.x - from.x, q.y - from.y);
     if (d < bd) { bd = d; best = q; }
   }
   return best;
@@ -1145,9 +1145,9 @@ function aiBulletPaths(p, L, steps) {
       const t = k * EV_DT;
       if (b.age + t > b.life) break;
       if (b.kind === 'r') {
-        const sp = Math.min(330, Math.hypot(q.vx, q.vy) + 260 * EV_DT), tg = nearestEnemy(b.owner, { sight: true });
+        const sp = Math.min(330, Math.hypot(q.vx, q.vy) + 260 * EV_DT), tg = nearestEnemy(b.owner, { sight: true, from: q });
         let ang = Math.atan2(q.vy, q.vx);
-        if (tg && b.age + t > 0.3 && clearLine(q.x, q.y, tg.x, tg.y))
+        if (tg && b.age + t > 0.3)
           ang += clamp(angDiff(Math.atan2(tg.y - q.y, tg.x - q.x), ang), -3.4 * EV_DT, 3.4 * EV_DT);
         q.vx = Math.cos(ang) * sp; q.vy = Math.sin(ang) * sp;
       }
@@ -1369,7 +1369,7 @@ function updBullets(dt) {
       // Rakete: beschleunigt und lenkt zum Gegner, sobald freie Sicht besteht
       const sp = Math.min(330, Math.hypot(b.vx, b.vy) + 260 * dt);
       let ang = Math.atan2(b.vy, b.vx);
-      const t = nearestEnemy(b.owner, { sight: true });
+      const t = nearestEnemy(b.owner, { sight: true, from: b });
       if (t && b.age > 0.3) {
         let d = Math.atan2(t.y - b.y, t.x - b.x) - ang;
         d = Math.atan2(Math.sin(d), Math.cos(d));

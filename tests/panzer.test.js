@@ -100,3 +100,22 @@ test('Hügel 3 Panzer: zwei in der Zone = umkämpft', () => {
      Object.assign(players[0],{x:ZONE.x,y:ZONE.y}); Object.assign(players[2],{x:ZONE.x+20,y:ZONE.y})`); sim(1);
   eq(G(`zoneOwner`), 99);
 });
+
+// ---- Task 2 Fix: Sicht von der Rakete aus ----
+function rocketSight(n) {
+  G(`modeKey='classic'; tankCount=${n}; newGame(true); freezeT=0; walls=walls.filter(w=>w.border); aiCtl=aiCtl.map(()=>null);
+     Object.assign(players[0],{x:200,y:600,protT:9}); Object.assign(players[1],{x:700,y:200,protT:0});
+     ${n>2?'Object.assign(players[2],{x:1200,y:650,protT:9});':''}
+     walls.push({x:330,y:430,w:20,h:200});
+     shotId++; const rb=spawnBullet(players[0], 0, 'r', 600, 200); rb.vx=0; rb.vy=100; rb.age=0.4; window.rb=rb`);
+  sim(0.2);
+  return G(`Math.atan2(rb.vy,rb.vx)`);
+}
+test('Rakete (3 Panzer): Sicht von der Rakete, nicht vom Besitzer', () => {
+  const a = rocketSight(3);
+  ok(a < 1.2 || G(`!players[1].alive`), 'Rakete dreht zum Gegner (angle ' + a + ')');
+});
+test('Rakete (2 Panzer): lenkt trotz verdecktem Besitzer', () => {
+  const a = rocketSight(2);
+  ok(a < 1.2 || G(`!players[1].alive`), 'Rakete dreht zum Gegner (angle ' + a + ')');
+});
