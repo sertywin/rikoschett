@@ -91,8 +91,12 @@ Gewählt von Robin: **Weg 1**.
 - `PDEF` wird auf 6 Einträge erweitert, jeder mit eigener Farbe und `ink`, in `THEMES.light.p` und
   `THEMES.dark.p`. Die Farben müssen untereinander und von den Power-up-Farben gut unterscheidbar
   sein, auf Papier und auf der Tafel. Die Wahl der vier neuen Farbtöne ist Sache des Builders
-  (Vorgabe: im Stil der bestehenden Druckfarben, z. B. Ocker, Moosgrün, Violett, Schiefer; vorher
-  gegen die Power-up-Farben prüfen).
+  (im Stil der bestehenden Druckfarben).
+- **Nummer auf dem Panzer** (Entscheidung Claude, nach Prüfer-Hinweis): Viele naheliegende Farbtöne
+  (Ocker, Moosgrün, Violett, Schiefer) liegen dicht an Power-up-Farben (Laser, 3-fach, Turbo, Bohrer,
+  Geist). Die Power-up-Farben bleiben unverändert; stattdessen trägt jeder Panzer ab 3 Panzern seine
+  Platznummer (1–6) gut lesbar auf dem Turm oder Rumpf, und dieselbe Nummer steht in der Anzeige oben.
+  So bleibt jeder Panzer auch bei ähnlichen Farben eindeutig erkennbar. Bei 2 Panzern ohne Nummer.
 - Die Tasten-/Steuerungsbelegung (`up/down/left/right/fire`) bleibt nur für Platz 0 und 1 relevant.
 
 ### Startplätze
@@ -111,8 +115,22 @@ Gewählt von Robin: **Weg 1**.
 Grundlage: `hit(p)` bekommt den Verursacher mitgeliefert (`hit(p, by)`): Kugel → `b.owner`,
 Laser → Schütze, Mine → Leger, Splitter der Streubombe → Werfer, sonst `null`.
 
-- **Klassisch / Chaos:** Die Runde endet, wenn höchstens noch ein Panzer lebt. Der Überlebende bekommt
-  den Punkt; sterben die letzten gleichzeitig, ist es unentschieden. (Heute identisch für 2.)
+- **Klassisch / Chaos:** Die Runde endet, wenn höchstens noch ein Panzer lebt.
+  - **2 Panzer:** wie heute: Der Überlebende bekommt den Punkt; sterben beide gleichzeitig,
+    ist es unentschieden.
+  - **Ab 3 Panzern (Entscheidung Robin):** Jeder Abschuss gibt dem **Verursacher 1 Punkt**, und der
+    **Überlebende** bekommt am Rundenende **1 Bonuspunkt**. Selbsttreffer geben keinen Punkt und
+    ziehen keinen ab (Entscheidung Claude: in Klassisch soll Pech nicht zusätzlich bestrafen).
+    Grund: Bei 6 Panzern würde man sonst nur etwa jede 6. Runde punkten und ein Spiel bis 5 bräuchte
+    25–30 Runden. Das Ziel im Menü bleibt unverändert.
+  - Wird das Ziel mitten in der Runde durch Abschusspunkte erreicht, endet die Runde wie heute über
+    den Rundenend-Timer und danach das Spiel (der Bonuspunkt kann dann nichts mehr ändern).
+- **Zeitraffer, wenn kein Mensch mehr lebt (Klassisch / Chaos, Entscheidung Robin):** Sobald alle
+  menschlichen Panzer der Runde ausgeschieden sind, aber noch zwei oder mehr Computerpanzer leben,
+  läuft die Simulation **dreimal so schnell** (z. B. drei Simulationsschritte pro Frame), bis höchstens
+  einer übrig ist. Ein Hinweis „Zeitraffer“ ist sichtbar. Online gilt das beim Gastgeber, der Freund
+  sieht es über die Schnappschüsse. Sounds im Zeitraffer dürfen gedrosselt werden, damit es nicht
+  dröhnt. In den Modi mit Wiedereinstieg (Jagd, Hügel) gibt es keinen Zeitraffer.
 - **Jagd:** Ein Abschuss gibt dem **Verursacher** +1. Trifft man sich selbst, gibt es **−1** (nicht
   unter 0). Kein Verursacher bekannt → kein Punkt. (Heute bekommt bei 2 Panzern immer der andere den
   Punkt, auch bei Selbsttreffern. Bei 2 Panzern soll das so bleiben, damit sich nichts ändert; die
@@ -152,14 +170,13 @@ Laser → Schütze, Mine → Leger, Splitter der Streubombe → Werfer, sonst `n
 ### Menü
 
 - Neue Einstellung **„Panzer: n“** mit ‹ ›, im Stil der übrigen Einstellungen.
-- Das Titelmenü wird gerade von der UI-Sitzung umgebaut. Im neuen „Schussbahn-Menü“ (`drawTitleV2`,
-  Standard) gehen Einstellungen nur per Klick; die Klicks kommen als eigene Codes, die in beiden Menüs
-  gelten: `ModeNext/ModePrev`, `MapNext/MapPrev`, `GoalUp/GoalDown`, `AiNext/AiPrev` usw., ausgewertet
-  im Titel-Zweig von `handleMeta` (Helfer `key(...codes)`, `old = !MENU_V2`). „Panzer“ bekommt
-  passend **`TankNext/TankPrev`**. Im alten Menü (`?menu=alt`) zusätzlich eine Taste; Vorschlag
-  `Digit4` (kollidiert nicht mit `Digit1/2/3`, `Minus/Equal`, H, P, K, O, M, N).
+- Das Titelmenü hat die UI-Sitzung umgebaut (das alte Kachel-Menü ist entfernt, `drawTitleV2` heißt
+  jetzt `drawTitle`). Einstellungen gehen dort nur per Klick; die Klicks kommen als Codes
+  (`ModeNext/ModePrev`, `MapNext/MapPrev`, `GoalUp/GoalDown`, `AiNext/AiPrev` …), ausgewertet im
+  Titel-Zweig von `handleMeta` (Helfer `key(...codes)`). „Panzer“ bekommt passend
+  **`TankNext/TankPrev`**. Keine eigene Taste.
 - Die neue Zeile wird in die Einstellungs-Liste des neuen Menüs eingehängt, nachdem dessen Umbau
-  committet ist (siehe Ablauf).
+  auf `origin/main` liegt (siehe Ablauf).
 - Online: Die Einstellung des Gastgebers gilt; der Freund sieht sie im Spiel.
 
 ### Online
@@ -179,8 +196,8 @@ vorher), Online mit Freund, Anzeige links/rechts.
 
 ## Ablauf und Zusammenarbeit
 
-1. Bauen in der Arbeitskopie `.claude/worktrees/karten-modi`, Branch `feature/mehr-panzer`, ab
-   `origin/main` (a23e634).
+1. Bauen in einer eigenen Arbeitskopie (`.claude/worktrees/mehr-panzer`), Branch
+   `feature/mehr-panzer`, vor dem Start auf den dann aktuellen `origin/main` bringen.
 2. Vor dem Zusammenführen: aktuellen `origin/main` holen (enthält dann vermutlich das neue Titelmenü
    der UI-Sitzung), Konflikte lösen, Menüzeile dort einhängen.
 3. Die Sitzungen „UI überarbeiten“ und „Game AI für Panzer“ vorher bitten, für die Dauer des
@@ -188,11 +205,16 @@ vorher), Online mit Freund, Anzeige links/rechts.
    bis zu 6 Plätzen, `team`, `hit(p, by)`, Zielwahl der KI).
 4. Live erst nach ausdrücklichem OK von Robin.
 
+## Prüfer-Rückfragen und Antworten
+
+- Klassisch/Chaos, wenn nur noch Computer leben → Zeitraffer (Robin).
+- Ziel bei vielen Panzern → Abschusspunkte + Überlebensbonus ab 3 Panzern, Ziel unverändert (Robin).
+- Farben ähneln Power-ups → Nummer auf dem Panzer, Power-up-Farben bleiben (Claude).
+
 ## Dem Builder überlassen
 
 - Die vier neuen Farbtöne (mit Prüfung gegen Power-up-Farben, hell und dunkel).
 - Genaue Reihenfolge und Koordinaten der Startzellen für 3–6.
 - Die Gewichtung der KI-Zielwahl (nah / sichtbar / angeschlagen / Trägheit).
 - Gestaltung der Mehrspieler-Anzeige oben, solange sie bei 6 Panzern lesbar bleibt.
-- Tastenbelegung für „Panzer“ im Rahmen der oben genannten Kollisionen.
 - Ob die Jagd-Regel „−1 für Selbsttreffer“ als eigene Konstante geführt wird.
