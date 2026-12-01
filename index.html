@@ -1494,15 +1494,15 @@ function simulate(dt) {
   } else {
     goT -= dt;
     for (const p of players) updTank(p, dt);
-    // Panzer schieben sich gegenseitig
-    const [a, b] = players;
-    if (a.alive && b.alive) {
+    // Panzer schieben sich gegenseitig (jedes Paar; genau übereinander, z. B. gleicher Wiedereinstiegsplatz: entlang x)
+    for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) {
+      const a = players[i], b = players[j];
+      if (!a.alive || !b.alive) continue;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
-      if (d < TR * 2 && d > 0.01) {
-        const push = (TR * 2 - d) / 2;
-        a.x -= dx / d * push; a.y -= dy / d * push; b.x += dx / d * push; b.y += dy / d * push;
-        pushOut(a, TR); pushOut(b, TR);
-      }
+      if (d >= TR * 2) continue;
+      const ux = d > 0.01 ? dx / d : 1, uy = d > 0.01 ? dy / d : 0, push = (TR * 2 - d) / 2;
+      a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push;
+      pushOut(a, TR); pushOut(b, TR);
     }
     updBullets(dt);
     updPups(dt);

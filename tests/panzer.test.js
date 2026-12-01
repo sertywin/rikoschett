@@ -131,3 +131,11 @@ test('Zeitraffer: update(1/60) simuliert dreimal', () => {
   G(`window.__n=0; const s=simulate; simulate=(...a)=>{window.__n++; return s(...a)}; update(1/60); simulate=s`);
   eq(G(`window.__n`), 3);
 });
+
+// ---- Panzer schieben sich alle gegenseitig ----
+test('Panzer schieben sich alle gegenseitig weg (Plätze 3 und 4)', () => {
+  G(`modeKey='classic'; target=99; tankCount=4; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null);
+     players[3].x=players[2].x; players[3].y=players[2].y`); sim(0.2);
+  const d = G(`Math.hypot(players[2].x-players[3].x, players[2].y-players[3].y)`);
+  ok(d >= 2 * G('TR') - 1, 'Abstand ' + d.toFixed(1));
+});
