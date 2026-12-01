@@ -24,9 +24,10 @@
     --scrim:rgba(17,19,18,.72); --hover:rgba(236,233,225,.06); --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45);
     color-scheme:dark;
   }
-  html,body{margin:0;height:100%;background:var(--desk);overflow:hidden}
-  canvas{position:absolute;inset:0;margin:auto;display:block;border-radius:8px;
-    box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2)}
+  /* Das Spielfeld füllt den Bildschirm: Hintergrund in Papierfarbe, damit bei abweichendem
+     Seitenverhältnis kein Rand sichtbar ist */
+  html,body{margin:0;height:100%;background:var(--paper);overflow:hidden}
+  canvas{position:absolute;inset:0;margin:auto;display:block}
   #lobby{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--scrim);
     font-family:var(--ui);color:var(--ink);z-index:5;padding:16px;box-sizing:border-box}
   #lobby[hidden]{display:none}
@@ -208,8 +209,17 @@ const FIRE_CD = { n: 0.5, laser: 0.8, mine: 0.5, shotgun: 0.8, rocket: 0.8, dril
 // ================== Canvas-Skalierung ==================
 let K = 1, DPR = 1;
 const wallCv = document.createElement('canvas'), wctx = wallCv.getContext('2d');
+// Volle Auflösung des Monitors (kein Deckel bei 2×); nur oberhalb von 8K wird gebremst,
+// damit die Zeichenfläche den Grafikspeicher nicht sprengt
+const MAX_PIXELS = 7680 * 4320;
+function fitDPR() {
+  const dpr = window.devicePixelRatio || 1, k = Math.min(innerWidth / W, innerHeight / H);
+  const px = W * k * dpr * H * k * dpr;
+  return px > MAX_PIXELS ? dpr * Math.sqrt(MAX_PIXELS / px) : dpr;
+}
+const canvasW = () => Math.round(W * Math.min(innerWidth / W, innerHeight / H) * fitDPR());
 function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  DPR = fitDPR();
   K = Math.min(innerWidth / W, innerHeight / H);
   cv.style.width = W * K + 'px'; cv.style.height = H * K + 'px';
   cv.width = Math.round(W * K * DPR); cv.height = Math.round(H * K * DPR);
@@ -217,10 +227,28 @@ function resize() {
 }
 addEventListener('resize', resize);
 
+// ================== Vollbild ==================
+// Browser erlauben Vollbild nur direkt nach einer Eingabe: daher beim ersten Tastendruck/Klick
+// und bei jedem Spielstart. Wer es selbst verlässt, bleibt bis zum nächsten Spielstart im Fenster.
+let fsAsked = false;
+function goFullscreen() {
+  const el = document.documentElement;
+  if (document.fullscreenElement || !el.requestFullscreen) return;
+  if (innerWidth >= screen.width && innerHeight >= screen.height) return; // schon per F11 bildschirmfüllend
+  el.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+    // Chrome/Edge: Esc bleibt Spieltaste (Pause), langes Halten verlässt das Vollbild
+    if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).catch(() => {});
+  }).catch(() => {});
+}
+function firstGesture() { if (!fsAsked) { fsAsked = true; goFullscreen(); } }
+addEventListener('pointerdown', firstGesture);
+document.addEventListener('fullscreenchange', resize);
+
 // ================== Eingabe ==================
 const keys = new Set(), pressed = new Set();
 const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter']);
 addEventListener('keydown', e => {
+  if (!lobbyOpen()) firstGesture();
   if (lobbyOpen()) { if (e.code === 'Escape') closeLobby(); return; }
   if (GAME_KEYS.has(e.code)) e.preventDefault();
   audioInit();
@@ -577,6 +605,7 @@ function resetPlayer(p, col, row, a) {
 }
 // ai = gegen den Computer; ohne Angabe bleibt der Modus (Revanche)
 function newGame(ai = vsAI) {
+  goFullscreen(); // Spielstart kommt von Taste/Klick → Vollbild ist hier erlaubt
   vsAI = ai && !net;
   aiCtl = [null, vsAI ? aiNew(1, aiLevel) : null];
   mkPlayers(); round = 0; winner = -1;
@@ -2311,7 +2340,7 @@ function frame(now) {
   step(now, true);
 }
 function step(now, draw) {
-  if (draw && cv.width !== Math.round(W * Math.min(innerWidth / W, innerHeight / H) * Math.min(devicePixelRatio || 1, 2))) resize();
+  if (draw && cv.width !== canvasW()) resize(); // auch wenn sich die Monitor-Skalierung ändert
   // rAF- und performance.now()-Zeitstempel können sich beim Tab-Wechsel überholen → dt nie negativ
   const dt = clamp((now - last) / 1000, 0, 0.033); last = Math.max(last, now); time += dt;
   pollPads();
