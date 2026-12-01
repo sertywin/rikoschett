@@ -1985,7 +1985,8 @@ function pencilCircle(cx, cy, rx, ry, p, seed) {
 // Einstellung als Randnotiz: Taste(n) · Name ‹ Wert ›, gibt das rechte Ende zurück
 function noteSetting(x, y, keys, label, value, prev, next) {
   for (const k of keys) { const cw = capW(k, 11); keycap(k, x + cw / 2, y, cw, 24, 11); x += cw + 4; }
-  x += 6; text(label, x, y + 1, 14, TEXT2, 500, 'left'); x += textW(label, 14, 500) + 8;
+  if (keys.length) x += 6;
+  text(label, x, y + 1, 14, TEXT2, 500, 'left'); x += textW(label, 14, 500) + 8;
   stepBtn(x, y, -1, prev); x += 30;
   text(value, x, y + 1, 15, INK, 600, 'left'); x += textW(value, 15, 600) + 6;
   stepBtn(x, y, 1, next);
@@ -2046,26 +2047,24 @@ function drawTitleV2() {
     const y = OPT_Y[i], sel = i === menuSel, lw = textW(o.label, 52, 400, HAND);
     display(o.label, OPT_X, y - 6, 52, sel ? INK : TEXT2, 'left');
     text(o.sub(), OPT_X + 2, y + 28, 14, MUTED, 400, 'left');
-    const cw = capW(o.key, 12);
-    keycap(o.key, OPT_X + lw + 20 + cw / 2, y - 4, cw, 26, 12);
-    const tw = lw + 20 + cw; // Kreis umfasst Spielart und ihre Taste
+    const tw = lw;
     if (sel) pencilCircle(OPT_X + tw / 2 + 2, y + 6, tw / 2 + 30, 48, REDUCED_MOTION ? 1 : clamp((dt - TURN - SHOT + 0.05) / 0.3, 0, 1), i);
-    hot(OPT_X - 40, y - 40, lw + cw + 90, 80, 'Opt' + i);
+    hot(OPT_X - 40, y - 40, lw + 80, 80, 'Opt' + i);
   });
 
   // Einstellungen als Randnotizen unter der Bahn
   let x = 96;
-  x = noteSetting(x, 612, ['1'], 'Modus', MODE().name, 'ModePrev', 'Digit1') + 28;
-  x = noteSetting(x, 612, ['2'], 'Karte', MAPS[mapKind].name, 'MapPrev', 'Digit2') + 28;
-  x = noteSetting(x, 612, ['–', '+'], 'Ziel', target + ' ' + MODE().unit, 'Minus', 'Equal') + 28;
-  noteSetting(x, 612, ['3'], 'Computer', AI_LEVELS[aiLevel].name, 'AiPrev', 'Digit3');
+  x = noteSetting(x, 612, [], 'Modus', MODE().name, 'ModePrev', 'ModeNext') + 36;
+  x = noteSetting(x, 612, [], 'Karte', MAPS[mapKind].name, 'MapPrev', 'MapNext') + 36;
+  x = noteSetting(x, 612, [], 'Ziel', target + ' ' + MODE().unit, 'GoalDown', 'GoalUp') + 36;
+  noteSetting(x, 612, [], 'Computer', AI_LEVELS[aiLevel].name, 'AiPrev', 'AiNext');
   text(MODE().desc, 96, 648, 13, MUTED, 400, 'left');
 
   keyHints([{ keys: ['↑', '↓'], label: 'wählen' }, { keys: ['Leertaste'], label: 'los' }], 96, 690, 12, MUTED, 500, 'left');
   hintSpots(keyHints([
-    { keys: ['H'], label: 'Steuerung' }, { keys: ['P'], label: 'Power-ups' },
-    { label: themeName === 'dark' ? 'Hell' : 'Dunkel' }, { keys: ['M'], label: muted ? 'Ton an' : 'Ton aus' },
-  ], W - 96, 690, 12, MUTED, 500, 'right'), 690, ['KeyH', 'KeyP', 'ThemeToggle', 'KeyM']);
+    { label: 'Steuerung' }, { label: 'Power-ups' },
+    { label: themeName === 'dark' ? 'Hell' : 'Dunkel' }, { label: muted ? 'Ton an' : 'Ton aus' },
+  ], W - 96, 690, 13, TEXT2, 500, 'right'), 690, ['ShowControls', 'ShowPups', 'ThemeToggle', 'Sound']);
 
   if (menu) drawMenu();
   if (net && net.role === 'client' && net.connected) {
@@ -2225,23 +2224,25 @@ function handleMeta() {
       if (pressed.has('Escape') || pressed.has('Close') || pressed.has(menu === 'controls' ? 'KeyH' : 'KeyP')) { menu = null; SFX.click(); }
       return;
     }
-    if (pressed.has('KeyH')) { menu = 'controls'; SFX.click(); return; }
-    if (pressed.has('KeyP')) { menu = 'pups'; SFX.click(); return; }
+    const old = !MENU_V2, key = (...codes) => codes.some(c => pressed.has(c));
+    const aiStep = d => { aiLevel = (aiLevel + d + AI_LEVELS.length) % AI_LEVELS.length; SFX.click(); };
+    if (pressed.has('ShowControls') || (old && pressed.has('KeyH'))) { menu = 'controls'; SFX.click(); return; }
+    if (pressed.has('ShowPups') || (old && pressed.has('KeyP'))) { menu = 'pups'; SFX.click(); return; }
+    if (pressed.has('Sound')) { muted = !muted; if (!muted) SFX.click(); }
     if (pressed.has('ModePrev')) cycleMode(-1);
     if (pressed.has('MapPrev')) cycleMap(-1);
-    if (pressed.has('AiPrev')) { aiLevel = (aiLevel + AI_LEVELS.length - 1) % AI_LEVELS.length; SFX.click(); }
-    if (pressed.has('Minus') || pressed.has('NumpadSubtract')) setTarget(target - 1);
-    if (pressed.has('Equal') || pressed.has('NumpadAdd') || pressed.has('BracketRight')) setTarget(target + 1);
-    if (pressed.has('Digit1') || pressed.has('Numpad1')) cycleMode(1);
-    if (pressed.has('Digit2') || pressed.has('Numpad2')) cycleMap(1);
-    if (pressed.has('Digit3') || pressed.has('Numpad3')) { aiLevel = (aiLevel + 1) % AI_LEVELS.length; SFX.click(); }
+    if (pressed.has('AiPrev')) aiStep(-1);
+    if (pressed.has('GoalDown') || (old && key('Minus', 'NumpadSubtract'))) setTarget(target - 1);
+    if (pressed.has('GoalUp') || (old && key('Equal', 'NumpadAdd', 'BracketRight'))) setTarget(target + 1);
+    if (pressed.has('ModeNext') || (old && key('Digit1', 'Numpad1'))) cycleMode(1);
+    if (pressed.has('MapNext') || (old && key('Digit2', 'Numpad2'))) cycleMap(1);
+    if (pressed.has('AiNext') || (old && key('Digit3', 'Numpad3'))) aiStep(1);
     if (MENU_V2) {
+      // Tastatur nur fürs Wesentliche: wählen und starten
       const n = MENU_OPTS.length;
-      if (pressed.has('ArrowUp') || pressed.has('KeyW') || pads.some(p => p.edge(12))) { selectOpt((menuSel + n - 1) % n); SFX.click(); }
-      if (pressed.has('ArrowDown') || pressed.has('KeyS') || pads.some(p => p.edge(13))) { selectOpt((menuSel + 1) % n); SFX.click(); }
+      if (key('ArrowUp', 'KeyW') || pads.some(p => p.edge(12))) { selectOpt((menuSel + n - 1) % n); SFX.click(); }
+      if (key('ArrowDown', 'KeyS') || pads.some(p => p.edge(13))) { selectOpt((menuSel + 1) % n); SFX.click(); }
       for (let i = 0; i < n; i++) if (pressed.has('Opt' + i)) return runOpt(i);
-      if (pressed.has('KeyO')) return runOpt(2);
-      if (pressed.has('KeyK')) return runOpt(1);
       if (startPressed()) return runOpt(menuSel);
       return;
     }
