@@ -835,9 +835,9 @@ const AI_LEVELS = [
   // react = Zeit vom Erkennen eines Schusses bis zum Abdrücken, noise = Zielfehler (rad), bounces = geplante Abpraller,
   // horizon = so weit (s) sieht sie Kugeln voraus, dodgeAge = so alt muss eine Kugel sein, bevor sie bemerkt wird,
   // lead = Vorhalt auf fahrende Gegner, verify = Schuss vor dem Abdrücken nachprüfen, adapt = merkt Verwirrung nach (s)
-  { name: 'Leicht', react: 0.6,  noise: 0.09,  bounces: 1, fireGap: 1.1,  horizon: 0.3,  dodgeAge: 0.35, lead: 0,   verify: false, adapt: 99,  greed: 0.6 },
-  { name: 'Mittel', react: 0.34, noise: 0.03,  bounces: 2, fireGap: 0.6,  horizon: 0.45, dodgeAge: 0.2,  lead: 0.6, verify: true,  adapt: 2,   greed: 1 },
-  { name: 'Schwer', react: 0.16, noise: 0.008, bounces: 3, fireGap: 0.32, horizon: 0.85, dodgeAge: 0.05, lead: 1,   verify: true,  adapt: 0.7, greed: 1.25 },
+  { name: 'Leicht', react: 0.8,  noise: 0.12,  bounces: 1, fireGap: 1.4,  horizon: 0.25, dodgeAge: 0.4, lead: 0,   verify: false, adapt: 99,  greed: 0.5 },
+  { name: 'Mittel', react: 0.5,  noise: 0.055, bounces: 1, fireGap: 0.85, horizon: 0.32, dodgeAge: 0.3,  lead: 0.3, verify: true,  adapt: 3,   greed: 0.85 },
+  { name: 'Schwer', react: 0.28, noise: 0.022, bounces: 2, fireGap: 0.5,  horizon: 0.55, dodgeAge: 0.15, lead: 0.7, verify: true,  adapt: 1.5, greed: 1.1 },
 ];
 const AI_PUP_VALUE = { laser: 1, rocket: 0.9, shield: 0.85, confuse: 0.75, triple: 0.7, cluster: 0.6, shotgun: 0.55, drill: 0.5, speed: 0.5, ghost: 0.45, mine: 0.45 };
 const AI_RAYS = 180, EV_DT = 0.025, BR = BK.n.r;
