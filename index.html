@@ -133,6 +133,9 @@ const BK = {
   c: { r: 7, spd: 250, life: 1.1 },
 };
 const MINE_R = 8, MINE_BLAST = 72;
+const MAX_BOUNCES = 3; // so oft prallt ein Schuss (auch der Laser) ab, beim nächsten Wandkontakt ist er weg
+// Nachladezeit in Sekunden nach einem Schuss, je Waffe (n = normale Kugel, auch 3-fach)
+const FIRE_CD = { n: 0.5, laser: 0.8, mine: 0.5, shotgun: 0.8, rocket: 0.8, drill: 0.6, cluster: 0.8 };
 
 // ================== Canvas-Skalierung ==================
 let K = 1, DPR = 1;
@@ -499,7 +502,7 @@ function mkPlayers() {
 }
 function resetPlayer(p, col, row, a) {
   Object.assign(p, {
-    x: OX + col * CS + CS / 2, y: OY + row * CS + CS / 2, a, alive: true, cd: 0,
+    x: OX + col * CS + CS / 2, y: OY + row * CS + CS / 2, a, alive: true, cd: 0, cdMax: 1,
     weapon: null, ammo: 0, shieldT: 0, speedT: 0, ghostT: 0, confT: 0, tread: 0, v: 0, flash: 0,
     protT: 0, respawnT: 0, hold: 0,
   });
@@ -645,7 +648,7 @@ function clearLine(x1, y1, x2, y2) {
 function spawnBullet(p, a, kind, x, y, spdMul = 1, g = shotId) {
   const k = BK[kind], s = k.spd * spdMul;
   const color = kind === 'r' ? PUPS.rocket.color : kind === 'd' ? PUPS.drill.color : kind === 'c' ? PUPS.cluster.color : p.def.color;
-  const b = { x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: k.life * (kind === 'p' ? rnd(0.8, 1.2) : 1), r: k.r, kind, owner: p, color, g };
+  const b = { x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, age: 0, life: k.life * (kind === 'p' ? rnd(0.8, 1.2) : 1), r: k.r, kind, owner: p, color, g, bn: 0 };
   bullets.push(b);
   return b;
 }
@@ -660,36 +663,37 @@ function fire(p) {
   if (!w && bullets.filter(b => b.owner === p && b.kind === 'n' && !b.cl).length >= 5) { sfx('pop'); p.cd = 0.12; return; }
   if (w) { p.ammo--; if (p.ammo <= 0) { p.weapon = null; p.ammo = 0; } }
   p.flash = 0.08; shotId++;
+  p.cd = p.cdMax = FIRE_CD[w] || FIRE_CD.n;
   if (w === 'laser') {
-    const r = traceRay(p, 7, 2800);
+    const r = traceRay(p, MAX_BOUNCES + 1, 2800);
     const pts = r.pts.map(q => [r1(q[0]), r1(q[1])]);
     rec(['L', pts]);
     beams.push({ pts, life: 0.5, color: PUPS.laser.color });
     for (const b of r.bounces) burst(b[0], b[1], PUPS.laser.color, 8, 220, 0.35, 2.5);
     if (r.hit) hit(r.hit);
-    shake = Math.max(shake, 7); sfx('laser'); p.cd = 0.3;
+    shake = Math.max(shake, 7); sfx('laser');
     return;
   }
   if (w === 'mine') {
     const m = { x: p.x - Math.cos(p.a) * (TR + 12), y: p.y - Math.sin(p.a) * (TR + 12), owner: p, age: 0, armed: false };
     pushOut(m, MINE_R);
-    mines.push(m); sfx('mine'); p.cd = 0.3;
+    mines.push(m); sfx('mine');
     return;
   }
   const [sx, sy] = muzzle(p, 7);
   if (w === 'shotgun') {
     for (let k = 0; k < 8; k++) spawnBullet(p, p.a + rnd(-0.42, 0.42), 'p', sx, sy, rnd(0.85, 1.1));
     burst(sx, sy, PUPS.shotgun.color, 14, 260, 0.25, 2.5);
-    shake = Math.max(shake, 5); p.v -= 120; p.cd = 0.35; sfx('shotgun');
+    shake = Math.max(shake, 5); p.v -= 120; sfx('shotgun');
     return;
   }
-  if (w === 'rocket') { spawnBullet(p, p.a, 'r', sx, sy); p.v -= 60; p.cd = 0.3; sfx('rocket'); return; }
-  if (w === 'drill') { spawnBullet(p, p.a, 'd', sx, sy); p.cd = 0.25; sfx('drill'); return; }
-  if (w === 'cluster') { spawnBullet(p, p.a, 'c', sx, sy); p.cd = 0.3; sfx('shoot'); return; }
+  if (w === 'rocket') { spawnBullet(p, p.a, 'r', sx, sy); p.v -= 60; sfx('rocket'); return; }
+  if (w === 'drill') { spawnBullet(p, p.a, 'd', sx, sy); sfx('drill'); return; }
+  if (w === 'cluster') { spawnBullet(p, p.a, 'c', sx, sy); sfx('shoot'); return; }
   const spread = w === 'triple' ? [-0.2, 0, 0.2] : [0];
   for (const o of spread) spawnBullet(p, p.a + o, 'n', sx, sy);
   burst(sx, sy, p.def.color, 6, 160, 0.2, 2);
-  p.cd = 0.12; p.v -= 40; sfx('shoot');
+  p.v -= 40; sfx('shoot');
 }
 function hit(p) {
   if (!p.alive || p.protT > 0) return;
@@ -878,7 +882,7 @@ function aiPickShot(c, p, o, L, g, prev) {
     case 'shotgun': return los && d < 210 ? { a: direct, tol: 0.2 } : null;
     case 'cluster': return los && d > 150 && d < 420 ? { a: aiLeadAngle(p, o, BK.c.spd, L), tol: 0.1 } : null;
     case 'drill': return d < 650 ? { a: aiLeadAngle(p, o, BK.d.spd, L), tol: 0.06 } : null;
-    case 'laser': return aiFindShot(p, o, { segs: Math.min(7, L.bounces + 3), len: 2800, spd: 1, lead: 0, hitR: TR - 4, laser: true }, prev);
+    case 'laser': return aiFindShot(p, o, { segs: Math.min(MAX_BOUNCES + 1, L.bounces + 3), len: 2800, spd: 1, lead: 0, hitR: TR - 4, laser: true }, prev);
     case 'rocket':
       if (los) return { a: direct, tol: 0.25 };
       return aiFindShot(p, o, { segs: L.bounces + 1, len: 1200, spd: 260, lead: 0, hitR: 16 }, prev);
@@ -972,7 +976,7 @@ function aiBulletPaths(p, L, steps) {
     if (b.dead || b.age < L.dodgeAge) continue;
     const sp0 = Math.hypot(b.vx, b.vy);
     if (Math.hypot(b.x - p.x, b.y - p.y) > (Math.max(sp0, 330) + 300) * L.horizon + 40) continue;
-    const q = { x: b.x, y: b.y, vx: b.vx, vy: b.vy }, pos = [];
+    const q = { x: b.x, y: b.y, vx: b.vx, vy: b.vy, bn: b.bn || 0 }, pos = [];
     let alive = true;
     for (let k = 1; k <= steps && alive; k++) {
       const t = k * EV_DT;
@@ -988,10 +992,11 @@ function aiBulletPaths(p, L, steps) {
       for (let s = 0; s < n && alive; s++) {
         q.x += q.vx * sdt;
         let w = wallAt(q.x, q.y, b.r);
-        if (w) { if (b.kind === 'd' && !w.border) alive = false; else { q.x -= q.vx * sdt; q.vx = -q.vx; } }
+        if (w) { if ((b.kind === 'd' && !w.border) || q.bn >= MAX_BOUNCES) alive = false; else { q.x -= q.vx * sdt; q.vx = -q.vx; q.bn++; } }
+        if (!alive) break;
         q.y += q.vy * sdt;
         w = wallAt(q.x, q.y, b.r);
-        if (w) { if (b.kind === 'd' && !w.border) alive = false; else { q.y -= q.vy * sdt; q.vy = -q.vy; } }
+        if (w) { if ((b.kind === 'd' && !w.border) || q.bn >= MAX_BOUNCES) alive = false; else { q.y -= q.vy * sdt; q.vy = -q.vy; q.bn++; } }
       }
       pos.push(alive && !(b.owner === p && b.age + t < 0.15) ? [q.x, q.y] : null);
     }
@@ -1181,7 +1186,17 @@ function bulletWall(b, axis, d) {
   const w = wallAt(b.x, b.y, b.r);
   if (!w) return;
   if (b.kind === 'd' && !w.border) { breakWall(w); b.dead = true; return; }
-  if (axis === 0) { b.x -= d; b.vx = -b.vx; } else { b.y -= d; b.vy = -b.vy; }
+  if (axis === 0) b.x -= d; else b.y -= d;
+  if (b.bn >= MAX_BOUNCES) {
+    // Abpraller aufgebraucht: Streubombe platzt an der Wand, alles andere zerfällt
+    if (b.kind === 'c') { detonateCluster(b); return; }
+    b.dead = true;
+    burst(b.x, b.y, b.color, b.kind === 'r' ? 20 : 7, b.kind === 'r' ? 200 : 110, 0.3, 2);
+    if (b.kind === 'r') sfx('pop');
+    return;
+  }
+  b.bn++;
+  if (axis === 0) b.vx = -b.vx; else b.vy = -b.vy;
   sfx('bounce'); burst(b.x, b.y, b.color, 3, 90, 0.2, 1.5);
 }
 function updBullets(dt) {
@@ -1662,7 +1677,7 @@ function makeTitlePath() {
   for (let k = 0; k < 16; k++) {
     const x = OX + (Math.random() * 2 | 0) * CS + CS / 2, y = OY + (Math.random() * ROWS | 0) * CS + CS / 2;
     const a = (Math.random() < 0.5 ? -1 : 1) * rnd(0.35, 1.05);
-    const r = bouncePath(x, y, a, 7, 2600);
+    const r = bouncePath(x, y, a, MAX_BOUNCES + 1, 2600);
     const segs = r.pts.slice(1).map((q, i) => Math.hypot(q[0] - r.pts[i][0], q[1] - r.pts[i][1]));
     r.len = segs.reduce((s, v) => s + v, 0); r.segs = segs;
     if (!best || r.bounces.length * 400 + r.len > best.bounces.length * 400 + best.len) best = r;
@@ -1714,7 +1729,7 @@ function drawTitle() {
   // Raster: eine 768 breite Spalte, Blätter im Abstand von 16
   const L = W / 2 - 384, R = W / 2 + 384;
   display('Rikoschett', W / 2, 78, 104, INK);
-  text('Panzerduell zu zweit oder gegen den Computer – jede Kugel prallt ab, pass auf dich selbst auf', W / 2, 144, 16, TEXT2, 400);
+  text('Panzerduell zu zweit oder gegen den Computer – jede Kugel prallt bis zu dreimal ab, pass auf dich selbst auf', W / 2, 144, 16, TEXT2, 400);
   drawControls(0, W / 2 - 200, 180);
   drawControls(1, W / 2 + 200, 180);
   // Legende: Power-ups und Waffen auf einem eigenen Blatt
@@ -1748,6 +1763,15 @@ function drawTitle() {
     overlay(0.9);
     display('Verbunden', W / 2, H / 2 - 20, 64, GO);
     text('Warte auf den Host…', W / 2, H / 2 + 36, 16, TEXT2);
+  }
+}
+// Nachladebalken unter dem Panzer (nicht beim Geist, der soll unsichtbar bleiben)
+function drawReload() {
+  for (const p of players) {
+    if (!p.alive || !(p.cd > 0) || p.ghostT > 0) continue;
+    const k = 1 - clamp(p.cd / (p.cdMax || 1), 0, 1), w = 28, x = p.x - w / 2, y = p.y + 24;
+    ctx.fillStyle = LINE; ctx.beginPath(); ctx.roundRect(x, y, w, 4, 2); ctx.fill();
+    ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.roundRect(x, y, Math.max(2, w * k), 4, 2); ctx.fill();
   }
 }
 // Hügel-Zone und Fahnen-Basen liegen unter allem anderen
@@ -1815,6 +1839,7 @@ function render() {
     drawMines();
     drawLaserAim();
     for (const p of players) if (p.alive) drawTank(p);
+    drawReload();
     drawFlags();
     drawAiDebug();
     drawBullets(); drawBeams(); drawFx();
@@ -2020,7 +2045,7 @@ function sendSnap() {
     lw: lastRoundWinner, wn: winner, sh: r1(shake), gm: modeKey, mp: curMap, zo: zoneOwner,
     P: players.map(p => [r1(p.x), r1(p.y), Math.round(p.a * 1000) / 1000, p.alive ? 1 : 0, r1(p.shieldT || 0), p.weapon || '',
       p.ammo || 0, r1(p.speedT || 0), r1(p.tread || 0), p.flash > 0 ? 1 : 0, p.score, r1(p.v || 0), r1(p.ghostT || 0), r1(p.confT || 0),
-      r1(p.respawnT || 0), r1(p.protT || 0), r1(p.hold || 0)]),
+      r1(p.respawnT || 0), r1(p.protT || 0), r1(p.hold || 0), r1(Math.max(0, p.cd || 0)), r1(p.cdMax || 1)]),
     F: flags.map(f => [r1(f.x), r1(f.y), f.carrier ? f.carrier.i : -1, f.home ? 1 : 0, r1(f.dropT), r1(f.hx), r1(f.hy)]),
     B: bullets.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.age), r1(b.life), b.owner.i, b.kind]),
     M: mines.map(m => [r1(m.x), r1(m.y), m.owner.i, m.armed ? 1 : 0]),
@@ -2043,7 +2068,7 @@ function applySnap(m) {
   m.P.forEach((a, i) => Object.assign(players[i], {
     x: a[0], y: a[1], a: a[2], alive: !!a[3], shieldT: a[4], weapon: has(PUPS, a[5]) ? a[5] : null, ammo: a[6], speedT: a[7],
     tread: a[8], flash: a[9] ? 1 : 0, score: a[10], v: a[11], ghostT: a[12] || 0, confT: a[13] || 0,
-    respawnT: a[14] || 0, protT: a[15] || 0, hold: a[16] || 0,
+    respawnT: a[14] || 0, protT: a[15] || 0, hold: a[16] || 0, cd: a[17] || 0, cdMax: a[18] || 1,
   }));
   flags = (m.F || []).slice(0, 2).map((a, i) => ({ i, x: a[0], y: a[1], carrier: a[2] >= 0 ? players[a[2] ? 1 : 0] : null, home: !!a[3], dropT: a[4], hx: a[5], hy: a[6] }));
   bullets = m.B.filter(a => has(BK, a[7])).map(a => {

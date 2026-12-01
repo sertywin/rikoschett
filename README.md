@@ -1,6 +1,6 @@
 # Rikoschett
 
-Panzerduell für zwei Spieler im Browser. Kugeln prallen von den Wänden ab – pass auf dich selbst auf.
+Panzerduell für zwei Spieler im Browser. Kugeln prallen bis zu dreimal von den Wänden ab – pass auf dich selbst auf.
 
 **Spielen:** https://sertywin.github.io/rikoschett/
 
