@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rikoschett</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@600&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=JetBrains+Mono:wght@500&family=Mali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --desk:#e4dccd; --paper:#f3eee3; --sheet:#fbf8f1;
     --ink:#1f1b16; --ink-2:#36302a; --text-2:#5e554a; --muted:#7b7266;
     --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24);
     --p1:#1f6f86; --ease:cubic-bezier(.22,1,.36,1);
-    --ui:'Space Grotesk',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+    --ui:'Mali',system-ui,sans-serif; --hand:'Caveat Brush','Mali',cursive; --mono:'JetBrains Mono',ui-monospace,monospace;
   }
   html,body{margin:0;height:100%;background:var(--desk);overflow:hidden}
   canvas{position:absolute;inset:0;margin:auto;display:block;border-radius:8px;
@@ -24,8 +24,8 @@
     box-shadow:0 1px 2px rgba(31,27,22,.06),0 12px 32px rgba(31,27,22,.12);box-sizing:border-box;
     animation:enter .32s var(--ease) both}
   @keyframes enter{from{opacity:0;transform:translateY(8px)}}
-  .card h2{margin:0 0 24px;font-size:22px;line-height:28px;font-weight:600;color:var(--ink)}
-  .card button{font:500 15px/20px var(--ui);color:var(--sheet);background:var(--ink);border:1px solid var(--ink);
+  .card h2{margin:0 0 24px;font:400 32px/36px var(--hand);color:var(--ink)}
+  .card button{font:600 15px/20px var(--ui);color:var(--sheet);background:var(--ink);border:1px solid var(--ink);
     border-radius:8px;height:44px;padding:0 20px;cursor:pointer;width:100%;
     transition:background-color .15s var(--ease),border-color .15s var(--ease),transform .12s var(--ease)}
   .card button:hover{background:var(--ink-2)}
@@ -42,19 +42,19 @@
     border-radius:8px;padding:0 12px;outline:none;transition:border-color .15s var(--ease)}
   .card input::placeholder{color:var(--muted);letter-spacing:.3em}
   .card input:focus{border-color:var(--ink)}
-  .or{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--muted);font-size:13px}
+  .or{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--muted);font-size:14px}
   .or::before,.or::after{content:'';flex:1;border-top:1.5px dashed var(--line-strong)}
   #codeOut{font:500 44px/52px var(--mono);letter-spacing:.2em;text-indent:.2em;text-align:center;color:var(--ink);
     font-variant-numeric:tabular-nums;margin:8px 0 24px;padding:12px 0;background:var(--paper);border-radius:8px}
-  .label{font-size:14px;line-height:20px;color:var(--text-2);margin:0}
-  .status{min-height:20px;margin:16px 0 0;font-size:13px;color:var(--text-2);line-height:20px}
+  .label{font-size:15px;line-height:24px;color:var(--text-2);margin:0}
+  .status{min-height:24px;margin:16px 0 0;font-size:14px;color:var(--text-2);line-height:24px}
   .status:empty{margin:0;min-height:0}
   .card button.ghost{width:auto;height:32px;padding:0 4px;margin-top:16px;background:transparent;border-color:transparent;
-    color:var(--text-2);font-size:14px;display:inline-flex;align-items:center;gap:8px}
+    color:var(--text-2);font:500 15px var(--ui);display:inline-flex;align-items:center;gap:8px}
   .card button.ghost:hover{color:var(--ink);background:transparent}
   kbd{font:500 12px/1 var(--mono);color:var(--ink);background:var(--sheet);border:1px solid var(--line-strong);
     border-bottom-width:2px;border-radius:4px;padding:3px 6px}
-  .hint{font-size:13px;color:var(--text-2);line-height:20px;margin:16px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+  .hint{font-size:14px;color:var(--text-2);line-height:22px;margin:16px 0 0;padding-top:16px;border-top:1px solid var(--line)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
@@ -98,8 +98,8 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 // ================== Papier & Tusche ==================
 const PAPER = '#f3eee3', SHEET = '#fbf8f1', INK = '#1f1b16', INK2 = '#2b2620', TEXT2 = '#5e554a', MUTED = '#7b7266';
 const SHADOW = 'rgba(31,27,22,0.16)', LINE = 'rgba(31,27,22,0.12)', GO = '#2f7a4a';
-const UI = "'Space Grotesk', system-ui, sans-serif", MONO = "'JetBrains Mono', ui-monospace, monospace";
-const STENCIL = "'Big Shoulders Stencil Display', 'Space Grotesk', sans-serif";
+const UI = "'Mali', system-ui, sans-serif", MONO = "'JetBrains Mono', ui-monospace, monospace";
+const HAND = "'Caveat Brush', 'Mali', cursive";
 
 // color = Druckfarbe für Figuren und Spritzer, ink = dunklere Variante für Text auf Papier
 const PDEF = [
@@ -174,7 +174,7 @@ function padFor(i) {
   return null;
 }
 const dz = v => Math.abs(v) < 0.25 ? 0 : v;
-function getInput(i) {
+function getInput(i, dt) {
   if (net && net.role === 'host') {
     if (i === 1) {
       const r = net.remoteIn, f = r.fire > 0;
@@ -183,6 +183,9 @@ function getInput(i) {
     }
     return readInput(PDEF, pads[0]);
   }
+  if (aiCtl[i]) return aiThink(aiCtl[i], dt);
+  // gegen den Computer steuert der Mensch mit beiden Tastenbelegungen und dem ersten Gamepad
+  if (vsAI) return readInput(PDEF, pads[0]);
   return readInput([PDEF[i]], padFor(i));
 }
 function readInput(defs, gp) {
@@ -382,7 +385,7 @@ let paused = false, winner = -1, lastRoundWinner = -1, fwT = 0, shotId = 0, wall
 let net = null, netRec = false, netEvents = [], notice = null;
 
 function mkPlayers() {
-  players = PDEF.map((d, i) => ({ i, def: d, score: 0, x: 0, y: 0, a: 0, alive: true }));
+  players = PDEF.map((d, i) => ({ i, def: i === 1 && vsAI && !net ? { ...d, name: 'Computer' } : d, score: 0, x: 0, y: 0, a: 0, alive: true }));
 }
 function resetPlayer(p, col, row, a) {
   Object.assign(p, {
@@ -390,7 +393,10 @@ function resetPlayer(p, col, row, a) {
     weapon: null, ammo: 0, shieldT: 0, speedT: 0, ghostT: 0, confT: 0, tread: 0, v: 0, flash: 0,
   });
 }
-function newGame() {
+// ai = gegen den Computer; ohne Angabe bleibt der Modus (Revanche)
+function newGame(ai = vsAI) {
+  vsAI = ai && !net;
+  aiCtl = [null, vsAI ? aiNew(1, aiLevel) : null];
   mkPlayers(); round = 0; winner = -1;
   newRound(); state = 'play'; paused = false; SFX.click();
 }
@@ -542,10 +548,376 @@ function breakWall(w) {
   wallsDirty = true;
 }
 
+// ================== Computergegner (KI) ==================
+// Schichten wie bei einem Menschen am Steuer: Wahrnehmung (Tafel, 10 Hz) → Entscheidung (Zustände
+// jagen / sammeln / suchen / zielen / ausweichen / befreien) → Weg (Breitensuche auf dem 12×6-Zellraster)
+// → Lenkung (Gas + Drehen). Die KI liefert dieselbe Eingabe wie eine Tastatur ({ thr, rot, fire })
+// und spielt nach denselben Regeln: gleiche Physik, gleiche Waffen, Verwirrung trifft sie auch.
+const AI_LEVELS = [
+  // react = Zeit vom Erkennen eines Schusses bis zum Abdrücken, noise = Zielfehler (rad), bounces = geplante Abpraller,
+  // horizon = so weit (s) sieht sie Kugeln voraus, dodgeAge = so alt muss eine Kugel sein, bevor sie bemerkt wird,
+  // lead = Vorhalt auf fahrende Gegner, verify = Schuss vor dem Abdrücken nachprüfen, adapt = merkt Verwirrung nach (s)
+  { name: 'Leicht', react: 0.6,  noise: 0.09,  bounces: 1, fireGap: 1.1,  horizon: 0.3,  dodgeAge: 0.35, lead: 0,   verify: false, adapt: 99,  greed: 0.6 },
+  { name: 'Mittel', react: 0.34, noise: 0.03,  bounces: 2, fireGap: 0.6,  horizon: 0.45, dodgeAge: 0.2,  lead: 0.6, verify: true,  adapt: 2,   greed: 1 },
+  { name: 'Schwer', react: 0.16, noise: 0.008, bounces: 3, fireGap: 0.32, horizon: 0.85, dodgeAge: 0.05, lead: 1,   verify: true,  adapt: 0.7, greed: 1.25 },
+];
+const AI_PUP_VALUE = { laser: 1, rocket: 0.9, shield: 0.85, confuse: 0.75, triple: 0.7, cluster: 0.6, shotgun: 0.55, drill: 0.5, speed: 0.5, ghost: 0.45, mine: 0.45 };
+const AI_RAYS = 180, EV_DT = 0.025, BR = BK.n.r;
+let aiLevel = 1, vsAI = false, aiCtl = [null, null];
+const aiDebug = new URLSearchParams(location.search).has('kidebug');
+const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const cellOf = (x, y) => clamp((y - OY) / CS | 0, 0, ROWS - 1) * COLS + clamp((x - OX) / CS | 0, 0, COLS - 1);
+const cellX = k => OX + (k % COLS) * CS + CS / 2, cellY = k => OY + (k / COLS | 0) * CS + CS / 2;
+
+// Zellraster und um den Kugelradius aufgeblähte Wände – neu, sobald sich die Wände ändern (neue Runde, Bohrer)
+const nav = { walls: null, n: -1, open: [], infl: [] };
+function navSync() {
+  if (nav.walls === walls && nav.n === walls.length) return;
+  nav.walls = walls; nav.n = walls.length;
+  nav.infl = walls.map(w => ({ x: w.x - BR, y: w.y - BR, w: w.w + 2 * BR, h: w.h + 2 * BR }));
+  nav.open = [];
+  for (let k = 0; k < COLS * ROWS; k++) {
+    const c = k % COLS, r = k / COLS | 0, x = cellX(k), y = cellY(k), n = [];
+    if (c > 0 && !hitsWall(x - CS / 2, y, 2)) n.push(k - 1);
+    if (c < COLS - 1 && !hitsWall(x + CS / 2, y, 2)) n.push(k + 1);
+    if (r > 0 && !hitsWall(x, y - CS / 2, 2)) n.push(k - COLS);
+    if (r < ROWS - 1 && !hitsWall(x, y + CS / 2, 2)) n.push(k + COLS);
+    nav.open.push(n);
+  }
+}
+function bfs(start, blocked) {
+  const dist = new Array(COLS * ROWS).fill(Infinity), prev = new Array(COLS * ROWS).fill(-1), q = [start];
+  dist[start] = 0;
+  for (let h = 0; h < q.length; h++) {
+    const u = q[h];
+    for (const v of nav.open[u]) if (dist[v] === Infinity && !blocked.has(v)) { dist[v] = dist[u] + 1; prev[v] = u; q.push(v); }
+  }
+  return { dist, prev };
+}
+function pathTo(g, goal) {
+  if (g.dist[goal] === Infinity) return null;
+  const out = [];
+  for (let u = goal; u !== -1; u = g.prev[u]) out.push(u);
+  return out.reverse();
+}
+// Ist ein panzerbreiter Streifen zwischen zwei Punkten frei?
+function aiCorridor(x1, y1, x2, y2) {
+  const d = Math.hypot(x2 - x1, y2 - y1);
+  if (d < 1) return true;
+  const nx = -(y2 - y1) / d * (TR + 2), ny = (x2 - x1) / d * (TR + 2);
+  return clearLine(x1, y1, x2, y2) && clearLine(x1 + nx, y1 + ny, x2 + nx, y2 + ny) && clearLine(x1 - nx, y1 - ny, x2 - nx, y2 - ny);
+}
+
+// Schussbahn wie eine Kugel: prallt ab, endet am Gegner (hit 1, an seiner Position zur Ankunftszeit)
+// oder am eigenen Panzer (hit -1). Für den Laser ohne Aufblähen und ohne Flugzeit.
+function aiTrace(p, a, o, opt) {
+  let dx = Math.cos(a), dy = Math.sin(a), x, y;
+  if (opt.laser) { x = p.x + dx * (TR + 6); y = p.y + dy * (TR + 6); if (hitsWall(x, y, 1)) { x = p.x; y = p.y; } }
+  else { x = p.x + dx * (TR + 4); y = p.y + dy * (TR + 4); if (hitsWall(x, y, 7)) { x = p.x; y = p.y; } }
+  const ws = opt.laser ? walls : nav.infl, pts = [[x, y]];
+  let len = 0, bounces = 0;
+  for (let seg = 0; seg < opt.segs; seg++) {
+    let t = opt.len - len, kind = 0, ax = 0;
+    for (const w of ws) { const h = rayRect(x, y, dx, dy, w); if (h && h.t < t) { t = h.t; kind = 1; ax = h.ax; } }
+    const ft = opt.lead ? Math.min(1.2, (len + Math.hypot(o.x - x, o.y - y)) / opt.spd) * opt.lead : 0;
+    const te = rayCircle(x, y, dx, dy, o.x + Math.cos(o.a) * o.v * ft, o.y + Math.sin(o.a) * o.v * ft, opt.hitR);
+    if (te !== null && te < t) { t = te; kind = 2; }
+    if (!(opt.laser && seg === 0)) {
+      const ts = rayCircle(x, y, dx, dy, p.x, p.y, TR + BR + 4);
+      if (ts !== null && ts < t && len + ts > (opt.laser ? 0 : 60)) { t = ts; kind = 3; }
+    }
+    x += dx * t; y += dy * t; len += t; pts.push([x, y]);
+    if (kind === 2) return { hit: 1, len, bounces, pts };
+    if (kind === 3) return { hit: -1, len, bounces, pts };
+    if (kind === 0) break;
+    bounces++;
+    if (ax === 1) dx = -dx; else dy = -dy;
+    x += dx * 0.6; y += dy * 0.6;
+  }
+  return { hit: 0, len, bounces, pts };
+}
+// Alle Richtungen durchprobieren und den besten Treffer wählen: kurz, wenig Abpraller, wenig Drehen,
+// breites Trefferfenster (Nachbarstrahlen treffen auch) und möglichst der bisher anvisierte Schuss
+function aiFindShot(p, o, opt, prev) {
+  const hits = [];
+  for (let k = 0; k < AI_RAYS; k++) hits.push(aiTrace(p, k / AI_RAYS * 6.2832, o, opt));
+  let best = null;
+  for (let k = 0; k < AI_RAYS; k++) {
+    const r = hits[k];
+    if (r.hit !== 1) continue;
+    const a = k / AI_RAYS * 6.2832;
+    const nb = (hits[(k + 1) % AI_RAYS].hit === 1) + (hits[(k + AI_RAYS - 1) % AI_RAYS].hit === 1);
+    let s = r.len + r.bounces * 120 + Math.abs(angDiff(a, p.a)) * 90 - nb * 60;
+    if (prev && Math.abs(angDiff(a, prev.a)) < 0.05) s -= 80;
+    if (!best || s < best.s) best = { a, s, r, tol: 0.02, opt };
+  }
+  return best;
+}
+function aiLeadAngle(p, o, spd, L) {
+  const t = Math.hypot(o.x - p.x, o.y - p.y) / spd * L.lead;
+  return Math.atan2(o.y + Math.sin(o.a) * o.v * t - p.y, o.x + Math.cos(o.a) * o.v * t - p.x);
+}
+// Welcher Schuss passt zur aktuellen Waffe? null = gerade keiner
+function aiPickShot(c, p, o, L, g, prev) {
+  const w = p.ammo > 0 ? p.weapon : null, d = Math.hypot(o.x - p.x, o.y - p.y);
+  const los = clearLine(p.x, p.y, o.x, o.y), direct = Math.atan2(o.y - p.y, o.x - p.x);
+  switch (w) {
+    case 'mine': {
+      // Minen dort legen, wo der Gegner gleich durchkommt: im Gang oder wenn er dicht hinter einem ist
+      const de = g.dist[cellOf(o.x, o.y)], corridor = nav.open[cellOf(p.x, p.y)].length <= 2;
+      const ownNear = mines.some(m => Math.hypot(m.x - p.x, m.y - p.y) < 140);
+      c.bb.drop = !ownNear && Math.abs(p.v) > 60 && (de <= 2 || (corridor && de <= 5) || c.weaponT > 7);
+      return null;
+    }
+    case 'shotgun': return los && d < 210 ? { a: direct, tol: 0.2 } : null;
+    case 'cluster': return los && d > 150 && d < 420 ? { a: aiLeadAngle(p, o, BK.c.spd, L), tol: 0.1 } : null;
+    case 'drill': return d < 650 ? { a: aiLeadAngle(p, o, BK.d.spd, L), tol: 0.06 } : null;
+    case 'laser': return aiFindShot(p, o, { segs: Math.min(7, L.bounces + 3), len: 2800, spd: 1, lead: 0, hitR: TR - 4, laser: true }, prev);
+    case 'rocket':
+      if (los) return { a: direct, tol: 0.25 };
+      return aiFindShot(p, o, { segs: L.bounces + 1, len: 1200, spd: 260, lead: 0, hitR: 16 }, prev);
+    default:
+      if (!w && bullets.filter(b => b.owner === p && b.kind === 'n' && !b.cl).length >= 5) return null;
+      return aiFindShot(p, o, { segs: L.bounces + 1, len: 1500, spd: BK.n.spd, lead: L.lead, hitR: 12 }, prev);
+  }
+}
+
+// ---- Wahrnehmung + Planung: schreibt Fakten auf die Tafel (bb), die Entscheidung liest nur dort ----
+function aiSense(c, p, o, L) {
+  const bb = c.bb;
+  // Das Spielfeld ist für beide offen sichtbar – nur der Geist versteckt den Gegner (dann nur aus der Nähe)
+  bb.vis = o.alive && (o.ghostT <= 0 || o.flash > 0 || Math.hypot(o.x - p.x, o.y - p.y) < 150);
+  if (bb.vis) { bb.ex = o.x; bb.ey = o.y; bb.ea = o.a; bb.ev = o.v; bb.seen = time; c.wander = -1; }
+  const fresh = o.alive && time - bb.seen < 0.6;
+  const foe = bb.vis ? o : { x: bb.ex, y: bb.ey, a: bb.ea, v: 0 };
+  // Minen sperren Zellen für die Wegsuche (die eigene Zelle nie, sonst kommt sie nicht mehr weg)
+  const me = cellOf(p.x, p.y), blocked = new Set();
+  for (const m of mines) for (let k = 0; k < COLS * ROWS; k++)
+    if (k !== me && Math.hypot(cellX(k) - m.x, cellY(k) - m.y) < 62) blocked.add(k);
+  const g = bfs(me, blocked);
+  // Schuss suchen
+  const prev = bb.shot;
+  bb.drop = false;
+  bb.shot = fresh ? aiPickShot(c, p, foe, L, g, prev) : null;
+  // Nachlauf: ein Schuss, der gerade verschwunden ist, bleibt 0,4 s gemerkt, sonst flackert zielen ↔ jagen,
+  // weil Bandenschüsse bei jeder kleinen Bewegung auftauchen und wieder wegfallen (abgedrückt wird nur nach Prüfung)
+  if (bb.shot) c.shotSeen = time;
+  else if (prev && fresh && time - c.shotSeen < 0.4) bb.shot = prev;
+  if (bb.shot) {
+    if (!prev) c.shotSince = time;
+    if (!prev || Math.abs(angDiff(bb.shot.a, prev.a)) > 0.12) c.noise = rnd(-1, 1) * L.noise;
+    c.aimA = bb.shot.a + c.noise;
+  }
+  // Ziel wählen: Gegner (bzw. wo er zuletzt war) oder ein Power-up, wenn es sich lohnt
+  let goal = null;
+  if (o.alive) {
+    const ec = cellOf(bb.ex, bb.ey);
+    if (!fresh && (me === ec || c.wander >= 0)) {
+      if (c.wander < 0 || c.wander === me) c.wander = Math.random() * COLS * ROWS | 0;
+      goal = { cell: c.wander, x: cellX(c.wander), y: cellY(c.wander), kind: 'suchen' };
+    } else goal = { cell: ec, x: bb.ex, y: bb.ey, kind: 'gegner' };
+    const ge = bfs(ec, new Set());
+    let bestU = 0.12;
+    for (const u of pups) {
+      const uc = cellOf(u.x, u.y), du = g.dist[uc], def = PUPS[u.type];
+      if (du === Infinity || u.life - u.age < du * 0.7 + 0.5) continue;
+      if (def.ammo && p.weapon && p.ammo > 0) continue;
+      if ((u.type === 'shield' && p.shieldT > 2) || (u.type === 'speed' && p.speedT > 2) || (u.type === 'ghost' && p.ghostT > 2)) continue;
+      const util = AI_PUP_VALUE[u.type] * L.greed * (du <= ge.dist[uc] + 1 ? 1 : 0.4) / (du + 1);
+      if (util > bestU) { bestU = util; goal = { cell: uc, x: u.x, y: u.y, kind: 'pup' }; }
+    }
+  }
+  bb.goal = goal;
+  bb.path = goal ? (pathTo(g, goal.cell) || pathTo(bfs(me, new Set()), goal.cell)) : null;
+}
+
+// ---- Lenkung ----
+function aiTurn(p, d, dt) { return clamp(d / (3.3 * Math.max(dt, 1e-3) * (p.speedT > 0 ? 1.25 : 1)), -1, 1); }
+function aiSteer(p, tx, ty, dt) {
+  const d = angDiff(Math.atan2(ty - p.y, tx - p.x), p.a), ad = Math.abs(d);
+  return { thr: ad < 0.3 ? 1 : ad < 0.9 ? 0.45 : 0, rot: aiTurn(p, d, dt) };
+}
+function aiFollow(c, p, dt) {
+  const { path, goal } = c.bb;
+  if (!goal) return { thr: 0, rot: 0 };
+  // Nicht in den Gegner hineinfahren – kurz vor ihm zu ihm drehen und Abstand gewinnen (z. B. alle 5 Kugeln unterwegs)
+  if (goal.kind === 'gegner' && Math.hypot(goal.x - p.x, goal.y - p.y) < 90 && clearLine(p.x, p.y, goal.x, goal.y))
+    return { thr: -0.6, rot: aiTurn(p, angDiff(Math.atan2(goal.y - p.y, goal.x - p.x), p.a), dt) };
+  let tx = goal.x, ty = goal.y;
+  if (path && path.length > 1) {
+    // Abkürzen: den weitesten Wegpunkt (bis 3 voraus) anfahren, zu dem ein panzerbreiter Streifen frei ist
+    let found = false;
+    for (let j = Math.min(path.length - 1, 3); j >= 1; j--) {
+      const last = j === path.length - 1, x = last ? goal.x : cellX(path[j]), y = last ? goal.y : cellY(path[j]);
+      if (aiCorridor(p.x, p.y, x, y)) { tx = x; ty = y; found = true; break; }
+    }
+    if (!found) {
+      tx = cellX(path[1]); ty = cellY(path[1]);
+      if (!aiCorridor(p.x, p.y, tx, ty)) { tx = cellX(path[0]); ty = cellY(path[0]); }
+    }
+  }
+  return aiSteer(p, tx, ty, dt);
+}
+
+// ---- Ausweichen: Kugeln vorausberechnen und 9 Fahrmanöver durchspielen ----
+function aiBulletPaths(p, L, steps) {
+  const out = [];
+  for (const b of bullets) {
+    if (b.dead || b.age < L.dodgeAge) continue;
+    const sp0 = Math.hypot(b.vx, b.vy);
+    if (Math.hypot(b.x - p.x, b.y - p.y) > (Math.max(sp0, 330) + 300) * L.horizon + 40) continue;
+    const q = { x: b.x, y: b.y, vx: b.vx, vy: b.vy }, pos = [];
+    let alive = true;
+    for (let k = 1; k <= steps && alive; k++) {
+      const t = k * EV_DT;
+      if (b.age + t > b.life) break;
+      if (b.kind === 'r') {
+        const sp = Math.min(330, Math.hypot(q.vx, q.vy) + 260 * EV_DT), tg = other(b.owner);
+        let ang = Math.atan2(q.vy, q.vx);
+        if (tg.alive && b.age + t > 0.3 && clearLine(q.x, q.y, tg.x, tg.y))
+          ang += clamp(angDiff(Math.atan2(tg.y - q.y, tg.x - q.x), ang), -3.4 * EV_DT, 3.4 * EV_DT);
+        q.vx = Math.cos(ang) * sp; q.vy = Math.sin(ang) * sp;
+      }
+      const n = Math.max(1, Math.ceil(Math.hypot(q.vx, q.vy) * EV_DT / 5)), sdt = EV_DT / n;
+      for (let s = 0; s < n && alive; s++) {
+        q.x += q.vx * sdt;
+        let w = wallAt(q.x, q.y, b.r);
+        if (w) { if (b.kind === 'd' && !w.border) alive = false; else { q.x -= q.vx * sdt; q.vx = -q.vx; } }
+        q.y += q.vy * sdt;
+        w = wallAt(q.x, q.y, b.r);
+        if (w) { if (b.kind === 'd' && !w.border) alive = false; else { q.y -= q.vy * sdt; q.vy = -q.vy; } }
+      }
+      pos.push(alive && !(b.owner === p && b.age + t < 0.15) ? [q.x, q.y] : null);
+    }
+    if (pos.some(Boolean)) out.push({ r: b.r, pos });
+  }
+  return out;
+}
+function aiSimTank(p, thr, rot, steps) {
+  const q = { x: p.x, y: p.y }, fast = p.speedT > 0, out = [];
+  let a = p.a, v = p.v;
+  for (let k = 0; k < steps; k++) {
+    a += rot * 3.3 * EV_DT * (fast ? 1.25 : 1);
+    v += (thr * (thr < 0 ? 0.6 : 1) * 175 * (fast ? 1.6 : 1) - v) * Math.min(1, EV_DT * 14);
+    const mv = v * EV_DT, n = Math.max(1, Math.ceil(Math.abs(mv) / 6));
+    for (let s = 0; s < n; s++) { q.x += Math.cos(a) * mv / n; q.y += Math.sin(a) * mv / n; pushOut(q, TR); }
+    out.push([q.x, q.y]);
+  }
+  return out;
+}
+// min = kleinster Abstand zu einer Kugel/Mine über den Horizont, first = Schritt des ersten Treffers (-1 = keiner)
+function aiClearance(track, paths, mn) {
+  let min = Infinity, first = -1;
+  for (let k = 0; k < track.length; k++) {
+    const x = track[k][0], y = track[k][1];
+    for (const bp of paths) {
+      const q = bp.pos[k];
+      if (!q) continue;
+      const d = Math.hypot(q[0] - x, q[1] - y) - TR - bp.r;
+      if (d < min) min = d;
+      if (d < 0 && first < 0) first = k;
+    }
+    for (const m of mn) {
+      const d = Math.hypot(m.x - x, m.y - y) - (TR + MINE_R + 6);
+      if (d < min) min = d;
+      if (d < 0 && first < 0) first = k;
+    }
+  }
+  return { min, first };
+}
+// margin: ab diesem Abstand gilt die eigentliche Absicht als sicher (beim Ausweichen größer → Hysterese)
+function aiEvade(p, base, L, margin) {
+  if (p.shieldT > 1.5) return null; // mit Schild geht sie lieber drauf
+  const steps = Math.ceil(L.horizon / EV_DT), paths = aiBulletPaths(p, L, steps);
+  const mn = mines.filter(m => (m.armed || m.age > 0.6) && Math.hypot(m.x - p.x, m.y - p.y) < 220);
+  if (!paths.length && !mn.length) return null;
+  if (aiClearance(aiSimTank(p, base.thr, base.rot, steps), paths, mn).min > margin) return null;
+  let best = null;
+  for (const thr of [1, -1, 0]) for (const rot of [-1, 0, 1]) {
+    const s = aiClearance(aiSimTank(p, thr, rot, steps), paths, mn);
+    const v = s.first >= 0 ? -1000 + s.first : Math.min(s.min, 40) + (thr === Math.sign(base.thr) ? 3 : 0);
+    if (!best || v > best.v) best = { thr, rot, v };
+  }
+  return best;
+}
+
+// ---- Entscheidung (jeden Frame) ----
+function aiNew(i, lvl) { return { i, lvl, round: -1 }; }
+function aiReset(c) {
+  Object.assign(c, {
+    round, state: 'warten', stateT: 0, sense: 0, evT: 0, fireT: 0.4, shotSince: 0, shotSeen: -9, aimA: 0, noise: 0,
+    evade: null, evadeUntil: 0, unstuckT: 0, unstuckRot: 1, stuckClock: 0, sx: 0, sy: 0, confAt: -1,
+    weaponT: 0, lastWeapon: null, wander: -1, trans: 0, moveT: 0, aimClock: 0, volley: 0,
+    bb: { ex: 0, ey: 0, ea: 0, ev: 0, seen: -9, vis: false, shot: null, drop: false, goal: null, path: null },
+  });
+}
+function aiSetState(c, s) {
+  if (c.state === s) return;
+  c.state = s; c.stateT = 0; c.trans++;
+  if (c.log) c.log.push([time, s]);
+}
+function aiThink(c, dt) {
+  const p = players[c.i], o = other(p), L = AI_LEVELS[c.lvl];
+  if (c.round !== round) aiReset(c);
+  navSync();
+  const w = p.ammo > 0 ? p.weapon : null;
+  if (w !== c.lastWeapon) { c.lastWeapon = w; c.weaponT = 0; } else c.weaponT += dt;
+  if (p.confT > 0) { if (c.confAt < 0) c.confAt = time; } else c.confAt = -1;
+  c.sense -= dt; c.evT -= dt; c.fireT -= dt; c.stateT += dt; c.unstuckT -= dt;
+  if (c.sense <= 0) { c.sense = 0.1; aiSense(c, p, o, L); }
+  // Stellungswechsel: nach einer Salve ohne Treffer oder 3 s Zielen ohne Schuss kurz auf den Gegner zufahren,
+  // statt ewig aus derselben Ecke zu schießen (bricht Pattsituationen auf)
+  c.moveT -= dt;
+  if (c.moveT > 0 && o.alive && Math.hypot(o.x - p.x, o.y - p.y) < 150) c.moveT = 0; // aus nächster Nähe wird geschossen
+  const bb = c.bb, shot = c.moveT > 0 ? null : bb.shot;
+  // Grundabsicht
+  let act, st;
+  if (c.unstuckT > 0) { act = { thr: -1, rot: c.unstuckRot }; st = 'befreien'; }
+  else if (shot) { act = { thr: 0, rot: aiTurn(p, angDiff(c.aimA, p.a), dt) }; st = 'zielen'; }
+  else { act = aiFollow(c, p, dt); st = bb.goal ? { pup: 'sammeln', suchen: 'suchen' }[bb.goal.kind] || 'jagen' : 'warten'; }
+  // Ausweichen hat Vorrang (15-mal pro Sekunde geprüft, eine Entscheidung hält mindestens 0,3 s;
+  // rein ab 4 px Restabstand, raus erst wenn die eigentliche Absicht wieder 16 px Luft hat)
+  if (c.evT <= 0) {
+    c.evT = 1 / 15;
+    const ev = aiEvade(p, act, L, c.evade ? 16 : 4);
+    if (ev) { c.evade = ev; c.evadeUntil = time + 0.3; }
+    else if (time >= c.evadeUntil) c.evade = null;
+  }
+  if (c.evade) { act = { thr: c.evade.thr, rot: c.evade.rot }; st = 'ausweichen'; }
+  aiSetState(c, st);
+  if (st === 'zielen') { c.aimClock += dt; if (c.aimClock > 3) { c.moveT = 1.2; c.aimClock = 0; } } else c.aimClock = 0;
+  // Feststecken: kommt sie beim Fahren 1,2 s kaum vom Fleck, kurz zurücksetzen und drehen
+  if (st === 'jagen' || st === 'sammeln' || st === 'suchen') {
+    c.stuckClock += dt;
+    if (c.stuckClock > 1.2) {
+      if (Math.hypot(p.x - c.sx, p.y - c.sy) < 14) { c.unstuckT = 0.45; c.unstuckRot = Math.random() < 0.5 ? -1 : 1; }
+      c.stuckClock = 0; c.sx = p.x; c.sy = p.y;
+    }
+  } else { c.stuckClock = 0; c.sx = p.x; c.sy = p.y; }
+  // Feuern: erst nach der Reaktionszeit, nur ausgerichtet, nie in die eigene Bahn
+  let fire = false;
+  if (bb.drop && p.cd <= 0 && c.fireT <= 0) { fire = true; c.fireT = 0.6; }
+  else if (shot && p.cd <= 0 && c.fireT <= 0 && time - c.shotSince >= L.react && Math.abs(angDiff(c.aimA, p.a)) < shot.tol) {
+    let ok = true;
+    if (shot.opt) {
+      const foe = bb.vis ? o : { x: bb.ex, y: bb.ey, a: bb.ea, v: 0 };
+      const r = aiTrace(p, p.a, foe, { ...shot.opt, segs: Math.max(shot.opt.segs, 4), hitR: shot.opt.laser ? TR : TR + BR + 2 });
+      ok = r.hit !== -1 && (!L.verify || r.hit === 1);
+    }
+    if (ok) {
+      fire = true; c.fireT = L.fireGap; c.shotSince = time; c.noise = rnd(-1, 1) * L.noise; c.aimA = shot.a + c.noise;
+      if ((!w || w === 'triple') && ++c.volley >= 3) { c.volley = 0; c.moveT = 1.2; }
+    }
+  }
+  // Verwirrung: nach einer Weile merkt die KI, dass alles verkehrt herum läuft, und lenkt gegen
+  if (c.confAt >= 0 && time - c.confAt > L.adapt) { act.thr = -act.thr; act.rot = -act.rot; }
+  return { thr: act.thr, rot: act.rot, fire };
+}
+
 // ================== Update ==================
 function updTank(p, dt) {
   if (!p.alive) return;
-  const inp = getInput(p.i), fast = p.speedT > 0;
+  const inp = getInput(p.i, dt), fast = p.speedT > 0;
   if (p.confT > 0) { inp.thr = -inp.thr; inp.rot = -inp.rot; }
   p.a += inp.rot * 3.3 * dt * (fast ? 1.25 : 1);
   const targetV = inp.thr * (inp.thr < 0 ? 0.6 : 1) * 175 * (fast ? 1.6 : 1);
@@ -738,13 +1110,14 @@ function simulate(dt) {
 }
 
 // ================== Zeichnen ==================
+function fontStr(size, weight, font) { return `${weight} ${size}px ${font}`; }
 function text(t, x, y, size, color, weight = 500, align = 'center', font = UI) {
-  ctx.font = `${weight} ${size}px ${font}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.font = fontStr(size, weight, font); ctx.textAlign = align; ctx.textBaseline = 'middle';
   ctx.fillStyle = color; ctx.fillText(t, x, y);
 }
-// Schablonenschrift für Schriftzug und große Ansagen
-function display(t, x, y, size, color, align = 'center') { text(t, x, y, size, color, 600, align, STENCIL); }
-function textW(t, size, weight = 500, font = UI) { ctx.font = `${weight} ${size}px ${font}`; return ctx.measureText(t).width; }
+// Pinselschrift für Schriftzug und große Ansagen
+function display(t, x, y, size, color, align = 'center') { text(t, x, y, size, color, 400, align, HAND); }
+function textW(t, size, weight = 500, font = UI) { ctx.font = fontStr(size, weight, font); return ctx.measureText(t).width; }
 function tankBody(p) {
   const c = ctx;
   // Ketten
@@ -984,6 +1357,22 @@ function drawHud() {
     const me = net.role === 'host' ? 0 : 1, pc = net.ping < 80 ? GO : net.ping < 160 ? '#8a640c' : '#c8372d';
     text('Online · du bist ' + PDEF[me].name, W / 2 - 4, 78, 12, PDEF[me].ink, 500, 'right');
     text('· ' + Math.round(net.ping) + ' ms', W / 2 + 4, 78, 12, pc, 500, 'left');
+  } else if (aiCtl[1]) text('Computer · ' + AI_LEVELS[aiCtl[1].lvl].name, W / 2, 78, 12, PDEF[1].ink);
+}
+// Mit ?kidebug in der Adresse: Weg, Zustand und geplante Schussbahn der KI einblenden
+function drawAiDebug() {
+  if (!aiDebug) return;
+  for (const c of aiCtl) {
+    if (!c || !c.bb || !players[c.i].alive) continue;
+    const p = players[c.i], bb = c.bb;
+    if (bb.path && bb.path.length > 1) {
+      ctx.save(); ctx.strokeStyle = 'rgba(31,27,22,0.45)'; ctx.lineWidth = 2; ctx.setLineDash([3, 5]);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y);
+      for (const k of bb.path.slice(1)) ctx.lineTo(cellX(k), cellY(k));
+      ctx.stroke(); ctx.restore();
+    }
+    if (bb.shot && bb.shot.r) ricochetLine(bb.shot.r.pts, [], 0.7, '#c8372d');
+    text(c.state, p.x, p.y - 34, 12, INK, 600);
   }
 }
 function overlay(alpha = 0.6) { ctx.fillStyle = `rgba(243,238,227,${alpha})`; ctx.fillRect(0, 0, W, H); }
@@ -997,7 +1386,7 @@ function keycap(label, cx, cy, w, h = 28, size = 12) {
   text(label, cx, cy + 1, /^[←↑→↓]$/.test(label) ? size + 4 : size, INK, 500, 'center', MONO);
 }
 // Reihe aus „Taste + Beschriftung“, zentriert
-function keyHints(items, cx, y, size = 14, color = TEXT2, weight = 500) {
+function keyHints(items, cx, y, size = 14, color = TEXT2, weight = 500, align = 'center') {
   const ks = size >= 16 ? 13 : size >= 14 ? 12 : 11, kh = ks + 14, gap = 32;
   const parts = items.map(it => {
     const s = it.size || size, wt = it.weight || weight;
@@ -1006,7 +1395,8 @@ function keyHints(items, cx, y, size = 14, color = TEXT2, weight = 500) {
     const w = caps.reduce((a, c) => a + c, 0) + Math.max(0, caps.length - 1) * 4 + (it.label && caps.length ? 8 : 0) + lw;
     return { it, caps, w, s, wt };
   });
-  let x = cx - (parts.reduce((a, p) => a + p.w, 0) + gap * (parts.length - 1)) / 2;
+  const total = parts.reduce((a, p) => a + p.w, 0) + gap * (parts.length - 1);
+  let x = align === 'left' ? cx : align === 'right' ? cx - total : cx - total / 2;
   for (const p of parts) {
     p.caps.forEach((cw, i) => { keycap(p.it.keys[i], x + cw / 2, y, cw, kh, ks); x += cw + (i < p.caps.length - 1 ? 4 : 0); });
     if (p.it.label) { if (p.caps.length) x += 8; text(p.it.label, x, y + 1, p.s, p.it.color || color, p.wt, 'left'); x += textW(p.it.label, p.s, p.wt); }
@@ -1086,31 +1476,53 @@ function drawTitlePath() {
   ctx.fillStyle = PDEF[0].color; ctx.strokeStyle = INK2; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 6.2832); ctx.fill(); ctx.stroke();
 }
+// Spielmodus-Kachel: anklickbar, primär = Tuschefläche, sonst Papier
+let hotspots = [], hoverCode = null;
+function modeTile(x, y, w, h, key, code, label, sub, primary) {
+  const hover = hoverCode === code;
+  if (primary) {
+    ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.roundRect(x, y + 3, w, h, 12); ctx.fill();
+    ctx.fillStyle = hover ? '#36302a' : INK; ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.fill();
+  } else {
+    sheet(x, y, w, h);
+    if (hover) { ctx.fillStyle = 'rgba(31,27,22,0.04)'; ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.fill(); }
+  }
+  text(label, x + 20, y + h / 2 - 9, 16, primary ? SHEET : INK, 600, 'left');
+  text(sub, x + 20, y + h / 2 + 11, 12, primary ? 'rgba(251,248,241,0.7)' : MUTED, 400, 'left');
+  const cw = capW(key, 12);
+  keycap(key, x + w - 16 - cw / 2, y + h / 2, cw, 26, 12);
+  hotspots.push({ x, y, w, h, code });
+}
 function drawTitle() {
+  hotspots = [];
   overlay(0.9);
   drawTitlePath();
-  display('Rikoschett', W / 2, 92, 104, INK);
-  text('Panzerduell für zwei – jede Kugel prallt von den Wänden ab, pass auf dich selbst auf', W / 2, 150, 18, TEXT2, 400);
-  drawControls(0, W / 2 - 200, 188);
-  drawControls(1, W / 2 + 200, 188);
+  // Raster: eine 768 breite Spalte, Blätter im Abstand von 16
+  const L = W / 2 - 384, R = W / 2 + 384;
+  display('Rikoschett', W / 2, 78, 104, INK);
+  text('Panzerduell zu zweit oder gegen den Computer – jede Kugel prallt ab, pass auf dich selbst auf', W / 2, 144, 16, TEXT2, 400);
+  drawControls(0, W / 2 - 200, 180);
+  drawControls(1, W / 2 + 200, 180);
   // Legende: Power-ups und Waffen auf einem eigenen Blatt
-  const L = W / 2 - 384;
-  sheet(L, 372, 768, 180);
-  text('Power-ups und Waffen', L + 24, 396, 13, MUTED, 500, 'left');
+  sheet(L, 364, 768, 180);
+  text('Power-ups und Waffen', L + 24, 388, 13, MUTED, 500, 'left');
   PUP_KEYS.forEach((k, j) => {
-    const x = L + 24 + 13 + (j % 4) * 184, y = 436 + (j / 4 | 0) * 44;
+    const x = L + 24 + 13 + (j % 4) * 184, y = 428 + (j / 4 | 0) * 44;
     pupToken(k, x, y, 26);
     text(PUPS[k].label, x + 22, y - 7, 13, PUPS[k].ink, 600, 'left');
     text(PUPS[k].desc, x + 22, y + 10, 12, TEXT2, 400, 'left');
   });
-  keyHints([
-    { keys: ['Leertaste'], label: 'An einer Tastatur spielen', size: 18, color: INK, weight: 600 },
-    { keys: ['O'], label: 'Online mit einem Freund', size: 16 },
-  ], W / 2, 600, 16);
+  // drei Spielmodi als Kacheln
+  const tw = 240, tg = 24, ty = 560, th = 60;
+  modeTile(L, ty, tw, th, 'Leertaste', 'Space', 'Zu zweit', 'an einer Tastatur', true);
+  modeTile(L + tw + tg, ty, tw, th, 'K', 'KeyK', 'Gegen den Computer', 'Stufe: ' + AI_LEVELS[aiLevel].name, false);
+  modeTile(L + 2 * (tw + tg), ty, tw, th, 'O', 'KeyO', 'Online', 'mit einem Freund', false);
+  // Fußzeile: Einstellungen links, Hinweise rechts
   keyHints([
     { keys: ['–', '+'], label: 'Ziel: ' + target + ' Punkte', color: TEXT2 },
-    { label: 'Gamepads werden unterstützt' }, { keys: ['M'], label: 'Ton an/aus' }, { keys: ['Esc'], label: 'Pause' },
-  ], W / 2, 664, 12, MUTED);
+    { keys: ['1', '2', '3'], label: 'Computer-Stufe', color: TEXT2 },
+  ], L, 664, 12, MUTED, 500, 'left');
+  keyHints([{ keys: ['M'], label: 'Ton' }, { keys: ['Esc'], label: 'Pause' }, { label: 'Gamepads gehen auch' }], R, 664, 12, MUTED, 500, 'right');
   if (net && net.role === 'client' && net.connected) {
     overlay(0.9);
     display('Verbunden', W / 2, H / 2 - 20, 64, GO);
@@ -1138,6 +1550,7 @@ function render() {
     drawMines();
     drawLaserAim();
     for (const p of players) if (p.alive) drawTank(p);
+    drawAiDebug();
     drawBullets(); drawBeams(); drawFx();
   } else drawFx();
   ctx.setTransform(K * DPR, 0, 0, K * DPR, 0, 0);
@@ -1156,7 +1569,7 @@ function render() {
       overlay(0.4);
       if (lastRoundWinner === 2) display('Unentschieden', W / 2, H / 2, 64, INK);
       else {
-        const p = PDEF[lastRoundWinner];
+        const p = players[lastRoundWinner].def;
         display('Punkt für ' + p.name, W / 2, H / 2, 64, p.ink);
       }
     }
@@ -1167,8 +1580,8 @@ function render() {
     }
   }
   if (state === 'over') {
-    overlay(0.72);
-    const p = PDEF[winner];
+    overlay(0.82);
+    const p = players[winner].def;
     display(p.name, W / 2, H / 2 - 80, 104, p.ink);
     display('gewinnt', W / 2, H / 2 + 4, 56, INK);
     text(players[0].score + ' : ' + players[1].score, W / 2, H / 2 + 64, 28, INK, 500, 'center', MONO);
@@ -1187,8 +1600,11 @@ function handleMeta() {
     if (client) return;
     if (pressed.has('Minus') || pressed.has('NumpadSubtract')) { target = Math.max(1, target - 1); SFX.click(); }
     if (pressed.has('Equal') || pressed.has('NumpadAdd') || pressed.has('BracketRight')) { target = Math.min(15, target + 1); SFX.click(); }
+    for (let k = 0; k < 3; k++)
+      if (pressed.has('Digit' + (k + 1)) || pressed.has('Numpad' + (k + 1))) { aiLevel = k; SFX.click(); }
     if (pressed.has('KeyO')) { openLobby(); return; }
-    if (!net && startPressed()) newGame();
+    if (!net && pressed.has('KeyK')) newGame(true);
+    else if (!net && startPressed()) newGame(false);
   } else if (state === 'play') {
     if (pressed.has('Escape') || pressed.has('KeyP') || pads.some(p => p.edge(9))) {
       if (client) netSend({ t: 'pause' }); else { paused = !paused; SFX.click(); }
@@ -1206,6 +1622,7 @@ const $ = id => document.getElementById(id);
 const lobbyOpen = () => !$('lobby').hidden;
 function setStatus(t) { $('lobbyStatus').textContent = t; }
 function openLobby() {
+  vsAI = false; aiCtl = [null, null];
   $('lobby').hidden = false; $('lobbyMain').hidden = false; $('lobbyWait').hidden = true;
   setStatus(window.Peer ? '' : 'Online-Bibliothek konnte nicht geladen werden – bist du mit dem Internet verbunden?');
   keys.clear(); SFX.click();
@@ -1430,8 +1847,18 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && net && net.role === 'client') netSend({ t: 'in', thr: 0, rot: 0, f: 0 });
 });
 mkPlayers(); genMaze(); resize();
+// Titel-Kacheln mit der Maus: Klick löst dieselbe Taste aus wie die Tastatur
+function canvasPos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / K, (e.clientY - r.top) / K]; }
+function hotspotAt(e) {
+  if (state !== 'title' || lobbyOpen()) return null;
+  const [x, y] = canvasPos(e);
+  return hotspots.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
+}
+cv.addEventListener('mousemove', e => { const h = hotspotAt(e); hoverCode = h ? h.code : null; cv.style.cursor = h ? 'pointer' : ''; });
+cv.addEventListener('mouseleave', () => { hoverCode = null; cv.style.cursor = ''; });
+cv.addEventListener('click', e => { const h = hotspotAt(e); if (h) { audioInit(); pressed.add(h.code); } });
 // Canvas lädt Webfonts nicht von selbst nach, also explizit anfordern
-if (document.fonts) Promise.all([`600 64px ${STENCIL}`, `400 16px ${UI}`, `500 16px ${UI}`, `600 16px ${UI}`, `500 16px ${MONO}`]
+if (document.fonts) Promise.all([`400 64px ${HAND}`, `400 16px ${UI}`, `500 16px ${UI}`, `600 16px ${UI}`, `500 16px ${MONO}`]
   .map(f => document.fonts.load(f).catch(() => {}))).then(() => renderWalls());
 requestAnimationFrame(frame);
 </script>
