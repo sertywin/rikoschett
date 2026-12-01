@@ -252,11 +252,26 @@ const SFX = {
   ghost: () => tone(900, 0.5, 'sine', 0.08, -700),
 };
 
-// ================== Labyrinth ==================
-let walls = [];
-function genMaze() {
-  const hw = [...Array(ROWS - 1)].map(() => Array(COLS).fill(true));
-  const vw = [...Array(ROWS)].map(() => Array(COLS - 1).fill(true));
+// ================== Karten ==================
+const MAPS = {
+  maze:    { name: 'Labyrinth',   desc: 'Zufälliges Labyrinth' },
+  mirror:  { name: 'Spiegel',     desc: 'Symmetrisches Labyrinth – für beide gleich' },
+  pillars: { name: 'Säulenhalle', desc: 'Offene Halle mit Säulen' },
+  fort:    { name: 'Festungen',   desc: 'Jeder startet in seiner Burg' },
+  rooms:   { name: 'Räume',       desc: 'Sechs Räume, verbunden durch Türen' },
+  random:  { name: 'Zufall',      desc: 'Jedes Mal eine andere Karte' },
+};
+const MAP_KEYS = Object.keys(MAPS), MAP_POOL = MAP_KEYS.filter(k => k !== 'random');
+const ZONE = { x: OX + COLS * CS / 2, y: OY + ROWS * CS / 2, r: 64 }, HOLD_T = 4;
+let walls = [], mapKind = 'maze', curMap = 'maze', spawnCell = [0, 2];
+
+// Raster: hw[r][c] = Wand unter Zelle (r,c), vw[r][c] = Wand rechts von Zelle (r,c)
+const grid = v => ({ hw: [...Array(ROWS - 1)].map(() => Array(COLS).fill(v)), vw: [...Array(ROWS)].map(() => Array(COLS - 1).fill(v)) });
+// Punktspiegelung um die Feldmitte – Spieler 2 bekommt exakt die gedrehte Karte von Spieler 1
+const mirH = (r, c) => [ROWS - 2 - r, COLS - 1 - c], mirV = (r, c) => [ROWS - 1 - r, COLS - 2 - c];
+function setH(g, r, c, v, sym) { g.hw[r][c] = v; if (sym) { const [a, b] = mirH(r, c); g.hw[a][b] = v; } }
+function setV(g, r, c, v, sym) { g.vw[r][c] = v; if (sym) { const [a, b] = mirV(r, c); g.vw[a][b] = v; } }
+function carveMaze(g) {
   const vis = [...Array(ROWS)].map(() => Array(COLS).fill(false));
   const st = [[Math.random() * ROWS | 0, Math.random() * COLS | 0]];
   vis[st[0][0]][st[0][1]] = true;
@@ -268,22 +283,107 @@ function genMaze() {
     if (c < COLS - 1 && !vis[r][c + 1]) n.push([r, c + 1]);
     if (!n.length) { st.pop(); continue; }
     const [nr, nc] = n[Math.random() * n.length | 0];
-    if (nr !== r) hw[Math.min(r, nr)][c] = false; else vw[r][Math.min(c, nc)] = false;
+    if (nr !== r) g.hw[Math.min(r, nr)][c] = false; else g.vw[r][Math.min(c, nc)] = false;
     vis[nr][nc] = true; st.push([nr, nc]);
   }
+}
+// Öffnet so lange Wände, bis jede Zelle erreichbar ist
+function ensureConnected(g, sym) {
+  for (;;) {
+    const vis = [...Array(ROWS)].map(() => Array(COLS).fill(false)), st = [[0, 0]];
+    vis[0][0] = true; let n = 1;
+    while (st.length) {
+      const [r, c] = st.pop();
+      const nb = [[r - 1, c, r > 0 && !g.hw[r - 1][c]], [r + 1, c, r < ROWS - 1 && !g.hw[r][c]],
+        [r, c - 1, c > 0 && !g.vw[r][c - 1]], [r, c + 1, c < COLS - 1 && !g.vw[r][c]]];
+      for (const [nr, nc, ok] of nb) if (ok && !vis[nr][nc]) { vis[nr][nc] = true; n++; st.push([nr, nc]); }
+    }
+    if (n === ROWS * COLS) return;
+    const cand = [];
+    for (let r = 0; r < ROWS - 1; r++) for (let c = 0; c < COLS; c++) if (g.hw[r][c] && vis[r][c] !== vis[r + 1][c]) cand.push(['h', r, c]);
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS - 1; c++) if (g.vw[r][c] && vis[r][c] !== vis[r][c + 1]) cand.push(['v', r, c]);
+    const [t, r, c] = cand[Math.random() * cand.length | 0];
+    if (t === 'h') setH(g, r, c, false, sym); else setV(g, r, c, false, sym);
+  }
+}
+const pillar = (x, y, s = 26) => ({ x: x - s / 2, y: y - s / 2, w: s, h: s });
+function genMaze() {
+  curMap = mapKind === 'random' ? MAP_POOL[Math.random() * MAP_POOL.length | 0] : mapKind;
+  let g, sym = true;
+  const extra = [];
+  let sc = [Math.random() * 3 | 0, Math.random() * ROWS | 0];
+  if (curMap === 'maze' || curMap === 'mirror') {
+    g = grid(true); carveMaze(g);
+    sym = curMap === 'mirror';
+    if (sym) {
+      // linke Hälfte gilt, rechte wird gespiegelt
+      for (let r = 0; r < ROWS - 1; r++) for (let c = 0; c < COLS; c++) { const [a, b] = mirH(r, c); if (a * COLS + b > r * COLS + c) g.hw[a][b] = g.hw[r][c]; }
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS - 1; c++) { const [a, b] = mirV(r, c); if (a * COLS + b > r * COLS + c) g.vw[a][b] = g.vw[r][c]; }
+    }
+    const open = sym ? 0.4 : 0.45;
+    for (let r = 0; r < ROWS - 1; r++) for (let c = 0; c < COLS; c++) {
+      const [a, b] = mirH(r, c);
+      if ((!sym || a * COLS + b >= r * COLS + c) && g.hw[r][c] && Math.random() < open) setH(g, r, c, false, sym);
+    }
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS - 1; c++) {
+      const [a, b] = mirV(r, c);
+      if ((!sym || a * COLS + b >= r * COLS + c) && g.vw[r][c] && Math.random() < open) setV(g, r, c, false, sym);
+    }
+  } else if (curMap === 'pillars') {
+    g = grid(false);
+    for (let k = 0; k < 4; k++) {
+      if (Math.random() < 0.5) setH(g, Math.random() * (ROWS - 1) | 0, 1 + Math.random() * (COLS - 2) | 0, true, true);
+      else setV(g, Math.random() * ROWS | 0, 1 + Math.random() * (COLS - 3) | 0, true, true);
+    }
+    const used = new Set();
+    for (let k = 0; k < 9; k++) {
+      const c = 1 + Math.random() * (COLS - 1) | 0, r = 1 + Math.random() * (ROWS - 1) | 0, key = r * 100 + c;
+      if (used.has(key)) continue;
+      used.add(key); used.add((ROWS - r) * 100 + (COLS - c));
+      extra.push(pillar(OX + c * CS, OY + r * CS));
+      if (c * 2 !== COLS || r * 2 !== ROWS) extra.push(pillar(OX + (COLS - c) * CS, OY + (ROWS - r) * CS));
+    }
+  } else if (curMap === 'fort') {
+    g = grid(false);
+    // Burg um die Zellen Spalte 0–1, Reihe 2–3 (die zweite Burg entsteht durch die Spiegelung)
+    for (const c of [0, 1]) { setH(g, 1, c, true, true); setH(g, 3, c, true, true); }
+    setV(g, 2, 1, true, true); setV(g, 3, 1, true, true);
+    setH(g, 1, Math.random() * 2 | 0, false, true);   // Tor oben
+    setH(g, 3, Math.random() * 2 | 0, false, true);   // Tor unten
+    for (let k = 0; k < 8; k++) {
+      if (Math.random() < 0.5) setH(g, Math.random() * (ROWS - 1) | 0, 3 + Math.random() * 6 | 0, true, true);
+      else setV(g, Math.random() * ROWS | 0, 3 + Math.random() * 5 | 0, true, true);
+    }
+    sc = [Math.random() * 2 | 0, 2 + (Math.random() * 2 | 0)];
+  } else {
+    // Räume: 3 × 2 Räume mit je 4 × 3 Zellen
+    g = grid(false);
+    for (let r = 0; r < ROWS; r++) { g.vw[r][3] = true; g.vw[r][7] = true; }
+    for (let c = 0; c < COLS; c++) g.hw[2][c] = true;
+    setV(g, Math.random() * 3 | 0, 3, false, true);        // Tür oben links ↔ unten rechts
+    setV(g, 3 + Math.random() * 3 | 0, 3, false, true);    // Tür unten links ↔ oben rechts
+    setH(g, 2, Math.random() * 4 | 0, false, true);        // Tür zwischen den Reihen, außen
+    setH(g, 2, 4 + Math.random() * 2 | 0, false, true);    // Tür in der Mitte
+    for (const x of [2, 6, 10]) for (const y of [1.5, 4.5]) extra.push(pillar(OX + x * CS, OY + y * CS, 24));
+  }
+  ensureConnected(g, sym);
   walls = [];
-  const open = 0.45;
   for (let r = 0; r < ROWS - 1; r++) for (let c = 0; c < COLS; c++)
-    if (hw[r][c] && Math.random() > open)
-      walls.push({ x: OX + c * CS - T / 2, y: OY + (r + 1) * CS - T / 2, w: CS + T, h: T });
+    if (g.hw[r][c]) walls.push({ x: OX + c * CS - T / 2, y: OY + (r + 1) * CS - T / 2, w: CS + T, h: T });
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS - 1; c++)
-    if (vw[r][c] && Math.random() > open)
-      walls.push({ x: OX + (c + 1) * CS - T / 2, y: OY + r * CS - T / 2, w: T, h: CS + T });
+    if (g.vw[r][c]) walls.push({ x: OX + (c + 1) * CS - T / 2, y: OY + r * CS - T / 2, w: T, h: CS + T });
+  walls.push(...extra);
+  // Hügel-Modus: die Zone in der Mitte bleibt frei
+  if (modeKey === 'koth') walls = walls.filter(w => {
+    const cx = clamp(ZONE.x, w.x, w.x + w.w), cy = clamp(ZONE.y, w.y, w.y + w.h);
+    return Math.hypot(ZONE.x - cx, ZONE.y - cy) > ZONE.r + 8;
+  });
   const aw = COLS * CS, ah = ROWS * CS;
   walls.push({ x: OX - T / 2, y: OY - T / 2, w: aw + T, h: T, border: 1 });
   walls.push({ x: OX - T / 2, y: OY + ah - T / 2, w: aw + T, h: T, border: 1 });
   walls.push({ x: OX - T / 2, y: OY - T / 2, w: T, h: ah + T, border: 1 });
   walls.push({ x: OX + aw - T / 2, y: OY - T / 2, w: T, h: ah + T, border: 1 });
+  spawnCell = sc;
   renderWalls();
   if (net && net.role === 'host' && net.connected) netSend({ t: 'm', w: walls });
 }
@@ -375,9 +475,19 @@ function traceRay(p, maxSeg, maxLen) {
 }
 
 // ================== Spielzustand ==================
-let players = [], bullets = [], mines = [], parts = [], rings = [], pups = [], beams = [], floats = [];
+const MODES = {
+  classic: { name: 'Klassisch',  target: 5,  unit: 'Punkte',    respawn: false, desc: 'Wer die Runde überlebt, punktet. Jede Runde eine neue Karte.' },
+  hunt:    { name: 'Jagd',       target: 10, unit: 'Abschüsse', respawn: true,  desc: 'Nach 2 Sekunden wieder im Spiel – wer zuerst genug Abschüsse hat, gewinnt.' },
+  koth:    { name: 'Hügel',      target: 5,  unit: 'Punkte',    respawn: true,  desc: 'Halte die Zone in der Mitte allein – alle 4 Sekunden gibt es einen Punkt.' },
+  ctf:     { name: 'Fahnenraub', target: 3,  unit: 'Fahnen',    respawn: true,  desc: 'Klau die gegnerische Fahne und bring sie zu deiner Basis.' },
+  chaos:   { name: 'Chaos',      target: 5,  unit: 'Punkte',    respawn: false, desc: 'Power-ups regnen vom Himmel und jeder startet bewaffnet.' },
+};
+const MODE_KEYS = Object.keys(MODES);
+let modeKey = 'classic';
+const MODE = () => MODES[modeKey];
+let players = [], bullets = [], mines = [], parts = [], rings = [], pups = [], beams = [], floats = [], flags = [];
 let state = 'title', round = 0, target = 5, endT = 0, freezeT = 0, goT = 0, shake = 0, pupT = 0, time = 0;
-let paused = false, winner = -1, lastRoundWinner = -1, fwT = 0, shotId = 0, wallsDirty = false;
+let paused = false, winner = -1, lastRoundWinner = -1, fwT = 0, shotId = 0, wallsDirty = false, zoneOwner = -1;
 // Online: net = { role: 'host'|'client', peer, conn, connected, remoteIn, ping, gotSnap }
 let net = null, netRec = false, netEvents = [], notice = null;
 
@@ -388,25 +498,112 @@ function resetPlayer(p, col, row, a) {
   Object.assign(p, {
     x: OX + col * CS + CS / 2, y: OY + row * CS + CS / 2, a, alive: true, cd: 0,
     weapon: null, ammo: 0, shieldT: 0, speedT: 0, ghostT: 0, confT: 0, tread: 0, v: 0, flash: 0,
+    protT: 0, respawnT: 0, hold: 0,
   });
 }
 function newGame() {
   mkPlayers(); round = 0; winner = -1;
   newRound(); state = 'play'; paused = false; SFX.click();
 }
+const WEAPON_KEYS = Object.keys(PUPS).filter(k => PUPS[k].ammo);
 function newRound() {
   round++; genMaze();
   bullets = []; mines = []; pups = []; beams = []; floats = []; rings = []; parts = [];
-  resetPlayer(players[0], Math.random() * 3 | 0, Math.random() * ROWS | 0, 0);
-  resetPlayer(players[1], COLS - 1 - (Math.random() * 3 | 0), Math.random() * ROWS | 0, Math.PI);
-  freezeT = 1.4; goT = 0; endT = 0; lastRoundWinner = -1; pupT = rnd(2, 4);
+  const [c, r] = spawnCell;
+  resetPlayer(players[0], c, r, 0);
+  resetPlayer(players[1], COLS - 1 - c, ROWS - 1 - r, Math.PI);
+  flags = modeKey === 'ctf' ? players.map(p => ({ i: p.i, hx: p.x, hy: p.y, x: p.x, y: p.y, carrier: null, home: true, dropT: 0 })) : [];
+  if (modeKey === 'chaos') for (const p of players) { p.weapon = WEAPON_KEYS[Math.random() * WEAPON_KEYS.length | 0]; p.ammo = PUPS[p.weapon].ammo; }
+  freezeT = 1.4; goT = 0; endT = 0; lastRoundWinner = -1; zoneOwner = -1;
+  pupT = modeKey === 'chaos' ? 0.5 : rnd(2, 4);
 }
 function finishRound() {
-  const alive = players.filter(p => p.alive);
-  if (alive.length === 1) alive[0].score++;
+  if (!MODE().respawn) {
+    const alive = players.filter(p => p.alive);
+    if (alive.length === 1) alive[0].score++;
+  }
   const champ = players.find(p => p.score >= target);
   if (champ) { state = 'over'; winner = champ.i; fwT = 0; sfx('win'); }
   else newRound();
+}
+// Modi mit Wiedereinstieg: Sieg steht fest, sobald jemand das Ziel erreicht
+function checkWin() {
+  const champ = players.find(p => p.score >= target);
+  if (champ && endT <= 0) { endT = 2.2; lastRoundWinner = champ.i; }
+}
+function respawn(p) {
+  let c, r;
+  if (modeKey === 'ctf') { c = (flags[p.i].hx - OX) / CS | 0; r = (flags[p.i].hy - OY) / CS | 0; }
+  else {
+    // eigene Hälfte, möglichst weit weg vom Gegner
+    const o = other(p);
+    let best = -1;
+    for (let k = 0; k < 8; k++) {
+      const cc = p.i === 0 ? Math.random() * 4 | 0 : COLS - 1 - (Math.random() * 4 | 0), rr = Math.random() * ROWS | 0;
+      const d = o.alive ? Math.hypot(OX + cc * CS - o.x, OY + rr * CS - o.y) : 0;
+      if (d > best) { best = d; c = cc; r = rr; }
+    }
+  }
+  const keepScore = p.score;
+  resetPlayer(p, c, r, p.i === 0 ? 0 : Math.PI);
+  p.score = keepScore; p.protT = 1.5;
+  ring(p.x, p.y, 8, 0.5, p.def.color); burst(p.x, p.y, p.def.color, 20, 200, 0.5, 3);
+  sfx('go');
+}
+function returnFlag(f) {
+  f.carrier = null; f.home = true; f.x = f.hx; f.y = f.hy; f.dropT = 0;
+  ring(f.hx, f.hy, 8, 0.4, PDEF[f.i].color);
+}
+function dropFlags(p) {
+  for (const f of flags) if (f.carrier === p) {
+    f.carrier = null; f.home = false; f.x = p.x; f.y = p.y; f.dropT = 10;
+    floatText(p.x, p.y - 40, 'Fahne verloren', PDEF[f.i].color);
+  }
+}
+function updMode(dt) {
+  for (const p of players) if (!p.alive && p.respawnT > 0) {
+    p.respawnT -= dt;
+    if (p.respawnT <= 0 && endT <= 0) respawn(p);
+  }
+  if (endT > 0) return;
+  if (modeKey === 'koth') {
+    const inZ = players.filter(p => p.alive && Math.hypot(p.x - ZONE.x, p.y - ZONE.y) < ZONE.r);
+    zoneOwner = inZ.length === 1 ? inZ[0].i : inZ.length > 1 ? 2 : -1;
+    if (inZ.length === 1) {
+      const p = inZ[0];
+      p.hold += dt;
+      if (p.hold >= HOLD_T) {
+        p.hold = 0; p.score++;
+        floatText(ZONE.x, ZONE.y - 24, '+1', p.def.color);
+        ring(ZONE.x, ZONE.y, 20, 0.6, p.def.color); burst(ZONE.x, ZONE.y, p.def.color, 40, 300, 0.7, 3);
+        sfx('pickup'); checkWin();
+      }
+    }
+  } else if (modeKey === 'ctf') {
+    for (const f of flags) {
+      if (f.carrier) { f.x = f.carrier.x; f.y = f.carrier.y; continue; }
+      if (!f.home) { f.dropT -= dt; if (f.dropT <= 0) { returnFlag(f); continue; } }
+      for (const p of players) {
+        if (!p.alive || f.carrier || Math.hypot(p.x - f.x, p.y - f.y) > TR + 14) continue;
+        if (p.i !== f.i) {
+          f.carrier = p; f.home = false;
+          floatText(f.x, f.y - 30, 'Fahne geklaut', p.def.color); sfx('pickup');
+        } else if (!f.home) {
+          returnFlag(f); floatText(f.x, f.y - 30, 'Fahne zurück', p.def.color); sfx('pickup');
+        }
+      }
+    }
+    for (const p of players) {
+      if (!p.alive) continue;
+      const loot = flags.find(f => f.carrier === p), own = flags[p.i];
+      if (loot && own.home && Math.hypot(p.x - own.hx, p.y - own.hy) < 34) {
+        returnFlag(loot); p.score++;
+        floatText(p.x, p.y - 36, 'Erobert', p.def.color);
+        burst(p.x, p.y, p.def.color, 60, 380, 0.9, 4); ring(p.x, p.y, 12, 0.6, p.def.color);
+        shake = Math.max(shake, 8); sfx('win'); checkWin();
+      }
+    }
+  }
 }
 
 // ================== Effekte ==================
@@ -489,7 +686,7 @@ function fire(p) {
   p.cd = 0.12; p.v -= 40; sfx('shoot');
 }
 function hit(p) {
-  if (!p.alive) return;
+  if (!p.alive || p.protT > 0) return;
   if (p.shieldT > 0) {
     p.shieldT = 0; burst(p.x, p.y, PUPS.shield.color, 30, 300, 0.5, 3);
     ring(p.x, p.y, 20, 0.4, PUPS.shield.color);
@@ -502,7 +699,16 @@ function hit(p) {
   burst(p.x, p.y, p.def.color, 12, 70, 1.8, 14); // Tintenkleckse
   ring(p.x, p.y, 10, 0.6, p.def.color);
   shake = 16; sfx('boom');
-  if (endT <= 0) endT = 2.2;
+  if (!MODE().respawn) { if (endT <= 0) endT = 2.2; return; }
+  // Modi mit Wiedereinstieg
+  p.respawnT = 2;
+  dropFlags(p);
+  if (modeKey === 'hunt' && endT <= 0) {
+    const o = other(p);
+    o.score++;
+    floatText(o.alive ? o.x : p.x, (o.alive ? o.y : p.y) - 34, '+1', o.def.color);
+    checkWin();
+  }
 }
 function explodeMine(m) {
   if (m.dead) return;
@@ -548,7 +754,8 @@ function updTank(p, dt) {
   const inp = getInput(p.i), fast = p.speedT > 0;
   if (p.confT > 0) { inp.thr = -inp.thr; inp.rot = -inp.rot; }
   p.a += inp.rot * 3.3 * dt * (fast ? 1.25 : 1);
-  const targetV = inp.thr * (inp.thr < 0 ? 0.6 : 1) * 175 * (fast ? 1.6 : 1);
+  const carrying = flags.some(f => f.carrier === p);
+  const targetV = inp.thr * (inp.thr < 0 ? 0.6 : 1) * 175 * (fast ? 1.6 : 1) * (carrying ? 0.85 : 1);
   p.v += (targetV - p.v) * Math.min(1, dt * 14);
   const mv = p.v * dt, steps = Math.max(1, Math.ceil(Math.abs(mv) / 4));
   for (let s = 0; s < steps; s++) {
@@ -557,7 +764,7 @@ function updTank(p, dt) {
   p.tread += mv + Math.abs(inp.rot) * dt * 40;
   exhaustFx(p, dt);
   p.cd -= dt; p.flash -= dt;
-  for (const k of ['shieldT', 'speedT', 'ghostT', 'confT']) if (p[k] > 0) p[k] -= dt;
+  for (const k of ['shieldT', 'speedT', 'ghostT', 'confT', 'protT']) if (p[k] > 0) p[k] -= dt;
   if (inp.fire && p.cd <= 0) fire(p);
   // Power-ups einsammeln
   for (let i = pups.length - 1; i >= 0; i--) {
@@ -677,8 +884,9 @@ function updBullets(dt) {
 }
 function updPups(dt) {
   pupT -= dt;
-  if (pupT <= 0 && pups.length < 4) {
-    pupT = rnd(5, 8);
+  const chaos = modeKey === 'chaos';
+  if (pupT <= 0 && pups.length < (chaos ? 9 : 4)) {
+    pupT = chaos ? rnd(1, 2.2) : rnd(5, 8);
     for (let tries = 0; tries < 20; tries++) {
       const x = OX + (Math.random() * COLS | 0) * CS + CS / 2, y = OY + (Math.random() * ROWS | 0) * CS + CS / 2;
       if (players.some(p => Math.hypot(p.x - x, p.y - y) < 140) || pups.some(u => u.x === x && u.y === y)) continue;
@@ -725,6 +933,7 @@ function simulate(dt) {
     }
     updBullets(dt);
     updPups(dt);
+    updMode(dt);
   }
   if (endT > 0) {
     endT -= dt;
@@ -764,7 +973,8 @@ function tankBody(p) {
 }
 function drawTank(p) {
   const ghost = p.ghostT > 0;
-  const base = ghost ? (p.ghostT < 1.5 && Math.sin(time * 25) > 0 ? 0.6 : 0.1 + Math.abs(Math.sin(time * 3)) * 0.07) : 1;
+  const base = (ghost ? (p.ghostT < 1.5 && Math.sin(time * 25) > 0 ? 0.6 : 0.1 + Math.abs(Math.sin(time * 3)) * 0.07) : 1)
+    * (p.protT > 0 && Math.sin(time * 30) > 0 ? 0.35 : 1); // Schutz nach dem Wiedereinstieg blinkt
   ctx.save(); ctx.globalAlpha = base;
   // harter Schatten: die Figur liegt auf dem Blatt
   ctx.save(); ctx.translate(p.x + 2, p.y + 3); ctx.rotate(p.a); ctx.fillStyle = SHADOW;
@@ -977,9 +1187,10 @@ function drawHud() {
       text(label, bx + 26, 64, 12, PUPS[type].ink, 500, 'left');
       ox += left ? w + 8 : -(w + 8);
     }
+    if (!p.alive && p.respawnT > 0) text('zurück in ' + p.respawnT.toFixed(1) + ' s', ox, 64, 12, MUTED, 500, al);
   }
-  text('Runde ' + round, W / 2, 32, 16, INK, 600);
-  text('Erster bis ' + target, W / 2, 56, 12, MUTED);
+  text(MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round, W / 2, 32, 16, INK, 600);
+  text('Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name, W / 2, 56, 12, MUTED);
   if (net && net.connected) {
     const me = net.role === 'host' ? 0 : 1, pc = net.ping < 80 ? GO : net.ping < 160 ? '#8a640c' : '#c8372d';
     text('Online · du bist ' + PDEF[me].name, W / 2 - 4, 78, 12, PDEF[me].ink, 500, 'right');
@@ -1008,10 +1219,13 @@ function keyHints(items, cx, y, size = 14, color = TEXT2, weight = 500) {
   });
   let x = cx - (parts.reduce((a, p) => a + p.w, 0) + gap * (parts.length - 1)) / 2;
   for (const p of parts) {
-    p.caps.forEach((cw, i) => { keycap(p.it.keys[i], x + cw / 2, y, cw, kh, ks); x += cw + (i < p.caps.length - 1 ? 4 : 0); });
+    p.x0 = x; p.capX = [];
+    p.caps.forEach((cw, i) => { keycap(p.it.keys[i], x + cw / 2, y, cw, kh, ks); p.capX.push([x, x + cw]); x += cw + (i < p.caps.length - 1 ? 4 : 0); });
     if (p.it.label) { if (p.caps.length) x += 8; text(p.it.label, x, y + 1, p.s, p.it.color || color, p.wt, 'left'); x += textW(p.it.label, p.s, p.wt); }
+    p.x1 = x;
     x += gap;
   }
+  return parts; // Positionen, damit das Menü Mausklicks zuordnen kann
 }
 function sheet(x, y, w, h) {
   ctx.fillStyle = 'rgba(31,27,22,0.06)'; ctx.beginPath(); ctx.roundRect(x, y + 3, w, h, 12); ctx.fill();
@@ -1103,18 +1317,75 @@ function drawTitle() {
     text(PUPS[k].label, x + 22, y - 7, 13, PUPS[k].ink, 600, 'left');
     text(PUPS[k].desc, x + 22, y + 10, 12, TEXT2, 400, 'left');
   });
-  keyHints([
+  // Einstellungen: Modus, Karte, Ziel – per Taste oder Mausklick
+  const y0 = 584, sel = keyHints([
+    { keys: ['1'], label: 'Modus: ' + MODE().name + '  ›', color: INK, weight: 600 },
+    { keys: ['2'], label: 'Karte: ' + MAPS[mapKind].name + '  ›', color: INK, weight: 600 },
+    { keys: ['–', '+'], label: 'Ziel: ' + target + ' ' + MODE().unit, color: INK, weight: 600 },
+  ], W / 2, y0, 15);
+  menuHits = [
+    { x0: sel[0].x0, x1: sel[0].x1, y0: y0 - 16, y1: y0 + 16, fn: () => cycleMode(1) },
+    { x0: sel[1].x0, x1: sel[1].x1, y0: y0 - 16, y1: y0 + 16, fn: () => cycleMap(1) },
+    { x0: sel[2].capX[0][0], x1: sel[2].capX[0][1], y0: y0 - 16, y1: y0 + 16, fn: () => setTarget(target - 1) },
+    { x0: sel[2].capX[1][0], x1: sel[2].x1, y0: y0 - 16, y1: y0 + 16, fn: () => setTarget(target + 1) },
+  ];
+  text(MODE().desc, W / 2, y0 + 28, 13, TEXT2, 400);
+  const go = keyHints([
     { keys: ['Leertaste'], label: 'An einer Tastatur spielen', size: 18, color: INK, weight: 600 },
     { keys: ['O'], label: 'Online mit einem Freund', size: 16 },
-  ], W / 2, 600, 16);
+  ], W / 2, 652, 16);
+  menuHits.push({ x0: go[0].x0, x1: go[0].x1, y0: 636, y1: 668, fn: () => { if (!net) newGame(); } },
+    { x0: go[1].x0, x1: go[1].x1, y0: 636, y1: 668, fn: openLobby });
   keyHints([
-    { keys: ['–', '+'], label: 'Ziel: ' + target + ' Punkte', color: TEXT2 },
     { label: 'Gamepads werden unterstützt' }, { keys: ['M'], label: 'Ton an/aus' }, { keys: ['Esc'], label: 'Pause' },
-  ], W / 2, 664, 12, MUTED);
+  ], W / 2, 698, 12, MUTED);
   if (net && net.role === 'client' && net.connected) {
     overlay(0.9);
     display('Verbunden', W / 2, H / 2 - 20, 64, GO);
     text('Warte auf den Host…', W / 2, H / 2 + 36, 16, TEXT2);
+  }
+}
+// Hügel-Zone und Fahnen-Basen liegen unter allem anderen
+function drawModeBack() {
+  if (modeKey === 'koth') {
+    const own = zoneOwner, col = own === 0 || own === 1 ? PDEF[own].color : own === 2 ? INK2 : MUTED;
+    ctx.save();
+    ctx.globalAlpha = own === 0 || own === 1 ? 0.14 + Math.sin(time * 6) * 0.04 : 0.07;
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ZONE.x, ZONE.y, ZONE.r, 0, 6.2832); ctx.fill();
+    ctx.globalAlpha = 0.7; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -time * 20;
+    ctx.beginPath(); ctx.arc(ZONE.x, ZONE.y, ZONE.r, 0, 6.2832); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    for (const p of players) if (p.hold > 0) {
+      const rr = ZONE.r - 8 - p.i * 9;
+      ctx.strokeStyle = p.def.color;
+      ctx.beginPath(); ctx.arc(ZONE.x, ZONE.y, rr, -Math.PI / 2, -Math.PI / 2 + p.hold / HOLD_T * 6.2832); ctx.stroke();
+    }
+    ctx.restore();
+    text(own === 2 ? 'umkämpft' : 'Hügel', ZONE.x, ZONE.y + ZONE.r + 14, 12, own === 2 ? INK : MUTED, 600);
+  } else if (modeKey === 'ctf') {
+    for (const f of flags) {
+      const p = PDEF[f.i];
+      ctx.save(); ctx.strokeStyle = p.color; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+      ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.roundRect(f.hx - 26, f.hy - 26, 52, 52, 8); ctx.stroke();
+      ctx.globalAlpha = 0.1; ctx.fillStyle = p.color; ctx.fill();
+      ctx.restore();
+      text('Basis', f.hx, f.hy + 36, 11, p.ink, 600);
+    }
+  }
+}
+function drawFlags() {
+  for (const f of flags) {
+    const p = PDEF[f.i], carried = !!f.carrier;
+    if (!f.home && !carried && f.dropT < 3 && Math.sin(time * 20) > 0) continue; // kurz vor der Rückkehr blinken
+    const x = f.x + (carried ? 10 : 0), y = f.y - (carried ? 16 : 0);
+    ctx.save();
+    ctx.strokeStyle = INK2; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y + 12); ctx.lineTo(x, y - 18); ctx.stroke();
+    const wave = Math.sin(time * 8 + f.i) * 2;
+    ctx.fillStyle = p.color; ctx.strokeStyle = INK2; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, y - 18); ctx.lineTo(x + 18, y - 13 + wave); ctx.lineTo(x, y - 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    if (!f.home && !carried) text(Math.ceil(f.dropT) + ' s', f.x, f.y + 22, 11, p.ink, 600);
   }
 }
 function drawNotice() {
@@ -1134,10 +1405,12 @@ function render() {
   ctx.drawImage(wallCv, sx * K * DPR, sy * K * DPR);
   ctx.setTransform(K * DPR, 0, 0, K * DPR, sx * K * DPR, sy * K * DPR);
   if (state !== 'title') {
+    drawModeBack();
     drawPups();
     drawMines();
     drawLaserAim();
     for (const p of players) if (p.alive) drawTank(p);
+    drawFlags();
     drawBullets(); drawBeams(); drawFx();
   } else drawFx();
   ctx.setTransform(K * DPR, 0, 0, K * DPR, 0, 0);
@@ -1146,8 +1419,13 @@ function render() {
   if (state === 'play') {
     if (freezeT > 0) {
       overlay(0.5);
-      display('Runde ' + round, W / 2, H / 2 - 16, 80, INK);
-      text('Macht euch bereit', W / 2, H / 2 + 44, 16, TEXT2);
+      if (MODE().respawn) {
+        display(MODE().name, W / 2, H / 2 - 16, 80, INK);
+        text(MODE().desc, W / 2, H / 2 + 44, 16, TEXT2);
+      } else {
+        display('Runde ' + round, W / 2, H / 2 - 16, 80, INK);
+        text(MAPS[curMap].name + ' · macht euch bereit', W / 2, H / 2 + 44, 16, TEXT2);
+      }
     } else if (goT > 0) {
       ctx.save(); ctx.globalAlpha = goT / 0.6;
       display('Los', W / 2, H / 2, 96 + (0.6 - goT) * 40, GO); ctx.restore();
@@ -1157,7 +1435,7 @@ function render() {
       if (lastRoundWinner === 2) display('Unentschieden', W / 2, H / 2, 64, INK);
       else {
         const p = PDEF[lastRoundWinner];
-        display('Punkt für ' + p.name, W / 2, H / 2, 64, p.ink);
+        display(MODE().respawn ? p.name + ' gewinnt' : 'Punkt für ' + p.name, W / 2, H / 2, 64, p.ink);
       }
     }
     if (paused) {
@@ -1180,13 +1458,38 @@ function render() {
 }
 
 // ================== Hauptschleife ==================
+let menuHits = [];
+function setTarget(v) { target = clamp(v, 1, 30); SFX.click(); }
+function cycleMode(d) {
+  modeKey = MODE_KEYS[(MODE_KEYS.indexOf(modeKey) + d + MODE_KEYS.length) % MODE_KEYS.length];
+  target = MODE().target; SFX.click();
+  genMaze(); // Hügel braucht eine freie Mitte – Vorschau im Hintergrund passend neu bauen
+}
+function cycleMap(d) {
+  mapKind = MAP_KEYS[(MAP_KEYS.indexOf(mapKind) + d + MAP_KEYS.length) % MAP_KEYS.length];
+  SFX.click(); genMaze();
+}
+cv.addEventListener('click', e => {
+  if (state !== 'title' || lobbyOpen() || (net && net.role === 'client')) return;
+  audioInit();
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  const h = menuHits.find(m => x >= m.x0 - 6 && x <= m.x1 + 6 && y >= m.y0 && y <= m.y1);
+  if (h) h.fn();
+});
+cv.addEventListener('mousemove', e => {
+  if (state !== 'title') { cv.style.cursor = ''; return; }
+  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  cv.style.cursor = menuHits.some(m => x >= m.x0 - 6 && x <= m.x1 + 6 && y >= m.y0 && y <= m.y1) ? 'pointer' : '';
+});
 function handleMeta() {
   if (pressed.has('KeyM')) { muted = !muted; if (!muted) SFX.click(); }
   const client = net && net.role === 'client';
   if (state === 'title') {
     if (client) return;
-    if (pressed.has('Minus') || pressed.has('NumpadSubtract')) { target = Math.max(1, target - 1); SFX.click(); }
-    if (pressed.has('Equal') || pressed.has('NumpadAdd') || pressed.has('BracketRight')) { target = Math.min(15, target + 1); SFX.click(); }
+    if (pressed.has('Minus') || pressed.has('NumpadSubtract')) setTarget(target - 1);
+    if (pressed.has('Equal') || pressed.has('NumpadAdd') || pressed.has('BracketRight')) setTarget(target + 1);
+    if (pressed.has('Digit1') || pressed.has('Numpad1')) cycleMode(1);
+    if (pressed.has('Digit2') || pressed.has('Numpad2')) cycleMap(1);
     if (pressed.has('KeyO')) { openLobby(); return; }
     if (!net && startPressed()) newGame();
   } else if (state === 'play') {
@@ -1318,9 +1621,11 @@ function onNetData(m) {
 function sendSnap() {
   const m = {
     t: 's', st: state, pa: paused ? 1 : 0, rd: round, tg: target, fz: r1(freezeT), go: r1(goT), en: r1(endT),
-    lw: lastRoundWinner, wn: winner, sh: r1(shake),
+    lw: lastRoundWinner, wn: winner, sh: r1(shake), gm: modeKey, mp: curMap, zo: zoneOwner,
     P: players.map(p => [r1(p.x), r1(p.y), Math.round(p.a * 1000) / 1000, p.alive ? 1 : 0, r1(p.shieldT || 0), p.weapon || '',
-      p.ammo || 0, r1(p.speedT || 0), r1(p.tread || 0), p.flash > 0 ? 1 : 0, p.score, r1(p.v || 0), r1(p.ghostT || 0), r1(p.confT || 0)]),
+      p.ammo || 0, r1(p.speedT || 0), r1(p.tread || 0), p.flash > 0 ? 1 : 0, p.score, r1(p.v || 0), r1(p.ghostT || 0), r1(p.confT || 0),
+      r1(p.respawnT || 0), r1(p.protT || 0), r1(p.hold || 0)]),
+    F: flags.map(f => [r1(f.x), r1(f.y), f.carrier ? f.carrier.i : -1, f.home ? 1 : 0, r1(f.dropT), r1(f.hx), r1(f.hy)]),
     B: bullets.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.age), r1(b.life), b.owner.i, b.kind]),
     M: mines.map(m => [r1(m.x), r1(m.y), m.owner.i, m.armed ? 1 : 0]),
     U: pups.map(u => [u.x, u.y, u.type, r1(u.age), u.life]),
@@ -1336,10 +1641,15 @@ function applySnap(m) {
   lastRoundWinner = m.lw; winner = m.wn; shake = Math.max(shake, m.sh);
   if (players.length !== 2) mkPlayers();
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  if (has(MODES, m.gm)) modeKey = m.gm;
+  if (has(MAPS, m.mp)) curMap = m.mp;
+  zoneOwner = m.zo ?? -1;
   m.P.forEach((a, i) => Object.assign(players[i], {
     x: a[0], y: a[1], a: a[2], alive: !!a[3], shieldT: a[4], weapon: has(PUPS, a[5]) ? a[5] : null, ammo: a[6], speedT: a[7],
     tread: a[8], flash: a[9] ? 1 : 0, score: a[10], v: a[11], ghostT: a[12] || 0, confT: a[13] || 0,
+    respawnT: a[14] || 0, protT: a[15] || 0, hold: a[16] || 0,
   }));
+  flags = (m.F || []).slice(0, 2).map((a, i) => ({ i, x: a[0], y: a[1], carrier: a[2] >= 0 ? players[a[2] ? 1 : 0] : null, home: !!a[3], dropT: a[4], hx: a[5], hy: a[6] }));
   bullets = m.B.filter(a => has(BK, a[7])).map(a => {
     const owner = players[a[6] ? 1 : 0], kind = a[7];
     const color = kind === 'r' ? PUPS.rocket.color : kind === 'd' ? PUPS.drill.color : kind === 'c' ? PUPS.cluster.color : owner.def.color;
