@@ -1780,6 +1780,8 @@ function drawFx() {
   }
 }
 // Kopfzeile ab 3 Panzern: ein Eintrag je Panzer in einer Reihe (y 8–62, „zurück in“ y 67), Mitteltext darunter (y 84)
+// Hinweis „Zeitraffer“: lokal (Host/offline) aus timeScale(), beim Freund nur aus dem Flag des Hosts (er simuliert nicht)
+const showTimeLapse = () => net && net.role === 'client' ? !!net.tl : timeScale() > 1;
 function drawHudMulti() {
   const n = players.length, sw = (W - 80) / n, dots = target <= 10;
   for (const p of players) {
@@ -1824,7 +1826,7 @@ function drawHudMulti() {
     text(t1, sx, 84, 12, players[me].def.ink, 500, 'left');
     text('· ' + Math.round(net.ping) + ' ms', sx + textW(t1, 12, 500) + 8, 84, 12, pc, 500, 'left');
   } else if (aiCtl.some(Boolean)) text('Computer · ' + AI_LEVELS[aiCtl.find(Boolean).lvl].name, sx, 84, 12, players[aiCtl.findIndex(Boolean)].def.ink, 500, 'left');
-  if (timeScale() > 1) text('Zeitraffer', W - 40, 84, 14, INK, 600, 'right');
+  if (showTimeLapse()) text('Zeitraffer', W - 40, 84, 14, INK, 600, 'right');
 }
 function drawHud() {
   if (players.length > 2) { drawHudMulti(); return; }
@@ -1857,7 +1859,7 @@ function drawHud() {
   }
   text(MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round, W / 2, 32, 16, INK, 600);
   text('Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name, W / 2, 56, 12, MUTED);
-  if (timeScale() > 1) text('Zeitraffer', W / 2, 98, 14, INK, 600);
+  if (showTimeLapse()) text('Zeitraffer', W / 2, 98, 14, INK, 600);
   if (net && net.connected) {
     const me = net.role === 'host' ? 0 : 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
     text('Online · du bist ' + PDEF[me].name, W / 2 - 4, 78, 12, PDEF[me].ink, 500, 'right');
@@ -2446,6 +2448,7 @@ function sendSnap() {
   const m = {
     t: 's', st: state, pa: paused ? 1 : 0, rd: round, tg: target, fz: r1(freezeT), go: r1(goT), en: r1(endT),
     lw: lastRoundWinner, wn: winner, sh: r1(shake), gm: modeKey, mp: curMap, zo: zoneOwner,
+    n: players.length, ai: players.map((_, i) => isAI(i) ? '1' : '0').join(''), tl: timeScale() > 1 ? 1 : 0,
     P: players.map(p => [r1(p.x), r1(p.y), Math.round(p.a * 1000) / 1000, p.alive ? 1 : 0, r1(p.shieldT || 0), p.weapon || '',
       p.ammo || 0, r1(p.speedT || 0), r1(p.tread || 0), p.flash > 0 ? 1 : 0, p.score, r1(p.v || 0), r1(p.ghostT || 0), r1(p.confT || 0),
       r1(p.respawnT || 0), r1(p.protT || 0), r1(p.hold || 0), r1(Math.max(0, p.cd || 0)), r1(p.cdMax || 1)]),
@@ -2462,25 +2465,34 @@ function applySnap(m) {
   net.gotSnap = true;
   if (m.st === 'over' && state !== 'over') fwT = 0;
   state = m.st; paused = !!m.pa; round = m.rd; target = m.tg; freezeT = m.fz; goT = m.go; endT = m.en;
-  lastRoundWinner = m.lw; winner = m.wn; shake = Math.max(shake, m.sh);
-  if (players.length !== 2) mkPlayers();
+  // Platzanzahl und KI-Plätze kommen vom Host; nur gültige Werte (2…MAX_TANKS, je Platz '0'/'1') werden übernommen
+  const nOk = Number.isInteger(m.n) && m.n >= 2 && m.n <= MAX_TANKS && typeof m.ai === 'string' && m.ai.length === m.n && /^[01]+$/.test(m.ai);
+  const n = nOk ? m.n : players.length;
+  if (nOk && (players.length !== n || m.ai !== players.map((_, i) => isAI(i) ? '1' : '0').join(''))) {
+    const t0 = tankCount;
+    tankCount = n; aiCtl = Array.from(m.ai, c => c === '1' ? { lvl: 0, remote: true } : null); mkPlayers(); tankCount = t0;
+  } else if (!players.length) mkPlayers();
+  // Index aus dem Netz: nur ganze Zahlen 0 … Plätze − 1, alles andere ist ungültig (−1)
+  const idx = v => Number.isInteger(v) && v >= 0 && v < players.length ? v : -1;
+  lastRoundWinner = idx(m.lw); winner = idx(m.wn);
+  net.tl = !!m.tl;
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   if (has(MODES, m.gm)) modeKey = m.gm;
   if (has(MAPS, m.mp)) curMap = m.mp;
-  zoneOwner = m.zo ?? -1;
-  m.P.forEach((a, i) => Object.assign(players[i], {
+  zoneOwner = idx(m.zo);
+  (Array.isArray(m.P) ? m.P : []).slice(0, players.length).forEach((a, i) => Object.assign(players[i], {
     x: a[0], y: a[1], a: a[2], alive: !!a[3], shieldT: a[4], weapon: has(PUPS, a[5]) ? a[5] : null, ammo: a[6], speedT: a[7],
     tread: a[8], flash: a[9] ? 1 : 0, score: a[10], v: a[11], ghostT: a[12] || 0, confT: a[13] || 0,
     respawnT: a[14] || 0, protT: a[15] || 0, hold: a[16] || 0, cd: a[17] || 0, cdMax: a[18] || 1,
   }));
-  flags = (m.F || []).slice(0, 2).map((a, i) => ({ i, x: a[0], y: a[1], carrier: a[2] >= 0 ? players[a[2] ? 1 : 0] : null, home: !!a[3], dropT: a[4], hx: a[5], hy: a[6] }));
-  bullets = m.B.filter(a => has(BK, a[7])).map(a => {
-    const owner = players[a[6] ? 1 : 0], kind = a[7];
+  flags = (m.F || []).slice(0, 2).map((a, i) => ({ i, x: a[0], y: a[1], carrier: idx(a[2]) >= 0 ? players[a[2]] : null, home: !!a[3], dropT: a[4], hx: a[5], hy: a[6] }));
+  bullets = (m.B || []).filter(a => has(BK, a[7]) && idx(a[6]) >= 0).map(a => {
+    const owner = players[a[6]], kind = a[7];
     const color = kind === 'r' ? PUPS.rocket.color : kind === 'd' ? PUPS.drill.color : kind === 'c' ? PUPS.cluster.color : owner.def.color;
     return { x: a[0], y: a[1], vx: a[2], vy: a[3], age: a[4], life: a[5], owner, kind, r: BK[kind].r, color };
   });
-  mines = (m.M || []).map(a => ({ x: a[0], y: a[1], owner: players[a[2] ? 1 : 0], armed: !!a[3] }));
-  pups = m.U.filter(a => has(PUPS, a[2])).map(a => ({ x: a[0], y: a[1], type: a[2], age: a[3], life: a[4] }));
+  mines = (m.M || []).filter(a => idx(a[2]) >= 0).map(a => ({ x: a[0], y: a[1], owner: players[a[2]], armed: !!a[3] }));
+  pups = (m.U || []).filter(a => has(PUPS, a[2])).map(a => ({ x: a[0], y: a[1], type: a[2], age: a[3], life: a[4] }));
   for (const e of m.E || []) {
     if (e[0] === 'b') burst(e[1], e[2], themeColor(e[3]), e[4], e[5], e[6], e[7]);
     else if (e[0] === 'r') rings.push({ x: e[1], y: e[2], r: e[3], life: e[4], max: e[4], color: themeColor(e[5]) });

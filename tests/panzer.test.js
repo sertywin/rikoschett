@@ -247,3 +247,58 @@ test('Fahnenraub nie mit > 2 Panzern', () => {
   G(`modeKey='ctf'; pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankCount`), 2);
   G(`modeKey='ctf'; tankCount=4; newGame(false)`); eq(G(`players.length`), 2);
 });
+
+// ---- Task 7: Online mit bis zu 6 Panzern ----
+// Host-Spiel mit verbundenem Freund (Platz 1 = Freund) bauen, einen Schnappschuss aufnehmen
+const SNAP_HOST = (setup) => `window.__cap=null; window.__s=netSend; window.__n0=net; netSend=m=>{window.__cap=m};
+  net={role:'host',connected:true,conn:{},remoteIn:{thr:0,rot:0,fire:0}}; ${setup}; sendSnap();`;
+// Schnappschuss als Freund anwenden; keep = Platzanzahl, auf die players vorher gekürzt wird
+const SNAP_CLIENT = (keep, mod = '') => `try { net={role:'client',connected:true,conn:{},gotSnap:false}; players=players.slice(0,${keep});
+  ${mod}; applySnap(window.__cap); } finally { netSend=window.__s; net=window.__n0; }`;
+test('Schnappschuss mit 6 Panzern: Freund baut 6 Plätze auf', () => {
+  try {
+    G(SNAP_HOST(`modeKey='classic'; tankCount=6; newGame(false); freezeT=0`));
+    G(SNAP_CLIENT(2));
+  } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+  eq(G(`players.length`), 6);
+  eq(G(`players.map(p=>p.def.name).join('|')`), 'Spieler 1|Spieler 2|Computer 1|Computer 2|Computer 3|Computer 4');
+});
+test('Schnappschuss: Kugel von Platz 5 behält Besitzer', () => {
+  G(SNAP_HOST(`modeKey='classic'; tankCount=6; newGame(false); freezeT=0; shotId++; spawnBullet(players[5], 0, 'n', 640, 400)`));
+  G(SNAP_CLIENT(6));
+  eq(G(`bullets.at(-1).owner.i`), 5);
+});
+test('Schnappschuss: Mine von Platz 4 und Fahnenträger behalten Besitzer', () => {
+  G(SNAP_HOST(`modeKey='classic'; tankCount=6; newGame(false); freezeT=0; mines.push({x:300,y:300,owner:players[4],armed:true})`));
+  G(SNAP_CLIENT(6));
+  eq(G(`mines.at(-1).owner.i`), 4);
+});
+test('Schnappschuss: ungültige Indizes werden verworfen, nicht geglaubt', () => {
+  G(SNAP_HOST(`modeKey='classic'; tankCount=3; newGame(false); freezeT=0; shotId++; spawnBullet(players[2], 0, 'n', 640, 400);
+    mines.push({x:300,y:300,owner:players[2],armed:true})`));
+  G(SNAP_CLIENT(3, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); const c=window.__cap;
+    c.B.push([1,1,0,0,0,1,7,'n'],[1,1,0,0,0,1,-1,'n'],[1,1,0,0,0,1,1.5,'n'],[1,1,0,0,0,1,'x','n']);
+    c.M.push([1,1,9,1],[1,1,-2,1],[1,1,null,1]); c.F=[[1,1,8,1,0,1,1],[1,1,-1,1,0,1,1]]; c.wn=42; c.zo=77`));
+  eq(G(`bullets.length`), 1); eq(G(`mines.length`), 1);
+  eq(G(`flags.map(f=>f.carrier).join()`), ',');
+  eq(G(`winner`), -1); eq(G(`zoneOwner`), -1);
+});
+test('Schnappschuss: ungültige Platzanzahl wird ignoriert', () => {
+  G(SNAP_HOST(`modeKey='classic'; tankCount=4; newGame(false); freezeT=0`));
+  G(SNAP_CLIENT(4, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.n=99; window.__cap.ai='zz'`));
+  eq(G(`players.length`), 4);
+});
+test('Schnappschuss: Zeitraffer-Hinweis kommt vom Host-Flag, der Freund rafft nicht selbst', () => {
+  // Host: beide Menschen tot, mindestens zwei KI leben -> Zeitraffer, Schnappschuss trägt tl=1
+  G(SNAP_HOST(`modeKey='classic'; tankCount=4; newGame(false); freezeT=0; state='play'; endT=0; players[0].alive=false; players[1].alive=false`));
+  eq(G(`window.__cap.tl`), 1);
+  G(`net={role:'client',connected:true,conn:{},gotSnap:false}`);
+  try {
+    G(`applySnap(window.__cap)`);
+    ok(textsOf(`render();`).includes('Zeitraffer'), 'Hinweis beim Freund');
+    G(`const c=JSON.parse(JSON.stringify(window.__cap)); c.tl=0; applySnap(c)`);
+    ok(!textsOf(`render();`).includes('Zeitraffer'), 'kein Hinweis ohne Flag');
+  } finally { G(`netSend=window.__s; net=window.__n0`); }
+  // Host ohne Zeitraffer sendet tl=0
+  G(SNAP_HOST(`players[0].alive=true`)); eq(G(`window.__cap.tl`), 0); G(`netSend=window.__s; net=window.__n0`);
+});
