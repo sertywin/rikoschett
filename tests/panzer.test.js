@@ -61,3 +61,42 @@ test('Festungen ab 3 Panzern: Platz 1/2 in den Burgen', () => {
     eq(cell(1), [G('COLS')-1-c, G('ROWS')-1-r], `n=${n}: Platz 1`);
   }
 });
+
+// ---- Task 2: Treffer-Verursacher und Punkte je Modus ----
+test('Klassisch 4 Panzer: Abschuss +1, Überlebender +1 Bonus, Selbsttreffer 0', () => {
+  G(`modeKey='classic'; target=99; tankCount=4; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  G(`hit(players[1], players[0]); hit(players[2], players[2]); hit(players[3], players[0])`); sim(3);
+  eq(G(`players.map(p=>p.score).join(':')`), '3:0:0:0');
+});
+test('Klassisch 3 Panzer: letzte zwei sterben gleichzeitig', () => {
+  G(`modeKey='classic'; target=99; tankCount=3; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  G(`hit(players[2], players[0]); hit(players[0], players[1]); hit(players[1], players[1])`); sim(1);
+  eq(G(`lastRoundWinner`), 99);
+  sim(2); eq(G(`players.map(p=>p.score).join(':')`), '1:1:0'); eq(G(`state`), 'play');
+});
+test('Jagd 3 Panzer: Verursacher +1, Selbsttreffer −1 (nicht unter 0), unbekannt 0', () => {
+  G(`modeKey='hunt'; target=99; tankCount=3; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  G(`hit(players[1], players[2])`); eq(G(`players[2].score`), 1);
+  G(`players[0].score=0; players[0].protT=0; hit(players[0], players[0])`); eq(G(`players[0].score`), 0);
+  G(`players[2].protT=0; hit(players[2], null)`); eq(G(`players.map(p=>p.score).join(':')`), '0:0:1');
+});
+test('Mine und Streubombe nennen den Leger/Werfer als Verursacher', () => {
+  G(`modeKey='hunt'; target=99; tankCount=3; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  G(`const m={x:players[1].x,y:players[1].y,owner:players[2],age:2,armed:true}; mines.push(m); explodeMine(m)`);
+  eq(G(`players[2].score`), 1);
+});
+test('Verwirrung trifft alle anderen', () => {
+  G(`modeKey='classic'; tankCount=4; newGame(true); freezeT=0; pups=[{x:players[0].x,y:players[0].y,type:'confuse',age:1,life:15}]`); sim(0.05);
+  eq(G(`players.map(p=>p.confT>0?1:0).join('')`), '0111');
+});
+test('Rakete lenkt zum nächsten Gegner mit freier Sicht', () => {
+  G(`modeKey='classic'; tankCount=3; newGame(true); freezeT=0; walls=walls.filter(w=>w.border); aiCtl=aiCtl.map(()=>null);
+     Object.assign(players[0],{x:200,y:400}); Object.assign(players[1],{x:1100,y:150}); Object.assign(players[2],{x:500,y:400});
+     players[0].a=-Math.PI/2; shotId++; spawnBullet(players[0], -Math.PI/2, 'r', 200, 360)`); sim(3);
+  ok(!G(`players[2].alive`) && G(`players[1].alive`));
+});
+test('Hügel 3 Panzer: zwei in der Zone = umkämpft', () => {
+  G(`modeKey='koth'; tankCount=3; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null);
+     Object.assign(players[0],{x:ZONE.x,y:ZONE.y}); Object.assign(players[2],{x:ZONE.x+20,y:ZONE.y})`); sim(1);
+  eq(G(`zoneOwner`), 99);
+});

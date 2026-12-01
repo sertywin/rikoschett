@@ -104,6 +104,7 @@ const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const W = 1280, H = 720, COLS = 12, ROWS = 6, CS = 100, OX = 40, OY = 96, T = 8;
 const TR = 15;
 const MAX_TANKS = 6;
+const NOBODY_SPECIAL = 99; // Sonderwert für „unentschieden“ (lastRoundWinner) und „umkämpft“ (zoneOwner): kein Spielerplatz
 let tankCount = 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -677,12 +678,12 @@ function respawn(p) {
   let c, r;
   if (modeKey === 'ctf') { c = (flags[p.i].hx - OX) / CS | 0; r = (flags[p.i].hy - OY) / CS | 0; }
   else {
-    // eigene Hälfte, möglichst weit weg vom Gegner
-    const o = other(p);
+    // bei 2 Panzern eigene Hälfte, sonst überall; möglichst weit weg vom nächsten lebenden Gegner
+    const o = nearestEnemy(p), two = players.length === 2;
     let best = -1;
     for (let k = 0; k < 8; k++) {
-      const cc = p.i === 0 ? Math.random() * 4 | 0 : COLS - 1 - (Math.random() * 4 | 0), rr = Math.random() * ROWS | 0;
-      const d = o.alive ? Math.hypot(OX + cc * CS - o.x, OY + rr * CS - o.y) : 0;
+      const cc = !two ? Math.random() * COLS | 0 : p.i === 0 ? Math.random() * 4 | 0 : COLS - 1 - (Math.random() * 4 | 0), rr = Math.random() * ROWS | 0;
+      const d = o ? Math.hypot(OX + cc * CS - o.x, OY + rr * CS - o.y) : 0;
       if (d > best) { best = d; c = cc; r = rr; }
     }
   }
@@ -710,7 +711,7 @@ function updMode(dt) {
   if (endT > 0) return;
   if (modeKey === 'koth') {
     const inZ = players.filter(p => p.alive && Math.hypot(p.x - ZONE.x, p.y - ZONE.y) < ZONE.r);
-    zoneOwner = inZ.length === 1 ? inZ[0].i : inZ.length > 1 ? 2 : -1;
+    zoneOwner = inZ.length === 1 ? inZ[0].i : inZ.length > 1 ? NOBODY_SPECIAL : -1;
     if (inZ.length === 1) {
       const p = inZ[0];
       p.hold += dt;
@@ -814,7 +815,7 @@ function fire(p) {
     rec(['L', pts]);
     beams.push({ pts, life: 0.5, color: PUPS.laser.color });
     for (const b of r.bounces) burst(b[0], b[1], PUPS.laser.color, 8, 220, 0.35, 2.5);
-    if (r.hit) hit(r.hit);
+    if (r.hit) hit(r.hit, p);
     shake = Math.max(shake, 7); sfx('laser');
     return;
   }
@@ -839,7 +840,7 @@ function fire(p) {
   burst(sx, sy, p.def.color, 6, 160, 0.2, 2);
   p.v -= 40; sfx('shoot');
 }
-function hit(p) {
+function hit(p, by = null) {
   if (!p.alive || p.protT > 0) return;
   if (p.shieldT > 0) {
     p.shieldT = 0; burst(p.x, p.y, PUPS.shield.color, 30, 300, 0.5, 3);
@@ -853,15 +854,32 @@ function hit(p) {
   burst(p.x, p.y, p.def.color, 12, 70, 1.8, 14); // Tintenkleckse
   ring(p.x, p.y, 10, 0.6, p.def.color);
   shake = 16; sfx('boom');
-  if (!MODE().respawn) { if (endT <= 0) endT = 2.2; return; }
+  awardKill(p, by);
+  if (!MODE().respawn) { if (endT <= 0 && players.filter(q => q.alive).length <= 1) endT = 2.2; return; }
   // Modi mit Wiedereinstieg
   p.respawnT = 2;
   dropFlags(p);
-  if (modeKey === 'hunt' && endT <= 0) {
-    const o = other(p);
+}
+// Punkte für einen Abschuss. Bei 2 Panzern wie früher (Klassisch: nur der Überlebende punktet, Jagd: der andere);
+// ab 3 Panzern: Verursacher +1, Selbsttreffer 0 (Jagd: −1, nicht unter 0), unbekannter Verursacher 0.
+function awardKill(victim, by) {
+  const mode = modeKey, many = players.length > 2;
+  if (mode === 'hunt' && endT > 0) return;
+  if (mode === 'hunt' && !many) {
+    const o = other(victim);
     o.score++;
-    floatText(o.alive ? o.x : p.x, (o.alive ? o.y : p.y) - 34, '+1', o.def.color);
+    floatText(o.alive ? o.x : victim.x, (o.alive ? o.y : victim.y) - 34, '+1', o.def.color);
     checkWin();
+  } else if (!many) return;
+  else if (mode === 'hunt' || mode === 'classic' || mode === 'chaos') {
+    if (!by) return;
+    if (by === victim) {
+      if (mode !== 'hunt' || by.score <= 0) return;
+      by.score--; floatText(by.x, by.y - 34, '−1', by.def.color);
+    } else {
+      by.score++; floatText(by.alive ? by.x : victim.x, (by.alive ? by.y : victim.y) - 34, '+1', by.def.color);
+    }
+    if (mode === 'hunt') checkWin();
   }
 }
 function explodeMine(m) {
@@ -872,7 +890,7 @@ function explodeMine(m) {
   burst(m.x, m.y, PUPS.mine.color, 10, 60, 1.6, 12);
   ring(m.x, m.y, 10, 0.45, PUPS.mine.color);
   shake = Math.max(shake, 12); sfx('boom');
-  for (const p of players) if (p.alive && Math.hypot(p.x - m.x, p.y - m.y) < MINE_BLAST + TR) hit(p);
+  for (const p of players) if (p.alive && Math.hypot(p.x - m.x, p.y - m.y) < MINE_BLAST + TR) hit(p, m.owner);
   for (const b of bullets) if (!b.dead && Math.hypot(b.x - m.x, b.y - m.y) < MINE_BLAST) b.dead = true;
   for (const o of mines) if (!o.dead && Math.hypot(o.x - m.x, o.y - m.y) < MINE_BLAST) explodeMine(o);
 }
@@ -1127,9 +1145,9 @@ function aiBulletPaths(p, L, steps) {
       const t = k * EV_DT;
       if (b.age + t > b.life) break;
       if (b.kind === 'r') {
-        const sp = Math.min(330, Math.hypot(q.vx, q.vy) + 260 * EV_DT), tg = other(b.owner);
+        const sp = Math.min(330, Math.hypot(q.vx, q.vy) + 260 * EV_DT), tg = nearestEnemy(b.owner, { sight: true });
         let ang = Math.atan2(q.vy, q.vx);
-        if (tg.alive && b.age + t > 0.3 && clearLine(q.x, q.y, tg.x, tg.y))
+        if (tg && b.age + t > 0.3 && clearLine(q.x, q.y, tg.x, tg.y))
           ang += clamp(angDiff(Math.atan2(tg.y - q.y, tg.x - q.x), ang), -3.4 * EV_DT, 3.4 * EV_DT);
         q.vx = Math.cos(ang) * sp; q.vy = Math.sin(ang) * sp;
       }
@@ -1298,9 +1316,8 @@ function updTank(p, dt) {
       p.weapon = u.type; p.ammo = def.ammo;
       floatText(u.x, u.y - 24, def.label, def.ink); sfx('pickup');
     } else if (u.type === 'confuse') {
-      const o = other(p);
       floatText(u.x, u.y - 24, def.label, def.ink);
-      if (o.alive) {
+      for (const o of enemies(p)) if (o.alive) {
         o.confT = def.time;
         floatText(o.x, o.y - 34, 'Verwirrt', def.ink);
         burst(o.x, o.y, def.color, 30, 200, 0.7, 3); ring(o.x, o.y, 12, 0.5, def.color);
@@ -1352,8 +1369,8 @@ function updBullets(dt) {
       // Rakete: beschleunigt und lenkt zum Gegner, sobald freie Sicht besteht
       const sp = Math.min(330, Math.hypot(b.vx, b.vy) + 260 * dt);
       let ang = Math.atan2(b.vy, b.vx);
-      const t = other(b.owner);
-      if (t.alive && b.age > 0.3 && clearLine(b.x, b.y, t.x, t.y)) {
+      const t = nearestEnemy(b.owner, { sight: true });
+      if (t && b.age > 0.3) {
         let d = Math.atan2(t.y - b.y, t.x - b.x) - ang;
         d = Math.atan2(Math.sin(d), Math.cos(d));
         ang += clamp(d, -3.4 * dt, 3.4 * dt);
@@ -1371,7 +1388,7 @@ function updBullets(dt) {
         if (!p.alive || b.dead) continue;
         if (p === b.owner && b.age < (b.kind === 'r' ? 0.5 : 0.15)) continue;
         const dx = p.x - b.x, dy = p.y - b.y, rr = TR + b.r;
-        if (dx * dx + dy * dy < rr * rr) { b.dead = true; hit(p); }
+        if (dx * dx + dy * dy < rr * rr) { b.dead = true; hit(p, b.owner); }
       }
       for (const m of mines) {
         if (b.dead || m.dead) continue;
@@ -1471,7 +1488,7 @@ function simulate(dt) {
     endT -= dt;
     if (endT < 1.4 && lastRoundWinner === -1) {
       const alive = players.filter(p => p.alive);
-      lastRoundWinner = alive.length === 1 ? alive[0].i : 2;
+      lastRoundWinner = alive.length === 1 ? alive[0].i : NOBODY_SPECIAL;
     }
     if (endT <= 0) finishRound();
   }
@@ -2002,9 +2019,9 @@ function drawReload() {
 // Hügel-Zone und Fahnen-Basen liegen unter allem anderen
 function drawModeBack() {
   if (modeKey === 'koth') {
-    const own = zoneOwner, col = own === 0 || own === 1 ? PDEF[own].color : own === 2 ? INK2 : MUTED;
+    const own = zoneOwner, col = players[own] ? players[own].def.color : own === NOBODY_SPECIAL ? INK2 : MUTED;
     ctx.save();
-    ctx.globalAlpha = own === 0 || own === 1 ? 0.14 + Math.sin(time * 6) * 0.04 : 0.07;
+    ctx.globalAlpha = players[own] ? 0.14 + Math.sin(time * 6) * 0.04 : 0.07;
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ZONE.x, ZONE.y, ZONE.r, 0, 6.2832); ctx.fill();
     ctx.globalAlpha = 0.7; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -time * 20;
     ctx.beginPath(); ctx.arc(ZONE.x, ZONE.y, ZONE.r, 0, 6.2832); ctx.stroke();
@@ -2015,7 +2032,7 @@ function drawModeBack() {
       ctx.beginPath(); ctx.arc(ZONE.x, ZONE.y, rr, -Math.PI / 2, -Math.PI / 2 + p.hold / HOLD_T * 6.2832); ctx.stroke();
     }
     ctx.restore();
-    text(own === 2 ? 'umkämpft' : 'Hügel', ZONE.x, ZONE.y + ZONE.r + 14, 12, own === 2 ? INK : MUTED, 600);
+    text(own === NOBODY_SPECIAL ? 'umkämpft' : 'Hügel', ZONE.x, ZONE.y + ZONE.r + 14, 12, own === NOBODY_SPECIAL ? INK : MUTED, 600);
   } else if (modeKey === 'ctf') {
     for (const f of flags) {
       const p = PDEF[f.i];
@@ -2094,7 +2111,7 @@ function render() {
     }
     if (!paused && lastRoundWinner !== -1 && endT > 0) {
       overlay(0.4);
-      if (lastRoundWinner === 2) display('Unentschieden', W / 2, H / 2, 64, INK);
+      if (lastRoundWinner === NOBODY_SPECIAL) display('Unentschieden', W / 2, H / 2, 64, INK);
       else {
         const p = players[lastRoundWinner].def;
         display(MODE().respawn ? p.name + ' gewinnt' : 'Punkt für ' + p.name, W / 2, H / 2, 64, p.ink);
