@@ -188,3 +188,37 @@ test('KI-Zielwahl: Wechsel löscht, was die KI über das alte Ziel wusste', () =
   eq(G(`c.bb.shot`), null, 'kein Schuss auf ein unsichtbares Ziel');
   eq(G(`c.bb.goal && c.bb.goal.kind`), 'suchen', 'sucht das neue Ziel statt zum alten zu fahren');
 });
+// ---- Task 5: Anzeige für viele Panzer ----
+const textsOf = code => G(`(() => { const out = [], f = ctx.fillText; ctx.fillText = function (t) { out.push(String(t)); return f.apply(this, arguments); };
+  try { ${code} } finally { ctx.fillText = f; } return out; })()`);
+test('Anzeige zeichnet 2, 4, 6 Panzer ohne Fehler, auch Endbildschirm', () => {
+  for (const n of [2,4,6]) {
+    G(`tankCount=${n}; newGame(true); render()`);
+    G(`players[0].score=target; state='over'; winner=0; render()`);
+  }
+  ok(true);
+});
+test('Endbildschirm nutzt players[].def (Name „Computer 3“)', () => {
+  G(`tankCount=5; newGame(true); winner=3; state='over'`);
+  eq(G(`players[winner].def.name`), 'Computer 3');
+});
+test('Panzernummer nur bei mehr als 2 Panzern auf dem Rumpf', () => {
+  G(`tankCount=2; newGame(true)`);
+  eq(textsOf(`tankBody(players[0]);`).includes('1'), false);
+  G(`tankCount=4; newGame(true)`);
+  eq(textsOf(`tankBody(players[3]);`).includes('4'), true);
+});
+test('Mehrspieler-HUD nennt alle Namen, Ende zeigt Rangliste statt „x : y“', () => {
+  G(`tankCount=6; newGame(true); state='play'; freezeT=0; players[2].alive=false; players[2].respawnT=2.5`);
+  const hud = textsOf(`render();`);
+  G(`players.map(p => p.def.name)`).forEach(n => ok(hud.some(t => t.includes(n)), 'Name ' + n));
+  ok(hud.some(t => t.includes('zurück in 2.5')), 'Respawn-Anzeige');
+  G(`players[1].score=3; players[4].score=7; winner=4; state='over'`);
+  const end = textsOf(`render();`);
+  ok(!end.some(t => /^\d+ : \d+$/.test(t)), 'kein x : y');
+  ok(end.includes('Computer 4'), 'Siegername');
+});
+test('Fahne/Feuerwerk: ambient läuft mit Sieger 5 bei 6 Panzern', () => {
+  G(`tankCount=6; newGame(true); winner=5; state='over'; fwT=0; ambient(0.1)`);
+  ok(true);
+});

@@ -1583,6 +1583,10 @@ function tankBody(p) {
   if (p.weapon) { c.fillStyle = PUPS[p.weapon].color; c.fillRect(19, -3.5, 7, 7); }
   c.fillStyle = p.def.ink; c.beginPath(); c.arc(0, 0, 8, 0, 6.2832); c.fill();
   c.fillStyle = SHEET; c.beginPath(); c.arc(0, 0, 3, 0, 6.2832); c.fill();
+  if (p.num && players.length > 2) { // ab 3 Panzern: Nummer aufrecht auf dem Turm (hilft, ähnliche Farben zu unterscheiden)
+    c.save(); c.rotate(-(p.a || 0)); c.fillStyle = p.def.ink; c.beginPath(); c.arc(0, 0, 8, 0, 6.2832); c.fill();
+    text(String(p.num), 0, 0.5, 12, SHEET, 700, 'center', MONO); c.restore();
+  }
 }
 function drawTank(p) {
   const ghost = p.ghostT > 0;
@@ -1774,7 +1778,47 @@ function drawFx() {
     text(f.text, f.x, f.y, 14, f.color, 600); ctx.restore();
   }
 }
+// Kopfzeile ab 3 Panzern: ein Eintrag je Panzer in einer Reihe (y 8–62, „zurück in“ y 67), Mitteltext darunter (y 84)
+function drawHudMulti() {
+  const n = players.length, sw = (W - 80) / n, dots = target <= 10;
+  for (const p of players) {
+    const x0 = 40 + p.i * sw, right = x0 + sw - 10, dim = !p.alive && !(p.respawnT > 0);
+    ctx.save(); if (!p.alive) ctx.globalAlpha = 0.6;
+    // Marke wie der Turm: Farbscheibe, innen Tinte mit Nummer
+    ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(x0 + 12, 22, 11, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = p.def.ink; ctx.beginPath(); ctx.arc(x0 + 12, 22, 8, 0, 6.2832); ctx.fill();
+    text(String(p.num), x0 + 12, 22.5, 12, SHEET, 700, 'center', MONO);
+    text(p.def.name, x0 + 30, 22, 15, dim ? MUTED : p.def.ink, 600, 'left');
+    ctx.restore();
+    if (!p.alive && p.respawnT > 0) text('zurück in ' + p.respawnT.toFixed(1) + ' s', x0 + 6, 67, 11, MUTED, 500, 'left');
+    if (p.alive && p.weapon) {
+      if (p.ammo > 1) text('×' + p.ammo, right, 22, 12, PUPS[p.weapon].ink, 600, 'right');
+      drawPupIcon(p.weapon, right - (p.ammo > 1 ? textW('×' + p.ammo, 12, 600) + 12 : 8), 22, 0.8);
+    }
+    // Punkte: Kreise bis Ziel 10, darüber eine Zahl
+    let ex = x0 + 6;
+    if (dots) {
+      for (let k = 0; k < target; k++) {
+        ctx.beginPath(); ctx.arc(x0 + 10 + k * 13, 48, 4.5, 0, 6.2832);
+        if (k < p.score) { ctx.fillStyle = p.def.color; ctx.fill(); }
+        else { ctx.strokeStyle = TH.dot; ctx.lineWidth = 1.5; ctx.stroke(); }
+      }
+      ex = x0 + 10 + target * 13 + 4;
+    } else {
+      text(String(p.score), x0 + 6, 48, 18, p.def.ink, 700, 'left', MONO);
+      text('/ ' + target, x0 + 10 + textW(String(p.score), 18, 700, MONO), 49, 12, MUTED, 500, 'left');
+      ex = x0 + 62 + textW(String(p.score), 18, 700, MONO);
+    }
+    // aktive Wirkungen als kleine Symbole
+    if (p.alive) for (const [k, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT']])
+      if (p[f] > 0 && ex + 16 <= right + 4) { drawPupIcon(k, ex + 8, 48, 0.75); ex += 19; }
+  }
+  const mid = (MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round) + ' · Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name;
+  text(mid, W / 2, 84, 12, MUTED, 500);
+  if (timeScale() > 1) text('Zeitraffer', W - 40, 84, 14, INK, 600, 'right');
+}
 function drawHud() {
+  if (players.length > 2) { drawHudMulti(); return; }
   for (const p of players) {
     const left = p.i === 0, x = left ? 40 : W - 40, al = left ? 'left' : 'right';
     text(p.def.name, x, 32, 20, p.def.ink, 600, al);
@@ -2188,14 +2232,31 @@ function render() {
   }
   if (state === 'over') {
     overlay(0.82);
-    const p = players[winner].def;
-    display(p.name, W / 2, H / 2 - 80, 104, p.ink);
-    display('gewinnt', W / 2, H / 2 + 4, 56, INK);
-    text(players[0].score + ' : ' + players[1].score, W / 2, H / 2 + 64, 28, INK, 500, 'center', MONO);
+    const p = players[winner].def, multi = players.length > 2;
+    let hy = H / 2 + 128;
+    if (!multi) {
+      display(p.name, W / 2, H / 2 - 80, 104, p.ink);
+      display('gewinnt', W / 2, H / 2 + 4, 56, INK);
+      text(players[0].score + ' : ' + players[1].score, W / 2, H / 2 + 64, 28, INK, 500, 'center', MONO);
+    } else { // Rangliste: Sieger zuerst, dann nach Punkten (bei Gleichstand nach Platz)
+      display(p.name, W / 2, H / 2 - 196, 88, p.ink);
+      display('gewinnt', W / 2, H / 2 - 124, 48, INK);
+      const rank = players.slice().sort((a, b) => (b.i === winner) - (a.i === winner) || b.score - a.score || a.i - b.i);
+      rank.forEach((q, r) => {
+        const y = H / 2 - 66 + r * 32, L = W / 2 - 170, win = q.i === winner;
+        text((r + 1) + '.', L + 14, y, 16, MUTED, 500, 'right', MONO);
+        ctx.fillStyle = q.def.color; ctx.beginPath(); ctx.arc(L + 38, y, 11, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = q.def.ink; ctx.beginPath(); ctx.arc(L + 38, y, 8, 0, 6.2832); ctx.fill();
+        text(String(q.num), L + 38, y + 0.5, 12, SHEET, 700, 'center', MONO);
+        text(q.def.name, L + 60, y, 18, win ? q.def.ink : INK2, win ? 700 : 500, 'left');
+        text(String(q.score), L + 340, y, 20, win ? INK : TEXT2, win ? 700 : 500, 'right', MONO);
+      });
+      hy = H / 2 - 66 + players.length * 32 + 24;
+    }
     hintSpots(keyHints([
       { keys: ['Leertaste'], label: 'Revanche', color: INK, weight: 600 },
       { keys: ['Esc'], label: net ? 'Verlassen' : 'Menü' },
-    ], W / 2, H / 2 + 128, 16), H / 2 + 128, ['Space', 'Escape']);
+    ], W / 2, hy, 16), hy, ['Space', 'Escape']);
   }
 }
 
@@ -2455,8 +2516,9 @@ function ambient(dt) {
     if (fwT <= 0) {
       fwT = rnd(0.3, 0.6);
       const x = rnd(150, W - 150), y = rnd(130, H - 150);
-      burst(x, y, PDEF[winner].color, 30, 300, 1.1, 3); burst(x, y, PDEF[winner].color, 6, 50, 1.6, 12);
-      rings.push({ x, y, r: 5, life: 0.5, max: 0.5, color: PDEF[winner].color });
+      const wc = players[winner].def.color;
+      burst(x, y, wc, 30, 300, 1.1, 3); burst(x, y, wc, 6, 50, 1.6, 12);
+      rings.push({ x, y, r: 5, life: 0.5, max: 0.5, color: wc });
     }
   }
   updFx(dt);
