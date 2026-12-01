@@ -302,3 +302,17 @@ test('Schnappschuss: Zeitraffer-Hinweis kommt vom Host-Flag, der Freund rafft ni
   // Host ohne Zeitraffer sendet tl=0
   G(SNAP_HOST(`players[0].alive=true`)); eq(G(`window.__cap.tl`), 0); G(`netSend=window.__s; net=window.__n0`);
 });
+test('Dauerlauf: alle Modi × Karten mit 6 KI je 30 s', () => {
+  const fails = [];
+  for (const mk of ['classic', 'hunt', 'koth', 'ctf', 'chaos']) {
+    for (const map of ['maze', 'mirror', 'pillars', 'fort', 'rooms']) {
+      try {
+        G(`modeKey='${mk}'; mapKind='${map}'; target=999; tankCount=6; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,1))`);
+        sim(30);
+        const st = G(`state`);
+        if (st !== 'play') fails.push(mk + '/' + map + ': state=' + st);
+      } catch (e) { fails.push(mk + '/' + map + ': ' + (e && e.message)); }
+    }
+  }
+  ok(fails.length === 0, fails.join(' | '));
+});
