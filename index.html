@@ -1063,9 +1063,44 @@ function aiPickShot(c, p, o, L, g, prev) {
   }
 }
 
+// ---- Zielwahl (jeder gegen jeden): alle lebenden Gegner bewerten, Menschen und Computer gleich ----
+// Nah zählt am meisten; freie Schusslinie macht ein Ziel attraktiver, der Geist (nicht zu sehen) viel weniger,
+// ein Schild (braucht zwei Treffer) und der Schutz nach dem Wiedereinstieg (unverwundbar) ebenfalls weniger.
+function aiTargetScore(p, q) {
+  const d = Math.hypot(q.x - p.x, q.y - p.y);
+  let s = 1000 / (d + 150);
+  if (q.ghostT > 0 && q.flash <= 0 && d >= 150) s *= 0.25;
+  else if (clearLine(p.x, p.y, q.x, q.y)) s *= 1.5;
+  if (q.protT > 0) s *= 0.2;
+  else if (q.shieldT > 0) s *= 0.5;
+  return s;
+}
+// Trägheit: das bisherige Ziel bleibt, solange es lebt und kein anderes um mehr als 30 % besser ist.
+// null = kein lebender Gegner (dann behält die KI ihr altes, totes Ziel und wartet wie bisher)
+function aiPickTarget(c, p) {
+  let best = null, bs = -1;
+  for (const q of enemies(p)) {
+    if (!q.alive) continue;
+    const s = aiTargetScore(p, q);
+    if (s > bs) { bs = s; best = q; }
+  }
+  const cur = c.target;
+  if (best && cur && cur !== best && cur.alive && bs <= aiTargetScore(p, cur) * 1.3) return cur;
+  return best;
+}
+// Neues Ziel: alles vergessen, was zum alten gehörte (letzte Position, Schussplan, Nachlauf, Salve, Suche)
+function aiRetarget(c, p, t) {
+  c.target = t;
+  Object.assign(c.bb, { ex: p.x, ey: p.y, ea: 0, ev: 0, seen: -9, vis: false, shot: null });
+  Object.assign(c, { shotSeen: -9, wander: -1, volley: 0, aimClock: 0 });
+}
+
 // ---- Wahrnehmung + Planung: schreibt Fakten auf die Tafel (bb), die Entscheidung liest nur dort ----
-function aiSense(c, p, o, L) {
-  const bb = c.bb;
+function aiSense(c, p, L) {
+  const bb = c.bb, t = aiPickTarget(c, p);
+  if (t && t !== c.target) aiRetarget(c, p, t);
+  const o = c.target;
+  if (!o) { bb.vis = false; bb.shot = null; bb.drop = false; bb.goal = null; bb.path = null; return; }
   // Das Spielfeld ist für beide offen sichtbar – nur der Geist versteckt den Gegner (dann nur aus der Nähe)
   bb.vis = o.alive && (o.ghostT <= 0 || o.flash > 0 || Math.hypot(o.x - p.x, o.y - p.y) < 150);
   if (bb.vis) { bb.ex = o.x; bb.ey = o.y; bb.ea = o.a; bb.ev = o.v; bb.seen = time; c.wander = -1; }
@@ -1229,7 +1264,7 @@ function aiReset(c) {
   Object.assign(c, {
     round, state: 'warten', stateT: 0, sense: 0, evT: 0, fireT: 0.4, shotSince: 0, shotSeen: -9, aimA: 0, noise: 0,
     evade: null, evadeUntil: 0, unstuckT: 0, unstuckRot: 1, stuckClock: 0, sx: 0, sy: 0, confAt: -1,
-    weaponT: 0, lastWeapon: null, wander: -1, trans: 0, moveT: 0, aimClock: 0, volley: 0,
+    weaponT: 0, lastWeapon: null, wander: -1, trans: 0, moveT: 0, aimClock: 0, volley: 0, target: null,
     bb: { ex: 0, ey: 0, ea: 0, ev: 0, seen: -9, vis: false, shot: null, drop: false, goal: null, path: null },
   });
 }
@@ -1239,14 +1274,16 @@ function aiSetState(c, s) {
   if (c.log) c.log.push([time, s]);
 }
 function aiThink(c, dt) {
-  const p = players[c.i], o = other(p), L = AI_LEVELS[c.lvl];
+  const p = players[c.i], L = AI_LEVELS[c.lvl];
   if (c.round !== round) aiReset(c);
   navSync();
   const w = p.ammo > 0 ? p.weapon : null;
   if (w !== c.lastWeapon) { c.lastWeapon = w; c.weaponT = 0; } else c.weaponT += dt;
   if (p.confT > 0) { if (c.confAt < 0) c.confAt = time; } else c.confAt = -1;
   c.sense -= dt; c.evT -= dt; c.fireT -= dt; c.stateT += dt; c.unstuckT -= dt;
-  if (c.sense <= 0) { c.sense = 0.1; aiSense(c, p, o, L); }
+  if (c.sense <= 0) { c.sense = 0.1; aiSense(c, p, L); }
+  // Ziel aus der Zielwahl in aiSense; ohne jeden lebenden Gegner seit Rundenbeginn ein Platzhalter (tot = kein Ziel)
+  const o = c.target || { x: p.x, y: p.y, a: 0, v: 0, alive: false };
   // Stellungswechsel: nach einer Salve ohne Treffer oder 3 s Zielen ohne Schuss kurz auf den Gegner zufahren,
   // statt ewig aus derselben Ecke zu schießen (bricht Pattsituationen auf)
   c.moveT -= dt;

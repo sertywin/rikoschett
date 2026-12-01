@@ -139,3 +139,52 @@ test('Panzer schieben sich alle gegenseitig weg (Plätze 3 und 4)', () => {
   const d = G(`Math.hypot(players[2].x-players[3].x, players[2].y-players[3].y)`);
   ok(d >= 2 * G('TR') - 1, 'Abstand ' + d.toFixed(1));
 });
+
+// ---- Task 4: KI wählt Ziele unter allen Gegnern ----
+test('KI zielt nicht nur auf Menschen: 4 KI, 90 s, Abschüsse verteilt', () => {
+  G(`modeKey='hunt'; target=999; tankCount=4; newGame(true); aiCtl=players.map((p,i)=>aiNew(i,1))`); sim(90);
+  const s = G(`players.map(p=>p.score)`), sum = s.reduce((a,b)=>a+b,0);
+  ok(sum >= 8, 'zu wenige Abschüsse: ' + s);
+  ok(Math.max(...s) <= 0.6 * sum, 'ein Platz dominiert: ' + s);
+});
+test('KI-Rechenzeit mit 5 KI < 2 ms pro Frame', () => {
+  G(`modeKey='hunt'; target=999; tankCount=6; newGame(true)`); sim(2);
+  const t0 = performance.now(); sim(10); const ms = (performance.now() - t0) / 600;
+  ok(ms < 2, ms.toFixed(2) + ' ms');
+});
+test('2 Panzer: KI-Stärke unverändert (Schwer gegen Leicht gewinnt klar)', () => {
+  G(`modeKey='hunt'; target=999; tankCount=2; newGame(true); aiCtl=[aiNew(0,2), aiNew(1,0)]`); sim(120);
+  const [a, b] = G(`players.map(p=>p.score)`); ok(a > b * 1.5, a + ':' + b);
+});
+// Offenes Feld (nur Rand), 4 Panzer ohne KI-Steuerung an festen Plätzen
+function pickSetup(pos) {
+  G(`modeKey='hunt'; target=999; tankCount=4; newGame(true); freezeT=0; walls=walls.filter(w=>w.border); aiCtl=aiCtl.map(()=>null); pups=[];
+     ${pos.map(([x, y], i) => `Object.assign(players[${i}],{x:${x},y:${y},protT:0,shieldT:0,ghostT:0});`).join('')}
+     window.c=aiNew(0,1); aiReset(c); navSync()`);
+}
+test('KI-Zielwahl: nächster lebender Gegner, Tote zählen nicht', () => {
+  pickSetup([[300, 360], [400, 360], [600, 360], [1000, 360]]);
+  G(`players[1].alive=false`);
+  eq(G(`aiPickTarget(c, players[0]).i`), 2);
+});
+test('KI-Zielwahl: Schild und Schutz machen ein Ziel unattraktiv', () => {
+  pickSetup([[300, 360], [400, 360], [520, 360], [1000, 360]]);
+  G(`players[1].shieldT=5`); eq(G(`aiPickTarget(c, players[0]).i`), 2);
+  G(`players[1].shieldT=0; players[1].protT=1`); eq(G(`aiPickTarget(c, players[0]).i`), 2);
+});
+test('KI-Zielwahl: Trägheit – Wechsel erst, wenn ein anderes Ziel > 30 % besser ist', () => {
+  pickSetup([[300, 360], [1000, 100], [600, 360], [300, 610]]);
+  G(`c.target=players[2]`);
+  eq(G(`aiPickTarget(c, players[0]).i`), 2, 'knapp besser: bleibt');
+  G(`players[3].y=460`);
+  eq(G(`aiPickTarget(c, players[0]).i`), 3, 'deutlich besser: wechselt');
+});
+test('KI-Zielwahl: Wechsel löscht, was die KI über das alte Ziel wusste', () => {
+  pickSetup([[300, 360], [1000, 100], [1100, 600], [400, 360]]);
+  G(`players[1].alive=false; c.target=players[3]; c.bb.ex=400; c.bb.ey=360; c.bb.seen=time; c.bb.vis=true;
+     players[3].alive=false; players[2].ghostT=5`);
+  G(`aiSense(c, players[0], AI_LEVELS[1])`);
+  eq(G(`c.target.i`), 2);
+  eq(G(`c.bb.shot`), null, 'kein Schuss auf ein unsichtbares Ziel');
+  eq(G(`c.bb.goal && c.bb.goal.kind`), 'suchen', 'sucht das neue Ziel statt zum alten zu fahren');
+});
