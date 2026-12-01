@@ -119,3 +119,15 @@ test('Rakete (2 Panzer): lenkt trotz verdecktem Besitzer', () => {
   const a = rocketSight(2);
   ok(a < 1.2 || G(`!players[1].alive`), 'Rakete dreht zum Gegner (angle ' + a + ')');
 });
+
+test('Zeitraffer: Mensch tot, ≥ 2 KI leben → ×3, sonst ×1', () => {
+  G(`modeKey='classic'; tankCount=4; newGame(true); freezeT=0`);
+  eq(G(`timeScale()`), 1);
+  G(`hit(players[0], players[1])`); eq(G(`timeScale()`), 3);
+  G(`modeKey='hunt'`); eq(G(`timeScale()`), 1);
+});
+test('Zeitraffer: update(1/60) simuliert dreimal', () => {
+  G(`modeKey='classic'; target=99; tankCount=6; newGame(true); freezeT=0; hit(players[0], players[1])`);
+  G(`window.__n=0; const s=simulate; simulate=(...a)=>{window.__n++; return s(...a)}; update(1/60); simulate=s`);
+  eq(G(`window.__n`), 3);
+});

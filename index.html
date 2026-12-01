@@ -752,7 +752,15 @@ function updMode(dt) {
 // ================== Effekte ==================
 const r1 = v => Math.round(v * 10) / 10;
 function rec(e) { if (netRec && net && net.role === 'host' && net.connected) netEvents.push(e); }
-function sfx(name) { rec(['s', name]); SFX[name](); }
+function sfx(name) {
+  // im Zeitraffer höchstens ein Schuss- bzw. Abprallton pro 0,1 s
+  if (tlOn && (name === 'shoot' || name === 'bounce')) {
+    const t = performance.now();
+    if (t - (tlSfxT[name] || 0) < 100) return;
+    tlSfxT[name] = t;
+  }
+  rec(['s', name]); SFX[name]();
+}
 function ring(x, y, r, life, color) { rec(['r', r1(x), r1(y), r, life, color]); rings.push({ x, y, r, life, max: life, color }); }
 function burst(x, y, color, n, spd, life, size = 3) {
   rec(['b', r1(x), r1(y), color, n, spd, life, size]);
@@ -1459,9 +1467,25 @@ function updFx(dt) {
   floats = floats.filter(f => f.life > 0);
   shake = Math.max(0, shake - dt * 40);
 }
+// Zeitraffer: lebt kein Mensch mehr (nur Computer, mindestens zwei), läuft die Runde dreifach schnell
+function timeScale() {
+  if ((modeKey !== 'classic' && modeKey !== 'chaos') || state !== 'play' || endT > 0) return 1;
+  let alive = 0;
+  for (let i = 0; i < players.length; i++) {
+    if (!players[i].alive) continue;
+    if (!isAI(i)) return 1;
+    alive++;
+  }
+  return alive >= 2 ? 3 : 1;
+}
+let tlOn = false, tlSfxT = {};
 function update(dt) {
-  netRec = true;
-  try { simulate(dt); } finally { netRec = false; }
+  const n = timeScale();
+  tlOn = n > 1;
+  for (let k = 0; k < n; k++) {
+    netRec = true;
+    try { simulate(dt); } finally { netRec = false; }
+  }
 }
 function simulate(dt) {
   if (freezeT > 0) {
@@ -1743,6 +1767,7 @@ function drawHud() {
   }
   text(MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round, W / 2, 32, 16, INK, 600);
   text('Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name, W / 2, 56, 12, MUTED);
+  if (timeScale() > 1) text('Zeitraffer', W / 2, 98, 14, INK, 600);
   if (net && net.connected) {
     const me = net.role === 'host' ? 0 : 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
     text('Online · du bist ' + PDEF[me].name, W / 2 - 4, 78, 12, PDEF[me].ink, 500, 'right');
