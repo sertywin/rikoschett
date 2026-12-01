@@ -1732,76 +1732,10 @@ function drawControls(i, cx, top) {
   text('Fahren und drehen', kx, top + 150, 13, TEXT2);
   text('Schießen', fx, top + 150, 13, TEXT2);
 }
-// Abprallbahn für das Titelbild, ohne Panzer
-function bouncePath(x, y, a, maxSeg, maxLen) {
-  let dx = Math.cos(a), dy = Math.sin(a), rem = maxLen;
-  const pts = [[x, y]], bounces = [];
-  for (let seg = 0; seg < maxSeg && rem > 0; seg++) {
-    let best = { t: rem, ax: 0 };
-    for (const w of walls) { const h = rayRect(x, y, dx, dy, w); if (h && h.t < best.t) best = h; }
-    x += dx * best.t; y += dy * best.t; rem -= best.t; pts.push([x, y]);
-    if (!best.ax) break;
-    bounces.push([x, y]);
-    if (best.ax === 1) dx = -dx; else dy = -dy;
-    x += dx * 0.6; y += dy * 0.6;
-  }
-  return { pts, bounces };
-}
-let titlePath = null;
-function makeTitlePath() {
-  let best = null;
-  for (let k = 0; k < 16; k++) {
-    const x = OX + (Math.random() * 2 | 0) * CS + CS / 2, y = OY + (Math.random() * ROWS | 0) * CS + CS / 2;
-    const a = (Math.random() < 0.5 ? -1 : 1) * rnd(0.35, 1.05);
-    const r = bouncePath(x, y, a, MAX_BOUNCES + 1, 2600);
-    const segs = r.pts.slice(1).map((q, i) => Math.hypot(q[0] - r.pts[i][0], q[1] - r.pts[i][1]));
-    r.len = segs.reduce((s, v) => s + v, 0); r.segs = segs;
-    if (!best || r.bounces.length * 400 + r.len > best.bounces.length * 400 + best.len) best = r;
-  }
-  best.walls = walls;
-  return best;
-}
-function pathPoint(r, d) {
-  for (let i = 0; i < r.segs.length; i++) {
-    if (d <= r.segs[i]) { const a = r.pts[i], b = r.pts[i + 1], t = d / r.segs[i]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
-    d -= r.segs[i];
-  }
-  return r.pts[r.pts.length - 1];
-}
-function drawTitlePath() {
-  if (!titlePath || titlePath.walls !== walls) titlePath = makeTitlePath();
-  const r = titlePath;
-  ricochetLine(r.pts, r.bounces, 0.4);
-  // eine Kugel fährt die Bahn ab, dann kurze Pause
-  const d = (time * 300) % (r.len + 300);
-  if (d > r.len) return;
-  const [x, y] = pathPoint(r, d), [tx, ty] = pathPoint(r, Math.max(0, d - 36));
-  ctx.save(); ctx.globalAlpha = 0.35; ctx.strokeStyle = PDEF[0].color; ctx.lineWidth = 3; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke(); ctx.restore();
-  ctx.fillStyle = PDEF[0].color; ctx.strokeStyle = INK2; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 6.2832); ctx.fill(); ctx.stroke();
-}
-// ================== Hauptmenü ==================
-// Aufbau: links „Spielen“ (drei Kacheln), rechts „Einstellungen“ (Stepper), darunter
-// zwei gezielte Fenster (Steuerung, Power-ups) und die Schalter für Hell/Dunkel und Ton.
-// Hotspots tragen Tastencodes; ein Klick löst dieselbe Aktion aus wie die Taste.
+// ================== Klickflächen und Fenster ==================
+// Hotspots tragen Aktionscodes; ein Klick legt den Code in `pressed`, handleMeta wertet ihn aus.
 let hotspots = [], hoverCode = null, menu = null; // menu: null | 'controls' | 'pups'
 function hot(x, y, w, h, code) { hotspots.push({ x, y, w, h, code }); }
-function modeTile(x, y, w, h, key, code, label, sub, primary) {
-  const hover = hoverCode === code;
-  if (primary) {
-    ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.roundRect(x, y + 3, w, h, 12); ctx.fill();
-    ctx.fillStyle = hover ? TH.primaryHover : INK; ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.fill();
-  } else {
-    sheet(x, y, w, h);
-    if (hover) { ctx.fillStyle = TH.hover; ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.fill(); }
-  }
-  text(label, x + 20, y + h / 2 - 10, 17, primary ? SHEET : INK, 600, 'left');
-  text(sub, x + 20, y + h / 2 + 12, 13, primary ? TH.onPrimary : MUTED, 400, 'left');
-  const cw = capW(key, 12);
-  keycap(key, x + w - 20 - cw / 2, y + h / 2, cw, 26, 12);
-  hot(x, y, w, h, code);
-}
 // kleiner Pfeil-Knopf für die Stepper
 function stepBtn(x, y, dir, code) {
   const hover = hoverCode === code;
@@ -1810,100 +1744,6 @@ function stepBtn(x, y, dir, code) {
   ctx.strokeStyle = hover ? INK : TEXT2; ctx.lineWidth = 1.75; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.moveTo(x + 12 + dir * -2.5, y - 5); ctx.lineTo(x + 12 + dir * 2.5, y); ctx.lineTo(x + 12 + dir * -2.5, y + 5); ctx.stroke();
   hot(x - 2, y - 14, 28, 28, code);
-}
-// eine Einstellungszeile: Taste(n) · Name · ‹ Wert ›
-function settingRow(x, y, w, keys, label, value, prev, next) {
-  let kx = x + 16 + 56;                         // Tasten rechtsbündig in einer 56er-Spalte
-  for (let i = keys.length - 1; i >= 0; i--) { const cw = capW(keys[i], 11); kx -= cw; keycap(keys[i], kx + cw / 2, y, cw, 24, 11); kx -= 4; }
-  text(label, x + 84, y + 1, 14, TEXT2, 500, 'left');
-  const sx = x + w - 16 - 184;
-  stepBtn(sx, y, -1, prev);
-  text(value, sx + 92, y + 1, 15, INK, 600);
-  stepBtn(sx + 160, y, 1, next);
-}
-// Zeilenumbruch für kurze Beschreibungen
-function wrapText(t, x, y, maxW, size, color, lh, maxLines = 2) {
-  const words = t.split(' '), lines = [];
-  let line = '';
-  for (const wd of words) {
-    const test = line ? line + ' ' + wd : wd;
-    if (textW(test, size, 400) > maxW && line) { lines.push(line); line = wd; } else line = test;
-  }
-  if (line) lines.push(line);
-  lines.slice(0, maxLines).forEach((l, i) => text(l, x, y + i * lh, size, color, 400, 'left'));
-}
-// Schalter in der unteren Leiste: Taste + Beschriftung auf Papier
-function chip(x, y, w, key, label, code, icon) {
-  const hover = hoverCode === code;
-  sheet(x, y, w, 40);
-  if (hover) { ctx.fillStyle = TH.hover; ctx.beginPath(); ctx.roundRect(x, y, w, 40, 12); ctx.fill(); }
-  let lx;
-  if (key) { const cw = capW(key, 11); keycap(key, x + 14 + cw / 2, y + 20, cw, 24, 11); lx = x + 14 + cw + 10; }
-  else { themeIcon(icon, x + 27, y + 20); lx = x + 14 + 26 + 10; }
-  text(label, lx, y + 21, 14, INK, 500, 'left');
-  hot(x, y, w, 40, code);
-}
-function themeIcon(kind, cx, cy) {
-  ctx.save(); ctx.strokeStyle = TEXT2; ctx.fillStyle = TEXT2; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-  if (kind === 'moon') {
-    ctx.beginPath(); ctx.arc(cx, cy, 7, 0.35 * Math.PI, 1.65 * Math.PI, false);
-    ctx.arc(cx + 4, cy - 2.5, 6, 1.45 * Math.PI, 0.55 * Math.PI, true); ctx.closePath(); ctx.stroke();
-  } else {
-    ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, 6.2832); ctx.stroke();
-    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 6.5, cy + Math.sin(a) * 6.5); ctx.lineTo(cx + Math.cos(a) * 8.5, cy + Math.sin(a) * 8.5); ctx.stroke(); }
-  }
-  ctx.restore();
-}
-function drawTitle() {
-  if (MENU_V2) return drawTitleV2();
-  hotspots = [];
-  overlay(0.9);
-  drawTitlePath();
-  const L = W / 2 - 384, R = W / 2 + 384, colW = 372, RX = L + colW + 24;
-  display('Rikoschett', W / 2, 148, 104, INK);
-  text('Panzerduell zu zweit oder gegen den Computer – jede Kugel prallt bis zu dreimal ab, pass auf dich selbst auf', W / 2, 208, 16, TEXT2, 400);
-
-  // Spielen
-  text('Spielen', L + 4, 260, 13, MUTED, 600, 'left');
-  const th = 64, tg = 12, t0 = 276;
-  modeTile(L, t0, colW, th, 'Leertaste', 'Space', 'Zu zweit', 'an einer Tastatur', true);
-  modeTile(L, t0 + th + tg, colW, th, 'K', 'KeyK', 'Gegen den Computer', 'Stufe: ' + AI_LEVELS[aiLevel].name, false);
-  modeTile(L, t0 + 2 * (th + tg), colW, th, 'O', 'KeyO', 'Online', 'mit einem Freund über einen Code', false);
-
-  // Einstellungen
-  text('Einstellungen', RX + 4, 260, 13, MUTED, 600, 'left');
-  const sh = 3 * th + 2 * tg;
-  sheet(RX, t0, colW, sh);
-  const r0 = t0 + 26, rs = 36;
-  settingRow(RX, r0, colW, ['1'], 'Modus', MODE().name, 'ModePrev', 'Digit1');
-  settingRow(RX, r0 + rs, colW, ['2'], 'Karte', MAPS[mapKind].name, 'MapPrev', 'Digit2');
-  settingRow(RX, r0 + 2 * rs, colW, ['–', '+'], 'Ziel', target + ' ' + MODE().unit, 'Minus', 'Equal');
-  settingRow(RX, r0 + 3 * rs, colW, ['3'], 'Computer', AI_LEVELS[aiLevel].name, 'AiPrev', 'Digit3');
-  ctx.fillStyle = LINE; ctx.fillRect(RX + 16, r0 + 3 * rs + 22, colW - 32, 1);
-  wrapText(MODE().desc, RX + 16, r0 + 3 * rs + 42, colW - 32, 12, MUTED, 17);
-
-  // gezielte Fenster und Schalter
-  const by = t0 + sh + 24, bw = (768 - 3 * 12) / 4;
-  chip(L, by, bw, 'H', 'Steuerung', 'KeyH');
-  chip(L + (bw + 12), by, bw, 'P', 'Power-ups', 'KeyP');
-  chip(L + 2 * (bw + 12), by, bw, null, themeName === 'dark' ? 'Hell' : 'Dunkel', 'ThemeToggle', themeName === 'dark' ? 'sun' : 'moon');
-  chip(L + 3 * (bw + 12), by, bw, 'M', muted ? 'Ton an' : 'Ton aus', 'KeyM');
-
-  // das Wichtigste der Steuerung direkt sichtbar, Details im Fenster
-  keyHints([
-    { label: PDEF[0].name, color: PDEF[0].ink, weight: 600, gapAfter: 12 },
-    { keys: ['W', 'A', 'S', 'D'], label: 'fahren', gapAfter: 16 }, { keys: ['Leertaste'], label: 'schießen', gapAfter: 64 },
-    { label: PDEF[1].name, color: PDEF[1].ink, weight: 600, gapAfter: 12 },
-    { keys: ['↑', '←', '↓', '→'], label: 'fahren', gapAfter: 16 }, { keys: ['Enter'], label: 'schießen' },
-  ], W / 2, by + 76, 12, MUTED);
-
-  if (menu) drawMenu();
-  if (net && net.role === 'client' && net.connected) {
-    hotspots = [];
-    overlay(0.9);
-    display('Verbunden', W / 2, H / 2 - 20, 64, GO);
-    text('Warte auf den Host…', W / 2, H / 2 + 36, 16, TEXT2);
-  }
 }
 // Aufklappfenster über dem Menü; Klick daneben oder Esc schließt
 function drawMenu() {
@@ -1938,16 +1778,15 @@ function drawMenu() {
     text('Waffen gelten für ein paar Schüsse, Effekte für ein paar Sekunden. Sie erscheinen zufällig auf dem Feld.', W / 2, top + h - 32, 13, MUTED);
   }
 }
-// ================== Hauptmenü: Schussbahn (Standard; das vorherige Kachel-Menü gibt es noch mit ?menu=alt) ==================
+// ================== Hauptmenü: Schussbahn ==================
 // Idee: Die Abprall-Linie ist die Bedienung. Der Panzer von Spieler 1 steht in einer Schussbahn zwischen
 // zwei Tuschebanden; die gewählte Spielart wird von seiner Schusslinie über die Banden getroffen und mit
 // Rotstift eingekreist. Alles andere (Einstellungen, Hilfe) steht leise als Randnotiz darunter.
-const MENU_V2 = new URLSearchParams(location.search).get('menu') !== 'alt';
 const REDUCED_MOTION = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
 const MENU_OPTS = [
-  { label: 'Zu zweit', sub: () => 'an einer Tastatur', key: 'Leertaste' },
-  { label: 'Gegen den Computer', sub: () => 'Stufe: ' + AI_LEVELS[aiLevel].name, key: 'K' },
-  { label: 'Online', sub: () => 'mit einem Freund über einen Code', key: 'O' },
+  { label: 'Zu zweit', sub: () => 'an einer Tastatur' },
+  { label: 'Gegen den Computer', sub: () => 'Stufe: ' + AI_LEVELS[aiLevel].name },
+  { label: 'Online', sub: () => 'mit einem Freund über einen Code' },
 ];
 let menuSel = 0, selT = 0, prevAng = 0, shownAng = 0;
 function selectOpt(i) { if (i !== menuSel) { menuSel = i; selT = time; prevAng = shownAng; } }
@@ -1992,7 +1831,7 @@ function noteSetting(x, y, keys, label, value, prev, next) {
   stepBtn(x, y, 1, next);
   return x + 24;
 }
-function drawTitleV2() {
+function drawTitle() {
   hotspots = [];
   // ein ganzes, leeres Blatt statt des Labyrinths
   ctx.fillStyle = SHEET; ctx.fillRect(0, 0, W, H);
@@ -2162,7 +2001,8 @@ function render() {
   if (state === 'title') { drawTitle(); drawNotice(); return; }
   drawHud();
   if (state === 'play') {
-    if (freezeT > 0) {
+    // Ansagen nur ohne Pause, sonst scheinen sie durch die Pause-Ebene
+    if (!paused && freezeT > 0) {
       overlay(0.5);
       if (MODE().respawn) {
         display(MODE().name, W / 2, H / 2 - 16, 80, INK);
@@ -2171,11 +2011,11 @@ function render() {
         display('Runde ' + round, W / 2, H / 2 - 16, 80, INK);
         text(MAPS[curMap].name + ' · macht euch bereit', W / 2, H / 2 + 44, 16, TEXT2);
       }
-    } else if (goT > 0) {
+    } else if (!paused && goT > 0) {
       ctx.save(); ctx.globalAlpha = goT / 0.6;
       display('Los', W / 2, H / 2, 96 + (0.6 - goT) * 40, GO); ctx.restore();
     }
-    if (lastRoundWinner !== -1 && endT > 0) {
+    if (!paused && lastRoundWinner !== -1 && endT > 0) {
       overlay(0.4);
       if (lastRoundWinner === 2) display('Unentschieden', W / 2, H / 2, 64, INK);
       else {
@@ -2221,34 +2061,29 @@ function handleMeta() {
   if (state === 'title') {
     if (client) return;
     if (menu) {
-      if (pressed.has('Escape') || pressed.has('Close') || pressed.has(menu === 'controls' ? 'KeyH' : 'KeyP')) { menu = null; SFX.click(); }
+      if (pressed.has('Escape') || pressed.has('Close')) { menu = null; SFX.click(); }
       return;
     }
-    const old = !MENU_V2, key = (...codes) => codes.some(c => pressed.has(c));
+    // Klicks (Einstellungen, Fenster, Ton)
+    const key = (...codes) => codes.some(c => pressed.has(c));
     const aiStep = d => { aiLevel = (aiLevel + d + AI_LEVELS.length) % AI_LEVELS.length; SFX.click(); };
-    if (pressed.has('ShowControls') || (old && pressed.has('KeyH'))) { menu = 'controls'; SFX.click(); return; }
-    if (pressed.has('ShowPups') || (old && pressed.has('KeyP'))) { menu = 'pups'; SFX.click(); return; }
+    if (pressed.has('ShowControls')) { menu = 'controls'; SFX.click(); return; }
+    if (pressed.has('ShowPups')) { menu = 'pups'; SFX.click(); return; }
     if (pressed.has('Sound')) { muted = !muted; if (!muted) SFX.click(); }
     if (pressed.has('ModePrev')) cycleMode(-1);
+    if (pressed.has('ModeNext')) cycleMode(1);
     if (pressed.has('MapPrev')) cycleMap(-1);
+    if (pressed.has('MapNext')) cycleMap(1);
+    if (pressed.has('GoalDown')) setTarget(target - 1);
+    if (pressed.has('GoalUp')) setTarget(target + 1);
     if (pressed.has('AiPrev')) aiStep(-1);
-    if (pressed.has('GoalDown') || (old && key('Minus', 'NumpadSubtract'))) setTarget(target - 1);
-    if (pressed.has('GoalUp') || (old && key('Equal', 'NumpadAdd', 'BracketRight'))) setTarget(target + 1);
-    if (pressed.has('ModeNext') || (old && key('Digit1', 'Numpad1'))) cycleMode(1);
-    if (pressed.has('MapNext') || (old && key('Digit2', 'Numpad2'))) cycleMap(1);
-    if (pressed.has('AiNext') || (old && key('Digit3', 'Numpad3'))) aiStep(1);
-    if (MENU_V2) {
-      // Tastatur nur fürs Wesentliche: wählen und starten
-      const n = MENU_OPTS.length;
-      if (key('ArrowUp', 'KeyW') || pads.some(p => p.edge(12))) { selectOpt((menuSel + n - 1) % n); SFX.click(); }
-      if (key('ArrowDown', 'KeyS') || pads.some(p => p.edge(13))) { selectOpt((menuSel + 1) % n); SFX.click(); }
-      for (let i = 0; i < n; i++) if (pressed.has('Opt' + i)) return runOpt(i);
-      if (startPressed()) return runOpt(menuSel);
-      return;
-    }
-    if (pressed.has('KeyO')) { openLobby(); return; }
-    if (!net && pressed.has('KeyK')) newGame(true);
-    else if (!net && startPressed()) newGame(false);
+    if (pressed.has('AiNext')) aiStep(1);
+    // Tastatur nur fürs Wesentliche: Spielart wählen und starten
+    const n = MENU_OPTS.length;
+    if (key('ArrowUp', 'KeyW') || pads.some(p => p.edge(12))) { selectOpt((menuSel + n - 1) % n); SFX.click(); }
+    if (key('ArrowDown', 'KeyS') || pads.some(p => p.edge(13))) { selectOpt((menuSel + 1) % n); SFX.click(); }
+    for (let i = 0; i < n; i++) if (pressed.has('Opt' + i)) return runOpt(i);
+    if (startPressed()) return runOpt(menuSel);
   } else if (state === 'play') {
     if (pressed.has('Escape') || pressed.has('KeyP') || pads.some(p => p.edge(9))) {
       if (client) netSend({ t: 'pause' }); else { paused = !paused; SFX.click(); }
