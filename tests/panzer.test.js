@@ -233,3 +233,17 @@ test('Mehrspieler-HUD zeigt Online-Zeile (Rolle, Ping) und Computer-Stufe', () =
     ok(on.some(t => t.includes('42')), 'Ping');
   } finally { G(`net = window.__net0`); }
 });
+
+test('TankNext/TankPrev blättern 2–6 und klemmen', () => {
+  G(`state='title'; modeKey='classic'; tankCount=2`);
+  for (let k = 0; k < 6; k++) G(`pressed.add('TankNext'); handleMeta(); pressed.clear()`);
+  eq(G(`tankCount`), 6);
+  G(`pressed.add('TankPrev'); handleMeta(); pressed.clear()`); eq(G(`tankCount`), 5);
+});
+test('Fahnenraub nie mit > 2 Panzern', () => {
+  G(`state='title'; tankCount=5; modeKey='hunt'`);
+  for (let k = 0; k < 5; k++) { G(`pressed.add('ModeNext'); handleMeta(); pressed.clear()`);
+    if (G(`modeKey`) === 'ctf') eq(G(`tankCount`), 2); }
+  G(`modeKey='ctf'; pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankCount`), 2);
+  G(`modeKey='ctf'; tankCount=4; newGame(false)`); eq(G(`players.length`), 2);
+});

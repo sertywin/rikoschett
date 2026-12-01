@@ -624,6 +624,7 @@ function resetPlayer(p, col, row, a) {
 function newGame(ai = vsAI) {
   goFullscreen(); // Spielstart kommt von Taste/Klick → Vollbild ist hier erlaubt
   vsAI = ai && !net;
+  if (modeKey === 'ctf') tankCount = 2;   // Fahnenraub gibt es nur zu zweit
   aiCtl = Array.from({ length: tankCount }, (_, i) => i === 0 || (i === 1 && (!vsAI || net)) ? null : aiNew(i, aiLevel));
   mkPlayers(); round = 0; winner = -1;
   newRound(); state = 'play'; paused = false; SFX.click();
@@ -2104,6 +2105,7 @@ function drawTitle() {
   x = noteSetting(x, 612, [], 'Modus', MODE().name, 'ModePrev', 'ModeNext') + 36;
   x = noteSetting(x, 612, [], 'Karte', MAPS[mapKind].name, 'MapPrev', 'MapNext') + 36;
   x = noteSetting(x, 612, [], 'Ziel', target + ' ' + MODE().unit, 'GoalDown', 'GoalUp') + 36;
+  x = noteSetting(x, 612, [], 'Panzer', String(tankCount), 'TankPrev', 'TankNext') + 36;
   noteSetting(x, 612, [], 'Computer', AI_LEVELS[aiLevel].name, 'AiPrev', 'AiNext');
   text(MODE().desc, 96, 648, 13, MUTED, 400, 'left');
 
@@ -2273,8 +2275,10 @@ function setTarget(v) { target = clamp(v, 1, 30); SFX.click(); }
 function cycleMode(d) {
   modeKey = MODE_KEYS[(MODE_KEYS.indexOf(modeKey) + d + MODE_KEYS.length) % MODE_KEYS.length];
   target = MODE().target; SFX.click();
+  if (modeKey === 'ctf') tankCount = 2;
   genMaze(); // Hügel braucht eine freie Mitte – Vorschau im Hintergrund passend neu bauen
 }
+function setTanks(n) { tankCount = modeKey === 'ctf' ? 2 : clamp(n, 2, MAX_TANKS); SFX.click(); }
 function cycleMap(d) {
   mapKind = MAP_KEYS[(MAP_KEYS.indexOf(mapKind) + d + MAP_KEYS.length) % MAP_KEYS.length];
   SFX.click(); genMaze();
@@ -2301,6 +2305,8 @@ function handleMeta() {
     if (pressed.has('MapNext')) cycleMap(1);
     if (pressed.has('GoalDown')) setTarget(target - 1);
     if (pressed.has('GoalUp')) setTarget(target + 1);
+    if (pressed.has('TankPrev')) setTanks(tankCount - 1);
+    if (pressed.has('TankNext')) setTanks(tankCount + 1);
     if (pressed.has('AiPrev')) aiStep(-1);
     if (pressed.has('AiNext')) aiStep(1);
     // Tastatur nur fürs Wesentliche: Spielart wählen und starten
