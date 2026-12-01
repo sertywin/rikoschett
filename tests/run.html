@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Rikoschett Tests</title>
+<style>body{font:14px monospace;padding:12px}pre{white-space:pre-wrap}</style></head>
+<body><pre id="out">Läuft …</pre>
+<script src="harness.js"></script>
+<script src="panzer.test.js"></script>
+<script>
+  const o = document.getElementById('out'); o.textContent = '';
+  const v = new URLSearchParams(location.search).get('v') || Date.now();
+  runAll('../index.html?v=' + v, s => { o.textContent += s + '\n'; })
+    .catch(e => { o.textContent += 'FEHLER: ' + e.message + '\n'; });
+</script></body></html>

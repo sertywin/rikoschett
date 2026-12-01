@@ -103,6 +103,8 @@
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const W = 1280, H = 720, COLS = 12, ROWS = 6, CS = 100, OX = 40, OY = 96, T = 8;
 const TR = 15;
+const MAX_TANKS = 6;
+let tankCount = 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
@@ -124,7 +126,7 @@ const THEMES = {
     dust: 'rgba(174,170,159,0.30)', smoke: 'rgba(174,170,159,0.40)', cap: 'rgba(0,0,0,0.55)', lift: 'rgba(0,0,0,0.25)',
     hover: 'rgba(236,233,225,0.05)', primaryHover: '#ffffff', onPrimary: 'rgba(34,38,36,0.7)', aim: 'rgba(236,233,225,0.45)',
     noticeBg: '#3a2421', noticeLine: 'rgba(239,107,94,0.5)', noticeText: '#f4b8ae',
-    p: [['#4fb3cf', '#73c6dd'], ['#f07a5c', '#f59a82']],
+    p: [['#4fb3cf', '#73c6dd'], ['#f07a5c', '#f59a82'], ['#5fcf8a', '#85dda6'], ['#f0a83a', '#f5c06a'], ['#9c86e8', '#b6a5f0'], ['#f08fae', '#f4aec6']],
     pups: {
       laser: ['#e0b13a', '#ebc565'], triple: ['#86b86a', '#a0cc87'], rocket: ['#e05a74', '#ec8095'], mine: ['#b8b25a', '#cdc87a'],
       shotgun: ['#c89068', '#d8a985'], drill: ['#9aa7b3', '#b5c0ca'], cluster: ['#d4d0c5', '#e6e2d9'], shield: ['#7d8ff0', '#a0adf5'],
@@ -144,7 +146,13 @@ const PDEF = [
   { name: 'Spieler 2', color: '#d0553a', ink: '#a8402a', rgb: '208,85,58',
     up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
     fire: ['Enter', 'NumpadEnter', 'Numpad0', 'Period'] },
+  // Plätze 3–6 fährt immer der Computer: keine Tastenfelder
+  { name: 'Spieler 3', color: '#2e8b57', ink: '#256f46', rgb: '46,139,87' },
+  { name: 'Spieler 4', color: '#e0861a', ink: '#b56a12', rgb: '224,134,26' },
+  { name: 'Spieler 5', color: '#6a4fb0', ink: '#563f91', rgb: '106,79,176' },
+  { name: 'Spieler 6', color: '#d66a8c', ink: '#b0536f', rgb: '214,106,140' },
 ];
+const HUMAN = PDEF.slice(0, 2);   // Tastenbelegungen der zwei Menschen
 // ammo = Spezialwaffe mit so vielen Schüssen; sonst Effekt mit Dauer
 const PUPS = {
   laser:   { label: 'Laser',      color: '#c08a12', ink: '#8a640c', ammo: 1, desc: 'Abprallender Strahl' },
@@ -268,6 +276,7 @@ function pollPads() {
   });
 }
 function padFor(i) {
+  if (i > 1) return null;
   if (pads.length >= 2) return pads[i];
   if (pads.length === 1 && i === 1) return pads[0];
   return null;
@@ -280,11 +289,11 @@ function getInput(i, dt) {
       if (f) r.fire--;
       return { thr: r.thr, rot: r.rot, fire: f };
     }
-    return readInput(PDEF, pads[0]);
+    if (i === 0) return readInput(HUMAN, pads[0]);
   }
   if (aiCtl[i]) return aiThink(aiCtl[i], dt);
   // gegen den Computer steuert der Mensch mit beiden Tastenbelegungen und dem ersten Gamepad
-  if (vsAI) return readInput(PDEF, pads[0]);
+  if (vsAI) return readInput(HUMAN, pads[0]);
   return readInput([PDEF[i]], padFor(i));
 }
 function readInput(defs, gp) {
@@ -594,7 +603,14 @@ let paused = false, winner = -1, lastRoundWinner = -1, fwT = 0, shotId = 0, wall
 let net = null, netRec = false, netEvents = [], notice = null;
 
 function mkPlayers() {
-  players = PDEF.map((d, i) => ({ i, def: i === 1 && vsAI && !net ? { ...d, name: 'Computer' } : d, score: 0, x: 0, y: 0, a: 0, alive: true }));
+  // KI-Plätze: eigener Name, Farben bleiben über den Prototyp live (Theme-Wechsel)
+  const nAI = aiCtl.filter(Boolean).length;
+  let k = 0;
+  players = Array.from({ length: tankCount }, (_, i) => {
+    const d = PDEF[i];
+    const def = isAI(i) ? Object.create(d, { name: { value: nAI > 1 ? 'Computer ' + (++k) : 'Computer', enumerable: true } }) : d;
+    return { i, team: i, num: i + 1, def, score: 0, x: 0, y: 0, a: 0, alive: true };
+  });
 }
 function resetPlayer(p, col, row, a) {
   Object.assign(p, {
@@ -607,17 +623,32 @@ function resetPlayer(p, col, row, a) {
 function newGame(ai = vsAI) {
   goFullscreen(); // Spielstart kommt von Taste/Klick → Vollbild ist hier erlaubt
   vsAI = ai && !net;
-  aiCtl = [null, vsAI ? aiNew(1, aiLevel) : null];
+  aiCtl = Array.from({ length: tankCount }, (_, i) => i === 0 || (i === 1 && (!vsAI || net)) ? null : aiNew(i, aiLevel));
   mkPlayers(); round = 0; winner = -1;
   newRound(); state = 'play'; paused = false; SFX.click();
+}
+// Startzellen [Spalte, Reihe, Winkel] für n Panzer; n = 2: gespiegelt wie immer
+function spawnCells(n) {
+  if (n <= 2) { const [c, r] = spawnCell; return [[c, r, 0], [COLS - 1 - c, ROWS - 1 - r, Math.PI]].slice(0, n); }
+  const want = [[0, 0], [COLS - 1, ROWS - 1], [COLS - 1, 0], [0, ROWS - 1], [5, 0], [6, ROWS - 1]], taken = [], out = [];
+  const free = (c, r) => !hitsWall(OX + c * CS + CS / 2, OY + r * CS + CS / 2, TR + 4) && taken.every(t => Math.hypot(t[0] - c, t[1] - r) >= 2);
+  for (let k = 0; k < n; k++) {
+    let best = null, bd = 1e9;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const d = Math.hypot(c - want[k][0], r - want[k][1]);
+      if (d < bd && free(c, r)) { bd = d; best = [c, r]; }
+    }
+    best = best || want[k];
+    taken.push(best);
+    out.push([best[0], best[1], Math.atan2(ROWS / 2 - 0.5 - best[1], COLS / 2 - 0.5 - best[0])]);
+  }
+  return out;
 }
 const WEAPON_KEYS = Object.keys(PUPS).filter(k => PUPS[k].ammo);
 function newRound() {
   round++; genMaze();
   bullets = []; mines = []; pups = []; beams = []; floats = []; rings = []; parts = [];
-  const [c, r] = spawnCell;
-  resetPlayer(players[0], c, r, 0);
-  resetPlayer(players[1], COLS - 1 - c, ROWS - 1 - r, Math.PI);
+  spawnCells(players.length).forEach(([c, r, a], i) => resetPlayer(players[i], c, r, a));
   flags = modeKey === 'ctf' ? players.map(p => ({ i: p.i, hx: p.x, hy: p.y, x: p.x, y: p.y, carrier: null, home: true, dropT: 0 })) : [];
   if (modeKey === 'chaos') for (const p of players) { p.weapon = WEAPON_KEYS[Math.random() * WEAPON_KEYS.length | 0]; p.ammo = PUPS[p.weapon].ammo; }
   freezeT = 1.4; goT = 0; endT = 0; lastRoundWinner = -1; zoneOwner = -1;
@@ -727,7 +758,18 @@ function burst(x, y, color, n, spd, life, size = 3) {
 function floatText(x, y, text, color) { rec(['f', r1(x), r1(y), text, color]); floats.push({ x, y, text, color, life: 1.2 }); }
 
 // ================== Aktionen ==================
-const other = p => players[1 - p.i];
+const enemies = p => players.filter(q => q.team !== p.team);
+function nearestEnemy(p, { alive = true, sight = false } = {}) {
+  let best = null, bd = Infinity;
+  for (const q of enemies(p)) {
+    if (alive && !q.alive) continue;
+    if (sight && !clearLine(p.x, p.y, q.x, q.y)) continue;
+    const d = Math.hypot(q.x - p.x, q.y - p.y);
+    if (d < bd) { bd = d; best = q; }
+  }
+  return best;
+}
+const other = p => nearestEnemy(p, { alive: false });
 function wallAt(x, y, r) {
   for (const w of walls) {
     const cx = clamp(x, w.x, w.x + w.w), cy = clamp(y, w.y, w.y + w.h);
@@ -871,6 +913,7 @@ const AI_LEVELS = [
 const AI_PUP_VALUE = { laser: 1, rocket: 0.9, shield: 0.85, confuse: 0.75, triple: 0.7, cluster: 0.6, shotgun: 0.55, drill: 0.5, speed: 0.5, ghost: 0.45, mine: 0.45 };
 const AI_RAYS = 180, EV_DT = 0.025, BR = BK.n.r;
 let aiLevel = 1, vsAI = false, aiCtl = [null, null];
+const isAI = i => !!aiCtl[i];
 const aiDebug = new URLSearchParams(location.search).has('kidebug');
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const cellOf = (x, y) => clamp((y - OY) / CS | 0, 0, ROWS - 1) * COLS + clamp((x - OX) / CS | 0, 0, COLS - 1);
@@ -2294,7 +2337,7 @@ function netTick(dt, now) {
   if (net.role === 'host') {
     if (now - lastSnap >= 15) { lastSnap = now; sendSnap(); }
   } else {
-    const inp = readInput(PDEF, pads[0]);
+    const inp = readInput(HUMAN, pads[0]);
     netSend({ t: 'in', thr: inp.thr, rot: inp.rot, f: inp.fire ? 1 : 0 });
   }
 }
