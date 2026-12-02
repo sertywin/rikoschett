@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Spieleauswahl</title>
-<meta name="description" content="Formklau oder Rikoschett starten – zwei Duelle für zwei Spieler.">
+<meta name="description" content="Formklau, Rikoschett oder Größen schätzen starten – Spiele für zwei.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=JetBrains+Mono:wght@500&family=Mali:wght@400;600&family=Permanent+Marker&display=swap" rel="stylesheet">
 <script>
@@ -21,6 +21,7 @@
     --desk:#e4dccd; --sheet:#fbf8f1; --paper:#f3eee3;
     --ink:#1f1b16; --text-2:#5e554a; --muted:#6f665a;
     --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24); --grid:rgba(31,111,134,.10);
+    --mm:rgba(196,110,40,.09); --mm-strong:rgba(196,110,40,.18);
     --p1:#1f6f86; --p1-soft:rgba(31,111,134,.22); --p2:#d0553a; --p2-soft:rgba(208,85,58,.20);
     --shadow-1:rgba(31,27,22,.06); --shadow-2:rgba(31,27,22,.12); --shadow-3:rgba(31,27,22,.18);
     --ease:cubic-bezier(.22,1,.36,1);
@@ -32,6 +33,7 @@
     --desk:#111312; --sheet:#222624; --paper:#1a1d1b;
     --ink:#ece9e1; --text-2:#aeaa9f; --muted:#959186;
     --line:rgba(236,233,225,.10); --line-strong:rgba(236,233,225,.22); --grid:rgba(79,179,207,.10);
+    --mm:rgba(232,150,80,.07); --mm-strong:rgba(232,150,80,.15);
     --p1:#4fb3cf; --p1-soft:rgba(79,179,207,.26); --p2:#f07a5c; --p2-soft:rgba(240,122,92,.24);
     --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45); --shadow-3:rgba(0,0,0,.55);
     color-scheme:dark;
@@ -42,12 +44,12 @@
   body{background:var(--desk);color:var(--ink);font:400 16px/24px var(--ui);
     display:flex;align-items:center;justify-content:center;min-height:100vh;padding:48px 16px}
 
-  main{width:min(880px,100%)}
+  main{width:min(1080px,100%)}
   header{margin:0 0 40px;padding:0 8px;display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
   h1{margin:0 0 8px;font:600 28px/36px var(--ui);letter-spacing:-.01em}
   header p{margin:0;max-width:52ch;color:var(--text-2);font-size:17px;line-height:26px}
 
-  .desk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;list-style:none;margin:0;padding:0}
+  .desk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;list-style:none;margin:0;padding:0}
 
   /* Ein Blatt pro Spiel: das ganze Blatt ist der Startknopf */
   .sheet{display:flex;flex-direction:column;height:100%;padding:24px 24px 20px;border-radius:4px;
@@ -57,6 +59,7 @@
     transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
   .desk li:first-child .sheet{--tilt:-1.2deg}
   .desk li:nth-child(2) .sheet{--tilt:.9deg}
+  .desk li:nth-child(3) .sheet{--tilt:-.6deg}
   .sheet:hover,.sheet:focus-visible{transform:rotate(0) translateY(-4px);
     box-shadow:0 2px 4px var(--shadow-1),0 20px 44px var(--shadow-3)}
   .sheet:focus-visible{outline:2px solid var(--p1);outline-offset:6px}
@@ -67,12 +70,20 @@
       linear-gradient(var(--grid) 1px,transparent 1px),
       linear-gradient(90deg,var(--grid) 1px,transparent 1px);
     background-size:18px 18px;background-position:-1px -1px}
+  /* Größen schätzen liegt auf Millimeterpapier: feine Linien alle 4 px, kräftige alle 20 px */
+  .sheet.groessen{background-image:
+      linear-gradient(var(--mm-strong) 1px,transparent 1px),
+      linear-gradient(90deg,var(--mm-strong) 1px,transparent 1px),
+      linear-gradient(var(--mm) 1px,transparent 1px),
+      linear-gradient(90deg,var(--mm) 1px,transparent 1px);
+    background-size:20px 20px,20px 20px,4px 4px,4px 4px;background-position:-1px -1px}
 
   .scene{display:block;width:100%;height:auto;margin:0 0 20px;overflow:visible}
 
   .sheet h2{margin:0 0 8px;font-weight:400}
   .formklau h2{font:400 34px/40px var(--marker)}
   .rikoschett h2{font:400 42px/40px var(--brush)}
+  .groessen h2{font:600 28px/40px var(--ui);letter-spacing:-.01em}
   .sheet p{margin:0 0 24px;color:var(--text-2);font-size:16px;line-height:25px;max-width:42ch}
 
   .go{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;
@@ -127,6 +138,19 @@
   @keyframes hit{0%,100%{transform:translate(0,0)}30%{transform:translate(4px,-2px)}60%{transform:translate(-2px,1px)}}
   .rk .bounce{transform-box:fill-box;transform-origin:center}
 
+  /* ---------- Größen-Szene: Mensch im Maßstab, die Giraffe wird auf ihre echte Größe gezogen ---------- */
+  .gs .ground{stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+  .gs .guide{stroke:var(--ink);stroke-width:1.25;stroke-dasharray:2 4;opacity:.45}
+  .gs .ref{fill:var(--ink)}
+  .gs .tar{fill:var(--p2)}
+  .gs .truth{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 3}
+  .gs .truth path{vector-effect:non-scaling-stroke}
+  .gs .knob{fill:var(--sheet);stroke:var(--p2);stroke-width:2.5}
+  .gs .grow{transform-origin:150px 180px;transform:scale(.6);transition:transform .7s var(--ease)}
+  .gs .knob{transition:transform .7s var(--ease)}
+  .sheet:hover .gs .grow,.sheet:focus-visible .gs .grow{transform:scale(1)}
+  .sheet:hover .gs .knob,.sheet:focus-visible .gs .knob{transform:translate(40.9px,-56px)}
+
   /* ---------- Online: ein Zettel unter den Blättern ---------- */
   .invite{margin-top:48px;padding:28px;border-radius:4px;background:var(--sheet);border:1px solid var(--line);
     box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2);
@@ -173,15 +197,20 @@
   .invite p.status:empty{margin:0;min-height:0}
 
   @media (prefers-reduced-motion:reduce){
-    .sheet,.fk .grab,.fk .grab .free,.go span{transition:none}
+    .sheet,.fk .grab,.fk .grab .free,.go span,.gs .grow,.gs .knob{transition:none}
     .sheet:hover,.sheet:focus-visible{transform:rotate(0)}
   }
 
+  @media (max-width:1000px){
+    .desk{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .desk li:nth-child(3){grid-column:1/-1;max-width:calc(50% - 18px)}
+  }
   @media (max-width:720px){
     body{align-items:flex-start;padding:32px 16px 48px}
     header{margin-bottom:28px;padding:0}
     h1{font-size:24px;line-height:32px}
     .desk{grid-template-columns:minmax(0,1fr);gap:28px}
+    .desk li:nth-child(3){max-width:none}
     .sheet{padding:20px 20px 16px}
     .scene{max-width:400px}
     .go kbd{display:none}
@@ -204,7 +233,7 @@
   <header>
     <div>
       <h1>Was spielt ihr?</h1>
-      <p>Beide Spiele gehen zu zweit an einer Tastatur, online mit einem Freund oder allein gegen den Computer.</p>
+      <p>Alle Spiele gehen zu zweit an einem Gerät oder allein. Formklau und Rikoschett auch online mit einem Freund.</p>
     </div>
   </header>
 
@@ -275,6 +304,22 @@
         <h2>Rikoschett</h2>
         <p>Panzerduell mit Abprallern. Jede Kugel springt bis zu dreimal von den Wänden ab – auch zurück auf dich.</p>
         <div class="go"><span>Rikoschett starten</span><kbd>R</kbd></div>
+      </a>
+    </li>
+    <li>
+      <a class="sheet groessen" href="groessen.html" data-key="g">
+        <svg class="scene gs" viewBox="0 0 320 200" role="img" aria-label="Ein Mensch in echter Größe, daneben eine Giraffe, die auf ihre echte Größe gezogen wird">
+          <!-- gleiche Silhouetten wie im Spiel (groessen-dinge.js), Mensch und Giraffe im selben Maßstab -->
+          <line class="guide" x1="40" y1="130" x2="300" y2="130"/>
+          <line class="ground" x1="20" y1="180" x2="300" y2="180"/>
+          <g class="ref" transform="translate(90 180) scale(.2506) translate(-.5 -200)"><path d="M15 13a10 12.5 0 1 0 20 0a10 12.5 0 1 0-20 0z"/><path d="M21 23L29 23L29 30Q37 31 39 38L39 104L37.5 196Q37.5 200 34 200L29 200Q27 200 27 196L26 112L24 112L23 196Q23 200 21 200L16 200Q12.5 200 12.5 196L11 104L11 38Q13 31 21 30Z"/><path d="M11 33Q4 34 3 42L0.5 110Q0.5 116 4 116Q7.5 116 7.5 110L9 52L11 50Z"/><path d="M39 33Q46 34 47 42L49.5 110Q49.5 116 46 116Q42.5 116 42.5 110L41 52L39 50Z"/></g>
+          <g class="truth" transform="translate(150 180) scale(.5668) translate(-19 -250)"><path d="M32 126Q70 108 122 94L164 16Q166 8 172 10L194 26Q202 32 198 36L192 40Q184 40 178 36L152 122Q150 140 146 150L146 246L148 250L138 250L138 170L134 170L134 246L136 250L126 250L126 166Q96 172 64 164L62 246L64 250L54 250L52 172L48 172L48 246L50 250L40 250L38 166Q30 150 30 140L25 184Q24 194 19 193Q20 184 26 134Q28 128 32 126Z"/><path d="M164 14L165 4Q167 2 169 4L168 14Z"/><path d="M171 14L173 5Q175 3 177 5L175 15Z"/><path d="M161 20L150 13Q152 22 160 24Z"/></g>
+          <g class="grow"><g class="tar" transform="translate(150 180) scale(.5668) translate(-19 -250)"><path d="M32 126Q70 108 122 94L164 16Q166 8 172 10L194 26Q202 32 198 36L192 40Q184 40 178 36L152 122Q150 140 146 150L146 246L148 250L138 250L138 170L134 170L134 246L136 250L126 250L126 166Q96 172 64 164L62 246L64 250L54 250L52 172L48 172L48 246L50 250L40 250L38 166Q30 150 30 140L25 184Q24 194 19 193Q20 184 26 134Q28 128 32 126Z"/><path d="M164 14L165 4Q167 2 169 4L168 14Z"/><path d="M171 14L173 5Q175 3 177 5L175 15Z"/><path d="M161 20L150 13Q152 22 160 24Z"/></g></g>
+          <circle class="knob" cx="211.3" cy="96" r="6"/>
+        </svg>
+        <h2>Größen schätzen</h2>
+        <p>Ein Mensch steht im echten Maßstab da – wie groß ist die Giraffe daneben? Zieh sie auf ihre wahre Größe, wer näher dran ist, holt die Punkte.</p>
+        <div class="go"><span>Größen schätzen starten</span><kbd>G</kbd></div>
       </a>
     </li>
   </ul>
@@ -429,7 +474,7 @@
     location.href = playUrl(game(), 'join=' + c);
   });
 
-  // Tastatur: F startet Formklau, R startet Rikoschett, Pfeiltasten wechseln das Blatt
+  // Tastatur: F startet Formklau, R startet Rikoschett, G startet Größen schätzen, Pfeiltasten wechseln das Blatt
   const sheets = [...document.querySelectorAll('.sheet')];
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.invite')) return;

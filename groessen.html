@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Größen schätzen</title>
+<meta name="description" content="Eins steht im echten Maßstab da, das andere ziehst du auf seine wahre Größe. Allein oder zu zweit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=JetBrains+Mono:wght@500&family=Mali:wght@400;600&display=swap" rel="stylesheet">
+<script>
+  // Hell/Dunkel gilt für alle Spiele: gemeinsame Wahl in 'spiele-theme', sonst System (vor dem Zeichnen, damit nichts aufblitzt)
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<style>
+  :root{
+    --desk:#e4dccd; --sheet:#fbf8f1; --paper:#f3eee3;
+    --ink:#1f1b16; --text-2:#5e554a; --muted:#6f665a;
+    --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24); --grid:rgba(31,111,134,.09);
+    --ref:#4a433b;
+    --p1:#1f6f86; --p1-soft:rgba(31,111,134,.30); --p2:#d0553a; --p2-soft:rgba(208,85,58,.28);
+    --shadow-1:rgba(31,27,22,.06); --shadow-2:rgba(31,27,22,.12);
+    --ease:cubic-bezier(.22,1,.36,1);
+    --ui:'Mali',system-ui,sans-serif; --brush:'Caveat Brush','Mali',cursive; --mono:'JetBrains Mono',ui-monospace,monospace;
+    color-scheme:light;
+  }
+  /* Dunkel: Tafel und Kreide, wie in Rikoschett */
+  :root[data-theme="dark"]{
+    --desk:#111312; --sheet:#222624; --paper:#1a1d1b;
+    --ink:#ece9e1; --text-2:#aeaa9f; --muted:#959186;
+    --line:rgba(236,233,225,.10); --line-strong:rgba(236,233,225,.22); --grid:rgba(79,179,207,.08);
+    --ref:#c9c5bb;
+    --p1:#4fb3cf; --p1-soft:rgba(79,179,207,.32); --p2:#f07a5c; --p2-soft:rgba(240,122,92,.30);
+    --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45);
+    color-scheme:dark;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:var(--desk);color:var(--ink);font:400 16px/24px var(--ui);
+    display:flex;justify-content:center;min-height:100vh;padding:40px 16px}
+  [hidden]{display:none !important}
+
+  .sheet{width:min(860px,100%);align-self:flex-start;padding:24px 32px 32px;border-radius:4px;
+    background:var(--sheet);border:1px solid var(--line);
+    box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2)}
+
+  .top{display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding-bottom:16px;margin-bottom:24px;border-bottom:1.5px dashed var(--line-strong)}
+  .top a{padding:2px 4px;margin-left:-4px;border-radius:6px;font:500 15px/24px var(--ui);
+    color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
+  .top a:hover{color:var(--ink)}
+  .score{display:flex;gap:16px;font:500 15px/24px var(--mono);color:var(--text-2)}
+  .score b{font-weight:500;color:var(--ink)}
+  .score .s1 b{color:var(--p1)} .score .s2 b{color:var(--p2)}
+
+  /* Kleiner Hell/Dunkel-Knopf oben rechts, auf jeder Seite gleich (Startmenü, Formklau, Rikoschett) */
+  .theme-toggle{position:fixed;top:8px;right:8px;z-index:20;width:36px;height:36px;padding:0;border-radius:50%;
+    display:grid;place-items:center;cursor:pointer;color:var(--text-2);background:var(--sheet);
+    border:1px solid var(--line-strong);box-shadow:0 1px 2px var(--shadow-1);
+    transition:color .15s var(--ease),transform .12s var(--ease)}
+  .theme-toggle:hover{color:var(--ink)}
+  .theme-toggle:active{transform:scale(.94)}
+  .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .theme-toggle svg{width:18px;height:18px;display:block}
+
+  h1{margin:0;font:400 46px/48px var(--brush)}
+  .lead{margin:8px 0 24px;color:var(--text-2);font-size:17px;line-height:26px;max-width:54ch}
+
+  button.btn{font:600 16px/20px var(--ui);color:var(--sheet);background:var(--ink);border:1px solid var(--ink);
+    border-radius:8px;height:48px;padding:0 24px;cursor:pointer;
+    transition:opacity .15s var(--ease),transform .12s var(--ease)}
+  button.btn:hover{opacity:.88}
+  button.btn:active{transform:scale(.98)}
+  button.step{width:48px;height:48px;padding:0;border-radius:8px;cursor:pointer;font:600 22px/1 var(--ui);
+    color:var(--ink);background:transparent;border:1px solid var(--line-strong);transition:background-color .15s var(--ease)}
+  button.step:hover{background:var(--paper)}
+  button:focus-visible,a:focus-visible,.stage:focus-visible{outline:2px solid var(--p1);outline-offset:3px}
+  kbd{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 6px;
+    font:600 13px/1 var(--ui);color:var(--text-2);background:var(--paper);
+    border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:5px}
+  .btn kbd{margin-left:10px;color:var(--sheet);background:transparent;border-color:color-mix(in srgb,var(--sheet) 40%,transparent)}
+
+  /* ---------- Start ---------- */
+  .pick{display:inline-flex;padding:4px;gap:4px;border-radius:10px;background:var(--paper);border:1px solid var(--line);margin-bottom:24px}
+  .pick label{position:relative;cursor:pointer}
+  .pick input{position:absolute;opacity:0;width:1px;height:1px}
+  .pick span{display:block;padding:6px 18px;border-radius:7px;font-weight:600;font-size:15px;line-height:24px;color:var(--text-2);
+    transition:background-color .15s var(--ease),color .15s var(--ease)}
+  .pick label:hover span{color:var(--ink)}
+  .pick input:checked+span{background:var(--ink);color:var(--sheet)}
+  .pick input:focus-visible+span{outline:2px solid var(--p1);outline-offset:2px}
+  .how{margin:28px 0 0;padding:0;list-style:none;color:var(--text-2);font-size:15px;line-height:23px}
+  .how li{display:flex;gap:10px;margin-top:6px}
+  .how li::before{content:'–';color:var(--muted)}
+  .best{margin:16px 0 0;font-size:15px;color:var(--text-2)}
+
+  /* ---------- Runde ---------- */
+  .meta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;margin:0 0 6px;font-size:15px;color:var(--text-2)}
+  .meta .who{font-weight:600;color:var(--c,var(--ink))}
+  .meta .peek{color:var(--muted);font-size:14px}
+  .task{margin:0 0 16px;font:600 22px/30px var(--ui);letter-spacing:-.01em;text-wrap:balance}
+  .task .ref{color:var(--ref)}
+  .task .tar{color:var(--c,var(--ink))}
+
+  /* Bühne: Karopapier, Boden, zwei Silhouetten nebeneinander */
+  .stage{position:relative;border-radius:6px;border:1px solid var(--line);overflow:hidden;
+    background-color:var(--paper);
+    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:24px 24px;background-position:-1px -1px;
+    touch-action:none;user-select:none}
+  [data-drag=ref],[data-drag=tar]{cursor:grab}
+  [data-drag=size]{cursor:nwse-resize}
+  .stage.dragging,.stage.dragging *{cursor:grabbing}
+  .knob,.knob-ring{pointer-events:none}
+  .stage svg{display:block;width:100%;height:auto}
+  .ground{stroke:var(--ink);stroke-width:2}
+  .guide{stroke:var(--ref);stroke-width:1.25;stroke-dasharray:2 5;opacity:.6}
+  .item path{vector-effect:non-scaling-stroke;stroke-linejoin:round}
+  .item.ref{fill:var(--ref)}
+  .item.live{fill:var(--c)}
+  .item.guess{fill:var(--cs);stroke:var(--c);stroke-width:1.5}
+  .item.truth{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-dasharray:6 4}
+  .knob{fill:var(--sheet);stroke:var(--c);stroke-width:3}
+  .knob-ring{fill:none;stroke:var(--c);stroke-width:1.5;opacity:.35}
+  .stage text{font:500 14px var(--mono);fill:var(--ink)}
+  .stage text.who-tag{font:600 12px var(--ui);fill:var(--sheet)}
+  .pill{fill:var(--ink)}
+  @media (prefers-reduced-motion:no-preference){
+    .item.truth{animation:fade .5s var(--ease) both}
+    .item.guess{animation:fade .3s var(--ease) both}
+  }
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+
+  .keys{margin:10px 0 0;font-size:14px;line-height:28px;color:var(--muted)}
+  .keys kbd{margin:0 2px}
+  .actions{display:flex;align-items:center;gap:12px;margin-top:20px;flex-wrap:wrap}
+  .actions .grow{flex:1}
+
+  /* ---------- Auflösung ---------- */
+  .lines{margin:20px 0 0;padding:0;list-style:none}
+  .lines li{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:baseline;padding:8px 0}
+  .lines li+li{border-top:1px solid var(--line)}
+  .lines .who{font-weight:600;color:var(--c)}
+  .lines .how-far{color:var(--text-2);font-size:15px}
+  .lines .pts{font:500 18px/24px var(--mono);color:var(--c)}
+  .lines .verdict{grid-column:1/-1;font:400 26px/28px var(--brush);color:var(--ink)}
+  .facts{margin:8px 0 0;color:var(--text-2);font-size:15px;line-height:23px}
+  .facts b{font-weight:600;color:var(--ink)}
+
+  /* ---------- Ende ---------- */
+  .final{margin:8px 0 24px;font:400 34px/40px var(--brush)}
+  table{width:100%;border-collapse:collapse;font-size:15px;line-height:22px}
+  th{text-align:left;font-weight:600;color:var(--text-2);font-size:13px;padding:0 8px 8px 0;border-bottom:1px solid var(--line-strong)}
+  td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+  td.num,th.num{text-align:right;font-family:var(--mono);font-size:14px;white-space:nowrap}
+  td.c1{color:var(--p1)} td.c2{color:var(--p2)}
+  td .sub{color:var(--text-2);font-size:13px}
+  tfoot td{font-weight:600;border-bottom:0;padding-top:12px}
+
+  /* Bewertung: eine Karte pro Spieler */
+  .ratings{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:0 0 32px}
+  .rating{padding:20px 20px 18px;border-radius:6px;background:var(--paper);border:1px solid var(--line)}
+  .rating .who{margin:0;font-size:14px;line-height:20px;font-weight:600;color:var(--c)}
+  .stars{display:flex;gap:4px;margin:10px 0 6px}
+  .stars svg{width:30px;height:30px;overflow:visible}
+  .stars .on{fill:var(--c)}
+  .stars .off{fill:none;stroke:var(--line-strong);stroke-width:1.5}
+  .rank{margin:0;font:400 36px/40px var(--brush)}
+  .comment{margin:4px 0 16px;color:var(--text-2);font-size:15px;line-height:23px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:0;padding-top:14px;border-top:1.5px dashed var(--line-strong)}
+  .stats dt{font-size:13px;line-height:18px;color:var(--text-2)}
+  .stats dd{margin:2px 0 0;font-weight:600;font-size:15px;line-height:21px}
+  @media (prefers-reduced-motion:no-preference){
+    .stars .on{transform-box:fill-box;transform-origin:center;animation:star .45s var(--ease) both;animation-delay:calc(var(--i) * 110ms + 150ms)}
+  }
+  @keyframes star{0%{opacity:0;transform:scale(.3) rotate(-30deg)}70%{opacity:1;transform:scale(1.15)}100%{transform:none}}
+
+  @media (max-width:640px){
+    body{padding:52px 12px 32px}
+    .sheet{padding:16px 16px 24px}
+    h1{font-size:40px;line-height:44px}
+    .task{font-size:19px;line-height:26px}
+    .keys,.hide-sm{display:none}
+  }
+</style>
+</head>
+<body>
+<main class="sheet">
+  <div class="top">
+    <a href="spiele.html">‹ Alle Spiele</a>
+    <div class="score" id="score" aria-live="polite"></div>
+  </div>
+
+  <!-- Start -->
+  <section id="start">
+    <h1>Größen schätzen</h1>
+    <p class="lead">Links steht etwas in echter Größe, rechts etwas anderes. Zieh das rechte so groß, wie es im Vergleich wirklich ist.</p>
+    <div class="pick" role="radiogroup" aria-label="Spieler">
+      <label><input type="radio" name="mode" value="1" checked><span>Allein</span></label>
+      <label><input type="radio" name="mode" value="2"><span>Zu zweit</span></label>
+    </div>
+    <div><button class="btn" id="go">Los geht’s<kbd class="hide-sm">Enter</kbd></button></div>
+    <ul class="how">
+      <li>8 Runden: Menschen, Tiere, Bauwerke, Fahrzeuge und Kleinkram.</li>
+      <li>Beide Dinge lassen sich frei verschieben, auch übereinander. Am runden Griff ziehst du die Größe.</li>
+      <li>Genau getroffen gibt 100 Punkte, wer dreimal so groß oder klein zieht, bekommt keine.</li>
+      <li id="howTwo" hidden>Zu zweit zieht ihr nacheinander. Wer nicht dran ist, schaut weg.</li>
+    </ul>
+    <p class="best" id="best" hidden></p>
+  </section>
+
+  <!-- Runde -->
+  <section id="play" hidden>
+    <div class="meta"><span id="round" style="white-space:nowrap"></span><span id="turn"></span></div>
+    <h2 class="task" id="task"></h2>
+
+    <div class="stage" id="stage" tabindex="0" role="slider" aria-label="Größe einstellen">
+      <svg id="svg" viewBox="0 0 800 420" aria-hidden="true"></svg>
+    </div>
+
+    <div id="guessUi">
+      <p class="keys">Beide Dinge lassen sich verschieben, der runde Griff ändert die Größe · <kbd>←</kbd><kbd>→</kbd> kleiner/größer, mit <kbd>Shift</kbd> schneller · <kbd>Enter</kbd> festlegen</p>
+      <div class="actions">
+        <button class="step" id="minus" aria-label="Kleiner">−</button>
+        <button class="step" id="plus" aria-label="Größer">+</button>
+        <span class="grow"></span>
+        <button class="btn" id="lock">Festlegen</button>
+      </div>
+    </div>
+
+    <div id="revealUi" hidden>
+      <ul class="lines" id="lines"></ul>
+      <p class="facts" id="facts"></p>
+      <div class="actions"><button class="btn" id="next">Weiter<kbd class="hide-sm">Enter</kbd></button></div>
+    </div>
+  </section>
+
+  <!-- Ende -->
+  <section id="end" hidden>
+    <h1>Fertig!</h1>
+    <p class="final" id="final"></p>
+    <div class="ratings" id="ratings"></div>
+    <table>
+      <thead id="sumHead"></thead>
+      <tbody id="sumBody"></tbody>
+      <tfoot id="sumFoot"></tfoot>
+    </table>
+    <div class="actions"><button class="btn" id="again">Nochmal<kbd class="hide-sm">Enter</kbd></button></div>
+  </section>
+</main>
+
+<script src="groessen-dinge.js"></script>
+<script>
+// Die Dinge (Name, echtes Maß, Silhouette) stehen in groessen-dinge.js
+const ITEMS = window.GROESSEN_DINGE;
+
+const ROUNDS = 8;
+const ZERO_AT = 3;               // so viel-mal daneben gibt 0 Punkte
+// Bühne in viewBox-Einheiten; auf schmalen Bildschirmen höher als breit genug, damit die Figuren nicht winzig werden
+const VB = { w: 800, h: 420, ground: 372, left: 44, gap: 64, right: 28, top: 28 };
+function fitStage() {
+  VB.w = $('stage').clientWidth < 560 ? 460 : 800;
+  VB.left = VB.w < 800 ? 24 : 44; VB.gap = VB.w < 800 ? 40 : 64;
+  $('svg').setAttribute('viewBox', `0 0 ${VB.w} ${VB.h}`);
+}
+const PLAYERS = [
+  { name: 'Spieler 1', short: '1', c: 'var(--p1)', cs: 'var(--p1-soft)', cls: 'c1' },
+  { name: 'Spieler 2', short: '2', c: 'var(--p2)', cs: 'var(--p2-soft)', cls: 'c2' },
+];
+const SOLO = { name: 'Du', short: 'Du', c: 'var(--p2)', cs: 'var(--p2-soft)', cls: 'c2' };
+
+const $ = id => document.getElementById(id);
+const fmtNum = (n, sig) => n.toLocaleString('de-DE', { maximumSignificantDigits: sig });
+const rand = (a, b) => a + Math.random() * (b - a);
+const NS = 'http://www.w3.org/2000/svg';
+
+function fmt(m, sig = 6) {
+  if (m < 0.1) return fmtNum(m * 1e3, sig) + ' mm';
+  if (m < 1) return fmtNum(m * 100, sig) + ' cm';
+  if (m < 1e4) return fmtNum(m, sig) + ' m';
+  return fmtNum(m / 1e3, sig) + ' km';
+}
+const measure = (it, m, sig) => it.word === 'Durchmesser' ? 'Ø ' + fmt(m, sig) : fmt(m, sig) + ' ' + it.word;
+
+function score(guess, truth) {
+  const f = Math.max(guess / truth, truth / guess);
+  return Math.max(0, Math.round(100 * (1 - Math.log(f) / Math.log(ZERO_AT))));
+}
+function verdict(guess, truth) {
+  const f = Math.max(guess / truth, truth / guess);
+  if (f < 1.04) return 'Volltreffer!';
+  if (f < 1.12) return 'Sehr nah dran';
+  if (f < 1.3) return 'Ordentlich';
+  if (f < 1.8) return 'Daneben';
+  return 'Weit weg';
+}
+function howFar(guess, truth) {
+  const r = guess / truth;
+  if (Math.abs(r - 1) < 0.01) return 'genau richtig';
+  if (r >= 2) return fmtNum(r, 2) + '-mal zu groß';
+  if (r <= 0.5) return fmtNum(1 / r, 2) + '-mal zu klein';
+  return Math.round(Math.abs(r - 1) * 100) + ' % zu ' + (r > 1 ? 'groß' : 'klein');
+}
+
+// Umrisse einmal messen: Pfade in ein unsichtbares SVG, getBBox in Pfad-Einheiten
+(function measureAll() {
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('style', 'position:absolute;width:0;height:0;visibility:hidden');
+  document.body.appendChild(svg);
+  for (const it of ITEMS) {
+    const g = document.createElementNS(NS, 'g');
+    g.innerHTML = it.d.map(d => `<path d="${d}"/>`).join('');
+    svg.appendChild(g);
+    const b = g.getBBox();
+    it.bb = { x: b.x, y: b.y, w: b.width, h: b.height };
+    it.mpu = it.size / (it.dim === 'w' ? b.width : b.height);   // Meter pro Pfad-Einheit
+    it.wm = b.width * it.mpu; it.hm = b.height * it.mpu;          // echte Breite und Höhe
+    it.big = Math.max(it.wm, it.hm);
+  }
+  svg.remove();
+})();
+
+// ---------- Zustand ----------
+let mode = 1, deck = [], round = 0, totals = [0, 0], history = [];
+let cur = null;   // { ref, tar, P, ax, kTrue, kMin, kMax, kStart, order, step, guesses, phase }
+let k = 1;        // aktueller Maßstab der rechten Silhouette (Pixel pro Pfad-Einheit)
+let pos = null;   // { ref:{x,y}, tar:{x,y} }: linke Unterkante der beiden Silhouetten, frei verschiebbar
+let drag = null;  // laufendes Ziehen: verschieben (ref/tar) oder Größe (size)
+
+const who = p => mode === 1 ? SOLO : PLAYERS[p];
+const guessMeters = kk => cur.tar.size * kk / cur.kTrue;
+
+function show(id) { for (const s of ['start', 'play', 'end']) $(s).hidden = s !== id; }
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// Paare, die gut nebeneinander passen: das Größere ist 1,25- bis 10-mal so groß wie das Kleinere
+function buildDeck() {
+  const out = [];
+  for (const tar of shuffle(ITEMS.slice())) {
+    const refs = ITEMS.filter(r => r !== tar && (q => q >= 1.25 && q <= 10)(Math.max(r.big, tar.big) / Math.min(r.big, tar.big)));
+    if (refs.length) out.push([refs[Math.floor(Math.random() * refs.length)], tar]);
+    if (out.length === ROUNDS) break;
+  }
+  return out;
+}
+
+function startGame() {
+  mode = +document.querySelector('input[name=mode]:checked').value;
+  try { localStorage.setItem('groessen-mode', mode); } catch (e) {}
+  deck = buildDeck();
+  round = 0; totals = [0, 0]; history = [];
+  show('play');
+  startRound();
+}
+
+function startRound() {
+  const [ref, tar] = deck[round];
+  fitStage();
+  const roomW = VB.w - VB.left - VB.gap - VB.right, roomH = VB.ground - VB.top;
+  // Pixel pro Meter: beide passen in echter Größe, rechts bleibt Platz für das 1,8-Fache; etwas Zufall, damit der Rahmen nichts verrät
+  const P = rand(0.72, 1) * Math.min(roomW / (ref.wm + 1.8 * tar.wm), roomH / Math.max(ref.hm, 1.8 * tar.hm));
+  const ax = VB.left + ref.wm * P + VB.gap;
+  const kTrue = P * tar.mpu;
+  const kMax = Math.min((VB.w - VB.right - ax) / tar.bb.w, roomH / tar.bb.h);
+  const kMin = Math.max(kTrue / 8, 3 / Math.max(tar.bb.w, tar.bb.h));
+  // Start deutlich daneben, mal zu klein, mal zu groß
+  const kStart = Math.min(kMax, kTrue * (Math.random() < 0.5 ? rand(0.4, 0.7) : rand(1.35, 1.7)));
+  cur = { ref, tar, P, ax, kTrue, kMin, kMax, kStart,
+    order: mode === 1 ? [0] : (round % 2 ? [1, 0] : [0, 1]),
+    step: 0, guesses: [null, null], phase: 'guess' };
+  k = kStart;
+  resetPos();
+  $('round').textContent = 'Runde ' + (round + 1) + ' von ' + ROUNDS;
+  $('guessUi').hidden = false; $('revealUi').hidden = true;
+  $('stage').classList.remove('done');
+  render();
+  $('stage').focus({ preventScroll: true });
+}
+
+const currentPlayer = () => cur.order[cur.step];
+const refK = () => cur.P * cur.ref.mpu;
+// Ausgangsstellung: beide auf dem Boden, Vergleichsding links
+function resetPos() { pos = { ref: { x: VB.left, y: VB.ground }, tar: { x: cur.ax, y: VB.ground } }; }
+// im Bild halten; nahe am Boden rastet das Ding auf dem Boden ein
+function keepInside(which) {
+  const it = cur[which], kk = which === 'ref' ? refK() : k, p = pos[which];
+  const w = it.bb.w * kk, h = it.bb.h * kk;
+  if (VB.ground - p.y < 10) p.y = VB.ground;
+  p.x = Math.min(Math.max(p.x, 0), Math.max(0, VB.w - w));
+  p.y = Math.min(Math.max(p.y, Math.min(h + 12, VB.ground)), VB.ground);   // oben Luft, damit der Griff sichtbar bleibt
+}
+
+// Silhouette mit der Unterkante ihres Umrisses bei y (sonst auf dem Boden), linke Kante bei x
+function itemG(it, x, kk, cls, style = '', y = VB.ground, dragAs = '') {
+  const b = it.bb;
+  return `<g class="item ${cls}" style="${style}"${dragAs ? ` data-drag="${dragAs}"` : ''} fill-rule="${it.rule || 'nonzero'}" transform="translate(${x} ${y}) scale(${kk}) translate(${-b.x} ${-(b.y + b.h)})">${it.d.map(d => `<path d="${d}"/>`).join('')}</g>`;
+}
+
+function render() {
+  const { ref, tar, P, ax } = cur;
+  const guessing = cur.phase === 'guess';
+  const pl = who(currentPlayer());
+  $('play').style.setProperty('--c', guessing ? pl.c : 'var(--ink)');
+
+  // Aufgabe und wer dran ist
+  $('task').innerHTML = `<span class="ref">${ref.name}</span> in echter Größe – wie groß ist <span class="tar">${tar.name}</span> daneben?`;
+  if (guessing && mode === 2) {
+    const other = PLAYERS[1 - currentPlayer()];
+    $('turn').innerHTML = `<span class="who">${pl.name} ist dran</span> <span class="peek">· ${cur.step ? other.name + ' hat schon festgelegt' : other.name + ', schau weg!'}</span>`;
+  } else $('turn').textContent = '';
+
+  // beim Schätzen frei verschoben, in der Auflösung wieder nebeneinander auf dem Boden
+  const rp = guessing ? pos.ref : { x: VB.left, y: VB.ground };
+  const rk = refK();
+  const refTop = rp.y - ref.bb.h * rk;
+  let s = `<line class="guide" x1="0" x2="${VB.w}" y1="${refTop}" y2="${refTop}"/>`;
+  s += `<line class="ground" x1="0" x2="${VB.w}" y1="${VB.ground}" y2="${VB.ground}"/>`;
+  s += itemG(ref, rp.x, rk, 'ref', '', rp.y, guessing ? 'ref' : '');
+
+  if (guessing) {
+    const tp = pos.tar;
+    s += itemG(tar, tp.x, k, 'live', '', tp.y, 'tar');
+    const cx = tp.x + tar.bb.w * k, cy = tp.y - tar.bb.h * k;
+    s += `<circle class="knob-ring" cx="${cx}" cy="${cy}" r="16"/><circle class="knob" cx="${cx}" cy="${cy}" r="8"/>`;
+    s += `<circle data-drag="size" cx="${cx}" cy="${cy}" r="24" fill="transparent"/>`;
+  } else {
+    // Auflösung: Schätzungen halbdurchsichtig, die echte Größe gestrichelt darüber
+    for (const p of cur.order) {
+      const w = who(p), kk = cur.guesses[p];
+      s += itemG(tar, ax, kk, 'guess', `--c:${w.c};--cs:${w.cs}`);
+      if (mode === 2) {
+        const x = ax + tar.bb.w * kk, y = VB.ground - tar.bb.h * kk;
+        s += `<g style="--c:${w.c}"><circle cx="${x}" cy="${y}" r="10" fill="var(--c)"/><text class="who-tag" x="${x}" y="${y + 4}" text-anchor="middle">${w.short}</text></g>`;
+      }
+    }
+    s += itemG(tar, ax, cur.kTrue, 'truth');
+    const label = measure(tar, tar.size);
+    const tx = Math.min(ax + tar.bb.w * cur.kTrue / 2, VB.w - 90), ty = Math.max(VB.ground - tar.bb.h * cur.kTrue - 14, 22);
+    const tw = label.length * 8.6 + 20;
+    s += `<rect class="pill" x="${tx - tw / 2}" y="${ty - 16}" width="${tw}" height="24" rx="6"/><text x="${tx}" y="${ty + 1}" text-anchor="middle" style="fill:var(--sheet)">${label}</text>`;
+  }
+  $('svg').innerHTML = s;
+
+  const st = $('stage');
+  st.setAttribute('aria-valuetext', guessing ? 'Größe ' + Math.round(k / cur.kMax * 100) + ' %' : measure(tar, tar.size));
+  st.setAttribute('aria-disabled', String(!guessing));
+  $('lock').textContent = mode === 2 && cur.step === 0 ? 'Festlegen, dann weitergeben' : 'Festlegen';
+  renderScore();
+}
+
+function renderScore() {
+  const el = $('score');
+  if (!$('start').hidden) { el.innerHTML = ''; return; }
+  el.innerHTML = mode === 1
+    ? `<span class="s2">Punkte <b>${totals[0]}</b></span>`
+    : `<span class="s1">1: <b>${totals[0]}</b></span><span class="s2">2: <b>${totals[1]}</b></span>`;
+}
+
+// ---------- Eingabe ----------
+function setK(nk) {
+  if (!cur || cur.phase !== 'guess') return;
+  k = Math.min(cur.kMax, Math.max(cur.kMin, nk));
+  keepInside('tar');
+  render();
+}
+function lockIn() {
+  if (cur.phase !== 'guess') return;
+  cur.guesses[currentPlayer()] = k;
+  if (cur.step < cur.order.length - 1) {
+    cur.step++; k = cur.kStart; resetPos();     // der Nächste fängt beim selben Start an
+    render();
+    $('stage').focus({ preventScroll: true });
+    return;
+  }
+  reveal();
+}
+
+function reveal() {
+  cur.phase = 'reveal';
+  const { tar, ref } = cur;
+  const row = { ref, tar, guesses: [], pts: [] };
+  let lines = '';
+  for (const p of cur.order) {
+    const g = guessMeters(cur.guesses[p]), pts = score(g, tar.size), w = who(p);
+    totals[p] += pts; row.guesses[p] = g; row.pts[p] = pts;
+    lines += `<li style="--c:${w.c}">
+      <span class="verdict">${verdict(g, tar.size)}</span>
+      <span class="who">${w.name}</span>
+      <span class="how-far">${measure(tar, g, 2)} · ${howFar(g, tar.size)}</span>
+      <span class="pts">+${pts}</span></li>`;
+  }
+  history.push(row);
+  $('lines').innerHTML = lines;
+  $('facts').innerHTML = `<b>${tar.name}:</b> ${measure(tar, tar.size)} · <b>${ref.name}:</b> ${measure(ref, ref.size)}`;
+  $('guessUi').hidden = true; $('revealUi').hidden = false;
+  $('stage').classList.add('done');
+  $('next').textContent = round === ROUNDS - 1 ? 'Ergebnis' : 'Weiter';
+  render();
+  $('next').focus({ preventScroll: true });
+}
+
+function next() { round++; if (round < ROUNDS) startRound(); else finish(); }
+
+// ---------- Bewertung am Ende ----------
+// Stufen nach dem Anteil der möglichen Punkte: [ab %, Sterne, Titel, Kommentar]
+const RANKS = [
+  [90, 5, 'Lebendes Maßband', 'Du hast ein Lineal im Auge – kaum etwas bringt dich aus dem Maß.'],
+  [75, 4, 'Augenmaß-Profi', 'Fast immer nah dran. Mit dir braucht man keinen Zollstock.'],
+  [60, 3, 'Gutes Gespür', 'Meistens im richtigen Bereich, nur ab und zu verschätzt.'],
+  [40, 2, 'Pi mal Daumen', 'Die Richtung stimmt oft, die Größe noch nicht ganz.'],
+  [20, 1, 'Alles relativ', 'Größen sind nicht deine Stärke – noch nicht.'],
+  [0, 0, 'Maßlos', 'Hier lag vieles ganz woanders. Noch eine Runde?'],
+];
+const STAR = 'M12 1.8l3.1 6.4 7 1-5.1 4.9 1.2 7-6.2-3.3-6.2 3.3 1.2-7L1.9 9.2l7-1z';
+
+function rating(p) {
+  const rows = history.map(h => ({ name: h.tar.name, r: h.guesses[p] / h.tar.size }));
+  const logs = rows.map(x => Math.log(x.r));
+  const pct = totals[p] / (ROUNDS * 100) * 100;
+  const [, stars, title, comment] = RANKS.find(r => pct >= r[0]);
+  // typische Abweichung und Neigung über das geometrische Mittel, damit zu groß und zu klein gleich zählen
+  const off = Math.exp(logs.reduce((a, b) => a + Math.abs(b), 0) / rows.length) - 1;
+  const bias = Math.exp(logs.reduce((a, b) => a + b, 0) / rows.length);
+  const tendency = bias > 1.08 ? 'eher zu groß' : bias < 1 / 1.08 ? 'eher zu klein' : 'ausgeglichen';
+  const byErr = rows.slice().sort((a, b) => Math.abs(Math.log(a.r)) - Math.abs(Math.log(b.r)));
+  const best = byErr[0], worst = byErr[byErr.length - 1];
+  const w = who(p);
+  const starSvg = Array.from({ length: 5 }, (_, i) =>
+    `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="${i < stars ? 'on' : 'off'}" style="--i:${i}" d="${STAR}"/></svg>`).join('');
+  return `<div class="rating" style="--c:${w.c}">
+    <p class="who">${mode === 1 ? 'Deine Bewertung' : w.name + ' · ' + totals[p] + ' Punkte'}</p>
+    <div class="stars" role="img" aria-label="${stars} von 5 Sternen">${starSvg}</div>
+    <h2 class="rank">${title}</h2>
+    <p class="comment">${comment}</p>
+    <dl class="stats">
+      <div><dt>Im Schnitt daneben</dt><dd>${off < 1 ? Math.round(off * 100) + ' %' : fmtNum(1 + off, 2) + '-fach'}</dd></div>
+      <div><dt>Du schätzt</dt><dd>${tendency}</dd></div>
+      <div><dt>Bester Treffer</dt><dd>${best.name}<br><span style="font-weight:400;color:var(--text-2)">${howFar(best.r, 1)}</span></dd></div>
+      <div><dt>Größter Ausrutscher</dt><dd>${worst.name}<br><span style="font-weight:400;color:var(--text-2)">${howFar(worst.r, 1)}</span></dd></div>
+    </dl>
+  </div>`;
+}
+
+function getBest() { try { return +localStorage.getItem('groessen-best') || 0; } catch (e) { return 0; } }
+
+function finish() {
+  show('end');
+  if (mode === 1) {
+    const best = getBest(), isBest = totals[0] > best;
+    if (isBest) try { localStorage.setItem('groessen-best', totals[0]); } catch (e) {}
+    $('final').textContent = `${totals[0]} von ${ROUNDS * 100} Punkten` + (isBest && best > 0 ? ' – neuer Rekord!' : '');
+  } else {
+    const [a, b] = totals;
+    $('final').textContent = a === b ? `Unentschieden, ${a} zu ${b}!` : `${a > b ? 'Spieler 1' : 'Spieler 2'} gewinnt, ${Math.max(a, b)} zu ${Math.min(a, b)}!`;
+  }
+  const cols = mode === 1 ? [0] : [0, 1];
+  $('ratings').innerHTML = cols.map(rating).join('');
+  $('sumHead').innerHTML = `<tr><th>Ding</th><th class="num">Richtig</th>${cols.map(p =>
+    `<th class="num">${mode === 1 ? 'Dein Wert' : 'Spieler ' + (p + 1)}</th>`).join('')}</tr>`;
+  $('sumBody').innerHTML = history.map(h => `<tr><td>${h.tar.name}<br><span class="sub">neben ${h.ref.name}</span></td><td class="num">${fmt(h.tar.size)}</td>${cols.map(p =>
+    `<td class="num ${who(p).cls}">${fmt(h.guesses[p], 2)}<br>+${h.pts[p]}</td>`).join('')}</tr>`).join('');
+  $('sumFoot').innerHTML = `<tr><td>Gesamt</td><td></td>${cols.map(p => `<td class="num ${who(p).cls}">${totals[p]}</td>`).join('')}</tr>`;
+  renderScore();
+  $('again').focus({ preventScroll: true });
+}
+
+function toStart() {
+  show('start');
+  const best = getBest();
+  $('best').hidden = !best;
+  $('best').textContent = 'Dein Rekord allein: ' + best + ' Punkte';
+  renderScore();
+}
+
+// Ziehen: an einer Silhouette verschiebt sie, am runden Griff ändert sich die Größe
+const stage = $('stage');
+const svgPt = e => new DOMPoint(e.clientX, e.clientY).matrixTransform($('svg').getScreenCTM().inverse());
+stage.addEventListener('pointerdown', e => {
+  if (!cur || cur.phase !== 'guess') return;
+  const hit = e.target.closest('[data-drag]');
+  if (!hit) return;
+  e.preventDefault();
+  stage.setPointerCapture(e.pointerId);
+  stage.focus({ preventScroll: true });
+  const pt = svgPt(e), which = hit.dataset.drag;
+  drag = which === 'size'
+    ? { which, ax: pos.tar.x, ay: pos.tar.y }                       // Ecke folgt dem Zeiger, linke Unterkante bleibt
+    : { which, dx: pt.x - pos[which].x, dy: pt.y - pos[which].y };  // Griffpunkt bleibt unter dem Zeiger
+  stage.classList.add('dragging');
+});
+stage.addEventListener('pointermove', e => {
+  if (!drag || !stage.hasPointerCapture(e.pointerId)) return;
+  const pt = svgPt(e);
+  if (drag.which === 'size') {
+    const { w, h } = cur.tar.bb;
+    setK(((pt.x - drag.ax) * w + (drag.ay - pt.y) * h) / (w * w + h * h));
+  } else {
+    pos[drag.which].x = pt.x - drag.dx; pos[drag.which].y = pt.y - drag.dy;
+    keepInside(drag.which);
+    render();
+  }
+});
+const endDrag = () => { drag = null; stage.classList.remove('dragging'); };
+stage.addEventListener('pointerup', endDrag);
+stage.addEventListener('pointercancel', endDrag);
+stage.addEventListener('wheel', e => {
+  if (!cur || cur.phase !== 'guess') return;
+  e.preventDefault();
+  setK(k * (e.deltaY < 0 ? 1.03 : 1 / 1.03));
+}, { passive: false });
+
+$('go').onclick = startGame;
+$('lock').onclick = lockIn;
+$('next').onclick = next;
+$('again').onclick = toStart;
+$('plus').onclick = () => setK(k * 1.02);
+$('minus').onclick = () => setK(k / 1.02);
+
+document.querySelectorAll('input[name=mode]').forEach(i => i.addEventListener('change', () => {
+  $('howTwo').hidden = !(i.value === '2' && i.checked);
+}));
+try {
+  const m = localStorage.getItem('groessen-mode');
+  const el = document.querySelector(`input[name=mode][value="${m}"]`);
+  if (el) { el.checked = true; $('howTwo').hidden = m !== '2'; }
+} catch (e) {}
+
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const onButton = e.target.tagName === 'BUTTON' || e.target.tagName === 'A';
+  if (!$('start').hidden) {
+    if (e.key === '1' || e.key === '2') { const el = document.querySelector(`input[name=mode][value="${e.key}"]`); el.checked = true; el.dispatchEvent(new Event('change')); }
+    if (e.key === 'Enter' && !onButton) { e.preventDefault(); startGame(); }
+    return;
+  }
+  if (!$('end').hidden) {
+    if (e.key === 'Enter' && !onButton) { e.preventDefault(); toStart(); }
+    return;
+  }
+  if (cur.phase === 'guess') {
+    const f = e.shiftKey ? 1.1 : 1.015;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === '+') { e.preventDefault(); setK(k * f); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === '-') { e.preventDefault(); setK(k / f); }
+    else if ((e.key === 'Enter' || e.key === ' ') && !onButton) { e.preventDefault(); lockIn(); }
+  } else if ((e.key === 'Enter' || e.key === ' ') && !onButton) { e.preventDefault(); next(); }
+});
+
+// ---------- Hell/Dunkel: eine Wahl für alle Spiele ----------
+const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+function storedTheme() {
+  let t = null;
+  try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
+  return t === 'dark' || t === 'light' ? t : null;
+}
+const preferredTheme = () => storedTheme() || (darkQuery && darkQuery.matches ? 'dark' : 'light');
+const applyTheme = t => document.documentElement.setAttribute('data-theme', t);
+function toggleTheme() {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('spiele-theme', next); } catch (e) {}
+  applyTheme(next);
+}
+// in einem anderen Spiel umgeschaltet (anderer Tab, oder per Zurück-Taste wiederhergestellte Seite)
+addEventListener('storage', e => { if (e.key === 'spiele-theme') applyTheme(preferredTheme()); });
+addEventListener('pageshow', () => applyTheme(preferredTheme()));
+if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', () => { if (!storedTheme()) applyTheme(preferredTheme()); });
+
+// Kleiner Hell/Dunkel-Knopf oben rechts: Mond = Dunkel einschalten, Sonne = Hell einschalten.
+// Folgt data-theme auf <html>, also auch Umschaltungen aus anderen Tabs.
+(() => {
+  const svg = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const MOON = svg('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>');
+  const SUN = svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/>');
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'theme-toggle';
+  const sync = () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const label = dark ? 'Hellmodus einschalten' : 'Dunkelmodus einschalten';
+    b.innerHTML = dark ? SUN : MOON; b.setAttribute('aria-label', label); b.title = label;
+  };
+  // blur: sonst löst die Leertaste im Spiel den Knopf noch einmal aus
+  b.addEventListener('click', () => { toggleTheme(); b.blur(); });
+  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  document.body.appendChild(b); sync();
+})();
+
+toStart();
+</script>
+</body>
+</html>
