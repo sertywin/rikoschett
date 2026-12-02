@@ -225,6 +225,20 @@ test('hängender Verbindungsaufbau blockiert nicht', async () => {
   await host.close(); await guest.close();
 });
 
+test('halb offene Verbindung zählt nicht als verbunden', async () => {
+  const host = await tab(), guest = await tab();
+  await host.go(BASE);
+  await host.ev('openLobby()');
+  await until(host, `lobby && lobby.code && ${VIEW} === 'wait'`, 20000, STATUS);
+  const code = await host.ev('lobby.code');
+  // Leitung geht beim Gastgeber auf, der Freund dahinter gibt aber auf (langsames Netz) und meldet sich nie
+  await host.ev(`(() => { const h = {}; lobby.peer.emit('connection', { on(e, f) { h[e] = f; }, close() {}, send() {} }); h.open && h.open(); return 0; })()`);
+  await guest.go(url('lobby=' + code));
+  await until(guest, CONNECTED, 30000, STATUS);
+  await until(host, CONNECTED, 10000, STATUS);
+  await host.close(); await guest.close();
+});
+
 test('Freund startet ohne Zutun des Gastgebers', async () => {
   const { host, guest } = await pair();
   await host.ev(`lobbyRnd = () => 0.9; goPlay = () => {}; 0`); // Gastgeber hängt nach dem Auslosen (z. B. Handy gesperrt)

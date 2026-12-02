@@ -488,15 +488,17 @@
   }
   function wireLobby(c) {
     c.on('data', onLobbyData);
-    const gone = () => { if (lobby && lobby.conn === c && !lobby.going) leaveLobby('Dein Freund hat die Lobby verlassen.'); }; // nach dem Ergebnis: er ist schon im Spiel
+    // nur eine bestätigte Verbindung zählt; nach dem Ergebnis ist der andere schon im Spiel
+    const gone = () => { if (lobby && lobby.conn === c && lobby.connected && !lobby.going) leaveLobby('Dein Freund hat die Lobby verlassen.'); };
     c.on('close', gone); c.on('error', gone);
   }
   function onLobbyData(m) {
     if (!lobby || !m || typeof m !== 'object') return;
     switch (m.t) {
-      case 'hello': if (lobby.role === 'guest' && !lobby.connected) { lobby.connected = true; onLobbyConnected(); } break;
+      case 'hello': if (lobby.role === 'guest' && !lobby.connected) { lobby.connected = true; lobbySend({ t: 'hi' }); onLobbyConnected(); } break;
+      case 'hi': if (lobby.role === 'host' && !lobby.connected) { lobby.connected = true; onLobbyConnected(); } break;
       case 'full': teardownLobby(); joinPatience = 0; setLobbyView('start'); lobbyStatus('Die Lobby ist voll – es spielen schon zwei.'); break;
-      case 'bye': if (!lobby.navigating) leaveLobby('Dein Freund hat die Lobby verlassen.'); break;
+      case 'bye': if (lobby.connected && !lobby.navigating) leaveLobby('Dein Freund hat die Lobby verlassen.'); break;
       // Abstimmung: der Freund schickt seine Stimme, der Gastgeber nur, WER abgestimmt hat (nicht wofür)
       case 'vote':
         if (lobby.role !== 'host' || lobby.locked || !GAMES[m.g] || !GAMES[m.g].online) break;
@@ -536,9 +538,10 @@
       if (me.conn) { try { me.conn.close(); } catch (e) {} }
       me.conn = c;
       c.on('close', () => { if (lobby === me && me.conn === c && !me.connected) me.conn = null; });
+      // verbunden erst, wenn der Freund den Gruß beantwortet: eine halb offene Leitung (Freund hat aufgegeben) blockiert nichts
       c.on('open', () => {
-        if (lobby !== me) return;
-        me.connected = true; wireLobby(c); lobbySend({ t: 'hello' }); onLobbyConnected();
+        if (lobby !== me || me.conn !== c) return;
+        wireLobby(c); try { c.send({ t: 'hello' }); } catch (e) {}
       });
     });
     peer.on('error', e => {
