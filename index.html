@@ -2632,6 +2632,7 @@ function teardown() {
 }
 function leaveOnline(msg) {
   if (net && net.conn && net.connected) { try { net.conn.send({ t: 'bye' }); } catch (e) {} }
+  if (net && net.menuTeam !== undefined) teamMode = net.menuTeam;   // Teamwahl des Gastgebers verlässt das Menü des Freundes nicht
   teardown();
   state = 'title'; paused = false; mkPlayers(); genMaze();
   bullets = []; pups = []; beams = []; parts = []; rings = []; floats = [];
@@ -2763,6 +2764,7 @@ function applySnap(m) {
   const tmOk = m.tm === 0 || m.tm === 1, tmNew = tmOk ? m.tm === 1 : teamMode;
   if (nOk && (players.length !== n || tmNew !== teamMode || m.ai !== players.map((_, i) => isAI(i) ? '1' : '0').join(''))) {
     const t0 = tankCount;
+    if (tmNew !== teamMode && net && net.menuTeam === undefined) net.menuTeam = teamMode;   // eigene Menüwahl merken, leaveOnline stellt sie wieder her
     teamMode = tmNew; tankCount = n; aiCtl = Array.from(m.ai, c => c === '1' ? { lvl: 0, remote: true } : null); mkPlayers(); tankCount = t0;
   } else if (!players.length) mkPlayers();
   // Index aus dem Netz: nur ganze Zahlen 0 … Plätze − 1, alles andere ist ungültig (−1)

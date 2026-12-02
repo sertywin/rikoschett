@@ -593,3 +593,33 @@ test('Teams online: ungültiges tm wird ignoriert', () => {
     }
   } finally { G(`teamMode=false; netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
 });
+
+// ---- Task 5 Fix: Menüwahl des Freundes bleibt erhalten ----
+const FRIEND_LEAVES = (menuTeam, menuCount, snapMod = '') => `try { net={role:'client',connected:true,conn:{send(){},close(){}},gotSnap:false}; players=players.slice(0,2);
+  teamMode=${menuTeam}; tankCount=${menuCount}; ${snapMod}; applySnap(window.__cap); }
+  catch (e) { net=window.__n0; throw e; }`;
+test('Teams online: Freund verlässt 3 gegen 3, lokale Wahl (2, ohne Teams) bleibt', () => {
+  try {
+    G(SNAP_HOST(`modeKey='hunt'; teamMode=true; tankCount=6; newGame(false); freezeT=0`));
+    G(FRIEND_LEAVES(false, 2));
+    ok(G(`teamMode`), 'während des Spiels zeigt der Freund das Team des Gastgebers');
+    G(`leaveOnline()`);
+    eq(G(`teamMode`), false); eq(G(`tankCount`), 2); eq(G(`tankLabel()`), '2');
+  } finally { G(`teamMode=false; netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+test('Teams online: nach dem Verlassen startet der Freund (4 Panzer) kein Teamspiel', () => {
+  try {
+    G(SNAP_HOST(`modeKey='hunt'; teamMode=true; tankCount=6; newGame(false); freezeT=0`));
+    G(FRIEND_LEAVES(false, 4));
+    G(`leaveOnline()`);
+    G(`modeKey='classic'; newGame(false)`);
+    eq(G(`players.map(p=>p.team).join('')`), '0123');
+  } finally { G(`teamMode=false; tankCount=2; netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+test('Teams online: gültiges tm bei ungültigem n/ai ändert nichts', () => {
+  try {
+    G(SNAP_HOST(`teamMode=false; modeKey='classic'; tankCount=4; newGame(false); freezeT=0`));
+    G(SNAP_CLIENT(4, `teamMode=true; window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.tm=0; window.__cap.n=99; window.__cap.ai='zz'`));
+    eq(G(`teamMode`), true); eq(G(`players.length`), 4);
+  } finally { G(`teamMode=false; netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
