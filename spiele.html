@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spieleauswahl</title>
+<meta name="description" content="Formklau oder Rikoschett starten – zwei Duelle für zwei Spieler.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=JetBrains+Mono:wght@500&family=Mali:wght@400;600&family=Permanent+Marker&display=swap" rel="stylesheet">
+<script>
+  // Gleiches Farbschema wie Rikoschett: gespeicherte Wahl, sonst System
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('rikoschett-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<style>
+  :root{
+    --desk:#e4dccd; --sheet:#fbf8f1; --paper:#f3eee3;
+    --ink:#1f1b16; --text-2:#5e554a; --muted:#6f665a;
+    --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24); --grid:rgba(31,111,134,.10);
+    --p1:#1f6f86; --p1-soft:rgba(31,111,134,.22); --p2:#d0553a; --p2-soft:rgba(208,85,58,.20);
+    --shadow-1:rgba(31,27,22,.06); --shadow-2:rgba(31,27,22,.12); --shadow-3:rgba(31,27,22,.18);
+    --ease:cubic-bezier(.22,1,.36,1);
+    --ui:'Mali',system-ui,sans-serif; --marker:'Permanent Marker','Mali',cursive; --brush:'Caveat Brush','Mali',cursive; --mono:'JetBrains Mono',ui-monospace,monospace;
+    color-scheme:light;
+  }
+  /* Dunkel: Tafel und Kreide, wie in Rikoschett */
+  :root[data-theme="dark"]{
+    --desk:#111312; --sheet:#222624; --paper:#1a1d1b;
+    --ink:#ece9e1; --text-2:#aeaa9f; --muted:#959186;
+    --line:rgba(236,233,225,.10); --line-strong:rgba(236,233,225,.22); --grid:rgba(79,179,207,.10);
+    --p1:#4fb3cf; --p1-soft:rgba(79,179,207,.26); --p2:#f07a5c; --p2-soft:rgba(240,122,92,.24);
+    --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45); --shadow-3:rgba(0,0,0,.55);
+    color-scheme:dark;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:var(--desk);color:var(--ink);font:400 16px/24px var(--ui);
+    display:flex;align-items:center;justify-content:center;min-height:100vh;padding:48px 16px}
+
+  main{width:min(880px,100%)}
+  header{margin:0 0 40px;padding:0 8px}
+  h1{margin:0 0 8px;font:600 28px/36px var(--ui);letter-spacing:-.01em}
+  header p{margin:0;max-width:52ch;color:var(--text-2);font-size:17px;line-height:26px}
+
+  .desk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;list-style:none;margin:0;padding:0}
+
+  /* Ein Blatt pro Spiel: das ganze Blatt ist der Startknopf */
+  .sheet{display:flex;flex-direction:column;height:100%;padding:24px 24px 20px;border-radius:4px;
+    background:var(--sheet);border:1px solid var(--line);color:inherit;text-decoration:none;
+    box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2);
+    transform:rotate(var(--tilt));
+    transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
+  .desk li:first-child .sheet{--tilt:-1.2deg}
+  .desk li:last-child .sheet{--tilt:.9deg}
+  .sheet:hover,.sheet:focus-visible{transform:rotate(0) translateY(-4px);
+    box-shadow:0 2px 4px var(--shadow-1),0 20px 44px var(--shadow-3)}
+  .sheet:focus-visible{outline:2px solid var(--p1);outline-offset:6px}
+  .sheet:active{transform:rotate(0) translateY(-1px) scale(.995)}
+
+  /* Formklau liegt auf Karopapier, Rikoschett auf blankem Blatt */
+  .sheet.formklau{background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:18px 18px;background-position:-1px -1px}
+
+  .scene{display:block;width:100%;height:auto;margin:0 0 20px;overflow:visible}
+
+  .sheet h2{margin:0 0 8px;font-weight:400}
+  .formklau h2{font:400 34px/40px var(--marker)}
+  .rikoschett h2{font:400 42px/40px var(--brush)}
+  .sheet p{margin:0 0 24px;color:var(--text-2);font-size:16px;line-height:25px;max-width:42ch}
+
+  .go{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding-top:16px;border-top:1.5px dashed var(--line-strong);font-weight:600;font-size:16px}
+  .go span{transition:transform .25s var(--ease)}
+  .sheet:hover .go span,.sheet:focus-visible .go span{transform:translateX(3px)}
+  kbd{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 8px;
+    font:600 14px/1 var(--ui);color:var(--text-2);background:var(--paper);
+    border:1px solid var(--line-strong);border-bottom-width:2.5px;border-radius:6px}
+
+  /* ---------- Formklau-Szene: Pool in der Mitte, zwei 4×4-Felder ---------- */
+  .fk .cell{fill:none;stroke:var(--line-strong);stroke-width:1}
+  .fk .frame{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+  .fk .mine{fill:var(--p1-soft);stroke:var(--p1);stroke-width:1.5;stroke-linejoin:round}
+  .fk .theirs{fill:var(--p2-soft);stroke:var(--p2);stroke-width:1.5;stroke-linejoin:round}
+  .fk .pool{fill:none;stroke:var(--line-strong);stroke-width:1.5;stroke-dasharray:4 5}
+  .fk .free{fill:var(--sheet);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+  .fk .hand{fill:none;stroke:var(--p1);stroke-width:1.75;stroke-linecap:round;stroke-dasharray:3 6;opacity:.8}
+  .fk .grab{transition:transform .7s var(--ease)}
+  .fk .grab .free{transition:fill .3s var(--ease) .45s,stroke .3s var(--ease) .45s}
+  .sheet:hover .fk .grab,.sheet:focus-visible .fk .grab{transform:translate(-84px,28px)}
+  .sheet:hover .fk .grab .free,.sheet:focus-visible .fk .grab .free{fill:var(--p1-soft);stroke:var(--p1)}
+  .sheet .fk .hand{transition:opacity .25s var(--ease)}
+  .sheet:hover .fk .hand,.sheet:focus-visible .fk .hand{opacity:0}
+
+  /* ---------- Rikoschett-Szene: Bande, zwei Panzer, eine Schussbahn ---------- */
+  .rk .wall{fill:none;stroke:var(--ink);stroke-width:3;stroke-linejoin:round}
+  .rk .block{fill:var(--ink)}
+  .rk .trail{fill:none;stroke:var(--ink);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:2 6}
+  .rk .reveal{fill:none;stroke:#fff;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;
+    stroke-dasharray:var(--len);stroke-dashoffset:0}
+  .rk .bounce{fill:none;stroke:var(--p2);stroke-width:1.5}
+  .rk .shot{fill:var(--ink);offset-path:path('M76 129 L114 16 L172 184 L229 15 L252 84');offset-rotate:0deg;offset-distance:100%}
+  .t1 .body{fill:var(--p1)} .t1 .turret{fill:var(--sheet);stroke:var(--p1);stroke-width:2.5}
+  .t2 .body{fill:var(--p2)} .t2 .turret{fill:var(--sheet);stroke:var(--p2);stroke-width:2.5}
+  .t1 .barrel{stroke:var(--p1)} .t2 .barrel{stroke:var(--p2)}
+  .barrel{stroke-width:5;stroke-linecap:round}
+
+  /* Der eine orchestrierte Moment: beim Laden einmal schießen, beim Zeigen erneut */
+  @media (prefers-reduced-motion:no-preference){
+    .rk.firing .reveal{animation:draw 1.5s linear both}
+    .rk.firing .shot{animation:fly 1.5s linear both}
+    .rk.firing .bounce{animation:pop .4s var(--ease) both}
+    .rk.firing .bounce:nth-of-type(1){animation-delay:.36s}
+    .rk.firing .bounce:nth-of-type(2){animation-delay:.84s}
+    .rk.firing .bounce:nth-of-type(3){animation-delay:1.3s}
+    .rk.firing .recoil{animation:hit .45s var(--ease) 1.45s both}
+  }
+  @keyframes draw{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
+  @keyframes fly{from{offset-distance:0%}to{offset-distance:100%}}
+  @keyframes pop{0%{opacity:0;transform:scale(.2)}60%{opacity:1;transform:scale(1.25)}100%{opacity:1;transform:scale(1)}}
+  @keyframes hit{0%,100%{transform:translate(0,0)}30%{transform:translate(4px,-2px)}60%{transform:translate(-2px,1px)}}
+  .rk .bounce{transform-box:fill-box;transform-origin:center}
+
+  /* ---------- Online: ein Zettel unter den beiden Blättern ---------- */
+  .invite{margin-top:48px;padding:28px;border-radius:4px;background:var(--sheet);border:1px solid var(--line);
+    box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2);
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:48px;row-gap:24px}
+  .inv-head{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;
+    padding-bottom:20px;border-bottom:1.5px dashed var(--line-strong)}
+  .invite h2{margin:0;font:600 22px/28px var(--ui)}
+  .invite h3{margin:0 0 4px;font:600 17px/24px var(--ui)}
+  .invite p{margin:0 0 16px;color:var(--text-2);font-size:15px;line-height:23px;max-width:40ch}
+  .inv-join{padding-left:48px;margin-left:-48px;border-left:1px solid var(--line)}
+
+  .pick{display:inline-flex;padding:4px;gap:4px;border-radius:10px;background:var(--paper);border:1px solid var(--line)}
+  .pick label{position:relative;cursor:pointer}
+  .pick input{position:absolute;opacity:0;width:1px;height:1px}
+  .pick span{display:block;padding:6px 16px;border-radius:7px;font-weight:600;font-size:15px;line-height:24px;color:var(--text-2);
+    transition:background-color .15s var(--ease),color .15s var(--ease)}
+  .pick label:hover span{color:var(--ink)}
+  .pick input:checked+span{background:var(--ink);color:var(--sheet)}
+  .pick input:focus-visible+span{outline:2px solid var(--p1);outline-offset:2px}
+
+  .invite button{font:600 15px/20px var(--ui);color:var(--sheet);background:var(--ink);border:1px solid var(--ink);
+    border-radius:8px;height:44px;padding:0 20px;cursor:pointer;
+    transition:opacity .15s var(--ease),background-color .15s var(--ease),transform .12s var(--ease)}
+  .invite button:hover{opacity:.88}
+  .invite button:active{transform:scale(.98)}
+  .invite button.secondary{background:transparent;color:var(--ink);border-color:var(--line-strong)}
+  .invite button.secondary:hover{opacity:1;background:var(--paper)}
+  .invite button:focus-visible,.invite input:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .invite [hidden]{display:none}
+  .invite .row{display:flex;gap:8px}
+  .invite .wide{width:100%}
+
+  .invite p.code{margin:4px 0 12px;font:500 40px/48px var(--mono);letter-spacing:.2em;color:var(--ink)}
+  .invite input[type=text]{flex:1;min-width:0;height:44px;padding:0 12px;border-radius:8px;outline:none;
+    color:var(--ink);background:var(--paper);border:1px solid var(--line-strong);transition:border-color .15s var(--ease)}
+  .invite input[type=text]:focus{border-color:var(--ink)}
+  .invite #link{display:block;width:100%;margin-bottom:8px;font:400 14px var(--ui);color:var(--text-2)}
+  .invite #codeIn{font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;text-align:center}
+  .invite #codeIn::placeholder{color:var(--muted);letter-spacing:.3em}
+  #hostReady .row{margin-bottom:8px}
+  #hostReady .row button{flex:1}
+  .invite p.note{margin:12px 0 0;font-size:14px;line-height:21px}
+  .invite p.status{margin:12px 0 0;min-height:21px;font-size:14px;line-height:21px}
+  .invite p.status:empty{margin:0;min-height:0}
+
+  @media (prefers-reduced-motion:reduce){
+    .sheet,.fk .grab,.fk .grab .free,.go span{transition:none}
+    .sheet:hover,.sheet:focus-visible{transform:rotate(0)}
+  }
+
+  @media (max-width:720px){
+    body{align-items:flex-start;padding:32px 16px 48px}
+    header{margin-bottom:28px;padding:0}
+    h1{font-size:24px;line-height:32px}
+    .desk{grid-template-columns:minmax(0,1fr);gap:28px}
+    .sheet{padding:20px 20px 16px}
+    .scene{max-width:400px}
+    .go kbd{display:none}
+    .invite{margin-top:36px;padding:20px;grid-template-columns:minmax(0,1fr);row-gap:28px}
+    .inv-join{padding:24px 0 0;margin:0;border-left:0;border-top:1px solid var(--line)}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Was spielt ihr?</h1>
+    <p>Beide Spiele gehen zu zweit an einer Tastatur, online mit einem Freund oder allein gegen den Computer.</p>
+  </header>
+
+  <ul class="desk">
+    <li>
+      <a class="sheet formklau" href="../formklau/index.html" data-key="f">
+        <svg class="scene fk" viewBox="0 -10 320 200" role="img" aria-label="Zwei 4×4-Felder, dazwischen der gemeinsame Pool mit Formen">
+          <!-- Feld Spieler 1 (links): I oben, O links, Lücke für ein L -->
+          <g transform="translate(16 54)">
+            <path class="mine" d="M0 0h72v18H0z"/>
+            <path class="mine" d="M0 18h36v36H0z"/>
+            <g>
+              <path class="cell" d="M36 18h18v18H36zM54 18h18v18H54zM36 36h18v18H36zM54 36h18v18H54zM0 54h18v18H0zM18 54h18v18H18zM36 54h18v18H36zM54 54h18v18H54z"/>
+            </g>
+            <rect class="frame" width="72" height="72" rx="2"/>
+          </g>
+          <!-- Pool in der Mitte -->
+          <rect class="pool" x="116" y="30" width="88" height="124" rx="10"/>
+          <path class="hand" d="M132 40 C 112 22, 84 34, 74 80"/>
+          <g class="grab">
+            <path class="free" d="M136 44h18v36h18v18h-36z"/>
+          </g>
+          <path class="free" d="M140 108h54v18h-18v18h-18v-18h-18z"/>
+          <!-- Feld Spieler 2 (rechts) -->
+          <g transform="translate(232 54)">
+            <path class="theirs" d="M0 0h36v36H0z"/>
+            <path class="theirs" d="M0 54h54v18H0zM18 36h18v18H18z"/>
+            <path class="cell" d="M36 0h18v18H36zM54 0h18v18H54zM36 18h18v18H36zM54 18h18v18H54zM0 36h18v18H0zM36 36h18v18H36zM54 36h18v18H54zM54 54h18v18H54z"/>
+            <rect class="frame" width="72" height="72" rx="2"/>
+          </g>
+        </svg>
+        <h2>Formklau</h2>
+        <p>Wer zuerst sein 4×4-Feld füllt, gewinnt die Runde. Ihr nehmt aus demselben Pool und dürft euch die Formen gegenseitig klauen.</p>
+        <div class="go"><span>Formklau starten</span><kbd>F</kbd></div>
+      </a>
+    </li>
+    <li>
+      <a class="sheet rikoschett" href="index.html" data-key="r">
+        <svg class="scene rk firing" viewBox="0 0 320 200" role="img" aria-label="Arena mit zwei Panzern; eine Kugel prallt dreimal von den Wänden ab">
+          <defs>
+            <mask id="rkReveal" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="200">
+              <path class="reveal" d="M76 129 L114 16 L172 184 L229 15 L252 84"/>
+            </mask>
+          </defs>
+          <rect class="wall" x="12" y="14" width="296" height="172" rx="4"/>
+          <rect class="block" x="24" y="72" width="44" height="12" rx="2"/>
+          <rect class="block" x="246" y="148" width="62" height="12" rx="2"/>
+          <rect class="block" x="214" y="118" width="12" height="44" rx="2"/>
+          <path class="trail" d="M76 129 L114 16 L172 184 L229 15 L252 84" mask="url(#rkReveal)"/>
+          <circle class="bounce" cx="114" cy="16" r="6"/>
+          <circle class="bounce" cx="172" cy="184" r="6"/>
+          <circle class="bounce" cx="229" cy="15" r="6"/>
+          <!-- Spieler 1 zielt auf die obere Bande -->
+          <g class="t1" transform="translate(68 152) rotate(-71.4)">
+            <rect class="body" x="-13" y="-10" width="26" height="20" rx="5"/>
+            <line class="barrel" x1="0" y1="0" x2="20" y2="0"/>
+            <circle class="turret" r="6"/>
+          </g>
+          <g class="t2" transform="translate(262 104)">
+            <g class="recoil"><g transform="rotate(200)">
+              <rect class="body" x="-13" y="-10" width="26" height="20" rx="5"/>
+              <line class="barrel" x1="0" y1="0" x2="20" y2="0"/>
+              <circle class="turret" r="6"/>
+            </g></g>
+          </g>
+          <circle class="shot" r="3.5"/>
+        </svg>
+        <h2>Rikoschett</h2>
+        <p>Panzerduell mit Abprallern. Jede Kugel springt bis zu dreimal von den Wänden ab – auch zurück auf dich.</p>
+        <div class="go"><span>Rikoschett starten</span><kbd>R</kbd></div>
+      </a>
+    </li>
+  </ul>
+
+  <section class="invite" aria-labelledby="invTitle">
+    <div class="inv-head">
+      <h2 id="invTitle">Online mit einem Freund</h2>
+      <div class="pick" role="radiogroup" aria-label="Spiel">
+        <label><input type="radio" name="game" value="formklau" checked><span>Formklau</span></label>
+        <label><input type="radio" name="game" value="rikoschett"><span>Rikoschett</span></label>
+      </div>
+    </div>
+    <div class="inv-host">
+      <h3>Freund einladen</h3>
+      <div id="hostStart">
+        <p>Du bekommst einen Link für deinen Freund und wartest dann im Spiel auf ihn.</p>
+        <button id="btnInvite">Einladung erstellen</button>
+      </div>
+      <div id="hostReady" hidden>
+        <p class="code" id="codeOut"></p>
+        <input type="text" id="link" readonly aria-label="Einladungslink">
+        <div class="row">
+          <button class="secondary" id="btnCopy">Link kopieren</button>
+          <button class="secondary" id="btnShare" hidden>Teilen</button>
+        </div>
+        <button class="wide" id="btnGo">Formklau öffnen und warten</button>
+        <p class="note">Öffnet dein Freund den Link zuerst, wartet sein Spiel ein paar Minuten auf dich.</p>
+      </div>
+      <p class="status" id="hostStatus" aria-live="polite"></p>
+    </div>
+    <div class="inv-join">
+      <h3>Code bekommen?</h3>
+      <p>Gib den Code deines Freundes ein, dann landest du direkt in seinem Spiel.</p>
+      <form class="row" id="joinForm">
+        <input type="text" id="codeIn" maxlength="5" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Code deines Freundes">
+        <button>Beitreten</button>
+      </form>
+      <p class="status" id="joinStatus" aria-live="polite"></p>
+    </div>
+  </section>
+</main>
+
+<script>
+  // Länge der Schussbahn für die Zeichen-Animation
+  const reveal = document.querySelector('.rk .reveal');
+  reveal.style.setProperty('--len', Math.ceil(reveal.getTotalLength()));
+
+  // Schießt beim Laden (Klasse steht im Markup), erneut beim Zeigen auf das Blatt
+  const rk = document.querySelector('.rk');
+  function fire() { rk.classList.remove('firing'); void rk.getBoundingClientRect(); rk.classList.add('firing'); }
+  const rkSheet = rk.closest('.sheet');
+  rkSheet.addEventListener('pointerenter', fire);
+  rkSheet.addEventListener('focus', fire);
+
+  // ---------- Online: Code hier erstellen, das Spiel übernimmt ihn per ?host=CODE ----------
+  // Die Verbindung selbst baut erst die Spielseite auf (PeerJS), das Menü reicht nur Code und Link weiter.
+  const GAMES = {
+    formklau:   { name: 'Formklau',   dir: '../formklau/', pub: 'https://sertywin.github.io/formklau/' },
+    rikoschett: { name: 'Rikoschett', dir: './',           pub: 'https://sertywin.github.io/rikoschett/' },
+  };
+  const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // wie in beiden Spielen
+  const $ = id => document.getElementById(id);
+  const picks = [...document.querySelectorAll('input[name=game]')];
+  const game = () => picks.find(p => p.checked).value;
+  const playUrl = (g, q) => new URL(GAMES[g].dir + 'index.html?' + q, location.href).href;
+  // Der Link muss für den Freund erreichbar sein: online relativ, lokal (Datei, localhost) die veröffentlichte Seite
+  const shareUrl = (g, c) => (/\.github\.io$/.test(location.hostname)
+    ? new URL(GAMES[g].dir, location.href).href : GAMES[g].pub) + '?join=' + c;
+  let code = '';
+
+  try { const g = localStorage.getItem('spiele-online'); const p = picks.find(x => x.value === g); if (p) p.checked = true; } catch (e) {}
+  function refresh() {
+    const g = game();
+    $('btnGo').textContent = GAMES[g].name + ' öffnen und warten';
+    if (code) $('link').value = shareUrl(g, code);
+    $('hostStatus').textContent = '';
+  }
+  picks.forEach(p => p.addEventListener('change', () => {
+    try { localStorage.setItem('spiele-online', game()); } catch (e) {}
+    refresh();
+  }));
+  refresh();
+
+  $('btnInvite').onclick = () => {
+    code = Array.from(crypto.getRandomValues(new Uint32Array(5)), n => CODE_CHARS[n % CODE_CHARS.length]).join('');
+    $('codeOut').textContent = code;
+    $('hostStart').hidden = true; $('hostReady').hidden = false;
+    $('btnShare').hidden = !navigator.share;
+    refresh();
+    $('btnCopy').focus();
+  };
+  $('btnCopy').onclick = () => {
+    const t = $('link').value;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
+      .then(() => { $('hostStatus').textContent = 'Link kopiert. Schick ihn deinem Freund und öffne dann das Spiel.'; },
+            () => { $('link').select(); $('hostStatus').textContent = 'Kopieren hat nicht geklappt. Der Link ist markiert, kopiere ihn mit Strg+C.'; });
+  };
+  $('btnShare').onclick = () => {
+    const g = GAMES[game()];
+    navigator.share({ title: g.name, text: 'Spiel ' + g.name + ' mit mir! Code: ' + code, url: $('link').value }).catch(() => {});
+  };
+  $('link').addEventListener('focus', e => e.target.select());
+  $('btnGo').onclick = () => { location.href = playUrl(game(), 'host=' + code); };
+
+  $('codeIn').addEventListener('input', e => {
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    $('joinStatus').textContent = '';
+  });
+  $('joinForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const c = $('codeIn').value;
+    if (c.length !== 5) { $('joinStatus').textContent = 'Der Code hat 5 Zeichen.'; $('codeIn').focus(); return; }
+    location.href = playUrl(game(), 'join=' + c);
+  });
+
+  // Tastatur: F startet Formklau, R startet Rikoschett, Pfeiltasten wechseln das Blatt
+  const sheets = [...document.querySelectorAll('.sheet')];
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.invite')) return;
+    const k = e.key.toLowerCase();
+    const hit = sheets.find(s => s.dataset.key === k);
+    if (hit) { hit.focus(); location.href = hit.href; return; }
+    if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) {
+      e.preventDefault();
+      const i = sheets.indexOf(document.activeElement);
+      const next = (k === 'arrowleft' || k === 'arrowup') ? (i <= 0 ? sheets.length - 1 : i - 1) : (i + 1) % sheets.length;
+      sheets[next].focus();
+    }
+  });
+</script>
+</body>
+</html>

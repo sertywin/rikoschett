@@ -2136,7 +2136,7 @@ function openLobby() {
   keys.clear(); SFX.click();
 }
 function closeLobby() {
-  $('lobby').hidden = true;
+  $('lobby').hidden = true; joinPatience = 0;
   if (net && !net.connected) teardown();
 }
 function teardown() {
@@ -2161,10 +2161,11 @@ function wireConn(c) {
   c.on('close', () => { if (net && net.conn === c) leaveOnline('Die Verbindung zu deinem Freund wurde getrennt'); });
   c.on('error', () => { if (net && net.conn === c) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
 }
-function hostGame() {
+// fixed: Code aus dem Startmenü (spiele.html), sonst ein neuer
+function hostGame(fixed) {
   if (!window.Peer) return setStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.');
   teardown();
-  const code = genCode();
+  const code = typeof fixed === 'string' && fixed.length === 5 ? fixed : genCode();
   setStatus('Erstelle Spiel…');
   const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
   const me = net = { role: 'host', peer, conn: null, connected: false, remoteIn: { thr: 0, rot: 0, fire: 0 }, ping: 0, code };
@@ -2191,7 +2192,10 @@ function hostGame() {
     teardown(); $('lobbyMain').hidden = false; $('lobbyWait').hidden = true;
   });
 }
-function joinGame() {
+// Über einen Einladungslink wartet der Beitritt eine Weile, falls der Gastgeber das Spiel noch nicht offen hat
+let joinPatience = 0;
+function joinGame(patient) {
+  if (patient !== true) joinPatience = 0;
   if (!window.Peer) return setStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.');
   const code = $('codeIn').value.trim().toUpperCase();
   if (code.length !== 5) return setStatus('Der Code hat 5 Zeichen');
@@ -2199,8 +2203,14 @@ function joinGame() {
   setStatus('Verbinde mit ' + code + '…');
   const peer = new Peer({ debug: 0 });
   const me = net = { role: 'client', peer, conn: null, connected: false, ping: 0, gotSnap: false, code };
-  const fail = msg => { if (net !== me || me.connected) return; setStatus(msg); teardown(); };
-  setTimeout(() => fail('Keine Verbindung möglich. Stimmt der Code? Ist das Spiel noch offen?'), 15000);
+  const fail = msg => {
+    if (net !== me || me.connected) return;
+    teardown();
+    if (Date.now() >= joinPatience) return setStatus(msg);
+    setStatus('Dein Freund ist noch nicht im Spiel – warte auf ihn…');
+    setTimeout(() => { if (!net && Date.now() < joinPatience) joinGame(true); }, 2500);
+  };
+  setTimeout(() => fail('Keine Verbindung möglich. Stimmt der Code? Ist das Spiel noch offen?'), patient === true ? 8000 : 15000);
   peer.on('open', () => {
     if (net !== me) return;
     const c = peer.connect(PEER_PREFIX + code, { reliable: true });
@@ -2211,8 +2221,7 @@ function joinGame() {
       notice = null; mkPlayers(); state = 'title';
     });
   });
-  peer.on('error', e => fail(e.type === 'peer-unavailable'
-    ? 'Kein Spiel mit dem Code ' + code + ' gefunden' : 'Verbindungsfehler (' + e.type + ')'));
+  peer.on('error', e => fail(e.type === 'peer-unavailable' ? 'Kein Spiel mit dem Code ' + code + ' gefunden' : 'Verbindungsfehler (' + e.type + ')'));
 }
 function onNetData(m) {
   if (!net || !m || typeof m !== 'object') return;
@@ -2310,17 +2319,18 @@ function copyText(t, okMsg) {
 const inviteLink = () => location.origin + location.pathname + '?join=' + $('codeOut').textContent;
 $('btnCopy').onclick = () => copyText($('codeOut').textContent, 'Code kopiert – warte auf deinen Freund…');
 $('btnLink').onclick = () => copyText(inviteLink(), 'Link kopiert – schick ihn deinem Freund, er landet direkt im Spiel');
-// Einladungslink: ?join=CODE öffnet die Lobby und tritt automatisch bei
+// Einladungslink: ?join=CODE öffnet die Lobby und tritt automatisch bei (wartet bis zu 5 Minuten auf den Gastgeber).
+// Startmenü (spiele.html): ?host=CODE eröffnet ein Online-Spiel mit genau dem Code, den der Freund schon hat.
 (() => {
-  const j = new URLSearchParams(location.search).get('join');
-  if (!j) return;
+  const q = new URLSearchParams(location.search), j = q.get('join'), h = q.get('host');
+  if (!j && !h) return;
   history.replaceState(null, '', location.pathname);
-  const code = j.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-  openLobby(); $('codeIn').value = code;
-  if (code.length === 5) {
-    if (window.Peer) joinGame();
-    else addEventListener('load', () => { if (window.Peer) joinGame(); else setStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.'); });
-  }
+  const code = (j || h).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  openLobby();
+  const run = h ? () => hostGame(code) : () => { joinPatience = Date.now() + 300000; joinGame(true); };
+  if (!h) { $('codeIn').value = code; if (code.length !== 5) return; }
+  if (window.Peer) run();
+  else addEventListener('load', () => { if (window.Peer) run(); else setStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.'); });
 })();
 function ambient(dt) {
   if (state === 'over') {
