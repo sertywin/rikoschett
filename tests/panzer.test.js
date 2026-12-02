@@ -316,3 +316,29 @@ test('Dauerlauf: alle Modi × Karten mit 6 KI je 30 s', () => {
   }
   ok(fails.length === 0, fails.join(' | '));
 });
+
+// ---- Abschluss-Review: Fixes ----
+test('Klassisch 4 Panzer: Ziel mitten in der Runde beendet sie, späte Abschüsse und Bonus zählen nicht', () => {
+  G(`modeKey='classic'; target=5; tankCount=4; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null);
+     players[0].score=4; players[2].score=4`);
+  G(`hit(players[1], players[0])`);
+  eq(G(`players[0].score`), 5);
+  ok(G(`endT`) > 0, 'Rundenend-Timer läuft');
+  G(`hit(players[0], players[2]); hit(players[3], players[2])`);
+  eq(G(`players[2].score`), 4, 'Abschüsse nach der Entscheidung zählen nicht');
+  sim(3);
+  eq(G(`state`), 'over'); eq(G(`winner`), 0);
+  eq(G(`players[2].score`), 4, 'kein Überlebensbonus nach der Entscheidung');
+});
+test('Klassisch 4 Panzer: liegen zwei über dem Ziel, gewinnt der höhere Punktestand', () => {
+  G(`modeKey='classic'; target=5; tankCount=4; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null);
+     players[0].score=5; players[2].score=5`);
+  G(`hit(players[1], players[2])`);           // Platz 2 → 6, Platz 0 bleibt 5
+  eq(G(`lastRoundWinner`), 2, 'checkWin nimmt den höchsten Stand');
+  sim(3);
+  eq(G(`state`), 'over'); eq(G(`winner`), 2);
+  G(`modeKey='classic'; target=5; tankCount=4; newGame(true); players[0].score=5; players[2].score=7; finishRound()`);
+  eq(G(`winner`), 2, 'finishRound nimmt den höchsten Stand');
+  G(`modeKey='classic'; target=5; tankCount=4; newGame(true); players[1].score=6; players[3].score=6; finishRound()`);
+  eq(G(`winner`), 1, 'Gleichstand: kleinerer Platz');
+});

@@ -661,18 +661,23 @@ function newRound() {
   freezeT = 1.4; goT = 0; endT = 0; lastRoundWinner = -1; zoneOwner = -1;
   pupT = modeKey === 'chaos' ? 0.5 : rnd(2, 4);
 }
+// Wer das Ziel erreicht hat: der höchste Punktestand, bei Gleichstand der kleinere Platz
+function champion() {
+  return players.filter(p => p.score >= target).sort((a, b) => b.score - a.score || a.i - b.i)[0];
+}
 function finishRound() {
-  if (!MODE().respawn) {
+  // Überlebensbonus nur, wenn das Spiel nicht schon mitten in der Runde entschieden wurde (checkWin)
+  if (!MODE().respawn && !champion()) {
     const alive = players.filter(p => p.alive);
     if (alive.length === 1) alive[0].score++;
   }
-  const champ = players.find(p => p.score >= target);
+  const champ = champion();
   if (champ) { state = 'over'; winner = champ.i; fwT = 0; sfx('win'); }
   else newRound();
 }
-// Modi mit Wiedereinstieg: Sieg steht fest, sobald jemand das Ziel erreicht
+// Sieg steht fest, sobald jemand das Ziel erreicht (Modi mit Wiedereinstieg; Klassisch/Chaos ab 3 Panzern)
 function checkWin() {
-  const champ = players.find(p => p.score >= target);
+  const champ = champion();
   if (champ && endT <= 0) { endT = 2.2; lastRoundWinner = champ.i; }
 }
 function respawn(p) {
@@ -871,25 +876,26 @@ function hit(p, by = null) {
 }
 // Punkte für einen Abschuss. Bei 2 Panzern wie früher (Klassisch: nur der Überlebende punktet, Jagd: der andere);
 // ab 3 Panzern: Verursacher +1, Selbsttreffer 0 (Jagd: −1, nicht unter 0), unbekannter Verursacher 0.
+// Nach der Entscheidung (Rundenend-Timer läuft) zählt kein Abschuss mehr.
 function awardKill(victim, by) {
-  const mode = modeKey, many = players.length > 2;
-  if (mode === 'hunt' && endT > 0) return;
-  if (mode === 'hunt' && !many) {
+  const mode = modeKey;
+  if (players.length === 2) {
+    if (mode !== 'hunt' || endT > 0) return;
     const o = other(victim);
     o.score++;
     floatText(o.alive ? o.x : victim.x, (o.alive ? o.y : victim.y) - 34, '+1', o.def.color);
     checkWin();
-  } else if (!many) return;
-  else if (mode === 'hunt' || mode === 'classic' || mode === 'chaos') {
-    if (!by) return;
-    if (by === victim) {
-      if (mode !== 'hunt' || by.score <= 0) return;
-      by.score--; floatText(by.x, by.y - 34, '−1', by.def.color);
-    } else {
-      by.score++; floatText(by.alive ? by.x : victim.x, (by.alive ? by.y : victim.y) - 34, '+1', by.def.color);
-    }
-    if (mode === 'hunt') checkWin();
+    return;
   }
+  if (mode !== 'hunt' && mode !== 'classic' && mode !== 'chaos') return;
+  if (endT > 0 || !by) return;
+  if (by === victim) {
+    if (mode !== 'hunt' || by.score <= 0) return;
+    by.score--; floatText(by.x, by.y - 34, '−1', by.def.color);
+  } else {
+    by.score++; floatText(by.alive ? by.x : victim.x, (by.alive ? by.y : victim.y) - 34, '+1', by.def.color);
+  }
+  checkWin();
 }
 function explodeMine(m) {
   if (m.dead) return;
