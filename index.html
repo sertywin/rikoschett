@@ -262,24 +262,29 @@ const MAX_BOUNCES = 3; // so oft prallt ein Schuss (auch der Laser) ab, beim nä
 const FIRE_CD = { n: 0.5, laser: 0.8, mine: 0.5, shotgun: 0.8, rocket: 0.8, drill: 0.6, cluster: 0.8 };
 
 // ================== Canvas-Skalierung ==================
-let K = 1, DPR = 1;
+// VX/VY: Versatz des 16:9-Spielfelds im Fenster (CSS-Pixel). Die Zeichenfläche füllt das ganze Fenster,
+// die Fläche neben dem Feld gehört zum Blatt, damit keine schwarzen Ränder entstehen.
+let K = 1, DPR = 1, VX = 0, VY = 0;
 const wallCv = document.createElement('canvas'), wctx = wallCv.getContext('2d');
 // Volle Auflösung des Monitors (kein Deckel bei 2×); nur oberhalb von 8K wird gebremst,
 // damit die Zeichenfläche den Grafikspeicher nicht sprengt
 const MAX_PIXELS = 7680 * 4320;
 function fitDPR() {
-  const dpr = window.devicePixelRatio || 1, k = Math.min(innerWidth / W, innerHeight / H);
-  const px = W * k * dpr * H * k * dpr;
+  const dpr = window.devicePixelRatio || 1;
+  const px = innerWidth * dpr * innerHeight * dpr;
   return px > MAX_PIXELS ? dpr * Math.sqrt(MAX_PIXELS / px) : dpr;
 }
-const canvasW = () => Math.round(W * Math.min(innerWidth / W, innerHeight / H) * fitDPR());
+const canvasW = () => Math.round(innerWidth * fitDPR());
 function resize() {
   DPR = fitDPR();
   K = Math.min(innerWidth / W, innerHeight / H);
-  cv.style.width = W * K + 'px'; cv.style.height = H * K + 'px';
-  cv.width = Math.round(W * K * DPR); cv.height = Math.round(H * K * DPR);
+  VX = (innerWidth - W * K) / 2; VY = (innerHeight - H * K) / 2;
+  cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
+  cv.width = Math.round(innerWidth * DPR); cv.height = Math.round(innerHeight * DPR);
   renderWalls();
 }
+// Das ganze Fenster in Spielkoordinaten (für Blatt und Schleier bis an den Rand)
+const view = () => ({ x: -VX / K, y: -VY / K, w: cv.width / DPR / K, h: cv.height / DPR / K });
 addEventListener('resize', resize);
 
 // ================== Vollbild ==================
@@ -548,8 +553,9 @@ function genMaze() {
 function renderWalls() {
   wallCv.width = cv.width; wallCv.height = cv.height;
   const c = wctx;
-  c.setTransform(K * DPR, 0, 0, K * DPR, 0, 0);
-  c.fillStyle = PAPER; c.fillRect(0, 0, W, H);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = PAPER; c.fillRect(0, 0, wallCv.width, wallCv.height);
+  c.setTransform(K * DPR, 0, 0, K * DPR, VX * DPR, VY * DPR);
   // Karopapier
   c.fillStyle = SHEET; c.fillRect(OX, OY, COLS * CS, ROWS * CS);
   c.strokeStyle = TH.grid; c.lineWidth = 1;
@@ -1993,7 +1999,7 @@ function drawAiDebug() {
     text(c.state, p.x, p.y - 34, 12, INK, 600);
   }
 }
-function overlay(alpha = 0.6) { ctx.fillStyle = `rgba(${TH.scrim},${alpha})`; ctx.fillRect(0, 0, W, H); }
+function overlay(alpha = 0.6) { const v = view(); ctx.fillStyle = `rgba(${TH.scrim},${alpha})`; ctx.fillRect(v.x, v.y, v.w, v.h); }
 // Tastenkappe aus Papier mit Kante
 function capW(label, size) { return Math.max(Math.round(size * 2.4), Math.ceil(textW(label, size, 500, MONO)) + 16); }
 function keycap(label, cx, cy, w, h = 28, size = 12) {
@@ -2156,10 +2162,11 @@ function noteSetting(x, y, keys, label, value, prev, next) {
 function drawTitle() {
   hotspots = [];
   // ein ganzes, leeres Blatt statt des Labyrinths
-  ctx.fillStyle = SHEET; ctx.fillRect(0, 0, W, H);
+  const v = view(), x1 = v.x + v.w, y1 = v.y + v.h;
+  ctx.fillStyle = SHEET; ctx.fillRect(v.x, v.y, v.w, v.h);
   ctx.strokeStyle = TH.grid; ctx.lineWidth = 1; ctx.beginPath();
-  for (let x = 0; x <= W; x += 25) { ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, H); }
-  for (let y = 0; y <= H; y += 25) { ctx.moveTo(0, y + .5); ctx.lineTo(W, y + .5); }
+  for (let x = Math.floor(v.x / 25) * 25; x <= x1; x += 25) { ctx.moveTo(x + .5, v.y); ctx.lineTo(x + .5, y1); }
+  for (let y = Math.floor(v.y / 25) * 25; y <= y1; y += 25) { ctx.moveTo(v.x, y + .5); ctx.lineTo(x1, y + .5); }
   ctx.stroke();
 
   ctx.save(); ctx.translate(90, 110); ctx.rotate(-0.05); display('Rikoschett', 0, 0, 140, INK, 'left'); ctx.restore();
@@ -2333,8 +2340,9 @@ function render() {
   if (wallCv.width !== cv.width || wallCv.height !== cv.height) renderWalls();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
+  if (sx || sy) { ctx.fillStyle = PAPER; ctx.fillRect(0, 0, cv.width, cv.height); } // beim Wackeln keine Lücke am Rand
   ctx.drawImage(wallCv, sx * K * DPR, sy * K * DPR);
-  ctx.setTransform(K * DPR, 0, 0, K * DPR, sx * K * DPR, sy * K * DPR);
+  ctx.setTransform(K * DPR, 0, 0, K * DPR, (VX + sx * K) * DPR, (VY + sy * K) * DPR);
   if (state !== 'title') {
     drawModeBack();
     drawPups();
@@ -2347,7 +2355,7 @@ function render() {
     drawAiDebug();
     drawBullets(); drawBeams(); drawFx();
   } else drawFx();
-  ctx.setTransform(K * DPR, 0, 0, K * DPR, 0, 0);
+  ctx.setTransform(K * DPR, 0, 0, K * DPR, VX * DPR, VY * DPR);
   if (state === 'title') { drawTitle(); drawNotice(); return; }
   drawHud();
   if (state === 'play') {
@@ -2741,7 +2749,7 @@ document.addEventListener('visibilitychange', () => {
 mkPlayers(); genMaze(); resize();
 if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', e => { if (!storedTheme()) applyTheme(e.matches ? 'dark' : 'light'); });
 // Titel-Kacheln mit der Maus: Klick löst dieselbe Taste aus wie die Tastatur
-function canvasPos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / K, (e.clientY - r.top) / K]; }
+function canvasPos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - VX) / K, (e.clientY - r.top - VY) / K]; }
 function hotspotAt(e) {
   if (lobbyOpen() || !(state === 'title' || state === 'over' || (state === 'play' && paused))) return null;
   const [x, y] = canvasPos(e);
