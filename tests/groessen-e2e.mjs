@@ -176,6 +176,73 @@ test('allein und zu zweit wie bisher', async () => {
   await t.close();
 });
 
+// ---------- Abschlussprüfung ----------
+const key = async (t, k, code) => { for (const type of ['keyDown', 'keyUp']) await t.call('Input.dispatchKeyEvent', { type, key: k, code, windowsVirtualKeyCode: k === 'Enter' ? 13 : undefined, text: type === 'keyDown' ? (k === 'Enter' ? '\r' : k) : undefined }); };
+
+test('Enter auf gewähltem Modus startet', async () => {
+  const t = await tab();
+  await t.go(BASE);
+  await t.ev(`document.querySelector('input[name=mode][value="1"]').focus(); document.querySelector('input[name=mode][value="1"]').click(); 0`);
+  await key(t, 'Enter', 'Enter');
+  await until(t, `!document.getElementById('play').hidden && mode === 1`, 3000, `[document.activeElement.tagName, mode]`);
+  await t.close();
+});
+
+test('Online im Hintergrund stört allein nicht', async () => {
+  const host = await tab(), guest = await tab();
+  await host.go(BASE);
+  await host.ev(`selectMode('online'); document.getElementById('btnHost').click(); 0`);
+  await until(host, `/^[A-Z0-9]{5}$/.test(document.getElementById('codeOut').textContent)`, 20000, STATUS);
+  const code = await host.ev(`document.getElementById('codeOut').textContent`);
+  await host.ev(`document.querySelector('input[name=mode][value="1"]').click(); document.getElementById('go').click(); 0`);
+  await guest.go(url('join=' + code));
+  await sleep(8000);
+  await host.call('Page.bringToFront');
+  if (await host.ev(`mode`) !== 1 || await host.ev(`net !== null`)) throw new Error('Online-Sitzung hat das Spiel allein übernommen: ' + await host.ev(`JSON.stringify({ mode, net: !!net })`));
+  await host.close(); await guest.close();
+});
+
+test('Beitreten abbrechen', async () => {
+  const t = await tab();
+  await t.go(url('join=' + randomCode()));
+  await until(t, `!document.getElementById('btnStop').hidden`, 5000, STATUS);
+  await t.ev(`document.getElementById('btnStop').click(); 0`);
+  await until(t, `net === null && document.getElementById('btnStop').hidden`, 3000, `[${STATUS}, String(net && net.role), document.getElementById('btnStop').hidden, document.getElementById('online').hidden, document.querySelector('input[name=mode]:checked').value]`);
+  await sleep(3500); // keine Wiederholung mehr
+  if (await t.ev('net !== null')) throw new Error('Beitritt läuft weiter');
+  await t.close();
+});
+
+test('Ergebnis bleibt, wenn der Freund danach geht', async () => {
+  const { host, guest } = await pair();
+  for (let r = 0; r < 8; r++) {
+    await lockAt(host, 1); await lockAt(guest, 1.1);
+    await until(host, REVEALED, 5000, 'round'); await until(guest, REVEALED, 5000, 'round');
+    await host.ev(`document.getElementById('next').click(); 0`); await guest.ev(`document.getElementById('next').click(); 0`);
+    if (r < 7) await until(host, `round === ${r + 1} && cur.phase === 'guess'`, 5000, 'round');
+  }
+  await until(host, `!document.getElementById('end').hidden`, 5000, 'round');
+  await guest.close();
+  await host.call('Page.bringToFront');
+  await sleep(3000);
+  if (await host.ev(`document.getElementById('end').hidden`)) throw new Error('Ergebnis verschwunden');
+  if (!(await host.ev(`document.getElementById('end').innerText`)).includes('Dein Freund hat das Spiel verlassen.')) throw new Error('kein Hinweis auf dem Ergebnis');
+  await host.ev(`document.getElementById('again').click(); 0`);
+  await until(host, `!document.getElementById('start').hidden && net === null`, 3000, 'net');
+  await host.close();
+});
+
+test('unpassender Start meldet sich statt zu hängen', async () => {
+  const code = randomCode(), host = await tab(), guest = await tab();
+  await host.go(url('host=' + code));
+  await sleep(1500);
+  await host.ev(`beginHost = () => netSend({ t: 'start', deck: [['Gibt es nicht', 'Auch nicht']], params: [{ pr: 0.8, sf: 1.4 }] }); 0`);
+  await guest.go(url('join=' + code));
+  await until(guest, `!document.getElementById('start').hidden && ${STATUS}.includes('neu')`, 20000, STATUS);
+  await until(host, `${STATUS}.includes('Dein Freund hat das Spiel verlassen.')`, 5000, STATUS);
+  await host.close(); await guest.close();
+});
+
 // ---------- Lauf ----------
 let failed = 0;
 try {

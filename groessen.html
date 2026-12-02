@@ -201,6 +201,11 @@
   button.btn.quiet:hover{opacity:1;color:var(--ink)}
   .net-status{margin:12px 0 0;min-height:23px;color:var(--text-2);font-size:15px;line-height:23px}
   .net-status:empty{display:none}
+  .end-note{margin:-12px 0 20px;color:var(--text-2);font-size:15px}
+  .end-note:empty{display:none}
+  .net-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .net-row .net-status{margin:12px 0 0}
+  .net-row #btnStop{margin-top:12px;height:36px}
 
   @media (max-width:640px){
     .on-cols{grid-template-columns:minmax(0,1fr);gap:24px}
@@ -256,7 +261,7 @@
           <button class="btn quiet" id="btnCancel" type="button">Abbrechen</button>
         </div>
       </div>
-      <p class="net-status" id="netStatus" aria-live="polite"></p>
+      <div class="net-row"><p class="net-status" id="netStatus" aria-live="polite"></p><button class="btn quiet" id="btnStop" type="button" hidden>Abbrechen</button></div>
     </div>
     <div id="goWrap"><button class="btn" id="go">Los geht’s<kbd class="hide-sm">Enter</kbd></button></div>
     <ul class="how">
@@ -299,6 +304,7 @@
   <section id="end" hidden>
     <h1>Fertig!</h1>
     <p class="final" id="final"></p>
+    <p class="end-note" id="endNote" aria-live="polite"></p>
     <div class="ratings" id="ratings"></div>
     <table>
       <thead id="sumHead"></thead>
@@ -413,6 +419,7 @@ function buildDeck() {
 function startGame() {
   const v = document.querySelector('input[name=mode]:checked').value;
   if (v === 'online') return; // online startet der Gastgeber, sobald der Freund da ist
+  stopOnline();
   mode = +v;
   try { localStorage.setItem('groessen-mode', mode); } catch (e) {}
   deck = buildDeck();
@@ -641,7 +648,7 @@ function finish() {
     `<td class="num ${who(p).cls}">${fmt(h.guesses[p], 2)}<br>+${h.pts[p]}</td>`).join('')}</tr>`).join('');
   $('sumFoot').innerHTML = `<tr><td>Gesamt</td><td></td>${cols.map(p => `<td class="num ${who(p).cls}">${totals[p]}</td>`).join('')}</tr>`;
   renderScore();
-  $('again').disabled = false; $('again').firstChild.textContent = 'Nochmal';
+  $('again').disabled = false; $('again').firstChild.textContent = 'Nochmal'; $('endNote').textContent = '';
   $('again').focus({ preventScroll: true });
 }
 
@@ -693,7 +700,7 @@ stage.addEventListener('wheel', e => {
 $('go').onclick = startGame;
 $('lock').onclick = lockIn;
 $('next').onclick = next;
-const again = () => mode === 'online' ? onlineAgain() : toStart();
+const again = () => mode !== 'online' ? toStart() : net && net.gone ? leaveOnline('') : onlineAgain();
 $('again').onclick = again;
 $('plus').onclick = () => setK(k * 1.02);
 $('minus').onclick = () => setK(k / 1.02);
@@ -703,8 +710,8 @@ function syncMode() {
   $('howTwo').hidden = v !== '2'; $('howOnline').hidden = v !== 'online';
   $('online').hidden = v !== 'online'; $('goWrap').hidden = v === 'online';
 }
-function selectMode(v) { document.querySelector(`input[name=mode][value="${v}"]`).checked = true; syncMode(); }
-document.querySelectorAll('input[name=mode]').forEach(i => i.addEventListener('change', syncMode));
+function selectMode(v) { document.querySelector(`input[name=mode][value="${v}"]`).checked = true; syncMode(); if (v !== 'online') stopOnline(); }
+document.querySelectorAll('input[name=mode]').forEach(i => i.addEventListener('change', () => { syncMode(); if (i.value !== 'online') stopOnline(); }));
 try {
   const m = localStorage.getItem('groessen-mode');
   const el = document.querySelector(`input[name=mode][value="${m}"]`);
@@ -715,7 +722,7 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const onButton = e.target.tagName === 'BUTTON' || e.target.tagName === 'A';
   if (!$('start').hidden) {
-    if (e.target.tagName === 'INPUT') return; // Code tippen
+    if (e.target.type === 'text') return; // Code tippen
     if (e.key === '1' || e.key === '2' || e.key === '3') selectMode(e.key === '3' ? 'online' : e.key);
     if (e.key === 'Enter' && !onButton) { e.preventDefault(); startGame(); }
     return;
@@ -753,30 +760,50 @@ function teardownNet() {
   try { n.conn && n.conn.close(); } catch (e) {}
   try { n.peer && n.peer.destroy(); } catch (e) {}
 }
-function leaveOnline(msg = '') {
+// Online-Sitzung still beenden (Moduswechsel, „Abbrechen“ beim Beitreten), ohne den Bildschirm zu wechseln
+function stopOnline() {
+  if (!net && !joinPatience) return; // zwischen zwei Beitrittsversuchen ist net kurz leer, das Warten läuft aber noch
   if (net && net.connected) netSend({ t: 'bye' });
   teardownNet(); joinPatience = 0;
+  onlineView('start'); netStatus(''); $('btnStop').hidden = true;
+}
+function leaveOnline(msg = '') {
+  if (net && net.connected) netSend({ t: 'bye' });
+  teardownNet(); joinPatience = 0; $('btnStop').hidden = true;
   if (mode === 'online') mode = 2;
   selectMode('online'); onlineView('start'); toStart(); netStatus(msg);
 }
+function friendLeft() {
+  if (mode === 'online' && !$('end').hidden) { // Ergebnis zu Ende lesen lassen, die Leitung ist aber zu
+    const n = net;
+    try { n.conn && n.conn.close(); } catch (e) {}
+    try { n.peer && n.peer.destroy(); } catch (e) {}
+    n.connected = false; n.gone = true;
+    $('endNote').textContent = 'Dein Freund hat das Spiel verlassen.';
+    $('again').disabled = false; $('again').firstChild.textContent = 'Zum Start';
+    return;
+  }
+  leaveOnline('Dein Freund hat das Spiel verlassen.');
+}
 function wireNet(c) {
   c.on('data', onNetData);
-  const gone = () => { if (net && net.conn === c && net.connected) leaveOnline('Dein Freund hat das Spiel verlassen.'); };
+  const gone = () => { if (net && net.conn === c && net.connected) friendLeft(); };
   c.on('close', gone); c.on('error', gone);
 }
 function onNetData(m) {
   if (!net || !m || typeof m !== 'object') return;
   switch (m.t) {
-    case 'hello': if (net.role === 'guest' && !net.connected) { net.connected = true; netSend({ t: 'hi' }); netStatus('Verbunden – gleich geht es los…'); } break;
+    case 'hello': if (net.role === 'guest' && !net.connected) { net.connected = true; $('btnStop').hidden = true; netSend({ t: 'hi' }); netStatus('Verbunden – gleich geht es los…'); } break;
     case 'hi': if (net.role === 'host' && !net.connected) { net.connected = true; beginHost(); } break;
-    case 'bye': if (net.connected) leaveOnline('Dein Freund hat das Spiel verlassen.'); break;
+    case 'bye': if (net.connected) friendLeft(); break;
     case 'start': if (net.role === 'guest' && net.connected) acceptStart(m); break;
     // Schätzung des Freundes: nur der Gastgeber bekommt sie; aufgedeckt wird erst, wenn beide festgelegt haben
     case 'lock':
-      if (net.role !== 'host' || !Number.isInteger(m.r) || !(m.q > 1 / 64 && m.q < 64)) break;
+      if (net.role !== 'host' || !Number.isInteger(m.r) || !Number.isFinite(m.q) || !(m.q > 1 / 64 && m.q < 64)) break;
       otherQ[m.r] = m.q; maybeReveal(); break;
     case 'reveal':
-      if (net.role !== 'guest' || m.r !== round || !cur || cur.phase !== 'wait' || !Array.isArray(m.q) || !m.q.every(q => q > 1 / 64 && q < 64)) break;
+      if (net.role !== 'guest' || m.r !== round || !cur || cur.phase !== 'wait' || !Array.isArray(m.q) || m.q.length !== 2
+        || !m.q.every(q => Number.isFinite(q) && q > 1 / 64 && q < 64)) break;
       onlineReveal(m.q); break;
     case 'ready': if (Number.isInteger(m.r)) { otherReady[m.r] = true; maybeAdvance(); } break;
     case 'again': otherAgain = true; maybeAgain(); break;
@@ -792,10 +819,11 @@ function beginHost() {
 // Freund: nur gültige Runden annehmen (Namen aus der eigenen Liste, Zahlen im erlaubten Bereich)
 function acceptStart(m) {
   const byName = n => ITEMS.find(it => it.name === n);
-  if (!Array.isArray(m.deck) || !Array.isArray(m.params) || m.deck.length !== m.params.length || !m.deck.length) return;
+  const bad = () => leaveOnline('Euer Spiel passt nicht zusammen – vermutlich eine ältere Version. Bitte ladet beide die Seite neu.');
+  if (!Array.isArray(m.deck) || !Array.isArray(m.params) || m.deck.length !== ROUNDS || m.params.length !== ROUNDS) return bad();
   const d = m.deck.map(pair => Array.isArray(pair) ? [byName(pair[0]), byName(pair[1])] : []);
   const okP = q => q && Number.isFinite(q.pr) && q.pr >= 0.5 && q.pr <= 1 && Number.isFinite(q.sf) && q.sf >= 0.2 && q.sf <= 2;
-  if (!d.every(pair => pair[0] && pair[1]) || !m.params.every(okP)) return;
+  if (!d.every(pair => pair[0] && pair[1]) || !m.params.every(okP)) return bad();
   startOnlineGame(d, m.params.map(q => ({ pr: q.pr, sf: q.sf })));
 }
 // je Runde: Schätzung bzw. „Weiter“ des anderen (nach Runde, damit nichts durcheinanderkommt)
@@ -883,13 +911,13 @@ function joinOnline(code, patient) {
   if (patient !== true) joinPatience = 0;
   if (!window.Peer) return noPeer();
   teardownNet();
-  netStatus('Verbinde mit ' + code + '…');
+  netStatus('Verbinde mit ' + code + '…'); $('btnStop').hidden = false;
   const peer = new Peer({ debug: 0 });
   const me = net = { role: 'guest', me: 1, code, peer, conn: null, connected: false, opened: false };
   const fail = msg => {
     if (net !== me || me.connected) return;
     teardownNet();
-    if (Date.now() >= joinPatience) { onlineView('start'); netStatus(msg); return; }
+    if (Date.now() >= joinPatience) { onlineView('start'); netStatus(msg); $('btnStop').hidden = true; return; }
     netStatus('Dein Freund hat das Spiel noch nicht geöffnet – warte auf ihn…');
     setTimeout(() => { if (!net && Date.now() < joinPatience) joinOnline(code, true); }, 2500);
   };
@@ -909,6 +937,7 @@ function joinOnline(code, patient) {
 
 $('btnHost').onclick = () => hostOnline();
 $('btnCancel').onclick = () => leaveOnline('');
+$('btnStop').onclick = () => stopOnline();
 $('btnCopy').onclick = () => {
   const t = $('link').value;
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
