@@ -100,6 +100,82 @@ test('im Spiel erstellen', async () => {
   await t.close();
 });
 
+// ---------- Schätzen, aufdecken, weiter (Task 2) ----------
+const REVEALED = `!document.getElementById('revealUi').hidden`;
+const LINES = `document.getElementById('lines').innerText`;
+const lockAt = (t, f) => t.ev(`setK(cur.kTrue * ${f}); document.getElementById('lock').click(); 0`);
+
+test('geheim', async () => {
+  const { host, guest } = await pair();
+  await guest.ev(`window.__rx = []; net.conn.on('data', d => __rx.push(JSON.stringify(d))); 0`);
+  await lockAt(guest, 1.1);
+  await sleep(1500);
+  if (await guest.ev(`__rx.some(x => x.includes('"reveal"'))`)) throw new Error('Auflösung kam, bevor der Gastgeber festgelegt hat');
+  if (await guest.ev(REVEALED)) throw new Error('Freund sieht die Auflösung zu früh');
+  await lockAt(host, 0.8);
+  await until(guest, REVEALED, 5000, '__rx');
+  await host.close(); await guest.close();
+});
+
+test('gleiche Punkte', async () => {
+  const { host, guest } = await pair();
+  await guest.call('Emulation.setDeviceMetricsOverride', { width: 500, height: 900, deviceScaleFactor: 1, mobile: false });
+  await host.call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await guest.ev('startRound(); 0'); await host.ev('startRound(); 0'); // Bühne neu zuschneiden wie nach dem Laden
+  await lockAt(host, 1.3); await lockAt(guest, 0.9);
+  await until(host, REVEALED, 5000, 'cur.phase'); await until(guest, REVEALED, 5000, 'cur.phase');
+  const th = await host.ev('JSON.stringify(totals)'), tg = await guest.ev('JSON.stringify(totals)');
+  if (th !== tg) throw new Error(`Punkte verschieden: ${th} | ${tg}`);
+  const lh = await host.ev(LINES), lg = await guest.ev(LINES);
+  if (!lh.includes('Du') || !lh.includes('Dein Freund') || !lg.includes('Du') || !lg.includes('Dein Freund')) throw new Error('Namen fehlen: ' + lh + ' | ' + lg);
+  await host.close(); await guest.close();
+});
+
+test('zusammen weiter', async () => {
+  const { host, guest } = await pair();
+  await lockAt(host, 1); await lockAt(guest, 1);
+  await until(host, REVEALED, 5000, 'cur.phase'); await until(guest, REVEALED, 5000, 'cur.phase');
+  await host.ev(`document.getElementById('next').click(); 0`);
+  await sleep(1500);
+  if (await host.ev('round') !== 0 || await guest.ev('round') !== 0) throw new Error('eine Seite ist allein weiter');
+  if (!(await host.ev(STATUS + ` + document.getElementById('play').innerText`)).includes('Warte auf deinen Freund')) throw new Error('kein Hinweis „Warte auf deinen Freund…“');
+  await guest.ev(`document.getElementById('next').click(); 0`);
+  await until(host, 'round === 1 && cur.phase === "guess"', 5000, 'round'); await until(guest, 'round === 1 && cur.phase === "guess"', 5000, 'round');
+  await host.close(); await guest.close();
+});
+
+test('ganzes Spiel', async () => {
+  const { host, guest } = await pair();
+  for (let r = 0; r < 8; r++) {
+    await lockAt(host, 1 + r * 0.05); await lockAt(guest, 1.2);
+    await until(host, REVEALED, 5000, 'round'); await until(guest, REVEALED, 5000, 'round');
+    await host.ev(`document.getElementById('next').click(); 0`); await guest.ev(`document.getElementById('next').click(); 0`);
+    if (r < 7) { await until(host, `round === ${r + 1} && cur.phase === 'guess'`, 5000, 'round'); await until(guest, `round === ${r + 1} && cur.phase === 'guess'`, 5000, 'round'); }
+  }
+  await until(host, `!document.getElementById('end').hidden`, 5000, 'round'); await until(guest, `!document.getElementById('end').hidden`, 5000, 'round');
+  if (await host.ev('JSON.stringify(totals)') !== await guest.ev('JSON.stringify(totals)')) throw new Error('Summen verschieden');
+  const fh = await host.ev(`document.getElementById('final').textContent`), fg = await guest.ev(`document.getElementById('final').textContent`);
+  if (!/Du hast gewonnen|Dein Freund hat gewonnen|Unentschieden/.test(fh) || !/Du hast gewonnen|Dein Freund hat gewonnen|Unentschieden/.test(fg)) throw new Error(fh + ' | ' + fg);
+  await host.close(); await guest.close();
+});
+
+// ---------- Ohne Netz unverändert ----------
+test('allein und zu zweit wie bisher', async () => {
+  const t = await tab();
+  await t.go(BASE);
+  await t.ev(`selectMode('1'); document.getElementById('go').click(); 0`);
+  await t.ev(`document.getElementById('lock').click(); 0`);
+  await until(t, `${REVEALED} && document.querySelectorAll('#lines li').length === 1`, 3000, 'cur.phase');
+  await t.ev(`toStart(); selectMode('2'); document.getElementById('go').click(); 0`);
+  await t.ev(`document.getElementById('lock').click(); 0`);
+  if (await t.ev(REVEALED)) throw new Error('zu zweit nach dem ersten Festlegen schon aufgedeckt');
+  await t.ev(`document.getElementById('lock').click(); 0`);
+  await until(t, `${REVEALED} && document.querySelectorAll('#lines li').length === 2`, 3000, 'cur.phase');
+  await t.ev(`document.getElementById('next').click(); 0`);
+  if (await t.ev('round') !== 1) throw new Error('Weiter geht zu zweit nicht');
+  await t.close();
+});
+
 // ---------- Lauf ----------
 let failed = 0;
 try {
