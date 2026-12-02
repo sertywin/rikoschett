@@ -339,8 +339,8 @@ test('aus Rikoschett zurück in die Lobby', async () => {
   await host.call('Page.bringToFront');
   const IN_GAME = `typeof net !== 'undefined' && net && net.connected`;
   await until(host, IN_GAME, 30000, 'location.pathname'); await until(guest, IN_GAME, 30000, 'location.pathname');
-  await host.ev(`newGame(); winner = 0; state = 'over'; 0`); // Runde vorbei
-  await until(guest, `state === 'over'`, 5000, `[state, net && net.gotSnap, net && net.role, location.pathname]`);
+  await host.ev(`newGame(); winner = 0; state = 'over'; sendSnap(); 0`); // Runde vorbei (Stand sofort schicken: ein Tab im Hintergrund zeichnet nicht)
+  await until(guest, `state === 'over'`, 5000, `[state, net && net.gotSnap]`);
   await guest.call('Page.bringToFront');
   for (const type of ['keyDown', 'keyUp']) await guest.call('Input.dispatchKeyEvent', { type, key: 'l', code: 'KeyL', windowsVirtualKeyCode: 76, text: type === 'keyDown' ? 'l' : undefined });
   const BACK = `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && ${CONNECTED} && ${VIEW} === 'vote'`;
