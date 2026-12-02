@@ -70,6 +70,16 @@
     color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
   .card a.home:hover{color:var(--ink)}
   .card a.home:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  /* Kleiner Hell/Dunkel-Knopf oben rechts, auf jeder Seite gleich (Startmenü, Formklau, Rikoschett) */
+  .theme-toggle{position:fixed;top:8px;right:8px;z-index:20;width:36px;height:36px;padding:0;border-radius:50%;
+    display:grid;place-items:center;cursor:pointer;color:var(--text-2);background:var(--sheet);
+    border:1px solid var(--line-strong);box-shadow:0 1px 2px var(--shadow-1);
+    transition:color .15s var(--ease),transform .12s var(--ease)}
+  .theme-toggle:hover{color:var(--ink)}
+  .theme-toggle:active{transform:scale(.94)}
+  .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .theme-toggle svg{width:18px;height:18px;display:block}
+  .theme-toggle.away{opacity:0;pointer-events:none;transition:opacity .2s var(--ease)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
@@ -217,6 +227,27 @@ applyTheme(preferredTheme(), false);
 // in einem anderen Spiel umgeschaltet (anderer Tab, oder per Zurück-Taste wiederhergestellte Seite)
 addEventListener('storage', e => { if (e.key === 'spiele-theme' && preferredTheme() !== themeName) applyTheme(preferredTheme()); });
 addEventListener('pageshow', () => { if (preferredTheme() !== themeName) applyTheme(preferredTheme()); });
+// Kleiner Hell/Dunkel-Knopf oben rechts: Mond = Dunkel einschalten, Sonne = Hell einschalten.
+// Folgt data-theme auf <html>, also auch Umschaltungen aus anderen Tabs.
+(() => {
+  const svg = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const MOON = svg('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>');
+  const SUN = svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/>');
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'theme-toggle';
+  const sync = () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const label = dark ? 'Hellmodus einschalten' : 'Dunkelmodus einschalten';
+    b.innerHTML = dark ? SUN : MOON; b.setAttribute('aria-label', label); b.title = label;
+  };
+  // blur: sonst löst die Leertaste im Spiel den Knopf noch einmal aus
+  b.addEventListener('click', () => { toggleTheme(); b.blur(); });
+  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  document.body.appendChild(b); sync();
+  // Während einer laufenden Runde ausblenden, sonst deckt er den Namen oben rechts zu; in der Pause ist er wieder da
+  const watch = () => { b.classList.toggle('away', state === 'play' && !paused && !lobbyOpen()); requestAnimationFrame(watch); };
+  requestAnimationFrame(watch);
+})();
 // Geschoss-Arten: n=normal, p=Schrot, r=Rakete, d=Bohrer, c=Streubombe
 const BK = {
   n: { r: 4, spd: 360, life: 7 },
@@ -2197,9 +2228,8 @@ function drawTitle() {
 
   keyHints([{ keys: ['↑', '↓'], label: 'wählen' }, { keys: ['Leertaste'], label: 'los' }], 96, 690, 12, MUTED, 500, 'left');
   hintSpots(keyHints([
-    { label: 'Steuerung' }, { label: 'Power-ups' },
-    { label: themeName === 'dark' ? 'Hell' : 'Dunkel' }, { label: muted ? 'Ton an' : 'Ton aus' },
-  ], W - 96, 690, 13, TEXT2, 500, 'right'), 690, ['ShowControls', 'ShowPups', 'ThemeToggle', 'Sound']);
+    { label: 'Steuerung' }, { label: 'Power-ups' }, { label: muted ? 'Ton an' : 'Ton aus' },
+  ], W - 96, 690, 13, TEXT2, 500, 'right'), 690, ['ShowControls', 'ShowPups', 'Sound']);
 
   if (menu) drawMenu();
   if (net && net.role === 'client' && net.connected) {
@@ -2348,8 +2378,7 @@ function render() {
       display('Pause', W / 2, H / 2 - 24, 88, INK);
       hintSpots(keyHints([{ keys: ['Esc', 'P'], label: 'weiter' }, { keys: ['Q'], label: net ? 'Spiel verlassen' : 'zum Menü' }], W / 2, H / 2 + 48, 16),
         H / 2 + 48, ['Escape', 'KeyQ']);
-      hintSpots(keyHints([{ label: '‹ Alle Spiele' }, { label: themeName === 'dark' ? 'Hell' : 'Dunkel' }], W / 2, H / 2 + 96, 14, TEXT2, 500),
-        H / 2 + 96, ['GameMenu', 'ThemeToggle']);
+      hintSpots(keyHints([{ label: '‹ Alle Spiele' }], W / 2, H / 2 + 96, 14, TEXT2, 500), H / 2 + 96, ['GameMenu']);
     }
   }
   if (state === 'over') {
@@ -2379,8 +2408,7 @@ function render() {
       { keys: ['Leertaste'], label: 'Revanche', color: INK, weight: 600 },
       { keys: ['Esc'], label: net ? 'Verlassen' : 'Menü' },
     ], W / 2, hy, 16), hy, ['Space', 'Escape']);
-    hintSpots(keyHints([{ label: '‹ Alle Spiele' }, { label: themeName === 'dark' ? 'Hell' : 'Dunkel' }], W / 2, hy + 44, 14, TEXT2, 500),
-      hy + 44, ['GameMenu', 'ThemeToggle']);
+    hintSpots(keyHints([{ label: '‹ Alle Spiele' }], W / 2, hy + 44, 14, TEXT2, 500), hy + 44, ['GameMenu']);
   }
 }
 
