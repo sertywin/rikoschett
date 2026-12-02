@@ -197,6 +197,13 @@
   .invite[data-view="start"] .inv-foot:has(p.status:empty),.invite[data-view="result"] .inv-foot:has(p.status:empty){display:none}
   .inv-foot #btnLeave{margin-left:auto}
   .invite p.status{margin:12px 0 0;min-height:21px;font-size:14px;line-height:21px}
+  /* Spieleranzahl: zwei Plätze, besetzte gefüllt */
+  .invite p.seats{display:none;align-items:center;gap:6px;margin:0;font:500 14px/20px var(--ui);color:var(--text-2);max-width:none}
+  .invite:not([data-view="start"]) p.seats{display:flex}
+  .seats .seat{width:12px;height:12px;border-radius:50%;border:2px solid var(--line-strong);box-sizing:border-box;transition:background-color .2s var(--ease),border-color .2s var(--ease)}
+  .seats .seat.on{border-color:var(--p1);background:var(--p1)}
+  .seats .seat.on + .seat.on{border-color:var(--p2);background:var(--p2)}
+  .seats #seatsText{margin-left:4px}
   .invite p.status:empty{margin:0;min-height:0}
 
   /* ---------- Lobby: Stimmen als Stempel auf den Karten ---------- */
@@ -352,6 +359,7 @@
   <section class="invite" aria-labelledby="invTitle" data-view="start">
     <div class="inv-head">
       <h2 id="invTitle">Online mit einem Freund</h2>
+      <p class="seats" id="seats" aria-live="polite"><span class="seat"></span><span class="seat"></span><span id="seatsText"></span></p>
     </div>
     <div class="inv-host" data-show="start">
       <h3>Lobby erstellen</h3>
@@ -461,6 +469,10 @@
   function setLobbyView(view) {
     document.querySelector('.invite').dataset.view = view;
     document.body.classList.toggle('lobby-on', view === 'vote' || view === 'result');
+    // Spieleranzahl: beim Warten bist nur du da, ab der Abstimmung beide
+    const n = view === 'wait' ? 1 : 2;
+    document.querySelectorAll('#seats .seat').forEach((d, i) => d.classList.toggle('on', i < n));
+    $('seatsText').textContent = n + ' von 2 Spielern da';
   }
   const lobbyStatus = t => { $('lobbyStatus').textContent = t; };
   function lobbySend(m) { if (lobby && lobby.conn && lobby.connected) { try { lobby.conn.send(m); } catch (e) {} } }
@@ -516,7 +528,7 @@
   }
 
   // fixed: Code vorgeben (z. B. für Tests), sonst ein neuer
-  function openLobby(fixed) {
+  function openLobby(fixed, tries = 0) {
     if (!window.Peer) return noPeer();
     teardownLobby();
     const code = typeof fixed === 'string' && /^[A-Z0-9]{5}$/.test(fixed) ? fixed : newCode();
@@ -546,7 +558,11 @@
     });
     peer.on('error', e => {
       if (lobby !== me) return;
-      if (e.type === 'unavailable-id') { openLobby(); return; }
+      if (e.type === 'unavailable-id') { // fester Code (Rückkehr aus dem Spiel): kurz noch belegt, der Freund wartet auf genau diesen
+        if (typeof fixed === 'string' && tries < 5) { teardownLobby(); setTimeout(() => { if (!lobby) openLobby(fixed, tries + 1); }, 1500); }
+        else openLobby();
+        return;
+      }
       if (me.connected) return;
       teardownLobby(); setLobbyView('start');
       lobbyStatus('Die Lobby konnte nicht erstellt werden (' + e.type + '). Bitte nochmal versuchen.');
@@ -608,12 +624,15 @@
   addEventListener('pagehide', () => { if (lobby && lobby.connected && !lobby.navigating) lobbySend({ t: 'bye' }); });
   // Zurück-Taste aus dem Spiel: Seite kommt aus dem Zwischenspeicher, die alte Lobby ist längst vorbei
   addEventListener('pageshow', e => { if (e.persisted && lobby) { lobby.navigating = true; leaveLobby(''); } });
-  // Link zur Lobby: ?lobby=CODE tritt automatisch bei und wartet bis zu 5 Minuten auf den Gastgeber
+  // Link zur Lobby: ?lobby=CODE tritt automatisch bei und wartet bis zu 5 Minuten auf den Gastgeber.
+  // Zurück aus einem Spiel: der Gastgeber kommt mit ?lobbyhost=CODE und öffnet die Lobby unter genau diesem Code.
   (() => {
-    const j = new URLSearchParams(location.search).get('lobby');
-    if (!j) return;
+    const q = new URLSearchParams(location.search), j = q.get('lobby'), h = q.get('lobbyhost');
+    if (!j && !h) return;
     history.replaceState(null, '', location.pathname);
-    const code = j.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    const clean = v => v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    if (h) { if (clean(h).length === 5) openLobby(clean(h)); return; }
+    const code = clean(j);
     $('codeIn').value = code;
     if (code.length !== 5) return;
     joinPatience = Date.now() + 300000;

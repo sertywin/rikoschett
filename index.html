@@ -2548,10 +2548,13 @@ function render() {
       });
       hy = H / 2 - 66 + players.length * 32 + 24;
     }
+    // online: weiterspielen (Revanche) oder zusammen zurück in die Lobby
+    const lobbyHint = net && net.connected ? [{ keys: ['L'], label: 'Zur Lobby', color: INK, weight: 600 }] : [];
     hintSpots(keyHints([
       { keys: ['Leertaste'], label: 'Revanche', color: INK, weight: 600 },
+      ...lobbyHint,
       { keys: ['Esc'], label: net ? 'Verlassen' : 'Menü' },
-    ], W / 2, hy, 16), hy, ['Space', 'Escape']);
+    ], W / 2, hy, 16), hy, ['Space', ...(lobbyHint.length ? ['KeyL'] : []), 'Escape']);
     hintSpots(keyHints([{ label: '‹ Alle Spiele' }], W / 2, hy + 44, 14, TEXT2, 500), hy + 44, ['GameMenu']);
   }
 }
@@ -2620,6 +2623,7 @@ function handleMeta() {
     if (paused && pressed.has('KeyQ')) { if (net) leaveOnline(); else { state = 'title'; paused = false; genMaze(); } }
   } else if (state === 'over') {
     if (startPressed()) { if (client) netSend({ t: 'rematch' }); else newGame(); }
+    else if (pressed.has('KeyL') && net && net.connected) toLobby();
     else if (pressed.has('Escape')) { if (net) leaveOnline(); else { state = 'title'; genMaze(); } }
   }
 }
@@ -2653,14 +2657,23 @@ function leaveOnline(msg) {
   bullets = []; pups = []; beams = []; parts = []; rings = []; floats = [];
   if (msg) notice = { text: msg, t: 5 };
 }
+// Zurück in die Lobby (nach einer Runde): beide gehen hin; der Gastgeber öffnet sie unter dem Spiel-Code, der Freund tritt dort bei
+function toLobby(fromFriend = false) {
+  if (!net || net.toLobby || !net.connected) return;
+  net.toLobby = true;
+  if (!fromFriend) netSend({ t: 'lobby' });
+  notice = { text: fromFriend ? 'Dein Freund geht zurück in die Lobby…' : 'Zurück in die Lobby…', t: 5 };
+  const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
+  setTimeout(() => { location.href = href; }, fromFriend ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
+}
 function netSend(m) {
   if (net && net.conn && net.connected) { try { net.conn.send(m); } catch (e) {} }
 }
 function genCode() { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[Math.random() * CODE_CHARS.length | 0]; return s; }
 function wireConn(c) {
   c.on('data', onNetData);
-  c.on('close', () => { if (net && net.conn === c) leaveOnline('Die Verbindung zu deinem Freund wurde getrennt'); });
-  c.on('error', () => { if (net && net.conn === c) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
+  c.on('close', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Die Verbindung zu deinem Freund wurde getrennt'); });
+  c.on('error', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
 }
 // fixed: Code aus dem Startmenü (spiele.html), sonst ein neuer
 function hostGame(fixed) {
@@ -2729,7 +2742,8 @@ function onNetData(m) {
   switch (m.t) {
     case 'ping': netSend({ t: 'pong', ts: m.ts }); break;
     case 'pong': net.ping = net.ping ? net.ping * 0.7 + (performance.now() - m.ts) * 0.3 : performance.now() - m.ts; break;
-    case 'bye': leaveOnline('Dein Freund hat das Spiel verlassen'); break;
+    case 'bye': if (!net.toLobby) leaveOnline('Dein Freund hat das Spiel verlassen'); break;
+    case 'lobby': if (net.connected && state === 'over') toLobby(true); break;
     // Host empfängt
     case 'in':
       if (net.role !== 'host') break;

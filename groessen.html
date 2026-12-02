@@ -311,7 +311,7 @@
       <tbody id="sumBody"></tbody>
       <tfoot id="sumFoot"></tfoot>
     </table>
-    <div class="actions"><button class="btn" id="again">Nochmal<kbd class="hide-sm">Enter</kbd></button></div>
+    <div class="actions"><button class="btn" id="again">Nochmal<kbd class="hide-sm">Enter</kbd></button><button class="btn secondary" id="toLobby" type="button" hidden>Zur Lobby<kbd class="hide-sm">L</kbd></button></div>
   </section>
 </main>
 
@@ -649,6 +649,7 @@ function finish() {
   $('sumFoot').innerHTML = `<tr><td>Gesamt</td><td></td>${cols.map(p => `<td class="num ${who(p).cls}">${totals[p]}</td>`).join('')}</tr>`;
   renderScore();
   $('again').disabled = false; $('again').firstChild.textContent = 'Nochmal'; $('endNote').textContent = '';
+  $('toLobby').hidden = mode !== 'online'; $('toLobby').disabled = false; // online: weiterspielen oder zusammen zurück in die Lobby
   $('again').focus({ preventScroll: true });
 }
 
@@ -729,6 +730,7 @@ addEventListener('keydown', e => {
   }
   if (!$('end').hidden) {
     if (e.key === 'Enter' && !onButton) { e.preventDefault(); again(); }
+    if (e.key.toLowerCase() === 'l' && !$('toLobby').hidden) toLobby();
     return;
   }
   if (cur.phase === 'wait') return;
@@ -774,13 +776,14 @@ function leaveOnline(msg = '') {
   selectMode('online'); onlineView('start'); toStart(); netStatus(msg);
 }
 function friendLeft() {
+  if (net && net.toLobby) return; // wir gehen ohnehin beide in die Lobby
   if (mode === 'online' && !$('end').hidden) { // Ergebnis zu Ende lesen lassen, die Leitung ist aber zu
     const n = net;
     try { n.conn && n.conn.close(); } catch (e) {}
     try { n.peer && n.peer.destroy(); } catch (e) {}
     n.connected = false; n.gone = true;
     $('endNote').textContent = 'Dein Freund hat das Spiel verlassen.';
-    $('again').disabled = false; $('again').firstChild.textContent = 'Zum Start';
+    $('again').disabled = false; $('again').firstChild.textContent = 'Zum Start'; $('toLobby').hidden = true;
     return;
   }
   leaveOnline('Dein Freund hat das Spiel verlassen.');
@@ -807,7 +810,18 @@ function onNetData(m) {
       onlineReveal(m.q); break;
     case 'ready': if (Number.isInteger(m.r)) { otherReady[m.r] = true; maybeAdvance(); } break;
     case 'again': otherAgain = true; maybeAgain(); break;
+    case 'lobby': if (net.connected && mode === 'online' && !$('end').hidden) toLobby(true); break;
   }
+}
+// Zurück in die Lobby: beide gehen hin; der Gastgeber öffnet sie unter dem Spiel-Code, der Freund tritt dort bei
+function toLobby(fromFriend = false) {
+  if (!net || net.toLobby || !net.connected) return;
+  net.toLobby = true;
+  if (!fromFriend) netSend({ t: 'lobby' });
+  $('toLobby').disabled = true; $('again').disabled = true;
+  $('endNote').textContent = fromFriend ? 'Dein Freund geht zurück in die Lobby…' : 'Zurück in die Lobby…';
+  const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
+  setTimeout(() => { location.href = href; }, fromFriend ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
 }
 // Gastgeber: Runden mischen, an den Freund schicken, selbst anfangen
 function beginHost() {
@@ -936,6 +950,7 @@ function joinOnline(code, patient) {
 }
 
 $('btnHost').onclick = () => hostOnline();
+$('toLobby').onclick = () => toLobby();
 $('btnCancel').onclick = () => leaveOnline('');
 $('btnStop').onclick = () => stopOnline();
 $('btnCopy').onclick = () => {
@@ -953,7 +968,7 @@ $('joinForm').addEventListener('submit', e => {
   if (c.length !== 5) { netStatus('Der Code hat 5 Zeichen.'); $('codeIn').focus(); return; }
   joinOnline(c);
 });
-addEventListener('pagehide', () => { if (net && net.connected) netSend({ t: 'bye' }); });
+addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) netSend({ t: 'bye' }); });
 // Aus der Lobby oder per Link: ?host=CODE eröffnet mit genau diesem Code, ?join=CODE tritt bei (wartet bis zu 5 Minuten)
 (() => {
   const q = new URLSearchParams(location.search), j = q.get('join'), h = q.get('host');

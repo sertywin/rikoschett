@@ -232,6 +232,48 @@ test('Ergebnis bleibt, wenn der Freund danach geht', async () => {
   await host.close();
 });
 
+// ---------- Nach dem Spiel: weiterspielen oder zurück zur Lobby ----------
+async function playToEnd(host, guest) {
+  for (let r = 0; r < 8; r++) {
+    await lockAt(host, 1); await lockAt(guest, 1.1);
+    await until(host, REVEALED, 5000, 'round'); await until(guest, REVEALED, 5000, 'round');
+    await host.ev(`document.getElementById('next').click(); 0`); await guest.ev(`document.getElementById('next').click(); 0`);
+    if (r < 7) { await until(host, `round === ${r + 1} && cur.phase === 'guess'`, 5000, 'round'); await until(guest, `round === ${r + 1} && cur.phase === 'guess'`, 5000, 'round'); }
+  }
+  await until(host, `!document.getElementById('end').hidden`, 5000, 'round'); await until(guest, `!document.getElementById('end').hidden`, 5000, 'round');
+}
+const IN_LOBBY = `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && lobby && lobby.connected && document.querySelector('.invite').dataset.view === 'vote'`;
+
+test('Zur Lobby nur online', async () => {
+  const t = await tab();
+  await t.go(BASE);
+  await t.ev(`selectMode('1'); document.getElementById('go').click(); 0`);
+  await t.ev(`round = ROUNDS - 1; cur.phase = 'guess'; document.getElementById('lock').click(); document.getElementById('next').click(); 0`);
+  await until(t, `!document.getElementById('end').hidden`, 3000, 'round');
+  if (await t.ev(`!!document.getElementById('toLobby').offsetParent`)) throw new Error('„Zur Lobby“ ohne Online-Spiel sichtbar');
+  await t.close();
+});
+
+test('Zur Lobby am Ende bringt beide in die Lobby', async () => {
+  const { host, guest } = await pair();
+  await playToEnd(host, guest);
+  if (!(await guest.ev(`!!document.getElementById('toLobby').offsetParent`))) throw new Error('kein „Zur Lobby“ am Ende');
+  await guest.ev(`document.getElementById('toLobby').click(); 0`);
+  await until(guest, IN_LOBBY, 40000, `[location.pathname, typeof lobby !== 'undefined' && lobby && lobby.role]`);
+  await host.call('Page.bringToFront');
+  await until(host, IN_LOBBY, 10000, `[location.pathname, typeof lobby !== 'undefined' && lobby && lobby.role]`);
+  if (await host.ev('lobby.role') !== 'host' || await guest.ev('lobby.role') !== 'guest') throw new Error('Rollen in der Lobby vertauscht');
+  await host.close(); await guest.close();
+});
+
+test('Nochmal geht weiter wie bisher', async () => {
+  const { host, guest } = await pair();
+  await playToEnd(host, guest);
+  await host.ev(`document.getElementById('again').click(); 0`); await guest.ev(`document.getElementById('again').click(); 0`);
+  await until(host, PLAYING + ` && round === 0`, 8000, 'round'); await until(guest, PLAYING + ` && round === 0`, 8000, 'round');
+  await host.close(); await guest.close();
+});
+
 test('unpassender Start meldet sich statt zu hängen', async () => {
   const code = randomCode(), host = await tab(), guest = await tab();
   await host.go(url('host=' + code));

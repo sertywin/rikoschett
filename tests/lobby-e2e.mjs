@@ -300,6 +300,57 @@ test('nach Code-Eingabe stimmt die Taste ab', async () => {
   await host.close(); await guest.close();
 });
 
+// ---------- Spieleranzahl und Rückkehr aus dem Spiel ----------
+const SEATS = `(() => { const s = document.getElementById('seats'); return s && s.offsetParent ? s.textContent : ''; })()`;
+
+test('Spieleranzahl', async () => {
+  const host = await tab(), guest = await tab();
+  await host.go(BASE);
+  if (await host.ev(SEATS) !== '') throw new Error('Anzeige schon vor der Lobby: ' + await host.ev(SEATS));
+  await host.ev('openLobby()');
+  await until(host, `${VIEW} === 'wait' && ${SEATS}.includes('1 von 2')`, 20000, SEATS);
+  const code = await host.ev('lobby.code');
+  await guest.go(url('lobby=' + code));
+  await until(guest, `${CONNECTED} && ${SEATS}.includes('2 von 2')`, 30000, SEATS);
+  await until(host, `${CONNECTED} && ${SEATS}.includes('2 von 2')`, 10000, SEATS);
+  await guest.close();
+  await host.call('Page.bringToFront');
+  await until(host, `${VIEW} === 'start' && ${SEATS} === ''`, 5000, SEATS);
+  await host.close();
+});
+
+test('Rückkehr: ?lobbyhost öffnet die Lobby mit diesem Code', async () => {
+  const code = randomCode(), host = await tab(), guest = await tab();
+  await guest.go(url('lobby=' + code)); // der Freund ist oft schneller zurück
+  await host.go(url('lobbyhost=' + code));
+  await until(host, `lobby && lobby.code === ${JSON.stringify(code)} && lobby.role === 'host'`, 20000, `lobby && lobby.code`);
+  await until(guest, CONNECTED, 30000, STATUS);
+  await until(host, CONNECTED, 10000, STATUS);
+  if (await host.ev('location.search') !== '') throw new Error('Code bleibt in der Adresszeile');
+  await host.close(); await guest.close();
+});
+
+test('aus Rikoschett zurück in die Lobby', async () => {
+  const { host, guest } = await pair();
+  await host.ev(`lobbyRnd = () => 0.9; 0`);
+  await host.ev(`castVote('formklau')`);
+  await until(guest, `lobby.otherVoted === true`, 5000, 'lobby.otherVoted');
+  await guest.ev(`castVote('rikoschett')`);
+  await host.call('Page.bringToFront');
+  const IN_GAME = `typeof net !== 'undefined' && net && net.connected`;
+  await until(host, IN_GAME, 30000, 'location.pathname'); await until(guest, IN_GAME, 30000, 'location.pathname');
+  await host.ev(`newGame(); winner = 0; state = 'over'; 0`); // Runde vorbei
+  await until(guest, `state === 'over'`, 5000, `[state, net && net.gotSnap, net && net.role, location.pathname]`);
+  await guest.call('Page.bringToFront');
+  for (const type of ['keyDown', 'keyUp']) await guest.call('Input.dispatchKeyEvent', { type, key: 'l', code: 'KeyL', windowsVirtualKeyCode: 76, text: type === 'keyDown' ? 'l' : undefined });
+  const BACK = `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && ${CONNECTED} && ${VIEW} === 'vote'`;
+  await until(guest, BACK, 40000, `[location.pathname, typeof lobby !== 'undefined' && lobby && lobby.role]`);
+  await host.call('Page.bringToFront');
+  await until(host, BACK, 10000, `[location.pathname, typeof lobby !== 'undefined' && lobby && lobby.role]`);
+  if (await host.ev('lobby.role') !== 'host' || await guest.ev('lobby.role') !== 'guest') throw new Error('Rollen in der Lobby vertauscht');
+  await host.close(); await guest.close();
+});
+
 // ---------- Lauf ----------
 let failed = 0;
 try {
