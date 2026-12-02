@@ -157,13 +157,23 @@ test('Umstimmen gesperrt', async () => {
   await host.close(); await guest.close();
 });
 
-test('nicht online', async () => {
+test('Größen wählbar', async () => {
   const { host, guest } = await pair();
   await host.ev(`document.querySelector('a.sheet.groessen').click()`);
   await sleep(500);
-  if (await host.ev(VOTE('host')) !== null) throw new Error('Größen schätzen ließ sich wählen');
-  const note = await host.ev(`(() => { const n = document.querySelector('a.sheet.groessen .soon'); return n && getComputedStyle(n).display !== 'none' ? n.textContent : ''; })()`);
-  if (!note.includes('Online kommt bald')) throw new Error('Hinweis fehlt: ' + JSON.stringify(note));
+  if (await host.ev(VOTE('host')) !== 'groessen') throw new Error('Größen schätzen ließ sich nicht wählen: ' + await host.ev(VOTE('host')));
+  await host.close(); await guest.close();
+});
+
+test('Lobby startet Größen', async () => {
+  const { host, guest } = await pair();
+  await host.ev(`castVote('groessen')`);
+  await until(guest, `lobby.otherVoted === true`, 5000, 'lobby.otherVoted');
+  await guest.ev(`castVote('groessen')`);
+  await host.call('Page.bringToFront');
+  const IN = `location.pathname.endsWith('/groessen.html') && typeof mode !== 'undefined' && mode === 'online' && net && net.connected`;
+  await until(host, IN, 25000, 'location.pathname'); await until(guest, IN, 25000, 'location.pathname');
+  if (await host.ev(`document.getElementById('task').textContent`) !== await guest.ev(`document.getElementById('task').textContent`)) throw new Error('verschiedene Aufgaben');
   await host.close(); await guest.close();
 });
 
