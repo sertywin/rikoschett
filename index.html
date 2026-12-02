@@ -2078,6 +2078,10 @@ function drawTitle() {
 
   ctx.save(); ctx.translate(90, 110); ctx.rotate(-0.05); display('Rikoschett', 0, 0, 140, INK, 'left'); ctx.restore();
   text('Panzerduell zu zweit oder gegen den Computer – jede Kugel prallt bis zu dreimal ab, pass auf dich selbst auf', 96, 192, 16, TEXT2, 400, 'left');
+  // Zurück zur Spieleauswahl (spiele.html) oben rechts
+  const homeW = textW('‹ Alle Spiele', 14, 500);
+  text('‹ Alle Spiele', W - 96, 52, 14, TEXT2, 500, 'right');
+  hot(W - 96 - homeW - 8, 52 - 18, homeW + 16, 36, 'GameMenu');
 
   // Schussbahn: Rückwand und zwei Banden aus Tusche
   ctx.fillStyle = INK2; ctx.beginPath();
@@ -2327,6 +2331,7 @@ function handleMeta() {
     // Klicks (Einstellungen, Fenster, Ton)
     const key = (...codes) => codes.some(c => pressed.has(c));
     const aiStep = d => { aiLevel = (aiLevel + d + AI_LEVELS.length) % AI_LEVELS.length; SFX.click(); };
+    if (pressed.has('GameMenu')) { location.href = 'spiele.html'; return; }
     if (pressed.has('ShowControls')) { menu = 'controls'; SFX.click(); return; }
     if (pressed.has('ShowPups')) { menu = 'pups'; SFX.click(); return; }
     if (pressed.has('Sound')) { muted = !muted; if (!muted) SFX.click(); }
