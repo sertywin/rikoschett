@@ -307,16 +307,100 @@ test('Nochmal geht weiter wie bisher', async () => {
 
 test('Lobby-Wunsch kommt auch nach Nochmal an', async () => {
   const { host, guest } = await pair();
-  await host.ev(`onNetData({ t: 'lobby' }); 0`); // mitten im Spiel, z. B. nach einem Neustart
+  await host.ev(`onHostData(net.guests.get(1), { t: 'lobby' }); 0`); // mitten im Spiel, z. B. nach einem Neustart
   await until(host, `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && lobby && lobby.role === 'host'`, 15000, 'location.pathname');
   await host.close(); await guest.close();
+});
+
+// ---------- Mehr als zwei (aus der Lobby mit ?n=) ----------
+async function trio() {
+  const code = randomCode(), host = await tab(), a = await tab(), b = await tab();
+  await host.go(url('host=' + code + '&n=3')); await sleep(1500);
+  await a.go(url('join=' + code)); await b.go(url('join=' + code));
+  for (const t of [b, a, host]) { await t.call('Page.bringToFront'); await until(t, PLAYING, 30000, STATUS); }
+  return { host, a, b, all: [host, a, b] };
+}
+
+test('drei schätzen zusammen', async () => {
+  const { host, a, b, all } = await trio();
+  const tasks = new Set(); for (const t of all) tasks.add(await t.ev(`document.getElementById('task').textContent`));
+  if (tasks.size !== 1) throw new Error('verschiedene Aufgaben');
+  await lockAt(host, 1.1); await lockAt(a, 0.9);
+  await sleep(1000);
+  for (const t of all) if (await t.ev(REVEALED)) throw new Error('aufgedeckt, bevor alle festgelegt haben');
+  if (!(await a.ev(`document.getElementById('turn').textContent`)).includes('Warte auf die anderen')) throw new Error('Warte-Hinweis fehlt');
+  await lockAt(b, 1.3);
+  for (const t of all) await until(t, REVEALED + ` && document.querySelectorAll('#lines li').length === 3`, 5000, LINES);
+  const tot = new Set(); for (const t of all) tot.add(await t.ev('JSON.stringify(totals)'));
+  if (tot.size !== 1) throw new Error('Punkte verschieden: ' + [...tot]);
+  if (!(await b.ev(LINES)).includes('Du')) throw new Error('eigene Zeile fehlt');
+  // weiter erst, wenn alle wollen
+  await host.ev(`document.getElementById('next').click(); 0`); await a.ev(`document.getElementById('next').click(); 0`);
+  await sleep(1200);
+  for (const t of all) if (await t.ev('round') !== 0) throw new Error('weiter, obwohl einer noch nicht wollte');
+  await b.ev(`document.getElementById('next').click(); 0`);
+  for (const t of all) await until(t, `round === 1 && cur.phase === 'guess'`, 5000, 'round');
+  for (const t of all) await t.close();
+});
+
+test('drei bis zum Ende', async () => {
+  const { all } = await trio();
+  for (let r = 0; r < 8; r++) {
+    for (const [i, t] of all.entries()) await lockAt(t, 1 + i * 0.1);
+    for (const t of all) await until(t, REVEALED, 5000, 'round');
+    for (const t of all) await t.ev(`document.getElementById('next').click(); 0`);
+    if (r < 7) for (const t of all) await until(t, `round === ${r + 1} && cur.phase === 'guess'`, 5000, 'round');
+  }
+  for (const t of all) await until(t, `!document.getElementById('end').hidden`, 5000, 'round');
+  for (const t of all) {
+    const cols = await t.ev(`document.querySelectorAll('#sumHead th.num').length`);
+    if (cols !== 4) throw new Error('Spalten im Ergebnis: ' + cols); // Richtig + drei Spieler
+  }
+  const f = await all[0].ev(`document.getElementById('final').textContent`);
+  if (!/Du hast gewonnen|gewinnt|Unentschieden/.test(f)) throw new Error(f);
+  if (!(await all[2].ev(`document.getElementById('final').textContent`)).length) throw new Error('kein Ergebnis beim Dritten');
+  for (const t of all) await t.close();
+});
+
+test('Gastgeber wartet auf alle, kann aber früher starten', async () => {
+  const code = randomCode(), host = await tab(), a = await tab();
+  await host.go(url('host=' + code + '&n=3')); await sleep(1500);
+  await a.go(url('join=' + code));
+  await host.call('Page.bringToFront');
+  await until(host, `!document.getElementById('btnGoNow').hidden && ${STATUS}.includes('2 von 3')`, 30000, STATUS);
+  if (await host.ev(PLAYING)) throw new Error('ohne den Dritten schon gestartet');
+  await host.ev(`document.getElementById('btnGoNow').click(); 0`);
+  await until(host, PLAYING, 5000, STATUS); await until(a, PLAYING, 8000, STATUS);
+  if (await host.ev('totals.length') !== 2) throw new Error('Spieler: ' + await host.ev('totals.length'));
+  await host.close(); await a.close();
+});
+
+test('Einer geht, die anderen spielen weiter', async () => {
+  const { host, a, b } = await trio();
+  await b.close();
+  await host.call('Page.bringToFront');
+  await sleep(1500);
+  if (!(await host.ev(PLAYING))) throw new Error('Spiel beim Gastgeber beendet');
+  await lockAt(host, 1); await lockAt(a, 1.2);
+  await until(host, REVEALED + ` && document.querySelectorAll('#lines li').length === 2`, 8000, LINES);
+  await until(a, REVEALED + ` && document.querySelectorAll('#lines li').length === 2`, 5000, LINES);
+  await host.close(); await a.close();
+});
+
+test('Zur Lobby nimmt alle mit', async () => {
+  const { all } = await trio();
+  await all[1].ev(`toLobby(); 0`); // ein Freund wählt die Lobby: der Gastgeber gibt es an alle weiter
+  for (const t of all) { await t.call('Page.bringToFront'); await until(t, `location.pathname.endsWith('/spiele.html')`, 15000, 'location.pathname'); }
+  await all[0].call('Page.bringToFront');
+  await until(all[0], `typeof lobby !== 'undefined' && lobby && lobby.role === 'host' && lobby.players.length === 3`, 40000, `lobby && lobby.players`);
+  for (const t of all) await t.close();
 });
 
 test('unpassender Start meldet sich statt zu hängen', async () => {
   const code = randomCode(), host = await tab(), guest = await tab();
   await host.go(url('host=' + code));
   await sleep(1500);
-  await host.ev(`beginHost = () => netSend({ t: 'start', deck: [['Gibt es nicht', 'Auch nicht']], params: [{ pr: 0.8, sf: 1.4 }] }); 0`);
+  await host.ev(`beginHost = () => { net.started = true; netSend({ t: 'start', deck: [['Gibt es nicht', 'Auch nicht']], params: [{ pr: 0.8, sf: 1.4 }], n: 2, you: 1 }); }; 0`);
   await guest.go(url('join=' + code));
   await until(guest, `!document.getElementById('start').hidden && ${STATUS}.includes('neu')`, 20000, STATUS);
   await until(host, `${STATUS}.includes('Dein Freund hat das Spiel verlassen.')`, 5000, STATUS);

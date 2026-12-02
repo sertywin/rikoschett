@@ -22,7 +22,7 @@
     --ink:#1f1b16; --text-2:#5e554a; --muted:#6f665a;
     --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24); --grid:rgba(31,111,134,.09);
     --ref:#4a433b;
-    --p1:#1f6f86; --p1-soft:rgba(31,111,134,.30); --p2:#d0553a; --p2-soft:rgba(208,85,58,.28);
+    --p1:#1f6f86; --p1-soft:rgba(31,111,134,.30); --p2:#d0553a; --p2-soft:rgba(208,85,58,.28); --p3:#4d7a2a; --p3-soft:rgba(77,122,42,.30); --p4:#7a4a8c; --p4-soft:rgba(122,74,140,.30);
     --shadow-1:rgba(31,27,22,.06); --shadow-2:rgba(31,27,22,.12);
     --ease:cubic-bezier(.22,1,.36,1);
     --ui:'Mali',system-ui,sans-serif; --brush:'Caveat Brush','Mali',cursive; --mono:'JetBrains Mono',ui-monospace,monospace;
@@ -34,7 +34,7 @@
     --ink:#ece9e1; --text-2:#aeaa9f; --muted:#959186;
     --line:rgba(236,233,225,.10); --line-strong:rgba(236,233,225,.22); --grid:rgba(79,179,207,.08);
     --ref:#c9c5bb;
-    --p1:#4fb3cf; --p1-soft:rgba(79,179,207,.32); --p2:#f07a5c; --p2-soft:rgba(240,122,92,.30);
+    --p1:#4fb3cf; --p1-soft:rgba(79,179,207,.32); --p2:#f07a5c; --p2-soft:rgba(240,122,92,.30); --p3:#8cc65a; --p3-soft:rgba(140,198,90,.30); --p4:#c08ad6; --p4-soft:rgba(192,138,214,.30);
     --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45);
     color-scheme:dark;
   }
@@ -56,7 +56,7 @@
   .top a:hover{color:var(--ink)}
   .score{display:flex;gap:16px;font:500 15px/24px var(--mono);color:var(--text-2)}
   .score b{font-weight:500;color:var(--ink)}
-  .score .s1 b{color:var(--p1)} .score .s2 b{color:var(--p2)}
+  .score .s1 b{color:var(--p1)} .score .s2 b{color:var(--p2)} .score .s3 b{color:var(--p3)} .score .s4 b{color:var(--p4)}
 
   /* Kleiner Hell/Dunkel-Knopf oben rechts, auf jeder Seite gleich (Startmenü, Formklau, Rikoschett) */
   .theme-toggle{position:fixed;top:8px;right:8px;z-index:20;width:36px;height:36px;padding:0;border-radius:50%;
@@ -188,7 +188,7 @@
   th{text-align:left;font-weight:600;color:var(--text-2);font-size:13px;padding:0 8px 8px 0;border-bottom:1px solid var(--line-strong)}
   td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
   td.num,th.num{text-align:right;font-family:var(--mono);font-size:14px;white-space:nowrap}
-  td.c1{color:var(--p1)} td.c2{color:var(--p2)}
+  td.c1{color:var(--p1)} td.c2{color:var(--p2)} td.c3{color:var(--p3)} td.c4{color:var(--p4)}
   td .sub{color:var(--text-2);font-size:13px}
   tfoot td{font-weight:600;border-bottom:0;padding-top:12px}
 
@@ -235,7 +235,7 @@
   .end-note:empty{display:none}
   .net-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .net-row .net-status{margin:12px 0 0}
-  .net-row #btnStop{margin-top:12px;height:36px}
+  .net-row #btnStop,.net-row #btnGoNow{margin-top:12px;height:36px}
 
   @media (max-width:640px){
     .on-cols{grid-template-columns:minmax(0,1fr);gap:24px}
@@ -290,7 +290,7 @@
           <button class="btn quiet" id="btnCancel" type="button">Abbrechen</button>
         </div>
       </div>
-      <div class="net-row"><p class="net-status" id="netStatus" aria-live="polite"></p><button class="btn quiet" id="btnStop" type="button" hidden>Abbrechen</button></div>
+      <div class="net-row"><p class="net-status" id="netStatus" aria-live="polite"></p><button class="btn quiet" id="btnStop" type="button" hidden>Abbrechen</button><button class="btn" id="btnGoNow" type="button" hidden>Jetzt starten</button></div>
     </div>
     <div id="goWrap"><button class="btn" id="go">Los geht’s<kbd class="hide-sm">Enter</kbd></button></div>
     <ul class="how">
@@ -367,6 +367,8 @@ function fitStage() {
 const PLAYERS = [
   { name: 'Spieler 1', short: '1', c: 'var(--p1)', cs: 'var(--p1-soft)', cls: 'c1' },
   { name: 'Spieler 2', short: '2', c: 'var(--p2)', cs: 'var(--p2-soft)', cls: 'c2' },
+  { name: 'Spieler 3', short: '3', c: 'var(--p3)', cs: 'var(--p3-soft)', cls: 'c3' },
+  { name: 'Spieler 4', short: '4', c: 'var(--p4)', cs: 'var(--p4-soft)', cls: 'c4' },
 ];
 const SOLO = { name: 'Du', short: 'Du', c: 'var(--p2)', cs: 'var(--p2-soft)', cls: 'c2' };
 
@@ -428,9 +430,9 @@ let k = 1;        // aktueller Maßstab der rechten Silhouette (Pixel pro Pfad-E
 let pos = null;   // { ref:{x,y}, tar:{x,y} }: linke Unterkante der beiden Silhouetten, frei verschiebbar
 let drag = null;  // laufendes Ziehen: verschieben (ref/tar) oder Größe (size)
 
-// online: Spieler 0 ist der Gastgeber, 1 der Freund; die Namen aus Sicht des eigenen Geräts
+// online: Spieler 0 ist der Gastgeber, dann die anderen; die Namen aus Sicht des eigenen Geräts
 const who = p => mode === 1 ? SOLO
-  : mode === 'online' ? { ...PLAYERS[p], name: p === net.me ? 'Du' : 'Dein Freund', short: p === net.me ? 'Du' : 'F' }
+  : mode === 'online' ? { ...PLAYERS[p], name: p === net.me ? 'Du' : net.n > 2 ? 'Spieler ' + (p + 1) : 'Dein Freund', short: p === net.me ? 'Du' : net.n > 2 ? String(p + 1) : 'F' }
   : PLAYERS[p];
 const guessMeters = kk => cur.tar.size * kk / cur.kTrue;
 
@@ -479,7 +481,7 @@ function startRound() {
   const kStart = Math.min(kMax, kTrue * sf);
   cur = { ref, tar, P, ax, kTrue, kMin, kMax, kStart,
     order: mode === 1 ? [0] : mode === 'online' ? [net.me] : (round % 2 ? [1, 0] : [0, 1]),
-    step: 0, guesses: [null, null], phase: 'guess' };
+    step: 0, guesses: [null, null, null, null], phase: 'guess' };
   k = kStart;
   resetPos();
   $('round').textContent = 'Runde ' + (round + 1) + ' von ' + ROUNDS;
@@ -544,7 +546,7 @@ function render() {
   if (guessing && mode === 2) {
     const other = PLAYERS[1 - currentPlayer()];
     $('turn').innerHTML = `<span class="who">${pl.name} ist dran</span> <span class="peek">· ${cur.step ? other.name + ' hat schon festgelegt' : other.name + ', schau weg!'}</span>`;
-  } else $('turn').textContent = mode === 'online' && cur.phase === 'wait' ? 'Festgelegt. Warte auf deinen Freund…' : '';
+  } else $('turn').textContent = mode === 'online' && cur.phase === 'wait' ? 'Festgelegt. ' + waitText() : mode === 'online' && net && net.note ? net.note : '';
 
   // beim Schätzen frei verschoben, in der Auflösung wieder nebeneinander auf dem Boden
   const rp = guessing ? pos.ref : { x: VB.left, y: VB.ground };
@@ -565,7 +567,7 @@ function render() {
     for (const p of cur.order) {
       const w = who(p), kk = cur.guesses[p];
       s += itemG(tar, ax, kk, 'guess', `--c:${w.c};--cs:${w.cs}`);
-      if (mode === 2) {
+      if (mode === 2 || many()) { // Namensschild, sobald mehrere Schätzungen übereinanderliegen können
         const x = ax + tar.bb.w * kk, y = VB.ground - tar.bb.h * kk;
         s += `<g style="--c:${w.c}"><circle cx="${x}" cy="${y}" r="10" fill="var(--c)"/><text class="who-tag" x="${x}" y="${y + 4}" text-anchor="middle">${w.short}</text></g>`;
       }
@@ -591,7 +593,7 @@ function renderScore() {
   if (!$('start').hidden) { el.innerHTML = ''; return; }
   el.innerHTML = mode === 1
     ? `<span class="s2">Punkte <b>${totals[0]}</b></span>`
-    : mode === 'online' ? [net.me, 1 - net.me].map(p => `<span class="s${p + 1}">${who(p).name}: <b>${totals[p]}</b></span>`).join('')
+    : mode === 'online' ? onlineCols().map(p => `<span class="s${p + 1}">${who(p).name}: <b>${totals[p]}</b></span>`).join('')
     : `<span class="s1">1: <b>${totals[0]}</b></span><span class="s2">2: <b>${totals[1]}</b></span>`;
 }
 
@@ -693,14 +695,18 @@ function finish() {
     const best = getBest(), isBest = totals[0] > best;
     if (isBest) try { localStorage.setItem('groessen-best', totals[0]); } catch (e) {}
     $('final').textContent = `${totals[0]} von ${ROUNDS * 100} Punkten` + (isBest && best > 0 ? ' – neuer Rekord!' : '');
-  } else if (mode === 'online') {
-    const a = totals[net.me], b = totals[1 - net.me];
+  } else if (mode === 'online' && onlineCols().length === 2 && !many()) {
+    const a = totals[net.me], b = totals[onlineCols()[1]];
     $('final').textContent = a === b ? `Unentschieden, ${a} zu ${b}!` : a > b ? `Du hast gewonnen, ${a} zu ${b}!` : `Dein Freund hat gewonnen, ${b} zu ${a}!`;
+  } else if (mode === 'online') { // mehr als zwei: wer hat die meisten Punkte
+    const ranked = onlineCols().sort((x, y) => totals[y] - totals[x]), top = totals[ranked[0]], first = ranked.filter(p => totals[p] === top);
+    $('final').textContent = first.length > 1 ? `Unentschieden an der Spitze, ${top} Punkte!`
+      : first[0] === net.me ? `Du hast gewonnen, ${top} Punkte!` : `${who(first[0]).name} gewinnt mit ${top} Punkten, du hast ${totals[net.me]}.`;
   } else {
     const [a, b] = totals;
     $('final').textContent = a === b ? `Unentschieden, ${a} zu ${b}!` : `${a > b ? 'Spieler 1' : 'Spieler 2'} gewinnt, ${Math.max(a, b)} zu ${Math.min(a, b)}!`;
   }
-  const cols = mode === 1 ? [0] : mode === 'online' ? [net.me, 1 - net.me] : [0, 1];
+  const cols = mode === 1 ? [0] : mode === 'online' ? onlineCols() : [0, 1];
   $('ratings').innerHTML = cols.map(rating).join('');
   $('sumHead').innerHTML = `<tr><th>Ding</th><th class="num">Richtig</th>${cols.map(p =>
     `<th class="num">${mode === 1 ? 'Dein Wert' : who(p).name}</th>`).join('')}</tr>`;
@@ -708,7 +714,7 @@ function finish() {
     `<td class="num ${who(p).cls}">${fmt(h.guesses[p], 2)}<br>+${h.pts[p]}</td>`).join('')}</tr>`).join('');
   $('sumFoot').innerHTML = `<tr><td>Gesamt</td><td></td>${cols.map(p => `<td class="num ${who(p).cls}">${totals[p]}</td>`).join('')}</tr>`;
   renderScore();
-  $('again').disabled = false; $('again').firstChild.textContent = 'Nochmal'; $('endNote').textContent = '';
+  $('again').disabled = false; $('again').firstChild.textContent = 'Nochmal'; $('endNote').textContent = mode === 'online' && net && net.note ? net.note : '';
   $('toLobby').hidden = mode !== 'online'; $('toLobby').disabled = false; // online: weiterspielen oder zusammen zurück in die Lobby
   $('again').focus({ preventScroll: true });
 }
@@ -815,93 +821,157 @@ const shareUrl = c => (/\.github\.io$/.test(location.hostname) ? new URL('groess
 const netStatus = t => { $('netStatus').textContent = t; };
 const noPeer = () => netStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?');
 function onlineView(v) { $('onStart').hidden = v !== 'start'; $('onWait').hidden = v !== 'wait'; }
-function netSend(m) { if (net && net.conn && net.connected) { try { net.conn.send(m); } catch (e) {} } }
+// Gastgeber: an alle Mitspieler; Freund: an den Gastgeber
+const sendTo = (c, m) => { try { c.send(m); } catch (e) {} };
+function netSend(m) {
+  if (!net) return;
+  if (net.role === 'host') net.guests.forEach(c => sendTo(c, m));
+  else if (net.conn && net.connected) sendTo(net.conn, m);
+}
 function teardownNet() {
   const n = net; net = null;
   if (!n) return;
   try { n.conn && n.conn.close(); } catch (e) {}
+  if (n.guests) n.guests.forEach(c => { try { c.close(); } catch (e) {} });
   try { n.peer && n.peer.destroy(); } catch (e) {}
 }
+const many = () => !!(net && net.n > 2);
+const waitText = () => many() ? 'Warte auf die anderen…' : 'Warte auf deinen Freund…';
+// Spalten aus Sicht des eigenen Geräts: ich zuerst, dann alle, die noch dabei sind
+const onlineCols = () => [net.me, ...Array.from({ length: net.n }, (_, i) => i).filter(i => i !== net.me && net.present.has(i))];
 // Online-Sitzung still beenden (Moduswechsel, „Abbrechen“ beim Beitreten), ohne den Bildschirm zu wechseln
 function stopOnline() {
   if (!net && !joinPatience) return; // zwischen zwei Beitrittsversuchen ist net kurz leer, das Warten läuft aber noch
   if (net && net.connected) netSend({ t: 'bye' });
   teardownNet(); joinPatience = 0;
-  onlineView('start'); netStatus(''); $('btnStop').hidden = true;
+  onlineView('start'); netStatus(''); $('btnStop').hidden = true; $('btnGoNow').hidden = true;
 }
 function leaveOnline(msg = '') {
   if (net && net.connected) netSend({ t: 'bye' });
-  teardownNet(); joinPatience = 0; $('btnStop').hidden = true;
+  teardownNet(); joinPatience = 0; $('btnStop').hidden = true; $('btnGoNow').hidden = true;
   if (mode === 'online') mode = 2;
   selectMode('online'); onlineView('start'); toStart(); netStatus(msg);
 }
-function friendLeft() {
-  if (net && net.toLobby) return; // wir gehen ohnehin beide in die Lobby
+// Das Spiel kann nicht weitergehen (Gastgeber allein übrig, oder der Gastgeber ist weg)
+function friendLeft(msg = 'Dein Freund hat das Spiel verlassen.') {
+  if (net && net.toLobby) return; // wir gehen ohnehin alle in die Lobby
   if (mode === 'online' && !$('end').hidden) { // Ergebnis zu Ende lesen lassen, die Leitung ist aber zu
     const n = net;
     try { n.conn && n.conn.close(); } catch (e) {}
+    if (n.guests) n.guests.forEach(c => { try { c.close(); } catch (e) {} });
     try { n.peer && n.peer.destroy(); } catch (e) {}
     n.connected = false; n.gone = true;
-    $('endNote').textContent = 'Dein Freund hat das Spiel verlassen.';
+    $('endNote').textContent = msg;
     $('again').disabled = false; $('again').firstChild.textContent = 'Zum Start'; $('toLobby').hidden = true;
     return;
   }
-  leaveOnline('Dein Freund hat das Spiel verlassen.');
+  leaveOnline(msg);
 }
+// ein Mitspieler ist weg, die anderen spielen weiter
+function playerLeft(slot) {
+  net.present.delete(slot);
+  net.note = who(slot).name + ' hat das Spiel verlassen.';
+  if (!$('end').hidden) $('endNote').textContent = net.note;
+  if (cur && !$('play').hidden) render();
+}
+// Freund: Nachrichten vom Gastgeber
 function wireNet(c) {
   c.on('data', onNetData);
-  const gone = () => { if (net && net.conn === c && net.connected) friendLeft(); };
+  const gone = () => { if (net && net.conn === c && net.connected) friendLeft(many() ? 'Der Gastgeber hat das Spiel verlassen.' : 'Dein Freund hat das Spiel verlassen.'); };
   c.on('close', gone); c.on('error', gone);
 }
+const okQ = q => Number.isFinite(q) && q > 1 / 64 && q < 64;
 function onNetData(m) {
-  if (!net || !m || typeof m !== 'object') return;
+  if (!net || net.role !== 'guest' || !m || typeof m !== 'object') return;
   switch (m.t) {
-    case 'hello': if (net.role === 'guest' && !net.connected) { net.connected = true; $('btnStop').hidden = true; netSend({ t: 'hi' }); netStatus('Verbunden – gleich geht es los…'); } break;
-    case 'hi': if (net.role === 'host' && !net.connected) { net.connected = true; beginHost(); } break;
-    case 'bye': if (net.connected) friendLeft(); break;
-    case 'start': if (net.role === 'guest' && net.connected) acceptStart(m); break;
-    // Schätzung des Freundes: nur der Gastgeber bekommt sie; aufgedeckt wird erst, wenn beide festgelegt haben
-    case 'lock':
-      if (net.role !== 'host' || !Number.isInteger(m.r) || !Number.isFinite(m.q) || !(m.q > 1 / 64 && m.q < 64)) break;
-      otherQ[m.r] = m.q; maybeReveal(); break;
+    case 'hello': if (!net.connected) { net.connected = true; $('btnStop').hidden = true; netSend({ t: 'hi' }); netStatus('Verbunden – gleich geht es los…'); } break;
+    case 'full': leaveOnline('Das Spiel ist schon voll oder läuft schon.'); break;
+    case 'bye': if (net.connected) friendLeft(many() ? 'Der Gastgeber hat das Spiel verlassen.' : 'Dein Freund hat das Spiel verlassen.'); break;
+    case 'start': if (net.connected) acceptStart(m); break;
+    // aufgedeckt wird erst, wenn alle festgelegt haben: Schätzungen aller (null = nicht mehr dabei)
     case 'reveal':
-      if (net.role !== 'guest' || m.r !== round || !cur || cur.phase !== 'wait' || !Array.isArray(m.q) || m.q.length !== 2
-        || !m.q.every(q => Number.isFinite(q) && q > 1 / 64 && q < 64)) break;
+      if (m.r !== round || !cur || cur.phase !== 'wait' || !Array.isArray(m.q) || m.q.length !== net.n
+        || !m.q.every(q => q === null || okQ(q)) || !okQ(m.q[net.me])) break;
       onlineReveal(m.q); break;
-    case 'ready': if (Number.isInteger(m.r)) { otherReady[m.r] = true; maybeAdvance(); } break;
-    case 'again': otherAgain = true; maybeAgain(); break;
-    case 'lobby': if (net.connected) toLobby(true); break; // immer folgen: der Freund ist schon auf dem Weg in die Lobby
+    case 'go': if (m.r === round && cur && cur.phase === 'reveal') advance(); break;
+    case 'left': if (Number.isInteger(m.slot) && net.present && net.present.has(m.slot) && m.slot !== net.me) playerLeft(m.slot); break;
+    case 'lobby': if (net.connected) toLobby(true); break; // immer folgen: die anderen sind schon auf dem Weg in die Lobby
   }
 }
-// Zurück in die Lobby: beide gehen hin; der Gastgeber öffnet sie unter dem Spiel-Code, der Freund tritt dort bei
+// Gastgeber: Nachrichten eines Mitspielers (c.slot = sein Platz, sobald er den Gruß beantwortet hat)
+function onHostData(c, m) {
+  if (!net || net.role !== 'host' || !m || typeof m !== 'object') return;
+  const me = net;
+  switch (m.t) {
+    case 'hi': {
+      if (c.slot) break;
+      if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); break; }
+      let slot = 1; while (me.guests.has(slot)) slot++;
+      c.slot = slot; me.guests.set(slot, c); me.connected = true;
+      if (me.guests.size === me.n - 1) beginHost(); else hostWaiting();
+      break;
+    }
+    case 'lock':
+      if (!c.slot || !me.started || !Number.isInteger(m.r) || !okQ(m.q)) break;
+      (otherQ[m.r] = otherQ[m.r] || {})[c.slot] = m.q; maybeReveal(); break;
+    case 'ready': if (c.slot && Number.isInteger(m.r)) { (readyBy[m.r] = readyBy[m.r] || new Set()).add(c.slot); maybeAdvance(); } break;
+    case 'again': if (c.slot) { againBy.add(c.slot); maybeAgain(); } break;
+    case 'lobby': toLobby(true); break; // weitergeben an alle
+    case 'bye': if (c.slot) guestGone(c.slot); break;
+  }
+}
+// Gastgeber vor dem Start: wer ist da; bei mehr als zwei geht es auch früher los
+function hostWaiting() {
+  const n = net.n, have = net.guests.size + 1;
+  netStatus(n === 2 ? 'Warte auf deinen Freund…' : 'Warte auf deine Freunde… ' + have + ' von ' + n + ' da');
+  $('btnGoNow').hidden = !(n > 2 && have >= 2);
+}
+function guestGone(slot) {
+  const me = net;
+  if (!me || !me.guests.has(slot)) return;
+  me.guests.delete(slot);
+  if (!me.started) { me.connected = me.guests.size > 0; hostWaiting(); return; }
+  me.connected = me.guests.size > 0;
+  netSend({ t: 'left', slot });
+  if (me.guests.size === 0) return friendLeft(many() ? 'Alle anderen haben das Spiel verlassen.' : 'Dein Freund hat das Spiel verlassen.');
+  playerLeft(slot);
+  maybeReveal(); maybeAdvance(); maybeAgain();
+}
+// Zurück in die Lobby: alle gehen hin; der Gastgeber öffnet sie unter dem Spiel-Code, die anderen treten dort bei
 function toLobby(fromFriend = false) {
   if (!net || net.toLobby || !net.connected) return;
   net.toLobby = true;
-  if (!fromFriend) netSend({ t: 'lobby' });
+  if (net.role === 'host' || !fromFriend) netSend({ t: 'lobby' }); // der Gastgeber gibt es an alle weiter
   $('toLobby').disabled = true; $('again').disabled = true;
-  $('endNote').textContent = fromFriend ? 'Dein Freund geht zurück in die Lobby…' : 'Zurück in die Lobby…';
+  $('endNote').textContent = fromFriend ? 'Zurück in die Lobby…' : 'Zurück in die Lobby…';
   const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
-  setTimeout(() => { location.href = href; }, fromFriend ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
+  setTimeout(() => { location.href = href; }, fromFriend && net.role !== 'host' ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
 }
-// Gastgeber: Runden mischen, an den Freund schicken, selbst anfangen
+// Gastgeber: Plätze durchnummerieren, Runden mischen, an alle schicken, selbst anfangen
 function beginHost() {
+  const me = net, list = [...me.guests.values()];
+  me.guests = new Map(list.map((c, i) => { c.slot = i + 1; return [i + 1, c]; }));
+  me.n = list.length + 1; $('btnGoNow').hidden = true;
   const d = buildDeck();
   const params = d.map(() => ({ pr: rand(0.8, 1), sf: Math.random() < 0.5 ? rand(0.4, 0.7) : rand(1.35, 1.7) }));
-  netSend({ t: 'start', deck: d.map(([ref, tar]) => [ref.name, tar.name]), params });
+  const deckNames = d.map(([ref, tar]) => [ref.name, tar.name]);
+  me.guests.forEach((c, slot) => sendTo(c, { t: 'start', deck: deckNames, params, n: me.n, you: slot }));
   startOnlineGame(d, params);
 }
 // Freund: nur gültige Runden annehmen (Namen aus der eigenen Liste, Zahlen im erlaubten Bereich)
 function acceptStart(m) {
   const byName = n => ITEMS.find(it => it.name === n);
-  const bad = () => leaveOnline('Euer Spiel passt nicht zusammen – vermutlich eine ältere Version. Bitte ladet beide die Seite neu.');
+  const bad = () => leaveOnline('Euer Spiel passt nicht zusammen – vermutlich eine ältere Version. Bitte ladet alle die Seite neu.');
   if (!Array.isArray(m.deck) || !Array.isArray(m.params) || m.deck.length !== ROUNDS || m.params.length !== ROUNDS) return bad();
+  if (!Number.isInteger(m.n) || m.n < 2 || m.n > 4 || !Number.isInteger(m.you) || m.you < 1 || m.you >= m.n) return bad();
   const d = m.deck.map(pair => Array.isArray(pair) ? [byName(pair[0]), byName(pair[1])] : []);
   const okP = q => q && Number.isFinite(q.pr) && q.pr >= 0.5 && q.pr <= 1 && Number.isFinite(q.sf) && q.sf >= 0.2 && q.sf <= 2;
   if (!d.every(pair => pair[0] && pair[1]) || !m.params.every(okP)) return bad();
+  net.me = m.you; net.n = m.n;
   startOnlineGame(d, m.params.map(q => ({ pr: q.pr, sf: q.sf })));
 }
-// je Runde: Schätzung bzw. „Weiter“ des anderen (nach Runde, damit nichts durcheinanderkommt)
-let otherQ = {}, otherReady = {}, meReady = false, meAgain = false, otherAgain = false;
+// je Runde: Schätzungen und „Weiter“ der anderen (beim Gastgeber, nach Runde, damit nichts durcheinanderkommt)
+let otherQ = {}, readyBy = {}, againBy = new Set(), meReady = false, meAgain = false;
 function onlineLock() {
   if (!cur || cur.phase !== 'guess') return;
   const q = k / cur.kTrue;
@@ -910,70 +980,88 @@ function onlineLock() {
   if (net.role === 'host') maybeReveal(); else netSend({ t: 'lock', r: round, q });
 }
 function maybeReveal() {
-  if (!cur || cur.phase !== 'wait' || otherQ[round] === undefined) return;
-  const q = [cur.myQ, otherQ[round]]; // [Gastgeber, Freund]
+  if (!net || net.role !== 'host' || !cur || cur.phase !== 'wait') return;
+  const got = otherQ[round] || {};
+  if (![...net.present].every(s => s === 0 || got[s] !== undefined)) return;
+  const q = Array.from({ length: net.n }, (_, s) => s === 0 ? cur.myQ : net.present.has(s) ? got[s] : null);
   netSend({ t: 'reveal', r: round, q });
   onlineReveal(q);
 }
 function onlineReveal(q) {
-  cur.guesses = [q[0] * cur.kTrue, q[1] * cur.kTrue]; // in den eigenen Maßstab umgerechnet
-  cur.order = [net.me, 1 - net.me];
+  cur.guesses = q.map(x => x === null ? null : x * cur.kTrue); // in den eigenen Maßstab umgerechnet
+  cur.order = [net.me, ...q.map((x, i) => i).filter(i => i !== net.me && q[i] !== null)];
   meReady = false;
   reveal();
 }
 function onlineReady() {
   if (!cur || cur.phase !== 'reveal' || meReady) return;
   meReady = true;
-  netSend({ t: 'ready', r: round });
-  $('next').disabled = true; $('next').textContent = 'Warte auf deinen Freund…';
-  maybeAdvance();
+  $('next').disabled = true; $('next').textContent = waitText();
+  if (net.role === 'host') { (readyBy[round] = readyBy[round] || new Set()).add(0); maybeAdvance(); }
+  else netSend({ t: 'ready', r: round });
 }
 function maybeAdvance() {
-  if (!meReady || !otherReady[round]) return;
-  meReady = false;
+  if (!net || net.role !== 'host' || !cur || cur.phase !== 'reveal') return;
+  const set = readyBy[round];
+  if (!set || ![...net.present].every(s => set.has(s))) return;
+  netSend({ t: 'go', r: round });
+  advance();
+}
+function advance() {
+  meReady = false; net.note = '';
   round++; if (round < ROUNDS) startRound(); else finish();
 }
-// Nochmal: wenn beide wollen, mischt der Gastgeber neu
+// Nochmal: wenn alle wollen, mischt der Gastgeber neu
 function onlineAgain() {
   if (meAgain) return;
-  meAgain = true; netSend({ t: 'again' });
-  $('again').disabled = true; $('again').firstChild.textContent = 'Warte auf deinen Freund…';
-  maybeAgain();
+  meAgain = true;
+  $('again').disabled = true; $('again').firstChild.textContent = waitText();
+  if (net.role === 'host') { againBy.add(0); maybeAgain(); } else netSend({ t: 'again' });
 }
-function maybeAgain() { if (meAgain && otherAgain && net.role === 'host') beginHost(); }
+function maybeAgain() {
+  if (!net || net.role !== 'host' || !net.started || $('end').hidden) return;
+  if ([...net.present].every(s => againBy.has(s))) beginHost();
+}
 
 function startOnlineGame(d, params) {
-  otherQ = {}; otherReady = {}; meReady = false; meAgain = false; otherAgain = false;
+  otherQ = {}; readyBy = {}; againBy = new Set(); meReady = false; meAgain = false;
+  net.started = true; net.note = ''; net.present = new Set(Array.from({ length: net.n }, (_, i) => i));
   mode = 'online'; deck = d; onlineParams = params;
-  round = 0; totals = [0, 0]; history = [];
+  round = 0; totals = Array(net.n).fill(0); history = [];
   netStatus('');
   show('play');
   startRound();
 }
 
-function hostOnline(fixed) {
+// n: so viele Spieler erwartet der Gastgeber (aus der Lobby), sonst zwei
+function hostOnline(fixed, n) {
   if (!window.Peer) return noPeer();
   teardownNet();
   const code = typeof fixed === 'string' && /^[A-Z0-9]{5}$/.test(fixed) ? fixed : newCode();
   netStatus('Spiel wird erstellt…');
   const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
-  const me = net = { role: 'host', me: 0, code, peer, conn: null, connected: false };
+  const me = net = { role: 'host', me: 0, n: Number.isInteger(n) && n >= 2 && n <= 4 ? n : 2, code, peer, guests: new Map(), connected: false, started: false };
   peer.on('open', () => {
     if (net !== me) return;
     $('codeOut').textContent = code; $('link').value = shareUrl(code);
     $('btnShare').hidden = !navigator.share;
-    onlineView('wait'); netStatus('Warte auf deinen Freund…');
+    onlineView('wait'); hostWaiting();
   });
   peer.on('connection', c => {
-    if (net !== me || me.connected) { c.on('open', () => setTimeout(() => c.close(), 500)); return; }
-    if (me.conn) { try { me.conn.close(); } catch (e) {} } // ein Aufbau, der nie bestätigt wurde, macht Platz
-    me.conn = c;
-    c.on('close', () => { if (net === me && me.conn === c && !me.connected) me.conn = null; });
-    c.on('open', () => { if (net === me && me.conn === c) { wireNet(c); try { c.send({ t: 'hello' }); } catch (e) {} } });
+    if (net !== me) { c.on('open', () => setTimeout(() => c.close(), 500)); return; }
+    // verbunden erst, wenn der Mitspieler den Gruß beantwortet: eine halb offene Leitung belegt keinen Platz
+    c.on('open', () => {
+      if (net !== me) return;
+      if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); return; }
+      c.on('data', m => { if (net === me) onHostData(c, m); });
+      sendTo(c, { t: 'hello' });
+    });
+    const gone = () => { if (net === me && c.slot && me.guests.get(c.slot) === c) guestGone(c.slot); };
+    c.on('close', gone); c.on('error', gone);
   });
   peer.on('error', e => {
     if (net !== me) return;
-    if (e.type === 'unavailable-id') { hostOnline(); return; }
+    if (e.type === 'unavailable-id') { hostOnline(undefined, me.n); return; }
     if (me.connected) return;
     teardownNet(); onlineView('start');
     netStatus('Das Spiel konnte nicht erstellt werden (' + e.type + '). Bitte nochmal versuchen.');
@@ -987,7 +1075,7 @@ function joinOnline(code, patient) {
   teardownNet();
   netStatus('Verbinde mit ' + code + '…'); $('btnStop').hidden = false;
   const peer = new Peer({ debug: 0 });
-  const me = net = { role: 'guest', me: 1, code, peer, conn: null, connected: false, opened: false };
+  const me = net = { role: 'guest', me: 1, n: 2, code, peer, conn: null, connected: false, opened: false };
   const fail = msg => {
     if (net !== me || me.connected) return;
     teardownNet();
@@ -1010,6 +1098,7 @@ function joinOnline(code, patient) {
 }
 
 $('btnHost').onclick = () => hostOnline();
+$('btnGoNow').onclick = () => { if (net && net.role === 'host' && !net.started && net.guests.size) beginHost(); };
 $('toLobby').onclick = () => toLobby();
 $('btnCancel').onclick = () => leaveOnline('');
 $('btnStop').onclick = () => stopOnline();
@@ -1036,7 +1125,7 @@ addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) n
   window.history.replaceState(null, '', location.pathname); // „history“ ist hier der Rundenverlauf
   const code = (j || h).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   selectMode('online');
-  if (h) { hostOnline(code); return; }
+  if (h) { hostOnline(code, +q.get('n')); return; }
   $('codeIn').value = code;
   if (code.length !== 5) return;
   joinPatience = Date.now() + 300000;
