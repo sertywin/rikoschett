@@ -342,3 +342,13 @@ test('Klassisch 4 Panzer: liegen zwei über dem Ziel, gewinnt der höhere Punkte
   G(`modeKey='classic'; target=5; tankCount=4; newGame(true); players[1].score=6; players[3].score=6; finishRound()`);
   eq(G(`winner`), 1, 'Gleichstand: kleinerer Platz');
 });
+test('Schnappschuss: Unentschieden und umkämpft (99) kommen beim Freund an', () => {
+  G(SNAP_HOST(`modeKey='koth'; tankCount=2; newGame(false); freezeT=0; lastRoundWinner=NOBODY_SPECIAL; zoneOwner=NOBODY_SPECIAL`));
+  G(SNAP_CLIENT(2));
+  eq(G(`lastRoundWinner`), 99); eq(G(`zoneOwner`), 99);
+  G(SNAP_HOST(`lastRoundWinner=1; zoneOwner=0`)); G(SNAP_CLIENT(2));
+  eq(G(`lastRoundWinner`), 1); eq(G(`zoneOwner`), 0);
+  G(SNAP_HOST(``));
+  G(SNAP_CLIENT(2, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.lw=98; window.__cap.zo='99'`));
+  eq(G(`lastRoundWinner`), -1); eq(G(`zoneOwner`), -1);
+});

@@ -2480,12 +2480,14 @@ function applySnap(m) {
   } else if (!players.length) mkPlayers();
   // Index aus dem Netz: nur ganze Zahlen 0 … Plätze − 1, alles andere ist ungültig (−1)
   const idx = v => Number.isInteger(v) && v >= 0 && v < players.length ? v : -1;
-  lastRoundWinner = idx(m.lw); winner = idx(m.wn);
+  // lw/zo dürfen zusätzlich den Sonderwert NOBODY_SPECIAL tragen („Unentschieden“ / „umkämpft“)
+  const idxS = v => v === NOBODY_SPECIAL ? v : idx(v);
+  lastRoundWinner = idxS(m.lw); winner = idx(m.wn);
   net.tl = !!m.tl;
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   if (has(MODES, m.gm)) modeKey = m.gm;
   if (has(MAPS, m.mp)) curMap = m.mp;
-  zoneOwner = idx(m.zo);
+  zoneOwner = idxS(m.zo);
   (Array.isArray(m.P) ? m.P : []).slice(0, players.length).forEach((a, i) => Object.assign(players[i], {
     x: a[0], y: a[1], a: a[2], alive: !!a[3], shieldT: a[4], weapon: has(PUPS, a[5]) ? a[5] : null, ammo: a[6], speedT: a[7],
     tread: a[8], flash: a[9] ? 1 : 0, score: a[10], v: a[11], ghostT: a[12] || 0, confT: a[13] || 0,
