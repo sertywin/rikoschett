@@ -1,4 +1,4 @@
-﻿test('2 Panzer: Klassisch – Überlebender bekommt den Punkt', () => {
+test('2 Panzer: Klassisch – Überlebender bekommt den Punkt', () => {
   G(`modeKey='classic'; mapKind='pillars'; target=99; tankCount=2; newGame(false)`); sim(2);
   G(`hit(players[1])`); sim(3);
   eq(G(`players.map(p=>p.score).join(':')`), '1:0');
