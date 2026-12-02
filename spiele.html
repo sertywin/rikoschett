@@ -381,7 +381,7 @@
     </div>
     <div class="inv-foot">
       <p class="status" id="lobbyStatus" aria-live="polite"></p>
-      <button class="ghost" id="btnLeave" type="button" data-show="wait vote">Lobby verlassen</button>
+      <button class="ghost" id="btnLeave" type="button" data-show="wait vote result">Lobby verlassen</button>
     </div>
   </section>
 </main>
@@ -483,11 +483,12 @@
   function onLobbyConnected() {
     joinPatience = 0;
     setLobbyView('vote'); lobbyStatus(''); renderVotes();
+    document.querySelectorAll('a.sheet').forEach(a => a.classList.remove('pick', 'winner'));
     document.querySelector('.desk').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
   }
   function wireLobby(c) {
     c.on('data', onLobbyData);
-    const gone = () => { if (lobby && lobby.conn === c && !lobby.going) leaveLobby('Dein Freund hat die Lobby verlassen.'); };
+    const gone = () => { if (lobby && lobby.conn === c && !lobby.going) leaveLobby('Dein Freund hat die Lobby verlassen.'); }; // nach dem Ergebnis: er ist schon im Spiel
     c.on('close', gone); c.on('error', gone);
   }
   function onLobbyData(m) {
@@ -495,7 +496,7 @@
     switch (m.t) {
       case 'hello': if (lobby.role === 'guest' && !lobby.connected) { lobby.connected = true; onLobbyConnected(); } break;
       case 'full': teardownLobby(); joinPatience = 0; setLobbyView('start'); lobbyStatus('Die Lobby ist voll – es spielen schon zwei.'); break;
-      case 'bye': if (!lobby.going) leaveLobby('Dein Freund hat die Lobby verlassen.'); break;
+      case 'bye': if (!lobby.navigating) leaveLobby('Dein Freund hat die Lobby verlassen.'); break;
       // Abstimmung: der Freund schickt seine Stimme, der Gastgeber nur, WER abgestimmt hat (nicht wofür)
       case 'vote':
         if (lobby.role !== 'host' || lobby.locked || !GAMES[m.g] || !GAMES[m.g].online) break;
@@ -505,12 +506,10 @@
         lobby.otherVoted = !!m.host; lobby.locked = !!m.locked;
         if (m.mine === null || GAMES[m.mine]) lobby.votes.guest = m.mine; // so hat der Gastgeber meine Stimme gezählt
         renderVotes(); break;
-      case 'result':
-        if (lobby.role === 'guest' && Array.isArray(m.votes) && GAMES[m.win] && Array.isArray(m.path)) showResult(m);
+      case 'result': // der Freund wechselt nach seiner eigenen Animation ins Spiel, unabhängig vom Gastgeber
+        if (lobby.role === 'guest' && Array.isArray(m.votes) && GAMES[m.win] && Array.isArray(m.path) && /^[A-Z0-9]{5}$/.test(m.code))
+          showResult(m, () => navigateTo(playUrl(m.win, 'join=' + m.code)));
         break;
-      case 'go':
-        if (lobby.role !== 'guest' || !GAMES[m.g] || !/^[A-Z0-9]{5}$/.test(m.code)) break;
-        lobby.going = true; location.href = playUrl(m.g, 'join=' + m.code); break;
     }
   }
 
@@ -529,11 +528,14 @@
       setLobbyView('wait'); lobbyStatus('Warte auf deinen Freund…');
     });
     peer.on('connection', c => {
-      if (lobby !== me || me.conn) { // genau zwei: jeder weitere bekommt „voll“
+      if (lobby !== me || me.connected) { // genau zwei: jeder weitere bekommt „voll“
         c.on('open', () => { try { c.send({ t: 'full' }); } catch (e) {} setTimeout(() => c.close(), 1000); });
         return;
       }
+      // ein Aufbau, der nie fertig wurde (Freund hat abgebrochen oder neu versucht), macht Platz
+      if (me.conn) { try { me.conn.close(); } catch (e) {} }
       me.conn = c;
+      c.on('close', () => { if (lobby === me && me.conn === c && !me.connected) me.conn = null; });
       c.on('open', () => {
         if (lobby !== me) return;
         me.connected = true; wireLobby(c); lobbySend({ t: 'hello' }); onLobbyConnected();
@@ -563,12 +565,16 @@
       lobbyStatus('Dein Freund hat die Lobby noch nicht geöffnet – warte auf ihn…');
       setTimeout(() => { if (!lobby && Date.now() < joinPatience) joinLobby(code, true); }, 2500);
     };
-    setTimeout(() => fail('Keine Verbindung. Stimmt der Code? Ist die Lobby noch offen?'), patient === true ? 8000 : 15000);
+    setTimeout(() => { if (!me.opened) fail('Keine Verbindung. Stimmt der Code? Ist die Lobby noch offen?'); }, patient === true ? 8000 : 15000);
     peer.on('open', () => {
       if (lobby !== me) return;
       const c = peer.connect(LOBBY_PREFIX + code, { reliable: true });
       me.conn = c;
-      c.on('open', () => { if (lobby === me) wireLobby(c); }); // verbunden erst mit dem „hello“ des Gastgebers
+      c.on('open', () => { // verbunden erst mit dem „hello“ des Gastgebers
+        if (lobby !== me) return;
+        me.opened = true; wireLobby(c);
+        setTimeout(() => { if (lobby === me && !me.connected) { me.opened = false; fail('Keine Antwort aus der Lobby. Bitte nochmal versuchen.'); } }, 15000);
+      });
     });
     peer.on('error', e => fail(e.type === 'peer-unavailable' ? 'Keine Lobby mit dem Code ' + code + ' gefunden.' : 'Verbindungsfehler (' + e.type + ').'));
   }
@@ -596,7 +602,9 @@
     joinLobby(c);
   });
   // Seite schließen oder verlassen: dem Freund Bescheid geben
-  addEventListener('pagehide', () => { if (lobby && lobby.connected && !lobby.going) lobbySend({ t: 'bye' }); });
+  addEventListener('pagehide', () => { if (lobby && lobby.connected && !lobby.navigating) lobbySend({ t: 'bye' }); });
+  // Zurück-Taste aus dem Spiel: Seite kommt aus dem Zwischenspeicher, die alte Lobby ist längst vorbei
+  addEventListener('pageshow', e => { if (e.persisted && lobby) { lobby.navigating = true; leaveLobby(''); } });
   // Link zur Lobby: ?lobby=CODE tritt automatisch bei und wartet bis zu 5 Minuten auf den Gastgeber
   (() => {
     const j = new URLSearchParams(location.search).get('lobby');
@@ -650,23 +658,17 @@
     return { win: votes[wi], path: Array.from({ length: wi === 0 ? 7 : 8 }, (_, i) => votes[i % 2]) };
   }
   function onBothVoted() {
-    const l = lobby, votes = [l.votes.host, l.votes.guest], res = decideResult(votes, lobbyRnd);
-    lobbySend({ t: 'result', votes, win: res.win, path: res.path });
-    showResult({ votes, ...res }, () => goPlay(res.win));
+    const l = lobby, votes = [l.votes.host, l.votes.guest], res = decideResult(votes, lobbyRnd), code = newCode();
+    lobbySend({ t: 'result', votes, win: res.win, path: res.path, code });
+    showResult({ votes, ...res }, () => goPlay(res.win, code));
   }
-  // Gastgeber: neuen Spielcode an den Freund, dann selbst als Gastgeber ins Spiel (der Freund wartet dort auf ihn)
-  function goPlay(g) {
-    const l = lobby;
-    if (!l || l.role !== 'host' || !l.connected) return;
-    const code = newCode();
-    l.going = true;
-    lobbySend({ t: 'go', g, code });
-    setTimeout(() => { location.href = playUrl(g, 'host=' + code); }, 600);
-  }
+  // Gastgeber: als Gastgeber ins Spiel (kurz nach dem Freund; der wartet dort ohnehin bis zu 5 Minuten)
+  function goPlay(g, code) { setTimeout(() => navigateTo(playUrl(g, 'host=' + code)), 600); }
+  function navigateTo(href) { if (lobby) lobby.navigating = true; location.href = href; }
   function showResult({ votes, win, path }, done) {
     const l = lobby;
     if (!l) return;
-    l.votes.host = votes[0]; l.votes.guest = votes[1]; l.locked = true; l.revealed = true;
+    l.votes.host = votes[0]; l.votes.guest = votes[1]; l.locked = true; l.revealed = true; l.going = true;
     renderVotes();
     setLobbyView('result'); document.body.dataset.view = 'result';
     const sheetOf = g => document.querySelector('a.sheet.' + g);
@@ -674,15 +676,17 @@
     $('voteTitle').textContent = tie ? 'Gleichstand – der Zufall entscheidet' : 'Ihr seid euch einig';
     $('voteHint').textContent = '';
     const finish = () => {
+      if (lobby !== l) return; // Lobby inzwischen verlassen: nichts mehr anfassen
       document.querySelectorAll('a.sheet').forEach(a => a.classList.remove('pick'));
       sheetOf(win).classList.add('winner');
       $('voteTitle').textContent = GAMES[win].name + ' startet…';
       $('voteHint').textContent = tie ? 'Der Zufall hat für ' + GAMES[win].name + ' entschieden.' : 'Ihr habt beide für ' + GAMES[win].name + ' gestimmt.';
-      if (done) setTimeout(done, 900);
+      if (done) setTimeout(() => { if (lobby === l) done(); }, 900);
     };
     if (REDUCED || path.length < 2) { finish(); return; }
     let i = 0;
     const step = () => {
+      if (lobby !== l) return;
       document.querySelectorAll('a.sheet').forEach(a => a.classList.toggle('pick', a === sheetOf(path[i])));
       if (++i < path.length) setTimeout(step, 250); else setTimeout(finish, 250);
     };

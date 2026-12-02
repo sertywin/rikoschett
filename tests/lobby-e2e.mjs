@@ -211,6 +211,71 @@ test('gleiches Ziel', async () => {
   await host.close(); await guest.close();
 });
 
+// ---------- Abschlussprüfung: Wege aus jeder Phase ----------
+test('hängender Verbindungsaufbau blockiert nicht', async () => {
+  const host = await tab(), guest = await tab();
+  await host.go(BASE);
+  await host.ev('openLobby()');
+  await until(host, `lobby && lobby.code && ${VIEW} === 'wait'`, 20000, STATUS);
+  const code = await host.ev('lobby.code');
+  // eine Verbindung, die nie aufgeht (abgebrochener Aufbau), kommt zuerst an
+  await host.ev(`lobby.peer.emit('connection', { on() {}, close() {}, send() {} }); 0`);
+  await guest.go(url('lobby=' + code));
+  await until(guest, CONNECTED, 30000, STATUS);
+  await host.close(); await guest.close();
+});
+
+test('Freund startet ohne Zutun des Gastgebers', async () => {
+  const { host, guest } = await pair();
+  await host.ev(`lobbyRnd = () => 0.9; goPlay = () => {}; 0`); // Gastgeber hängt nach dem Auslosen (z. B. Handy gesperrt)
+  await host.ev(`castVote('formklau')`);
+  await until(guest, `lobby.otherVoted === true`, 5000, 'lobby.otherVoted');
+  await guest.ev(`castVote('rikoschett')`);
+  await until(guest, `typeof net !== 'undefined' && net && net.role === 'client'`, 15000, 'location.pathname');
+  await host.close(); await guest.close();
+});
+
+test('Verlassen während des Auslosens räumt auf', async () => {
+  const { host, guest } = await pair();
+  await host.ev(`lobbyRnd = () => 0.9; 0`);
+  await host.ev(`castVote('formklau')`);
+  await until(guest, `lobby.otherVoted === true`, 5000, 'lobby.otherVoted');
+  await guest.ev(`castVote('rikoschett')`);
+  await host.call('Page.bringToFront');
+  await until(host, `document.body.dataset.view === 'result'`, 5000, VIEW);
+  await sleep(700);
+  await guest.close();
+  await until(host, `${VIEW} === 'start'`, 5000, STATUS);
+  await sleep(4000); // länger als die ganze Animation
+  const left = await host.ev(`[document.querySelectorAll('a.sheet.pick, a.sheet.winner').length, document.getElementById('voteTitle').textContent, location.pathname]`);
+  if (left[0] !== 0 || left[1].includes('startet') || !left[2].endsWith('spiele.html')) throw new Error('Reste des Auslosens: ' + JSON.stringify(left));
+  await host.close();
+});
+
+test('Zurück-Taste nach dem Start zeigt das Startmenü', async () => {
+  const { host, guest } = await pair();
+  await host.ev(`lobby.going = true; setLobbyView('result'); document.body.dataset.view = 'result'; 0`);
+  await host.ev(`dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); 0`);
+  await until(host, `${VIEW} === 'start' && lobby === null && !document.body.classList.contains('lobby-on')`, 3000, VIEW);
+  await host.close(); await guest.close();
+});
+
+test('nach Code-Eingabe stimmt die Taste ab', async () => {
+  const host = await tab(), guest = await tab();
+  await host.go(BASE);
+  await host.ev('openLobby()');
+  await until(host, `lobby && lobby.code && ${VIEW} === 'wait'`, 20000, STATUS);
+  const code = await host.ev('lobby.code');
+  await guest.go(BASE);
+  await guest.ev(`document.getElementById('codeIn').focus(); 0`);
+  for (const ch of code) await guest.call('Input.insertText', { text: ch });
+  for (const type of ['keyDown', 'keyUp']) await guest.call('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined });
+  await until(guest, CONNECTED, 30000, STATUS);
+  await press(guest, 'r');
+  await until(guest, `${VOTE('guest')} === 'rikoschett'`, 3000, `[${VOTE('guest')}, document.activeElement && document.activeElement.id]`);
+  await host.close(); await guest.close();
+});
+
 // ---------- Lauf ----------
 let failed = 0;
 try {
