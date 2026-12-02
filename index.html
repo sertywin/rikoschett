@@ -631,7 +631,7 @@ function traceRay(p, maxSeg, maxLen) {
     let best = { t: rem, type: 'end' };
     for (const w of walls) { const h = rayRect(x, y, dx, dy, w); if (h && h.t < best.t) best = { t: h.t, type: 'wall', ax: h.ax }; }
     for (const q of players) {
-      if (!q.alive || (q === p && seg === 0)) continue;
+      if (!q.alive || (q === p && seg === 0) || friendly(p, q)) continue;
       const t = rayCircle(x, y, dx, dy, q.x, q.y, TR);
       if (t !== null && t < best.t) best = { t, type: 'tank', q };
     }
@@ -910,6 +910,8 @@ function floatText(x, y, text, color) { rec(['f', r1(x), r1(y), text, color]); f
 
 // ================== Aktionen ==================
 const enemies = p => players.filter(q => q.team !== p.team);
+// Mitspieler im Team: Geschosse, Laser und Minen des anderen verschonen sich (der eigene Schuss trifft weiter)
+const friendly = (a, b) => teamMode && a !== b && a.team === b.team;
 function nearestEnemy(p, { alive = true, sight = false, from = p } = {}) {
   let best = null, bd = Infinity;
   for (const q of enemies(p)) {
@@ -1037,7 +1039,7 @@ function explodeMine(m) {
   burst(m.x, m.y, PUPS.mine.color, 10, 60, 1.6, 12);
   ring(m.x, m.y, 10, 0.45, PUPS.mine.color);
   shake = Math.max(shake, 12); sfx('boom');
-  for (const p of players) if (p.alive && Math.hypot(p.x - m.x, p.y - m.y) < MINE_BLAST + TR) hit(p, m.owner);
+  for (const p of players) if (p.alive && !friendly(m.owner, p) && Math.hypot(p.x - m.x, p.y - m.y) < MINE_BLAST + TR) hit(p, m.owner);
   for (const b of bullets) if (!b.dead && Math.hypot(b.x - m.x, b.y - m.y) < MINE_BLAST) b.dead = true;
   for (const o of mines) if (!o.dead && Math.hypot(o.x - m.x, o.y - m.y) < MINE_BLAST) explodeMine(o);
 }
@@ -1248,7 +1250,7 @@ function aiSense(c, p, L) {
   const foe = bb.vis ? o : { x: bb.ex, y: bb.ey, a: bb.ea, v: 0 };
   // Minen sperren Zellen für die Wegsuche (die eigene Zelle nie, sonst kommt sie nicht mehr weg)
   const me = cellOf(p.x, p.y), blocked = new Set();
-  for (const m of mines) for (let k = 0; k < COLS * ROWS; k++)
+  for (const m of mines) if (!friendly(m.owner, p)) for (let k = 0; k < COLS * ROWS; k++)
     if (k !== me && Math.hypot(cellX(k) - m.x, cellY(k) - m.y) < 62) blocked.add(k);
   const g = bfs(me, blocked);
   // Schuss suchen
@@ -1324,7 +1326,7 @@ function aiFollow(c, p, dt) {
 function aiBulletPaths(p, L, steps) {
   const out = [];
   for (const b of bullets) {
-    if (b.dead || b.age < L.dodgeAge) continue;
+    if (b.dead || b.age < L.dodgeAge || friendly(b.owner, p)) continue;
     const sp0 = Math.hypot(b.vx, b.vy);
     if (Math.hypot(b.x - p.x, b.y - p.y) > (Math.max(sp0, 330) + 300) * L.horizon + 40) continue;
     const q = { x: b.x, y: b.y, vx: b.vx, vy: b.vy, bn: b.bn || 0 }, pos = [];
@@ -1391,7 +1393,7 @@ function aiClearance(track, paths, mn) {
 function aiEvade(p, base, L, margin) {
   if (p.shieldT > 1.5) return null; // mit Schild geht sie lieber drauf
   const steps = Math.ceil(L.horizon / EV_DT), paths = aiBulletPaths(p, L, steps);
-  const mn = mines.filter(m => (m.armed || m.age > 0.6) && Math.hypot(m.x - p.x, m.y - p.y) < 220);
+  const mn = mines.filter(m => !friendly(m.owner, p) && (m.armed || m.age > 0.6) && Math.hypot(m.x - p.x, m.y - p.y) < 220);
   if (!paths.length && !mn.length) return null;
   if (aiClearance(aiSimTank(p, base.thr, base.rot, steps), paths, mn).min > margin) return null;
   let best = null;
@@ -1576,7 +1578,7 @@ function updBullets(dt) {
       if (b.dead) break;
       for (const p of players) {
         if (!p.alive || b.dead) continue;
-        if (p === b.owner && b.age < (b.kind === 'r' ? 0.5 : 0.15)) continue;
+        if (friendly(b.owner, p) || (p === b.owner && b.age < (b.kind === 'r' ? 0.5 : 0.15))) continue;
         const dx = p.x - b.x, dy = p.y - b.y, rr = TR + b.r;
         if (dx * dx + dy * dy < rr * rr) { b.dead = true; hit(p, b.owner); }
       }
@@ -1611,7 +1613,7 @@ function updBullets(dt) {
     m.age += dt;
     if (!m.armed && m.age > 1) { m.armed = true; sfx('arm'); }
     if (!m.armed) continue;
-    for (const p of players) if (p.alive && Math.hypot(p.x - m.x, p.y - m.y) < TR + MINE_R + 4) { explodeMine(m); break; }
+    for (const p of players) if (p.alive && !friendly(m.owner, p) && Math.hypot(p.x - m.x, p.y - m.y) < TR + MINE_R + 4) { explodeMine(m); break; }
   }
   mines = mines.filter(m => !m.dead);
   bullets = bullets.filter(b => !b.dead);

@@ -498,3 +498,26 @@ test('Teams: Theme-Wechsel und Rückkehr zu jeder gegen jeden', () => {
   eq(G(`players.map(p=>p.team).join('')`), '0123'); eq(new Set(G(`players.map(p=>p.def.color)`)).size, 4);
   G(`tankCount=2`);
 });
+
+test('Teams: Kugel eines Mitspielers fliegt durch, eigene trifft', () => {   // Review Focus 4
+  G(`teamMode=true; tankCount=4; modeKey='hunt'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null);
+     walls=walls.filter(w=>w.border); Object.assign(players[2],{x:640,y:400,protT:0,shieldT:0}); Object.assign(players[0],{x:300,y:200});
+     shotId++; const b=spawnBullet(players[0], 0, 'n', 600, 400); b.age=1`); sim(0.3);
+  ok(G(`players[2].alive`), 'Mitspieler getroffen');
+  G(`shotId++; const b2=spawnBullet(players[2], 0, 'n', 600, 400); b2.age=1`); sim(0.3);
+  ok(!G(`players[2].alive`), 'eigene Kugel trifft nicht');
+});
+test('Teams: Laser und Minen verschonen Mitspieler', () => {
+  G(`teamMode=true; tankCount=4; modeKey='hunt'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null); walls=walls.filter(w=>w.border);
+     Object.assign(players[0],{x:200,y:400,a:0}); Object.assign(players[2],{x:500,y:400,protT:0}); Object.assign(players[1],{x:800,y:400,protT:0,shieldT:0});
+     players[0].weapon='laser'; players[0].ammo=1; players[0].cd=0; pressed.add('Space'); update(1/60); pressed.clear()`);
+  ok(G(`players[2].alive && !players[1].alive`), 'Laser: Mitspieler verschont, Gegner getroffen');
+  G(`newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null); Object.assign(players[2],{x:600,y:400,protT:0}); Object.assign(players[1],{x:640,y:400,protT:0,shieldT:0});
+     const m={x:620,y:400,owner:players[0],age:2,armed:true}; mines.push(m); explodeMine(m)`);
+  ok(G(`players[2].alive && !players[1].alive`), 'Mine: Mitspieler verschont');
+});
+test('Ohne Teams treffen Kugeln weiterhin jeden', () => {
+  G(`teamMode=false; tankCount=4; modeKey='hunt'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null); walls=walls.filter(w=>w.border);
+     Object.assign(players[2],{x:640,y:400,protT:0,shieldT:0}); shotId++; const b=spawnBullet(players[0], 0, 'n', 600, 400); b.age=1`); sim(0.3);
+  ok(!G(`players[2].alive`), 'Treffer fehlt ohne Teams');
+});
