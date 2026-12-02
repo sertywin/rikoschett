@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Rikoschett KI-Messung</title>
+<style>body{font:14px monospace;padding:12px}pre{white-space:pre-wrap}button{margin:0 6px 6px 0}</style></head>
+<body>
+<p>KI gegen KI ohne Grafik. Stufen: 0 Leicht, 1 Mittel, 2 Schwer, 3 Extrem, 4 altSchwer (vor der Abschwächung).
+Headless: <code>?run=duel:3,2,4;perf:6,3,20;ablate:fine,4</code></p>
+<div id="btns"></div>
+<pre id="out">Lädt …</pre>
+<script>
+// Lädt das Spiel in einen iframe; G() = eval im Spiel (sieht let/const)
+const out = document.getElementById('out'), log = s => { out.textContent += s + '\n'; };
+const frame = document.createElement('iframe');
+frame.style.cssText = 'width:1280px;height:720px;border:0;position:absolute;left:-9999px';
+document.body.appendChild(frame);
+const G = code => frame.contentWindow.eval(code);
+
+// Messfunktionen laufen im Spiel selbst (ein eval je Messung, rAF steht wegen paused)
+const SETUP = `
+if (!AI_LEVELS.some(l => l.name === 'altSchwer'))
+  AI_LEVELS.push({ name: 'altSchwer', react: 0.16, noise: 0.008, bounces: 3, fireGap: 0.32, horizon: 0.85, dodgeAge: 0.05, lead: 1, verify: true, adapt: 0.7, greed: 1.25 });
+// Kills je Panzer; Selbsttreffer und Treffer auf Schild/Schutz zählen nicht
+window.duel = (lvA, lvB, minutes, n = 2) => {
+  modeKey = 'classic'; mapKind = 'random'; target = 1e9; tankCount = n; newGame(true); paused = true;
+  aiCtl = players.map((p, i) => aiNew(i, i % 2 ? lvB : lvA));
+  const kills = players.map(() => 0), orig = hit;
+  hit = (p, by = null) => { if (p.alive && !(p.protT > 0) && !(p.shieldT > 0) && by && by !== p) kills[by.i]++; return orig(p, by); };
+  try { for (let f = 0, N = minutes * 3600; f < N; f++) { time += 1 / 60; update(1 / 60); } }
+  finally { hit = orig; }
+  const a = kills.filter((k, i) => i % 2 === 0).reduce((s, k) => s + k, 0), b = kills.filter((k, i) => i % 2).reduce((s, k) => s + k, 0);
+  return [a, b];
+};
+window.perf = (n, lvl, seconds) => {
+  modeKey = 'classic'; mapKind = 'random'; target = 1e9; tankCount = n; newGame(true); paused = true;
+  aiCtl = players.map((p, i) => aiNew(i, lvl));
+  const ms = [];
+  for (let f = 0, N = seconds * 60; f < N; f++) { time += 1 / 60; const t0 = performance.now(); update(1 / 60); ms.push(performance.now() - t0); }
+  ms.sort((x, y) => x - y);
+  return { avgMs: +(ms.reduce((s, x) => s + x, 0) / ms.length).toFixed(3), p99Ms: +ms[Math.floor(ms.length * 0.99)].toFixed(2) };
+};
+// Extrem gegen Extrem ohne einen Schalter
+window.ablate = (flag, minutes) => {
+  const i = AI_LEVELS.findIndex(l => l.name === 'Extrem-ohne');
+  const L = { ...AI_LEVELS[3], name: 'Extrem-ohne', [flag]: false };
+  if (i >= 0) AI_LEVELS[i] = L; else AI_LEVELS.push(L);
+  return duel(3, AI_LEVELS.findIndex(l => l.name === 'Extrem-ohne'), minutes);
+};
+'ok'`;
+
+const name = l => G(`AI_LEVELS[${l}].name`);
+const RUN = {
+  duel: (a, b, m, n) => { const r = G(`duel(${a},${b},${m},${n || 2})`); return `duel ${name(a)} gegen ${name(b)} (${m} min${n ? ', ' + n + ' Panzer' : ''}): ${r[0]} : ${r[1]}`; },
+  perf: (n, l, s) => `perf ${n} Panzer × ${name(l)} (${s} s): ${JSON.stringify(G(`perf(${n},${l},${s})`))}`,
+  ablate: (f, m) => { const r = G(`ablate('${f}',${m})`); return `ablate ${f} (${m} min): mit ${r[0]} : ohne ${r[1]}`; },
+};
+function runSpec(spec) {
+  for (const part of spec.split(';').filter(Boolean)) {
+    const [k, args] = part.split(':'), a = args.split(',').map(x => isNaN(+x) ? x : +x);
+    const t0 = performance.now();
+    try { log(RUN[k](...a) + `  [${((performance.now() - t0) / 1000).toFixed(1)} s]`); }
+    catch (e) { log(`FEHLER ${part}: ${e.message}`); }
+  }
+  log('FERTIG');
+}
+frame.onload = () => {
+  out.textContent = '';
+  G(SETUP);
+  const spec = new URLSearchParams(location.search).get('run');
+  if (spec) { runSpec(spec); return; }
+  for (const s of ['duel:3,2,4', 'duel:3,4,4', 'duel:3,3,4', 'perf:2,3,20', 'perf:6,3,20',
+                   'ablate:fine,4', 'ablate:robust,4', 'ablate:intercept,4', 'ablate:fireOnMove,4', 'ablate:cover,6']) {
+    const b = document.createElement('button'); b.textContent = s;
+    b.onclick = () => setTimeout(() => runSpec(s), 0);
+    document.getElementById('btns').appendChild(b);
+  }
+  log('Bereit.');
+};
+frame.src = '../index.html?v=' + Date.now();
+</script></body></html>
