@@ -681,20 +681,33 @@ function checkWin() {
   if (champ && endT <= 0) { endT = 2.2; lastRoundWinner = champ.i; }
 }
 function respawn(p) {
-  let c, r;
+  let c, r, a = p.i === 0 ? 0 : Math.PI;
   if (modeKey === 'ctf') { c = (flags[p.i].hx - OX) / CS | 0; r = (flags[p.i].hy - OY) / CS | 0; }
-  else {
-    // bei 2 Panzern eigene Hälfte, sonst überall; möglichst weit weg vom nächsten lebenden Gegner
-    const o = nearestEnemy(p), two = players.length === 2;
+  else if (players.length === 2) {
+    // 2 Panzer: eigene Hälfte, möglichst weit weg vom Gegner (wie immer)
+    const o = nearestEnemy(p);
     let best = -1;
     for (let k = 0; k < 8; k++) {
-      const cc = !two ? Math.random() * COLS | 0 : p.i === 0 ? Math.random() * 4 | 0 : COLS - 1 - (Math.random() * 4 | 0), rr = Math.random() * ROWS | 0;
+      const cc = p.i === 0 ? Math.random() * 4 | 0 : COLS - 1 - (Math.random() * 4 | 0), rr = Math.random() * ROWS | 0;
       const d = o ? Math.hypot(OX + cc * CS - o.x, OY + rr * CS - o.y) : 0;
       if (d > best) { best = d; c = cc; r = rr; }
     }
+  } else {
+    // ab 3 Panzern: freie Zelle, deren nächster lebender Gegner am weitesten weg ist; Blick zur Feldmitte
+    const foes = enemies(p).filter(q => q.alive);
+    let best = -1;
+    for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++) {
+      const x = OX + cc * CS + CS / 2, y = OY + rr * CS + CS / 2;
+      if (hitsWall(x, y, TR + 4)) continue;
+      let d = foes.length ? Infinity : Math.random();   // niemand lebt: irgendeine freie Zelle
+      for (const q of foes) d = Math.min(d, Math.hypot(q.x - x, q.y - y));
+      if (d > best) { best = d; c = cc; r = rr; }
+    }
+    if (best < 0) { c = Math.random() * COLS | 0; r = Math.random() * ROWS | 0; }
+    a = Math.atan2(ROWS / 2 - 0.5 - r, COLS / 2 - 0.5 - c);
   }
   const keepScore = p.score;
-  resetPlayer(p, c, r, p.i === 0 ? 0 : Math.PI);
+  resetPlayer(p, c, r, a);
   p.score = keepScore; p.protT = 1.5;
   ring(p.x, p.y, 8, 0.5, p.def.color); burst(p.x, p.y, p.def.color, 20, 200, 0.5, 3);
   sfx('go');

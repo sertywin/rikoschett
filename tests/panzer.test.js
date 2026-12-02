@@ -363,3 +363,17 @@ test('Zeitraffer: die Uhr (time) läuft mit der simulierten Zeit', () => {
   const d1 = G(frame);
   ok(Math.abs(d1 - 1 / 60) < 1e-9, 'ohne Zeitraffer: ' + d1);
 });
+test('Wiedereinstieg (4 Panzer): weit weg von allen lebenden Gegnern, Blick zur Mitte', () => {
+  for (let k = 0; k < 6; k++) {
+    G(`modeKey='hunt'; target=999; tankCount=4; newGame(true); freezeT=0; walls=walls.filter(w=>w.border); aiCtl=aiCtl.map(()=>null);
+       Object.assign(players[1],{x:90,y:146}); Object.assign(players[2],{x:1190,y:146}); Object.assign(players[3],{x:1190,y:646});
+       Object.assign(players[0],{x:190,y:146,alive:false}); respawn(players[0])`);
+    const d = G(`Math.min(...players.slice(1).map(q=>Math.hypot(q.x-players[0].x,q.y-players[0].y)))`);
+    const best = G(`(() => { let b = 0; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const x = OX + c*CS + CS/2, y = OY + r*CS + CS/2;
+      b = Math.max(b, Math.min(...players.slice(1).map(q=>Math.hypot(q.x-x,q.y-y)))); } return b; })()`);
+    ok(d >= 2 * G('CS') && d >= best - 1, `Abstand ${d.toFixed(0)}, bestmöglich ${best.toFixed(0)}`);
+    const [c, r, a] = G(`[(players[0].x-OX)/CS|0, (players[0].y-OY)/CS|0, players[0].a]`);
+    ok(Math.abs(a - Math.atan2(G('ROWS') / 2 - 0.5 - r, G('COLS') / 2 - 0.5 - c)) < 1e-9, 'Blick zur Mitte');
+  }
+});
