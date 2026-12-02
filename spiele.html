@@ -197,7 +197,24 @@
   .invite p.status{margin:12px 0 0;min-height:21px;font-size:14px;line-height:21px}
   .invite p.status:empty{margin:0;min-height:0}
 
+  /* ---------- Lobby: Stimmen als Stempel auf den Karten ---------- */
+  .sheet{position:relative}
+  .stamps{position:absolute;top:12px;right:12px;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+  .stamp{--rot:-7deg;display:none;padding:2px 10px;border:2.5px solid currentColor;border-radius:6px;background:var(--sheet);
+    font:700 14px/20px var(--ui);transform:rotate(var(--rot))}
+  .stamp.friend{--rot:5deg}
+  .stamp.on{display:block;animation:stamp .3s var(--ease) both}
+  @keyframes stamp{from{opacity:0;transform:rotate(var(--rot)) scale(1.6)}}
+  body[data-role="host"] .stamp.me,body[data-role="guest"] .stamp.friend{color:var(--p1)}
+  body[data-role="guest"] .stamp.me,body[data-role="host"] .stamp.friend{color:var(--p2)}
+  .soon{display:none;padding:2px 10px;border:1.5px dashed var(--line-strong);border-radius:6px;background:var(--sheet);
+    font:600 13px/20px var(--ui);color:var(--muted)}
+  body.lobby-on .soon{display:block}
+  body.lobby-on .sheet.offline{cursor:not-allowed}
+  body.lobby-on .sheet.offline > :not(.stamps){opacity:.5}
+
   @media (prefers-reduced-motion:reduce){
+    .stamp.on{animation:none}
     .sheet,.fk .grab,.fk .grab .free,.go span,.gs .grow,.gs .knob{transition:none}
     .sheet:hover,.sheet:focus-visible{transform:rotate(0)}
   }
@@ -451,14 +468,14 @@
   function leaveLobby(msg = '') {
     if (lobby && lobby.connected) lobbySend({ t: 'bye' });
     teardownLobby(); joinPatience = 0;
-    setLobbyView('start'); lobbyStatus(msg);
+    setLobbyView('start'); lobbyStatus(msg); renderVotes();
   }
   const newLobby = (role, code, peer) => ({ role, code, peer, conn: null, connected: false, votes: { host: null, guest: null }, locked: false });
   const noPeer = () => lobbyStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?');
 
   function onLobbyConnected() {
     joinPatience = 0;
-    setLobbyView('vote'); lobbyStatus('');
+    setLobbyView('vote'); lobbyStatus(''); renderVotes();
     document.querySelector('.desk').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
   }
   function wireLobby(c) {
@@ -472,6 +489,15 @@
       case 'hello': if (lobby.role === 'guest' && !lobby.connected) { lobby.connected = true; onLobbyConnected(); } break;
       case 'full': teardownLobby(); joinPatience = 0; setLobbyView('start'); lobbyStatus('Die Lobby ist voll – es spielen schon zwei.'); break;
       case 'bye': leaveLobby('Dein Freund hat die Lobby verlassen.'); break;
+      // Abstimmung: der Freund schickt seine Stimme, der Gastgeber nur, WER abgestimmt hat (nicht wofür)
+      case 'vote':
+        if (lobby.role !== 'host' || lobby.locked || !GAMES[m.g] || !GAMES[m.g].online) break;
+        lobby.votes.guest = m.g; hostUpdate(); break;
+      case 'state':
+        if (lobby.role !== 'guest') break;
+        lobby.otherVoted = !!m.host; lobby.locked = !!m.locked;
+        if (m.mine === null || GAMES[m.mine]) lobby.votes.guest = m.mine; // so hat der Gastgeber meine Stimme gezählt
+        renderVotes(); break;
     }
   }
 
@@ -570,12 +596,66 @@
     joinLobby(code, true);
   })();
 
-  // Tastatur: F startet Formklau, R startet Rikoschett, G startet Größen schätzen, Pfeiltasten wechseln das Blatt
+  // ---------- Abstimmung: jeder eine Stimme, geheim bis beide abgestimmt haben ----------
+  const gameOf = a => Object.keys(GAMES).find(g => a.classList.contains(g));
+  document.querySelectorAll('a.sheet').forEach(a => {
+    const g = gameOf(a), box = document.createElement('div');
+    box.className = 'stamps';
+    box.innerHTML = '<span class="stamp me">Deine Stimme</span><span class="stamp friend">Stimme deines Freundes</span>'
+      + (GAMES[g].online ? '' : '<span class="soon">Online kommt bald</span>');
+    a.appendChild(box);
+    a.classList.toggle('offline', !GAMES[g].online);
+    const label = a.querySelector('.go span');
+    label.dataset.start = label.textContent; label.dataset.vote = 'Für ' + GAMES[g].name + ' stimmen';
+    // in der Lobby startet die Karte kein Spiel, sondern gibt die Stimme ab
+    a.addEventListener('click', e => { if (document.body.classList.contains('lobby-on')) { e.preventDefault(); castVote(g); } });
+  });
+
+  function castVote(g) {
+    const l = lobby;
+    if (!l || !l.connected || l.locked || !GAMES[g]) return;
+    if (!GAMES[g].online) { lobbyStatus(GAMES[g].name + ' gibt es noch nicht online. Stimm für ein anderes Spiel.'); return; }
+    lobbyStatus('');
+    l.votes[l.role] = g;
+    if (l.role === 'host') hostUpdate(); else { lobbySend({ t: 'vote', g }); renderVotes(); }
+  }
+  // Gastgeber: Stand an den Freund (ohne die Stimme des Gastgebers); sobald beide abgestimmt haben, ist die Wahl fest
+  function hostUpdate() {
+    const l = lobby, both = !!(l.votes.host && l.votes.guest);
+    if (both) l.locked = true;
+    lobbySend({ t: 'state', host: !!l.votes.host, guest: !!l.votes.guest, locked: l.locked, mine: l.votes.guest });
+    renderVotes();
+    if (both) onBothVoted();
+  }
+  function onBothVoted() { /* Task 3: Ergebnis auslosen und gemeinsam starten */ }
+
+  function renderVotes() {
+    const l = lobby, on = !!(l && l.connected);
+    document.body.dataset.role = on ? l.role : '';
+    const mine = on ? l.votes[l.role] : null, otherRole = on && l.role === 'host' ? 'guest' : 'host';
+    document.querySelectorAll('a.sheet').forEach(a => {
+      const g = gameOf(a), lab = a.querySelector('.go span');
+      a.querySelector('.stamp.me').classList.toggle('on', mine === g);
+      a.querySelector('.stamp.friend').classList.toggle('on', !!(on && l.revealed && l.votes[otherRole] === g));
+      lab.textContent = on ? lab.dataset.vote : lab.dataset.start;
+    });
+    if (!on) return;
+    const otherVoted = l.role === 'host' ? !!l.votes.guest : !!l.otherVoted;
+    const [title, hint] = l.locked ? ['Beide haben abgestimmt', '']
+      : mine && otherVoted ? ['Beide haben abgestimmt', '']
+      : mine ? ['Deine Stimme: ' + GAMES[mine].name, 'Dein Freund überlegt noch. Bis er abstimmt, kannst du noch umstimmen.']
+      : otherVoted ? ['Dein Freund hat abgestimmt', 'Jetzt du: Klick oben auf das Spiel, das du spielen willst.']
+      : ['Verbunden – stimmt ab', 'Klick oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme, und was der andere gewählt hat, seht ihr erst, wenn beide abgestimmt haben.'];
+    $('voteTitle').textContent = title; $('voteHint').textContent = hint;
+  }
+
+  // Tastatur: F startet Formklau, R startet Rikoschett, G startet Größen schätzen (in der Lobby: abstimmen), Pfeiltasten wechseln das Blatt
   const sheets = [...document.querySelectorAll('.sheet')];
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.invite')) return;
     const k = e.key.toLowerCase();
     const hit = sheets.find(s => s.dataset.key === k);
+    if (hit && document.body.classList.contains('lobby-on')) { castVote(gameOf(hit)); return; } // in der Lobby: Taste = Stimme
     if (hit) { hit.focus(); location.href = hit.href; return; }
     if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) {
       e.preventDefault();

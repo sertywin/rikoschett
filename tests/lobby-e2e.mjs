@@ -34,6 +34,7 @@ async function tab() {
   await call('Runtime.enable');
   const ev = async x => {
     const m = await call('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true });
+    if (m.error || !m.result) throw new Error('CDP: ' + (m.error ? m.error.message : 'keine Antwort'));
     if (m.result.exceptionDetails) throw new Error('Im Browser: ' + (m.result.exceptionDetails.exception?.description || m.result.exceptionDetails.text).split('\n')[0]);
     return m.result.result.value;
   };
@@ -105,6 +106,65 @@ test('Abbruch', async () => {
   await host.call('Page.bringToFront');
   await until(host, `${STATUS}.includes('Dein Freund hat die Lobby verlassen') && ${VIEW} === 'start'`, 5000, STATUS);
   await host.close();
+});
+
+// ---------- Abstimmung (Task 2) ----------
+const VOTE = role => `lobby && lobby.votes.${role}`;
+// Taste wie ein Mensch drücken (echte Tastatur-Ereignisse über CDP)
+async function press(t, key) {
+  await t.call('Page.bringToFront');
+  for (const type of ['keyDown', 'keyUp']) await t.call('Input.dispatchKeyEvent', { type, key, text: type === 'keyDown' ? key : undefined, code: 'Key' + key.toUpperCase() });
+}
+
+test('Klick stimmt ab', async () => {
+  const { host, guest } = await pair();
+  const before = await host.ev('location.pathname');
+  await host.ev(`document.querySelector('a.sheet.formklau').click()`);
+  await sleep(800);
+  if (await host.ev('location.pathname') !== before) throw new Error('Klick hat die Seite gewechselt');
+  if (await host.ev(VOTE('host')) !== 'formklau') throw new Error('Stimme nicht gesetzt: ' + await host.ev(VOTE('host')));
+  await host.close(); await guest.close();
+});
+
+test('Taste stimmt ab', async () => {
+  const { host, guest } = await pair();
+  await press(guest, 'r');
+  await until(guest, `${VOTE('guest')} === 'rikoschett'`, 3000, VOTE('guest'));
+  await until(host, `${VOTE('guest')} === 'rikoschett'`, 5000, VOTE('guest'));
+  await host.close(); await guest.close();
+});
+
+test('geheim', async () => {
+  const { host, guest } = await pair();
+  await guest.ev(`window.__rx = []; lobby.conn.on('data', d => __rx.push(JSON.stringify(d))); 0`);
+  await host.ev(`castVote('formklau')`);
+  await until(guest, `__rx.some(x => x.includes('"state"'))`, 5000, '__rx');
+  const rx = await guest.ev('__rx');
+  if (rx.some(x => /formklau|rikoschett|groessen/.test(x))) throw new Error('Freund hat die Stimme gesehen: ' + rx.join(' '));
+  await host.close(); await guest.close();
+});
+
+test('Umstimmen gesperrt', async () => {
+  const { host, guest } = await pair();
+  await host.ev(`castVote('formklau')`);
+  await until(guest, `lobby.otherVoted === true`, 5000, 'lobby.otherVoted');
+  await guest.ev(`castVote('rikoschett')`);
+  await until(guest, `lobby.locked === true`, 5000, 'lobby.locked');
+  await guest.ev(`castVote('formklau')`);
+  await sleep(1000);
+  if (await guest.ev(VOTE('guest')) !== 'rikoschett') throw new Error('Freund konnte umstimmen');
+  if (await host.ev(VOTE('guest')) !== 'rikoschett') throw new Error('Gastgeber hat die Umstimmung übernommen');
+  await host.close(); await guest.close();
+});
+
+test('nicht online', async () => {
+  const { host, guest } = await pair();
+  await host.ev(`document.querySelector('a.sheet.groessen').click()`);
+  await sleep(500);
+  if (await host.ev(VOTE('host')) !== null) throw new Error('Größen schätzen ließ sich wählen');
+  const note = await host.ev(`(() => { const n = document.querySelector('a.sheet.groessen .soon'); return n && getComputedStyle(n).display !== 'none' ? n.textContent : ''; })()`);
+  if (!note.includes('Online kommt bald')) throw new Error('Hinweis fehlt: ' + JSON.stringify(note));
+  await host.close(); await guest.close();
 });
 
 // ---------- Lauf ----------
