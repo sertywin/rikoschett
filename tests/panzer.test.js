@@ -317,6 +317,22 @@ test('Dauerlauf: alle Modi × Karten mit 6 KI je 30 s', () => {
   }
   ok(fails.length === 0, fails.join(' | '));
 });
+test('Dauerlauf Teams: alle Modi × Karten, 2 gegen 2 und 3 gegen 3 nur mit KI je 20 s', () => {
+  const fails = [];
+  try {
+    for (const n of [4, 6]) for (const mk of ['classic', 'hunt', 'koth', 'ctf', 'chaos', 'king']) {
+      for (const map of ['maze', 'mirror', 'pillars', 'fort', 'rooms']) {
+        try {
+          G(`modeKey='${mk}'; mapKind='${map}'; target=999; teamMode=true; tankCount=${n}; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,1))`);
+          sim(20);
+          const st = G(`state`);
+          if (st !== 'play') fails.push(n + '/' + mk + '/' + map + ': state=' + st);
+        } catch (e) { fails.push(n + '/' + mk + '/' + map + ': ' + (e && e.message)); }
+      }
+    }
+  } finally { G(`teamMode=false; tankCount=2; mapKind='maze'; modeKey='classic'`); }
+  ok(fails.length === 0, fails.join(' | '));
+});
 
 // ---- Abschluss-Review: Fixes ----
 test('Klassisch 4 Panzer: Ziel mitten in der Runde beendet sie, späte Abschüsse und Bonus zählen nicht', () => {
@@ -438,9 +454,12 @@ test('König: Ziel erreicht → Spiel vorbei, König gewinnt', () => {
   sim(3); eq(G(`state`), 'over'); eq(G(`winner`), 2);
 });
 test('König: Computer holen eine freie Krone', () => {
-  G(`modeKey='king'; mapKind='rooms'; target=999; tankCount=4; newGame(true); aiCtl=players.map((p,i)=>aiNew(i,1))`);
-  sim(20);
-  ok(G(`crown.holder !== null || players.some(p => p.score > 0)`), 'nach 20 s hat niemand die Krone geholt');
+  // offenes Feld, ein Computer-Panzer 2 Zellen von der Krone; die anderen stehen weit weg, still und unsichtbar (Geist), damit er nicht zielt, sondern zur Krone fährt
+  KING(3, `aiCtl[0]=aiNew(0,1); Object.assign(players[0], {x: crown.x - 2*CS, y: crown.y, a: 0});
+    Object.assign(players[1], {x: OX+30, y: OY+30, ghostT: 99}); Object.assign(players[2], {x: OX+COLS*CS-30, y: OY+ROWS*CS-30, ghostT: 99})`);
+  ok(G(`crown.holder === null`), 'Krone muss anfangs frei sein');
+  sim(6);
+  ok(G(`crown.holder !== null || players.some(p => p.score > 0)`), 'nach 6 s hat der nahe Computer die Krone nicht geholt');
 });
 test('König: Computer nehmen bevorzugt den König ins Visier', () => {
   KING(3, `Object.assign(players[0], {x: 640, y: 400}); Object.assign(players[1], {x: 440, y: 400}); Object.assign(players[2], {x: 840, y: 400});
@@ -555,9 +574,11 @@ test('Teams Fahnenraub: Mitspieler erobert die gegnerische Fahne für sein Team'
   eq(G(`captain(0).score`), 1);
 });
 test('Teams: Kopfzeile zeigt Team Blau und Team Rot mit Teampunkten', () => {
-  const t = textsOf(`teamMode=true; tankCount=6; modeKey='hunt'; newGame(true); captain(0).score=3; captain(1).score=5; render()`);
+  const t = textsOf(`teamMode=true; tankCount=6; modeKey='hunt'; target=15; newGame(true); captain(0).score=9; captain(1).score=11; render()`);
   ok(t.some(s => s.includes('Blau')) && t.some(s => s.includes('Rot')), 'Teamnamen fehlen');
-  ok(t.some(s => s.includes('3')) && t.some(s => s.includes('5')), 'Teampunkte fehlen');
+  ok(t.includes('9') && t.includes('11'), 'Teampunkte 9 / 11 fehlen: ' + t.join('|'));
+  eq(t.filter(s => s === '/ 15').length, 2, 'Ziel „/ 15“ je Team');
+  G(`target=5`);
 });
 test('Teams: Rundenbanner und Endbildschirm nennen das Team', () => {
   const t1 = textsOf(`teamMode=true; tankCount=4; modeKey='classic'; newGame(true); freezeT=0; lastRoundWinner=1; endT=1; render()`);
@@ -622,4 +643,33 @@ test('Teams online: gültiges tm bei ungültigem n/ai ändert nichts', () => {
     G(SNAP_CLIENT(4, `teamMode=true; window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.tm=0; window.__cap.n=99; window.__cap.ai='zz'`));
     eq(G(`teamMode`), true); eq(G(`players.length`), 4);
   } finally { G(`teamMode=false; netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+
+// ---- Task 6 (Teams): Wiedereinstieg Fahnenraub, Hügel-Fortschritt ----
+test('Teams Fahnenraub: Mitspieler steigt an der Basis seines Teams wieder ein', () => {
+  G(`teamMode=true; tankCount=4; modeKey='ctf'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  eq(G(`players[2].team`), 0);
+  G(`Object.assign(players[2],{x:flags[1].x,y:flags[1].y}); players[2].protT=0; players[2].shieldT=0; hit(players[2], players[1])`);
+  ok(!G(`players[2].alive`), 'Mitspieler lebt noch');
+  sim(8);
+  ok(G(`players[2].alive`), 'kein Wiedereinstieg');
+  eq(G(`[(players[2].x-OX)/CS|0, (players[2].y-OY)/CS|0]`), G(`[(flags[0].hx-OX)/CS|0, (flags[0].hy-OY)/CS|0]`), 'nicht an der Blau-Basis');
+  G(`teamMode=false; tankCount=2; modeKey='classic'`);
+});
+test('Teams Hügel: Zonenfortschritt des Teams überlebt den Tod des Kapitäns', () => {
+  G(`teamMode=true; tankCount=4; modeKey='koth'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null); walls=walls.filter(w=>w.border);
+     Object.assign(players[0],{x:ZONE.x,y:ZONE.y})`); sim(2);
+  const before = G(`captain(0).hold`);
+  ok(before >= 1.9 && before < 4, 'Fortschritt vor dem Tod: ' + before);
+  G(`players[0].protT=0; players[0].shieldT=0; hit(players[0], players[1])`);
+  ok(!G(`players[0].alive`), 'Kapitän lebt noch');
+  sim(8);
+  ok(G(`players[0].alive`), 'kein Wiedereinstieg');
+  ok(G(`Math.hypot(players[0].x-ZONE.x, players[0].y-ZONE.y) >= ZONE.r`), 'Wiedereinstieg mitten in der Zone');
+  const after = G(`captain(0).hold`);
+  ok(after >= before, 'Fortschritt verloren: ' + before + ' → ' + after);
+  eq(G(`captain(0).score`), 0);
+  G(`Object.assign(players[0],{x:ZONE.x,y:ZONE.y})`); sim(2.5);
+  eq(G(`captain(0).score`), 1, 'Team Blau punktet nach der Restzeit');
+  G(`teamMode=false; tankCount=2; modeKey='classic'`);
 });
