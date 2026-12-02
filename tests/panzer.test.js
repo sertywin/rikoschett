@@ -304,7 +304,7 @@ test('Schnappschuss: Zeitraffer-Hinweis kommt vom Host-Flag, der Freund rafft ni
 });
 test('Dauerlauf: alle Modi × Karten mit 6 KI je 30 s', () => {
   const fails = [];
-  for (const mk of ['classic', 'hunt', 'koth', 'ctf', 'chaos']) {
+  for (const mk of ['classic', 'hunt', 'koth', 'ctf', 'chaos', 'king']) {
     for (const map of ['maze', 'mirror', 'pillars', 'fort', 'rooms']) {
       try {
         G(`modeKey='${mk}'; mapKind='${map}'; target=999; tankCount=6; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,1))`);
@@ -397,4 +397,68 @@ test('Fahnenraub-Blättern merkt sich die Panzerzahl (5 → 2 → 5)', () => {
   G(`pressed.add('ModeNext'); handleMeta(); pressed.clear()`); eq(G(`modeKey`), 'chaos'); eq(G(`tankCount`), 5);
   G(`pressed.add('ModePrev'); handleMeta(); pressed.clear(); pressed.add('ModePrev'); handleMeta(); pressed.clear()`);
   eq(G(`modeKey`), 'koth'); eq(G(`tankCount`), 5);
+});
+
+// ---- König ----
+// Spiel im Modus König ohne KI aufsetzen; Krone und Panzer lassen sich dann gezielt platzieren
+const KING = (n = 3, extra = '') => G(`modeKey='king'; mapKind='pillars'; target=30; tankCount=${n}; newGame(true);
+  aiCtl=aiCtl.map(()=>null); freezeT=0; walls=walls.filter(w=>w.border); ${extra}`);
+test('König: Krone liegt zu Beginn frei, nahe der Feldmitte und nicht in einer Wand', () => {
+  for (const m of ['maze', 'mirror', 'pillars', 'fort', 'rooms']) {
+    G(`modeKey='king'; mapKind='${m}'; tankCount=4; newGame(true)`);
+    ok(G(`crown && crown.holder === null`), m + ': Krone hat schon einen Träger');
+    ok(!G(`hitsWall(crown.x, crown.y, 10)`), m + ': Krone in Wand');
+    ok(G(`Math.hypot(crown.x - (OX + COLS*CS/2), crown.y - (OY + ROWS*CS/2)) <= 1.5*CS`), m + ': Krone zu weit von der Mitte');
+  }
+});
+test('König: Krone aufnehmen, dann 1 Punkt pro Sekunde, Abschüsse zählen nicht', () => {
+  KING(3, `Object.assign(players[0], {x: crown.x, y: crown.y})`);
+  sim(0.1);
+  eq(G(`crown.holder && crown.holder.i`), 0);
+  sim(3);
+  const s = G(`players[0].score`); ok(s >= 2 && s <= 3, 'Punkte nach 3 s: ' + s);
+  G(`hit(players[2], players[1])`); eq(G(`players[1].score`), 0);
+});
+test('König: Wer den König abschießt, übernimmt die Krone', () => {
+  KING(3, `Object.assign(players[0], {x: crown.x, y: crown.y})`); sim(0.1);
+  G(`hit(players[0], players[1])`);
+  eq(G(`crown.holder && crown.holder.i`), 1);
+});
+test('König: Selbsttreffer oder unbekannter Verursacher – die Krone fällt an Ort und Stelle', () => {
+  KING(3, `Object.assign(players[0], {x: crown.x, y: crown.y})`); sim(0.1);
+  G(`players[0].x += 40; window.__kx = players[0].x; window.__ky = players[0].y; hit(players[0], players[0])`);
+  ok(G(`crown.holder === null && Math.abs(crown.x - window.__kx) < 1 && Math.abs(crown.y - window.__ky) < 1`), 'Krone nicht an der Todesstelle');
+  KING(3, `Object.assign(players[1], {x: crown.x, y: crown.y})`); sim(0.1);
+  G(`hit(players[1], null)`); ok(G(`crown.holder === null`), 'unbekannter Verursacher: Krone hätte fallen müssen');
+});
+test('König: Ziel erreicht → Spiel vorbei, König gewinnt', () => {
+  KING(3, `Object.assign(players[2], {x: crown.x, y: crown.y}); players[2].score = 29`);
+  sim(1.3); eq(G(`lastRoundWinner`), 2);
+  sim(3); eq(G(`state`), 'over'); eq(G(`winner`), 2);
+});
+test('König: Computer holen eine freie Krone', () => {
+  G(`modeKey='king'; mapKind='rooms'; target=999; tankCount=4; newGame(true); aiCtl=players.map((p,i)=>aiNew(i,1))`);
+  sim(20);
+  ok(G(`crown.holder !== null || players.some(p => p.score > 0)`), 'nach 20 s hat niemand die Krone geholt');
+});
+test('König: Computer nehmen bevorzugt den König ins Visier', () => {
+  KING(3, `Object.assign(players[0], {x: 640, y: 400}); Object.assign(players[1], {x: 440, y: 400}); Object.assign(players[2], {x: 840, y: 400});
+    crown.holder = players[2]`);
+  ok(G(`aiTargetScore(players[0], players[2]) > aiTargetScore(players[0], players[1])`), 'König ist nicht attraktiver');
+  // in anderen Modi zählt die Krone nicht
+  G(`modeKey='hunt'`);
+  ok(G(`Math.abs(aiTargetScore(players[0], players[2]) - aiTargetScore(players[0], players[1])) < 1e-9`), 'Krone wirkt außerhalb von König');
+});
+test('König online: Schnappschuss überträgt Träger und Lage der Krone', () => {
+  try {
+    G(SNAP_HOST(`modeKey='king'; tankCount=4; newGame(false); freezeT=0; crown.holder = players[3]`));
+    G(SNAP_CLIENT(4));
+    eq(G(`crown && crown.holder && crown.holder.i`), 3);
+    G(SNAP_HOST(`crown.holder = null; crown.x = 500; crown.y = 300`));
+    G(SNAP_CLIENT(4, `window.__cap=JSON.parse(JSON.stringify(window.__cap))`));
+    ok(G(`crown.holder === null && crown.x === 500 && crown.y === 300`), 'freie Krone falsch übertragen');
+    G(SNAP_HOST(`crown.holder = players[1]`));
+    G(SNAP_CLIENT(4, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.K[0] = 17`));
+    ok(G(`crown.holder === null`), 'ungültiger Träger-Index wurde übernommen');
+  } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
 });

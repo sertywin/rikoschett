@@ -594,6 +594,7 @@ const MODES = {
   koth:    { name: 'Hügel',      target: 5,  unit: 'Punkte',    respawn: true,  desc: 'Halte die Zone in der Mitte allein – alle 4 Sekunden gibt es einen Punkt.' },
   ctf:     { name: 'Fahnenraub', target: 3,  unit: 'Fahnen',    respawn: true,  desc: 'Klau die gegnerische Fahne und bring sie zu deiner Basis.' },
   chaos:   { name: 'Chaos',      target: 5,  unit: 'Punkte',    respawn: false, desc: 'Power-ups regnen vom Himmel und jeder startet bewaffnet.' },
+  king:    { name: 'König',      target: 30, unit: 'Punkte',    respawn: true,  desc: 'Wer die Krone trägt, bekommt jede Sekunde einen Punkt. Wer den König abschießt, übernimmt sie.' },
 };
 const MODE_KEYS = Object.keys(MODES);
 let modeKey = 'classic';
@@ -601,6 +602,8 @@ const MODE = () => MODES[modeKey];
 // Modustext; ab 3 Panzern gelten in Klassisch andere Punkte (n: im Spiel die echte, sonst die gewählte Anzahl)
 const modeDesc = (n = state === 'play' ? players.length : tankCount) => n > 2 && MODE().descMany || MODE().desc;
 let players = [], bullets = [], mines = [], parts = [], rings = [], pups = [], beams = [], floats = [], flags = [];
+// König: crown = { holder: Spieler | null, x, y } (liegt frei, wenn holder null ist); sonst null
+let crown = null;
 let state = 'title', round = 0, target = 5, endT = 0, freezeT = 0, goT = 0, shake = 0, pupT = 0, time = 0;
 let paused = false, winner = -1, lastRoundWinner = -1, fwT = 0, shotId = 0, wallsDirty = false, zoneOwner = -1;
 // Online: net = { role: 'host'|'client', peer, conn, connected, remoteIn, ping, gotSnap }
@@ -663,6 +666,7 @@ function newRound() {
   spawnCells(players.length).forEach(([c, r, a], i) => resetPlayer(players[i], c, r, a));
   flags = modeKey === 'ctf' ? players.map(p => ({ i: p.i, hx: p.x, hy: p.y, x: p.x, y: p.y, carrier: null, home: true, dropT: 0 })) : [];
   if (modeKey === 'chaos') for (const p of players) { p.weapon = WEAPON_KEYS[Math.random() * WEAPON_KEYS.length | 0]; p.ammo = PUPS[p.weapon].ammo; }
+  crown = modeKey === 'king' ? { holder: null, ...crownHome() } : null;
   freezeT = 1.4; goT = 0; endT = 0; lastRoundWinner = -1; zoneOwner = -1;
   pupT = modeKey === 'chaos' ? 0.5 : rnd(2, 4);
 }
@@ -717,6 +721,26 @@ function respawn(p) {
   ring(p.x, p.y, 8, 0.5, p.def.color); burst(p.x, p.y, p.def.color, 20, 200, 0.5, 3);
   sfx('go');
 }
+// König: Startplatz der Krone = Mitte der freien Zelle, die der Feldmitte am nächsten liegt
+function crownHome() {
+  const mx = OX + COLS * CS / 2, my = OY + ROWS * CS / 2;
+  let best = { x: mx, y: my }, bd = Infinity;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const x = OX + c * CS + CS / 2, y = OY + r * CS + CS / 2, d = Math.hypot(x - mx, y - my);
+    if (d < bd && !hitsWall(x, y, TR + 4)) { bd = d; best = { x, y }; }
+  }
+  return best;
+}
+function takeCrown(p) {
+  crown.holder = p; p.hold = 0;
+  floatText(p.x, p.y - 44, 'Krone', TH.warn); ring(p.x, p.y, 10, 0.5, TH.warn); sfx('pickup');
+}
+// Der König fällt: wer ihn abgeschossen hat, bekommt die Krone; sonst bleibt sie an der Stelle liegen
+function crownFalls(p, by) {
+  if (by && by !== p && by.alive) { takeCrown(by); return; }
+  crown.holder = null; crown.x = p.x; crown.y = p.y;
+  floatText(p.x, p.y - 44, 'Krone verloren', TH.warn);
+}
 function returnFlag(f) {
   f.carrier = null; f.home = true; f.x = f.hx; f.y = f.hy; f.dropT = 0;
   ring(f.hx, f.hy, 8, 0.4, players[f.i].def.color);
@@ -745,6 +769,15 @@ function updMode(dt) {
         ring(ZONE.x, ZONE.y, 20, 0.6, p.def.color); burst(ZONE.x, ZONE.y, p.def.color, 40, 300, 0.7, 3);
         sfx('pickup'); checkWin();
       }
+    }
+  } else if (modeKey === 'king' && crown) {
+    const k = crown.holder;
+    if (k) {
+      crown.x = k.x; crown.y = k.y;
+      k.hold += dt;
+      if (k.hold >= 1) { k.hold -= 1; k.score++; floatText(k.x, k.y - 44, '+1', k.def.color); checkWin(); }
+    } else {
+      for (const p of players) if (p.alive && Math.hypot(p.x - crown.x, p.y - crown.y) < TR + 14) { takeCrown(p); break; }
     }
   } else if (modeKey === 'ctf') {
     for (const f of flags) {
@@ -891,6 +924,7 @@ function hit(p, by = null) {
   // Modi mit Wiedereinstieg
   p.respawnT = 2;
   dropFlags(p);
+  if (crown && crown.holder === p) crownFalls(p, by);
 }
 // Punkte für einen Abschuss. Bei 2 Panzern wie früher (Klassisch: nur der Überlebende punktet, Jagd: der andere);
 // ab 3 Panzern: Verursacher +1, Selbsttreffer 0 (Jagd: −1, nicht unter 0), unbekannter Verursacher 0.
@@ -1098,6 +1132,7 @@ function aiTargetScore(p, q) {
   else if (clearLine(p.x, p.y, q.x, q.y)) s *= 1.5;
   if (q.protT > 0) s *= 0.2;
   else if (q.shieldT > 0) s *= 0.5;
+  if (modeKey === 'king' && crown && crown.holder === q) s *= 2.5;   // König: alle jagen den Kronenträger
   return s;
 }
 // Trägheit: das bisherige Ziel bleibt, solange es lebt und kein anderes um mehr als 30 % besser ist.
@@ -1166,6 +1201,11 @@ function aiSense(c, p, L) {
       if ((u.type === 'shield' && p.shieldT > 2) || (u.type === 'speed' && p.speedT > 2) || (u.type === 'ghost' && p.ghostT > 2)) continue;
       const util = AI_PUP_VALUE[u.type] * L.greed * (du <= ge.dist[uc] + 1 ? 1 : 0.4) / (du + 1);
       if (util > bestU) { bestU = util; goal = { cell: uc, x: u.x, y: u.y, kind: 'pup' }; }
+    }
+    // König: eine freie Krone ist wertvoller als jedes Power-up
+    if (modeKey === 'king' && crown && !crown.holder) {
+      const uc = cellOf(crown.x, crown.y), du = g.dist[uc];
+      if (du !== Infinity && 2 * L.greed / (du + 1) > bestU) goal = { cell: uc, x: crown.x, y: crown.y, kind: 'pup' };
     }
   }
   bb.goal = goal;
@@ -1841,7 +1881,7 @@ function drawHudMulti() {
     if (p.alive) for (const [k, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT']])
       if (p[f] > 0 && ex + 16 <= right + 4) { drawPupIcon(k, ex + 8, 48, 0.75); ex += 19; }
   }
-  const mid = (MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round) + ' · Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name;
+  const mid = (MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round) + ' · Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name + crownInfo();
   text(mid, W / 2, 84, 12, MUTED, 500);
   // Online-/Computer-Zeile rechts neben dem Mitteltext (links von „Zeitraffer“)
   let sx = W / 2 + textW(mid, 12, 500) / 2 + 18;
@@ -1883,7 +1923,7 @@ function drawHud() {
     if (!p.alive && p.respawnT > 0) text('zurück in ' + p.respawnT.toFixed(1) + ' s', ox, 64, 12, MUTED, 500, al);
   }
   text(MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round, W / 2, 32, 16, INK, 600);
-  text('Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name, W / 2, 56, 12, MUTED);
+  text('Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name + crownInfo(), W / 2, 56, 12, MUTED);
   if (showTimeLapse()) text('Zeitraffer', W / 2, 98, 14, INK, 600);
   if (net && net.connected) {
     const me = net.role === 'host' ? 0 : 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
@@ -2191,6 +2231,29 @@ function drawModeBack() {
     }
   }
 }
+// König: Hinweis in der Kopfzeile, wer die Krone trägt
+function crownInfo() {
+  if (!crown) return '';
+  return crown.holder ? ' · Krone: ' + crown.holder.def.name : ' · Krone liegt frei';
+}
+// Krone aus Papier: über dem König (auch als Geist sichtbar) oder frei auf dem Feld mit Schimmer
+function drawCrown() {
+  if (!crown) return;
+  const k = crown.holder, bob = k ? 0 : Math.sin(time * 3) * 3;
+  const x = k ? k.x : crown.x, y = (k ? k.y - 32 : crown.y) + bob;
+  if (!k) {
+    ctx.save(); ctx.globalAlpha = 0.35 + Math.sin(time * 4) * 0.15; ctx.strokeStyle = TH.warn; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(crown.x, crown.y, 20 + Math.sin(time * 4) * 3, 0, 6.2832); ctx.stroke(); ctx.restore();
+  }
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = TH.warn; ctx.strokeStyle = INK2; ctx.lineWidth = 1.5; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-11, 6); ctx.lineTo(-12, -6); ctx.lineTo(-6, 0); ctx.lineTo(0, -9); ctx.lineTo(6, 0); ctx.lineTo(12, -6); ctx.lineTo(11, 6);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = INK2;
+  for (const cx of [-6, 0, 6]) { ctx.beginPath(); ctx.arc(cx, 3, 1.4, 0, 6.2832); ctx.fill(); }
+  ctx.restore();
+}
 function drawFlags() {
   for (const f of flags) {
     const p = players[f.i].def, carried = !!f.carrier;
@@ -2235,6 +2298,7 @@ function render() {
     for (const p of players) if (p.alive) drawTank(p);
     drawReload();
     drawFlags();
+    drawCrown();
     drawAiDebug();
     drawBullets(); drawBeams(); drawFx();
   } else drawFx();
@@ -2363,7 +2427,7 @@ function handleMeta() {
 }
 
 // ================== Online (PeerJS / WebRTC) ==================
-const PEER_PREFIX = 'rikoschett-v2-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const PEER_PREFIX = 'rikoschett-v3-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const $ = id => document.getElementById(id);
 const lobbyOpen = () => !$('lobby').hidden;
 function setStatus(t) { $('lobbyStatus').textContent = t; }
@@ -2496,6 +2560,7 @@ function sendSnap() {
       p.ammo || 0, r1(p.speedT || 0), r1(p.tread || 0), p.flash > 0 ? 1 : 0, p.score, r1(p.v || 0), r1(p.ghostT || 0), r1(p.confT || 0),
       r1(p.respawnT || 0), r1(p.protT || 0), r1(p.hold || 0), r1(Math.max(0, p.cd || 0)), r1(p.cdMax || 1)]),
     F: flags.map(f => [r1(f.x), r1(f.y), f.carrier ? f.carrier.i : -1, f.home ? 1 : 0, r1(f.dropT), r1(f.hx), r1(f.hy)]),
+    K: crown ? [crown.holder ? crown.holder.i : -1, r1(crown.x), r1(crown.y)] : null,
     B: bullets.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.age), r1(b.life), b.owner.i, b.kind]),
     M: mines.map(m => [r1(m.x), r1(m.y), m.owner.i, m.armed ? 1 : 0]),
     U: pups.map(u => [u.x, u.y, u.type, r1(u.age), u.life]),
@@ -2531,6 +2596,9 @@ function applySnap(m) {
     respawnT: a[14] || 0, protT: a[15] || 0, hold: a[16] || 0, cd: a[17] || 0, cdMax: a[18] || 1,
   }));
   flags = (m.F || []).slice(0, 2).map((a, i) => ({ i, x: a[0], y: a[1], carrier: idx(a[2]) >= 0 ? players[a[2]] : null, home: !!a[3], dropT: a[4], hx: a[5], hy: a[6] }));
+  // König: Träger-Index wie alle anderen prüfen, Lage nur als endliche Zahlen übernehmen
+  const K = Array.isArray(m.K) ? m.K : null, kx = K && +K[1], ky = K && +K[2];
+  crown = K && Number.isFinite(kx) && Number.isFinite(ky) ? { holder: players[idx(K[0])] || null, x: kx, y: ky } : null;
   bullets = (m.B || []).filter(a => has(BK, a[7]) && idx(a[6]) >= 0).map(a => {
     const owner = players[a[6]], kind = a[7];
     const color = kind === 'r' ? PUPS.rocket.color : kind === 'd' ? PUPS.drill.color : kind === 'c' ? PUPS.cluster.color : owner.def.color;
