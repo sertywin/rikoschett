@@ -1,0 +1,400 @@
+test('2 Panzer: Klassisch – Überlebender bekommt den Punkt', () => {
+  G(`modeKey='classic'; mapKind='pillars'; target=99; tankCount=2; newGame(false)`); sim(2);
+  G(`hit(players[1])`); sim(3);
+  eq(G(`players.map(p=>p.score).join(':')`), '1:0');
+});
+test('2 Panzer: Jagd – auch Selbsttreffer gibt dem anderen den Punkt', () => {
+  G(`modeKey='hunt'; target=99; tankCount=2; newGame(false)`); sim(2);
+  G(`hit(players[0], players[0])`);
+  eq(G(`players[1].score`), 1);
+});
+test('2 Panzer: Startplätze gespiegelt', () => {
+  G(`modeKey='classic'; tankCount=2; newGame(false)`);
+  const [a, b] = G(`players.map(p=>[p.x,p.y])`);
+  eq(a[0] + b[0], 2 * G('OX') + G('COLS*CS')); eq(a[1] + b[1], 2 * G('OY') + G('ROWS*CS'));
+});
+test('2 Panzer: KI gegen KI 30 s ohne Fehler', () => {
+  G(`modeKey='hunt'; target=99; tankCount=2; newGame(true); aiCtl=[aiNew(0,2), aiNew(1,1)]`); sim(30);
+  ok(G(`state`) === 'play');
+});
+test('6 Panzer: Plätze, Teams, Namen, KI', () => {
+  G(`tankCount=6; newGame(true)`);
+  eq(G(`players.length`), 6);
+  eq(G(`players.map(p=>p.team).join()`), '0,1,2,3,4,5');
+  eq(G(`players.map(p=>p.def.name).join('|')`), 'Spieler 1|Computer 1|Computer 2|Computer 3|Computer 4|Computer 5');
+  eq(G(`players.map((p,i)=>isAI(i)?1:0).join('')`), '011111');
+});
+test('4 Panzer zu zweit: Plätze 2–3 KI, Namen Computer 1–2', () => {
+  G(`tankCount=4; newGame(false)`);
+  eq(G(`players.map((p,i)=>isAI(i)?1:0).join('')`), '0011');
+  eq(G(`players.map(p=>p.def.name).join('|')`), 'Spieler 1|Spieler 2|Computer 1|Computer 2');
+});
+test('Startplätze 3–6: frei, verschieden, ≥ 2 Zellen auseinander', () => {
+  for (const n of [3,4,5,6]) for (const m of ['maze','mirror','pillars','fort','rooms']) {
+    G(`tankCount=${n}; mapKind='${m}'; newGame(true)`);
+    const ps = G(`players.map(p=>[p.x,p.y,hitsWall(p.x,p.y,TR)])`);
+    ok(ps.every(p => !p[2]), `${m}/${n}: Startplatz in Wand`);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++)
+      ok(Math.hypot(ps[i][0]-ps[j][0], ps[i][1]-ps[j][1]) >= 2 * G('CS'), `${m}/${n}: Plätze ${i},${j} zu nah`);
+  }
+});
+test('Theme-Wechsel mit 6 Panzern', () => {
+  G(`tankCount=6; newGame(true); applyTheme('dark'); applyTheme('light')`);
+  eq(new Set(G(`players.map(p=>p.def.color)`)).size, 6);
+});
+test('Farben: 6 verschiedene je Theme, keine gleich einer Power-up-Farbe', () => {
+  for (const th of ['light','dark']) {
+    const pc = G(`THEMES.${th}.p.map(x=>x[0])`), pu = G(`Object.values(THEMES.${th}.pups).map(x=>x[0])`);
+    eq(new Set(pc).size, 6); ok(pc.every(c => !pu.includes(c)), th);
+  }
+});
+test('Panzerzahl wechseln: 6 → 2 → 4', () => {
+  for (const n of [6,2,4]) { G(`tankCount=${n}; newGame(true)`); sim(1);
+    eq(G(`players.length`), n); eq(G(`aiCtl.length`), n); }
+});
+test('Festungen ab 3 Panzern: Platz 1/2 in den Burgen', () => {
+  for (const n of [3,4,5,6]) {
+    G(`tankCount=${n}; mapKind='fort'; newGame(true)`);
+    const [c, r] = G(`spawnCell`);
+    const cell = i => G(`[(players[${i}].x-OX)/CS|0, (players[${i}].y-OY)/CS|0]`);
+    eq(cell(0), [c, r], `n=${n}: Platz 0`);
+    eq(cell(1), [G('COLS')-1-c, G('ROWS')-1-r], `n=${n}: Platz 1`);
+  }
+});
+
+// ---- Task 2: Treffer-Verursacher und Punkte je Modus ----
+test('Klassisch 4 Panzer: Abschuss +1, Überlebender +1 Bonus, Selbsttreffer 0', () => {
+  G(`modeKey='classic'; target=99; tankCount=4; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  G(`hit(players[1], players[0]); hit(players[2], players[2]); hit(players[3], players[0])`); sim(3);
+  eq(G(`players.map(p=>p.score).join(':')`), '3:0:0:0');
+});
+test('Klassisch 3 Panzer: letzte zwei sterben gleichzeitig', () => {
+  G(`modeKey='classic'; target=99; tankCount=3; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  G(`hit(players[2], players[0]); hit(players[0], players[1]); hit(players[1], players[1])`); sim(1);
+  eq(G(`lastRoundWinner`), 99);
+  sim(2); eq(G(`players.map(p=>p.score).join(':')`), '1:1:0'); eq(G(`state`), 'play');
+});
+test('Jagd 3 Panzer: Verursacher +1, Selbsttreffer −1 (nicht unter 0), unbekannt 0', () => {
+  G(`modeKey='hunt'; target=99; tankCount=3; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  G(`hit(players[1], players[2])`); eq(G(`players[2].score`), 1);
+  G(`players[0].score=0; players[0].protT=0; hit(players[0], players[0])`); eq(G(`players[0].score`), 0);
+  G(`players[2].protT=0; hit(players[2], null)`); eq(G(`players.map(p=>p.score).join(':')`), '0:0:1');
+});
+test('Mine und Streubombe nennen den Leger/Werfer als Verursacher', () => {
+  G(`modeKey='hunt'; target=99; tankCount=3; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  G(`const m={x:players[1].x,y:players[1].y,owner:players[2],age:2,armed:true}; mines.push(m); explodeMine(m)`);
+  eq(G(`players[2].score`), 1);
+});
+test('Verwirrung trifft alle anderen', () => {
+  G(`modeKey='classic'; tankCount=4; newGame(true); freezeT=0; pups=[{x:players[0].x,y:players[0].y,type:'confuse',age:1,life:15}]`); sim(0.05);
+  eq(G(`players.map(p=>p.confT>0?1:0).join('')`), '0111');
+});
+test('Rakete lenkt zum nächsten Gegner mit freier Sicht', () => {
+  G(`modeKey='classic'; tankCount=3; newGame(true); freezeT=0; walls=walls.filter(w=>w.border); aiCtl=aiCtl.map(()=>null);
+     Object.assign(players[0],{x:200,y:400}); Object.assign(players[1],{x:1100,y:150}); Object.assign(players[2],{x:500,y:400});
+     players[0].a=-Math.PI/2; shotId++; spawnBullet(players[0], -Math.PI/2, 'r', 200, 360)`); sim(3);
+  ok(!G(`players[2].alive`) && G(`players[1].alive`));
+});
+test('Hügel 3 Panzer: zwei in der Zone = umkämpft', () => {
+  G(`modeKey='koth'; tankCount=3; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null);
+     Object.assign(players[0],{x:ZONE.x,y:ZONE.y}); Object.assign(players[2],{x:ZONE.x+20,y:ZONE.y})`); sim(1);
+  eq(G(`zoneOwner`), 99);
+});
+
+// ---- Task 2 Fix: Sicht von der Rakete aus ----
+function rocketSight(n) {
+  G(`modeKey='classic'; tankCount=${n}; newGame(true); freezeT=0; walls=walls.filter(w=>w.border); aiCtl=aiCtl.map(()=>null);
+     Object.assign(players[0],{x:200,y:600,protT:9}); Object.assign(players[1],{x:700,y:200,protT:0});
+     ${n>2?'Object.assign(players[2],{x:1200,y:650,protT:9});':''}
+     walls.push({x:330,y:430,w:20,h:200});
+     shotId++; const rb=spawnBullet(players[0], 0, 'r', 600, 200); rb.vx=0; rb.vy=100; rb.age=0.4; window.rb=rb`);
+  sim(0.2);
+  return G(`Math.atan2(rb.vy,rb.vx)`);
+}
+test('Rakete (3 Panzer): Sicht von der Rakete, nicht vom Besitzer', () => {
+  const a = rocketSight(3);
+  ok(a < 1.2 || G(`!players[1].alive`), 'Rakete dreht zum Gegner (angle ' + a + ')');
+});
+test('Rakete (2 Panzer): lenkt trotz verdecktem Besitzer', () => {
+  const a = rocketSight(2);
+  ok(a < 1.2 || G(`!players[1].alive`), 'Rakete dreht zum Gegner (angle ' + a + ')');
+});
+
+test('Zeitraffer: Mensch tot, ≥ 2 KI leben → ×3, sonst ×1', () => {
+  G(`modeKey='classic'; tankCount=4; newGame(true); freezeT=0`);
+  eq(G(`timeScale()`), 1);
+  G(`hit(players[0], players[1])`); eq(G(`timeScale()`), 3);
+  G(`modeKey='hunt'`); eq(G(`timeScale()`), 1);
+});
+test('Zeitraffer: update(1/60) simuliert dreimal', () => {
+  G(`modeKey='classic'; target=99; tankCount=6; newGame(true); freezeT=0; hit(players[0], players[1])`);
+  G(`window.__n=0; const s=simulate; simulate=(...a)=>{window.__n++; return s(...a)}; update(1/60); simulate=s`);
+  eq(G(`window.__n`), 3);
+});
+
+// ---- Panzer schieben sich alle gegenseitig ----
+test('Panzer schieben sich alle gegenseitig weg (Plätze 3 und 4)', () => {
+  G(`modeKey='classic'; target=99; tankCount=4; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null);
+     players[3].x=players[2].x; players[3].y=players[2].y`); sim(0.2);
+  const d = G(`Math.hypot(players[2].x-players[3].x, players[2].y-players[3].y)`);
+  ok(d >= 2 * G('TR') - 1, 'Abstand ' + d.toFixed(1));
+});
+
+// ---- Task 4: KI wählt Ziele unter allen Gegnern ----
+test('KI zielt nicht nur auf Menschen: 4 KI, 90 s, Abschüsse verteilt', () => {
+  G(`modeKey='hunt'; target=999; tankCount=4; newGame(true); aiCtl=players.map((p,i)=>aiNew(i,1))`); sim(90);
+  const s = G(`players.map(p=>p.score)`), sum = s.reduce((a,b)=>a+b,0);
+  ok(sum >= 8, 'zu wenige Abschüsse: ' + s);
+  ok(Math.max(...s) <= 0.6 * sum, 'ein Platz dominiert: ' + s);
+});
+test('KI-Rechenzeit mit 5 KI < 2 ms pro Frame', () => {
+  G(`modeKey='hunt'; target=999; tankCount=6; newGame(true)`); sim(2);
+  const t0 = performance.now(); sim(10); const ms = (performance.now() - t0) / 600;
+  ok(ms < 2, ms.toFixed(2) + ' ms');
+});
+test('2 Panzer: KI-Stärke unverändert (Schwer gegen Leicht gewinnt klar)', () => {
+  G(`modeKey='hunt'; target=999; tankCount=2; newGame(true); aiCtl=[aiNew(0,2), aiNew(1,0)]`); sim(120);
+  const [a, b] = G(`players.map(p=>p.score)`); ok(a > b * 1.5, a + ':' + b);
+});
+// Offenes Feld (nur Rand), 4 Panzer ohne KI-Steuerung an festen Plätzen
+function pickSetup(pos) {
+  G(`modeKey='hunt'; target=999; tankCount=4; newGame(true); freezeT=0; walls=walls.filter(w=>w.border); aiCtl=aiCtl.map(()=>null); pups=[];
+     ${pos.map(([x, y], i) => `Object.assign(players[${i}],{x:${x},y:${y},protT:0,shieldT:0,ghostT:0});`).join('')}
+     window.c=aiNew(0,1); aiReset(c); navSync()`);
+}
+test('KI-Zielwahl: nächster lebender Gegner, Tote zählen nicht', () => {
+  pickSetup([[300, 360], [400, 360], [600, 360], [1000, 360]]);
+  G(`players[1].alive=false`);
+  eq(G(`aiPickTarget(c, players[0]).i`), 2);
+});
+test('KI-Zielwahl: Schild und Schutz machen ein Ziel unattraktiv', () => {
+  pickSetup([[300, 360], [400, 360], [520, 360], [1000, 360]]);
+  G(`players[1].shieldT=5`); eq(G(`aiPickTarget(c, players[0]).i`), 2);
+  G(`players[1].shieldT=0; players[1].protT=1`); eq(G(`aiPickTarget(c, players[0]).i`), 2);
+});
+test('KI-Zielwahl: Trägheit – Wechsel erst, wenn ein anderes Ziel > 30 % besser ist', () => {
+  pickSetup([[300, 360], [1000, 100], [600, 360], [300, 610]]);
+  G(`c.target=players[2]`);
+  eq(G(`aiPickTarget(c, players[0]).i`), 2, 'knapp besser: bleibt');
+  G(`players[3].y=460`);
+  eq(G(`aiPickTarget(c, players[0]).i`), 3, 'deutlich besser: wechselt');
+});
+test('KI-Zielwahl: Wechsel löscht, was die KI über das alte Ziel wusste', () => {
+  pickSetup([[300, 360], [1000, 100], [1100, 600], [400, 360]]);
+  G(`players[1].alive=false; c.target=players[3]; c.bb.ex=400; c.bb.ey=360; c.bb.seen=time; c.bb.vis=true;
+     players[3].alive=false; players[2].ghostT=5`);
+  G(`aiSense(c, players[0], AI_LEVELS[1])`);
+  eq(G(`c.target.i`), 2);
+  eq(G(`c.bb.shot`), null, 'kein Schuss auf ein unsichtbares Ziel');
+  eq(G(`c.bb.goal && c.bb.goal.kind`), 'suchen', 'sucht das neue Ziel statt zum alten zu fahren');
+});
+// ---- Task 5: Anzeige für viele Panzer ----
+const textsOf = code => G(`(() => { const out = [], f = ctx.fillText; ctx.fillText = function (t) { out.push(String(t)); return f.apply(this, arguments); };
+  try { ${code} } finally { ctx.fillText = f; } return out; })()`);
+test('Anzeige zeichnet 2, 4, 6 Panzer ohne Fehler, auch Endbildschirm', () => {
+  for (const n of [2,4,6]) {
+    G(`tankCount=${n}; newGame(true); render()`);
+    G(`players[0].score=target; state='over'; winner=0; render()`);
+  }
+  ok(true);
+});
+test('Endbildschirm nutzt players[].def (Name „Computer 3“)', () => {
+  G(`tankCount=5; newGame(true); winner=3; state='over'`);
+  eq(G(`players[winner].def.name`), 'Computer 3');
+});
+test('Panzernummer nur bei mehr als 2 Panzern auf dem Rumpf', () => {
+  G(`tankCount=2; newGame(true)`);
+  eq(textsOf(`tankBody(players[0]);`).includes('1'), false);
+  G(`tankCount=4; newGame(true)`);
+  eq(textsOf(`tankBody(players[3]);`).includes('4'), true);
+});
+test('Mehrspieler-HUD nennt alle Namen, Ende zeigt Rangliste statt „x : y“', () => {
+  G(`tankCount=6; newGame(true); state='play'; freezeT=0; players[2].alive=false; players[2].respawnT=2.5`);
+  const hud = textsOf(`render();`);
+  G(`players.map(p => p.def.name)`).forEach(n => ok(hud.some(t => t.includes(n)), 'Name ' + n));
+  ok(hud.some(t => t.includes('zurück in 2.5')), 'Respawn-Anzeige');
+  G(`players[1].score=3; players[4].score=7; winner=4; state='over'`);
+  const end = textsOf(`render();`);
+  ok(!end.some(t => /^\d+ : \d+$/.test(t)), 'kein x : y');
+  ok(end.includes('Computer 4'), 'Siegername');
+});
+test('Fahne/Feuerwerk: ambient läuft mit Sieger 5 bei 6 Panzern', () => {
+  G(`tankCount=6; newGame(true); winner=5; state='over'; fwT=0; ambient(0.1)`);
+  ok(true);
+});
+test('Mehrspieler-HUD zeigt Online-Zeile (Rolle, Ping) und Computer-Stufe', () => {
+  G(`tankCount=4; newGame(true); state='play'; freezeT=0`);
+  const ai = textsOf(`render();`);
+  ok(ai.some(t => t.includes('Computer · ' + G(`AI_LEVELS[aiLevel].name`))), 'Computer-Stufe: ' + ai.join('|'));
+  G(`window.__net0 = net; net = { role: 'host', connected: true, ping: 42, conn: {} }`);
+  try {
+    const on = textsOf(`render();`);
+    ok(on.some(t => t.includes('du bist')), 'du bist');
+    ok(on.some(t => t.includes('42')), 'Ping');
+  } finally { G(`net = window.__net0`); }
+});
+
+test('TankNext/TankPrev blättern 2–6 und klemmen', () => {
+  G(`state='title'; modeKey='classic'; tankCount=2`);
+  for (let k = 0; k < 6; k++) G(`pressed.add('TankNext'); handleMeta(); pressed.clear()`);
+  eq(G(`tankCount`), 6);
+  G(`pressed.add('TankPrev'); handleMeta(); pressed.clear()`); eq(G(`tankCount`), 5);
+});
+test('Fahnenraub nie mit > 2 Panzern', () => {
+  G(`state='title'; tankCount=5; modeKey='hunt'`);
+  for (let k = 0; k < 5; k++) { G(`pressed.add('ModeNext'); handleMeta(); pressed.clear()`);
+    if (G(`modeKey`) === 'ctf') eq(G(`tankCount`), 2); }
+  G(`modeKey='ctf'; pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankCount`), 2);
+  G(`modeKey='ctf'; tankCount=4; newGame(false)`); eq(G(`players.length`), 2);
+});
+
+// ---- Task 7: Online mit bis zu 6 Panzern ----
+// Host-Spiel mit verbundenem Freund (Platz 1 = Freund) bauen, einen Schnappschuss aufnehmen
+const SNAP_HOST = (setup) => `window.__cap=null; window.__s=netSend; window.__n0=net; netSend=m=>{window.__cap=m};
+  net={role:'host',connected:true,conn:{},remoteIn:{thr:0,rot:0,fire:0}}; ${setup}; sendSnap();`;
+// Schnappschuss als Freund anwenden; keep = Platzanzahl, auf die players vorher gekürzt wird
+const SNAP_CLIENT = (keep, mod = '') => `try { net={role:'client',connected:true,conn:{},gotSnap:false}; players=players.slice(0,${keep});
+  ${mod}; applySnap(window.__cap); } finally { netSend=window.__s; net=window.__n0; }`;
+test('Schnappschuss mit 6 Panzern: Freund baut 6 Plätze auf', () => {
+  try {
+    G(SNAP_HOST(`modeKey='classic'; tankCount=6; newGame(false); freezeT=0`));
+    G(SNAP_CLIENT(2));
+  } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+  eq(G(`players.length`), 6);
+  eq(G(`players.map(p=>p.def.name).join('|')`), 'Spieler 1|Spieler 2|Computer 1|Computer 2|Computer 3|Computer 4');
+});
+test('Schnappschuss: Kugel von Platz 5 behält Besitzer', () => {
+  G(SNAP_HOST(`modeKey='classic'; tankCount=6; newGame(false); freezeT=0; shotId++; spawnBullet(players[5], 0, 'n', 640, 400)`));
+  G(SNAP_CLIENT(6));
+  eq(G(`bullets.at(-1).owner.i`), 5);
+});
+test('Schnappschuss: Mine von Platz 4 und Fahnenträger behalten Besitzer', () => {
+  G(SNAP_HOST(`modeKey='classic'; tankCount=6; newGame(false); freezeT=0; mines.push({x:300,y:300,owner:players[4],armed:true})`));
+  G(SNAP_CLIENT(6));
+  eq(G(`mines.at(-1).owner.i`), 4);
+});
+test('Schnappschuss: ungültige Indizes werden verworfen, nicht geglaubt', () => {
+  G(SNAP_HOST(`modeKey='classic'; tankCount=3; newGame(false); freezeT=0; shotId++; spawnBullet(players[2], 0, 'n', 640, 400);
+    mines.push({x:300,y:300,owner:players[2],armed:true})`));
+  G(SNAP_CLIENT(3, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); const c=window.__cap;
+    c.B.push([1,1,0,0,0,1,7,'n'],[1,1,0,0,0,1,-1,'n'],[1,1,0,0,0,1,1.5,'n'],[1,1,0,0,0,1,'x','n']);
+    c.M.push([1,1,9,1],[1,1,-2,1],[1,1,null,1]); c.F=[[1,1,8,1,0,1,1],[1,1,-1,1,0,1,1]]; c.wn=42; c.zo=77`));
+  eq(G(`bullets.length`), 1); eq(G(`mines.length`), 1);
+  eq(G(`flags.map(f=>f.carrier).join()`), ',');
+  eq(G(`winner`), -1); eq(G(`zoneOwner`), -1);
+});
+test('Schnappschuss: ungültige Platzanzahl wird ignoriert', () => {
+  G(SNAP_HOST(`modeKey='classic'; tankCount=4; newGame(false); freezeT=0`));
+  G(SNAP_CLIENT(4, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.n=99; window.__cap.ai='zz'`));
+  eq(G(`players.length`), 4);
+});
+test('Schnappschuss: Zeitraffer-Hinweis kommt vom Host-Flag, der Freund rafft nicht selbst', () => {
+  // Host: beide Menschen tot, mindestens zwei KI leben -> Zeitraffer, Schnappschuss trägt tl=1
+  G(SNAP_HOST(`modeKey='classic'; tankCount=4; newGame(false); freezeT=0; state='play'; endT=0; players[0].alive=false; players[1].alive=false`));
+  eq(G(`window.__cap.tl`), 1);
+  G(`net={role:'client',connected:true,conn:{},gotSnap:false}`);
+  try {
+    G(`applySnap(window.__cap)`);
+    ok(textsOf(`render();`).includes('Zeitraffer'), 'Hinweis beim Freund');
+    G(`const c=JSON.parse(JSON.stringify(window.__cap)); c.tl=0; applySnap(c)`);
+    ok(!textsOf(`render();`).includes('Zeitraffer'), 'kein Hinweis ohne Flag');
+  } finally { G(`netSend=window.__s; net=window.__n0`); }
+  // Host ohne Zeitraffer sendet tl=0
+  G(SNAP_HOST(`players[0].alive=true`)); eq(G(`window.__cap.tl`), 0); G(`netSend=window.__s; net=window.__n0`);
+});
+test('Dauerlauf: alle Modi × Karten mit 6 KI je 30 s', () => {
+  const fails = [];
+  for (const mk of ['classic', 'hunt', 'koth', 'ctf', 'chaos']) {
+    for (const map of ['maze', 'mirror', 'pillars', 'fort', 'rooms']) {
+      try {
+        G(`modeKey='${mk}'; mapKind='${map}'; target=999; tankCount=6; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,1))`);
+        sim(30);
+        const st = G(`state`);
+        if (st !== 'play') fails.push(mk + '/' + map + ': state=' + st);
+      } catch (e) { fails.push(mk + '/' + map + ': ' + (e && e.message)); }
+    }
+  }
+  ok(fails.length === 0, fails.join(' | '));
+});
+
+// ---- Abschluss-Review: Fixes ----
+test('Klassisch 4 Panzer: Ziel mitten in der Runde beendet sie, späte Abschüsse und Bonus zählen nicht', () => {
+  G(`modeKey='classic'; target=5; tankCount=4; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null);
+     players[0].score=4; players[2].score=4`);
+  G(`hit(players[1], players[0])`);
+  eq(G(`players[0].score`), 5);
+  ok(G(`endT`) > 0, 'Rundenend-Timer läuft');
+  G(`hit(players[0], players[2]); hit(players[3], players[2])`);
+  eq(G(`players[2].score`), 4, 'Abschüsse nach der Entscheidung zählen nicht');
+  sim(3);
+  eq(G(`state`), 'over'); eq(G(`winner`), 0);
+  eq(G(`players[2].score`), 4, 'kein Überlebensbonus nach der Entscheidung');
+});
+test('Klassisch 4 Panzer: liegen zwei über dem Ziel, gewinnt der höhere Punktestand', () => {
+  G(`modeKey='classic'; target=5; tankCount=4; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null);
+     players[0].score=5; players[2].score=5`);
+  G(`hit(players[1], players[2])`);           // Platz 2 → 6, Platz 0 bleibt 5
+  eq(G(`lastRoundWinner`), 2, 'checkWin nimmt den höchsten Stand');
+  sim(3);
+  eq(G(`state`), 'over'); eq(G(`winner`), 2);
+  G(`modeKey='classic'; target=5; tankCount=4; newGame(true); players[0].score=5; players[2].score=7; finishRound()`);
+  eq(G(`winner`), 2, 'finishRound nimmt den höchsten Stand');
+  G(`modeKey='classic'; target=5; tankCount=4; newGame(true); players[1].score=6; players[3].score=6; finishRound()`);
+  eq(G(`winner`), 1, 'Gleichstand: kleinerer Platz');
+});
+test('Schnappschuss: Unentschieden und umkämpft (99) kommen beim Freund an', () => {
+  G(SNAP_HOST(`modeKey='koth'; tankCount=2; newGame(false); freezeT=0; lastRoundWinner=NOBODY_SPECIAL; zoneOwner=NOBODY_SPECIAL`));
+  G(SNAP_CLIENT(2));
+  eq(G(`lastRoundWinner`), 99); eq(G(`zoneOwner`), 99);
+  G(SNAP_HOST(`lastRoundWinner=1; zoneOwner=0`)); G(SNAP_CLIENT(2));
+  eq(G(`lastRoundWinner`), 1); eq(G(`zoneOwner`), 0);
+  G(SNAP_HOST(``));
+  G(SNAP_CLIENT(2, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.lw=98; window.__cap.zo='99'`));
+  eq(G(`lastRoundWinner`), -1); eq(G(`zoneOwner`), -1);
+});
+test('Zeitraffer: die Uhr (time) läuft mit der simulierten Zeit', () => {
+  const frame = `(() => { const t0 = time; time += 1 / 60; update(1 / 60); return time - t0; })()`;
+  G(`modeKey='classic'; target=99; tankCount=6; newGame(true); freezeT=0; hit(players[0], players[1])`);
+  eq(G(`timeScale()`), 3);
+  const d3 = G(frame);
+  ok(Math.abs(d3 - 3 / 60) < 1e-9, 'Zeitraffer: ' + d3);
+  G(`newGame(true); freezeT=0`);
+  eq(G(`timeScale()`), 1);
+  const d1 = G(frame);
+  ok(Math.abs(d1 - 1 / 60) < 1e-9, 'ohne Zeitraffer: ' + d1);
+});
+test('Wiedereinstieg (4 Panzer): weit weg von allen lebenden Gegnern, Blick zur Mitte', () => {
+  for (let k = 0; k < 6; k++) {
+    G(`modeKey='hunt'; target=999; tankCount=4; newGame(true); freezeT=0; walls=walls.filter(w=>w.border); aiCtl=aiCtl.map(()=>null);
+       Object.assign(players[1],{x:90,y:146}); Object.assign(players[2],{x:1190,y:146}); Object.assign(players[3],{x:1190,y:646});
+       Object.assign(players[0],{x:190,y:146,alive:false}); respawn(players[0])`);
+    const d = G(`Math.min(...players.slice(1).map(q=>Math.hypot(q.x-players[0].x,q.y-players[0].y)))`);
+    const best = G(`(() => { let b = 0; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const x = OX + c*CS + CS/2, y = OY + r*CS + CS/2;
+      b = Math.max(b, Math.min(...players.slice(1).map(q=>Math.hypot(q.x-x,q.y-y)))); } return b; })()`);
+    ok(d >= 2 * G('CS') && d >= best - 1, `Abstand ${d.toFixed(0)}, bestmöglich ${best.toFixed(0)}`);
+    const [c, r, a] = G(`[(players[0].x-OX)/CS|0, (players[0].y-OY)/CS|0, players[0].a]`);
+    ok(Math.abs(a - Math.atan2(G('ROWS') / 2 - 0.5 - r, G('COLS') / 2 - 0.5 - c)) < 1e-9, 'Blick zur Mitte');
+  }
+});
+test('Startplätze 3 Panzer: oben links, oben rechts, unten Mitte', () => {
+  G(`tankCount=3; mapKind='pillars'; newGame(true)`);
+  const cells = G(`players.map(p=>[(p.x-OX)/CS|0, (p.y-OY)/CS|0])`);
+  ok(cells[0][0] <= 1 && cells[0][1] <= 1, 'Platz 0: ' + cells[0]);
+  ok(cells[1][0] >= 10 && cells[1][1] <= 1, 'Platz 1: ' + cells[1]);
+  ok(cells[2][0] >= 4 && cells[2][0] <= 7 && cells[2][1] >= 4, 'Platz 2: ' + cells[2]);
+});
+test('Klassisch: Modustext passt zur Panzerzahl', () => {
+  G(`state='title'; modeKey='classic'; tankCount=2`);
+  ok(G(`modeDesc()`).includes('überlebt, punktet'), G(`modeDesc()`));
+  G(`tankCount=4`);
+  ok(G(`modeDesc()`).includes('Jeder Abschuss zählt'), G(`modeDesc()`));
+  ok(textsOf(`render();`).includes(G(`modeDesc()`)), 'Menü zeigt modeDesc()');
+});
+test('Fahnenraub-Blättern merkt sich die Panzerzahl (5 → 2 → 5)', () => {
+  G(`state='title'; modeKey='koth'; tankCount=5`);
+  G(`pressed.add('ModeNext'); handleMeta(); pressed.clear()`); eq(G(`modeKey`), 'ctf'); eq(G(`tankCount`), 2);
+  G(`pressed.add('ModeNext'); handleMeta(); pressed.clear()`); eq(G(`modeKey`), 'chaos'); eq(G(`tankCount`), 5);
+  G(`pressed.add('ModePrev'); handleMeta(); pressed.clear(); pressed.add('ModePrev'); handleMeta(); pressed.clear()`);
+  eq(G(`modeKey`), 'koth'); eq(G(`tankCount`), 5);
+});

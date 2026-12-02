@@ -103,6 +103,9 @@
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const W = 1280, H = 720, COLS = 12, ROWS = 6, CS = 100, OX = 40, OY = 96, T = 8;
 const TR = 15;
+const MAX_TANKS = 6;
+const NOBODY_SPECIAL = 99; // Sonderwert für „unentschieden“ (lastRoundWinner) und „umkämpft“ (zoneOwner): kein Spielerplatz
+let tankCount = 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
@@ -124,7 +127,7 @@ const THEMES = {
     dust: 'rgba(174,170,159,0.30)', smoke: 'rgba(174,170,159,0.40)', cap: 'rgba(0,0,0,0.55)', lift: 'rgba(0,0,0,0.25)',
     hover: 'rgba(236,233,225,0.05)', primaryHover: '#ffffff', onPrimary: 'rgba(34,38,36,0.7)', aim: 'rgba(236,233,225,0.45)',
     noticeBg: '#3a2421', noticeLine: 'rgba(239,107,94,0.5)', noticeText: '#f4b8ae',
-    p: [['#4fb3cf', '#73c6dd'], ['#f07a5c', '#f59a82']],
+    p: [['#4fb3cf', '#73c6dd'], ['#f07a5c', '#f59a82'], ['#5fcf8a', '#85dda6'], ['#f0a83a', '#f5c06a'], ['#9c86e8', '#b6a5f0'], ['#f08fae', '#f4aec6']],
     pups: {
       laser: ['#e0b13a', '#ebc565'], triple: ['#86b86a', '#a0cc87'], rocket: ['#e05a74', '#ec8095'], mine: ['#b8b25a', '#cdc87a'],
       shotgun: ['#c89068', '#d8a985'], drill: ['#9aa7b3', '#b5c0ca'], cluster: ['#d4d0c5', '#e6e2d9'], shield: ['#7d8ff0', '#a0adf5'],
@@ -144,7 +147,13 @@ const PDEF = [
   { name: 'Spieler 2', color: '#d0553a', ink: '#a8402a', rgb: '208,85,58',
     up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
     fire: ['Enter', 'NumpadEnter', 'Numpad0', 'Period'] },
+  // Plätze 3–6 fährt immer der Computer: keine Tastenfelder
+  { name: 'Spieler 3', color: '#2e8b57', ink: '#256f46', rgb: '46,139,87' },
+  { name: 'Spieler 4', color: '#e0861a', ink: '#b56a12', rgb: '224,134,26' },
+  { name: 'Spieler 5', color: '#6a4fb0', ink: '#563f91', rgb: '106,79,176' },
+  { name: 'Spieler 6', color: '#d66a8c', ink: '#b0536f', rgb: '214,106,140' },
 ];
+const HUMAN = PDEF.slice(0, 2);   // Tastenbelegungen der zwei Menschen
 // ammo = Spezialwaffe mit so vielen Schüssen; sonst Effekt mit Dauer
 const PUPS = {
   laser:   { label: 'Laser',      color: '#c08a12', ink: '#8a640c', ammo: 1, desc: 'Abprallender Strahl' },
@@ -268,6 +277,7 @@ function pollPads() {
   });
 }
 function padFor(i) {
+  if (i > 1) return null;
   if (pads.length >= 2) return pads[i];
   if (pads.length === 1 && i === 1) return pads[0];
   return null;
@@ -280,11 +290,11 @@ function getInput(i, dt) {
       if (f) r.fire--;
       return { thr: r.thr, rot: r.rot, fire: f };
     }
-    return readInput(PDEF, pads[0]);
+    if (i === 0) return readInput(HUMAN, pads[0]);
   }
   if (aiCtl[i]) return aiThink(aiCtl[i], dt);
   // gegen den Computer steuert der Mensch mit beiden Tastenbelegungen und dem ersten Gamepad
-  if (vsAI) return readInput(PDEF, pads[0]);
+  if (vsAI) return readInput(HUMAN, pads[0]);
   return readInput([PDEF[i]], padFor(i));
 }
 function readInput(defs, gp) {
@@ -578,7 +588,8 @@ function traceRay(p, maxSeg, maxLen) {
 
 // ================== Spielzustand ==================
 const MODES = {
-  classic: { name: 'Klassisch',  target: 5,  unit: 'Punkte',    respawn: false, desc: 'Wer die Runde überlebt, punktet. Jede Runde eine neue Karte.' },
+  classic: { name: 'Klassisch',  target: 5,  unit: 'Punkte',    respawn: false, desc: 'Wer die Runde überlebt, punktet. Jede Runde eine neue Karte.',
+             descMany: 'Jeder Abschuss zählt, wer überlebt, bekommt einen Bonuspunkt.' },
   hunt:    { name: 'Jagd',       target: 10, unit: 'Abschüsse', respawn: true,  desc: 'Nach 2 Sekunden wieder im Spiel – wer zuerst genug Abschüsse hat, gewinnt.' },
   koth:    { name: 'Hügel',      target: 5,  unit: 'Punkte',    respawn: true,  desc: 'Halte die Zone in der Mitte allein – alle 4 Sekunden gibt es einen Punkt.' },
   ctf:     { name: 'Fahnenraub', target: 3,  unit: 'Fahnen',    respawn: true,  desc: 'Klau die gegnerische Fahne und bring sie zu deiner Basis.' },
@@ -587,6 +598,8 @@ const MODES = {
 const MODE_KEYS = Object.keys(MODES);
 let modeKey = 'classic';
 const MODE = () => MODES[modeKey];
+// Modustext; ab 3 Panzern gelten in Klassisch andere Punkte (n: im Spiel die echte, sonst die gewählte Anzahl)
+const modeDesc = (n = state === 'play' ? players.length : tankCount) => n > 2 && MODE().descMany || MODE().desc;
 let players = [], bullets = [], mines = [], parts = [], rings = [], pups = [], beams = [], floats = [], flags = [];
 let state = 'title', round = 0, target = 5, endT = 0, freezeT = 0, goT = 0, shake = 0, pupT = 0, time = 0;
 let paused = false, winner = -1, lastRoundWinner = -1, fwT = 0, shotId = 0, wallsDirty = false, zoneOwner = -1;
@@ -594,7 +607,14 @@ let paused = false, winner = -1, lastRoundWinner = -1, fwT = 0, shotId = 0, wall
 let net = null, netRec = false, netEvents = [], notice = null;
 
 function mkPlayers() {
-  players = PDEF.map((d, i) => ({ i, def: i === 1 && vsAI && !net ? { ...d, name: 'Computer' } : d, score: 0, x: 0, y: 0, a: 0, alive: true }));
+  // KI-Plätze: eigener Name, Farben bleiben über den Prototyp live (Theme-Wechsel)
+  const nAI = aiCtl.filter(Boolean).length;
+  let k = 0;
+  players = Array.from({ length: tankCount }, (_, i) => {
+    const d = PDEF[i];
+    const def = isAI(i) ? Object.create(d, { name: { value: nAI > 1 ? 'Computer ' + (++k) : 'Computer', enumerable: true } }) : d;
+    return { i, team: i, num: i + 1, def, score: 0, x: 0, y: 0, a: 0, alive: true };
+  });
 }
 function resetPlayer(p, col, row, a) {
   Object.assign(p, {
@@ -607,63 +627,104 @@ function resetPlayer(p, col, row, a) {
 function newGame(ai = vsAI) {
   goFullscreen(); // Spielstart kommt von Taste/Klick → Vollbild ist hier erlaubt
   vsAI = ai && !net;
-  aiCtl = [null, vsAI ? aiNew(1, aiLevel) : null];
+  if (modeKey === 'ctf') tankCount = 2;   // Fahnenraub gibt es nur zu zweit
+  aiCtl = Array.from({ length: tankCount }, (_, i) => i === 0 || (i === 1 && (!vsAI || net)) ? null : aiNew(i, aiLevel));
   mkPlayers(); round = 0; winner = -1;
   newRound(); state = 'play'; paused = false; SFX.click();
+}
+// Startzellen [Spalte, Reihe, Winkel] für n Panzer; n = 2: gespiegelt wie immer
+function spawnCells(n) {
+  if (n <= 2) { const [c, r] = spawnCell; return [[c, r, 0], [COLS - 1 - c, ROWS - 1 - r, Math.PI]].slice(0, n); }
+  // 3 Panzer (ohne Burgen): Dreieck mit etwa gleichen Abständen; sonst Ecken zuerst, dann die Mitten der langen Seiten
+  const want = n === 3 && curMap !== 'fort' ? [[0, 0], [COLS - 1, 0], [COLS / 2, ROWS - 1]]
+    : [[0, 0], [COLS - 1, ROWS - 1], [COLS - 1, 0], [0, ROWS - 1], [5, 0], [6, ROWS - 1]], taken = [], out = [];
+  const free = (c, r) => !hitsWall(OX + c * CS + CS / 2, OY + r * CS + CS / 2, TR + 4) && taken.every(t => Math.hypot(t[0] - c, t[1] - r) >= 2);
+  let k0 = 0;
+  if (curMap === 'fort') {   // Festungen: Platz 1 und 2 starten in den Burgen
+    const [c, r] = spawnCell;
+    out.push([c, r, 0], [COLS - 1 - c, ROWS - 1 - r, Math.PI]); taken.push([c, r], [COLS - 1 - c, ROWS - 1 - r]); k0 = 2;
+  }
+  for (let k = k0; k < n; k++) {
+    let best = null, bd = 1e9;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const d = Math.hypot(c - want[k][0], r - want[k][1]);
+      if (d < bd && free(c, r)) { bd = d; best = [c, r]; }
+    }
+    best = best || want[k];
+    taken.push(best);
+    out.push([best[0], best[1], Math.atan2(ROWS / 2 - 0.5 - best[1], COLS / 2 - 0.5 - best[0])]);
+  }
+  return out;
 }
 const WEAPON_KEYS = Object.keys(PUPS).filter(k => PUPS[k].ammo);
 function newRound() {
   round++; genMaze();
   bullets = []; mines = []; pups = []; beams = []; floats = []; rings = []; parts = [];
-  const [c, r] = spawnCell;
-  resetPlayer(players[0], c, r, 0);
-  resetPlayer(players[1], COLS - 1 - c, ROWS - 1 - r, Math.PI);
+  spawnCells(players.length).forEach(([c, r, a], i) => resetPlayer(players[i], c, r, a));
   flags = modeKey === 'ctf' ? players.map(p => ({ i: p.i, hx: p.x, hy: p.y, x: p.x, y: p.y, carrier: null, home: true, dropT: 0 })) : [];
   if (modeKey === 'chaos') for (const p of players) { p.weapon = WEAPON_KEYS[Math.random() * WEAPON_KEYS.length | 0]; p.ammo = PUPS[p.weapon].ammo; }
   freezeT = 1.4; goT = 0; endT = 0; lastRoundWinner = -1; zoneOwner = -1;
   pupT = modeKey === 'chaos' ? 0.5 : rnd(2, 4);
 }
+// Wer das Ziel erreicht hat: der höchste Punktestand, bei Gleichstand der kleinere Platz
+function champion() {
+  return players.filter(p => p.score >= target).sort((a, b) => b.score - a.score || a.i - b.i)[0];
+}
 function finishRound() {
-  if (!MODE().respawn) {
+  // Überlebensbonus nur, wenn das Spiel nicht schon mitten in der Runde entschieden wurde (checkWin)
+  if (!MODE().respawn && !champion()) {
     const alive = players.filter(p => p.alive);
     if (alive.length === 1) alive[0].score++;
   }
-  const champ = players.find(p => p.score >= target);
+  const champ = champion();
   if (champ) { state = 'over'; winner = champ.i; fwT = 0; sfx('win'); }
   else newRound();
 }
-// Modi mit Wiedereinstieg: Sieg steht fest, sobald jemand das Ziel erreicht
+// Sieg steht fest, sobald jemand das Ziel erreicht (Modi mit Wiedereinstieg; Klassisch/Chaos ab 3 Panzern)
 function checkWin() {
-  const champ = players.find(p => p.score >= target);
+  const champ = champion();
   if (champ && endT <= 0) { endT = 2.2; lastRoundWinner = champ.i; }
 }
 function respawn(p) {
-  let c, r;
+  let c, r, a = p.i === 0 ? 0 : Math.PI;
   if (modeKey === 'ctf') { c = (flags[p.i].hx - OX) / CS | 0; r = (flags[p.i].hy - OY) / CS | 0; }
-  else {
-    // eigene Hälfte, möglichst weit weg vom Gegner
-    const o = other(p);
+  else if (players.length === 2) {
+    // 2 Panzer: eigene Hälfte, möglichst weit weg vom Gegner (wie immer)
+    const o = nearestEnemy(p);
     let best = -1;
     for (let k = 0; k < 8; k++) {
       const cc = p.i === 0 ? Math.random() * 4 | 0 : COLS - 1 - (Math.random() * 4 | 0), rr = Math.random() * ROWS | 0;
-      const d = o.alive ? Math.hypot(OX + cc * CS - o.x, OY + rr * CS - o.y) : 0;
+      const d = o ? Math.hypot(OX + cc * CS - o.x, OY + rr * CS - o.y) : 0;
       if (d > best) { best = d; c = cc; r = rr; }
     }
+  } else {
+    // ab 3 Panzern: freie Zelle, deren nächster lebender Gegner am weitesten weg ist; Blick zur Feldmitte
+    const foes = enemies(p).filter(q => q.alive);
+    let best = -1;
+    for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++) {
+      const x = OX + cc * CS + CS / 2, y = OY + rr * CS + CS / 2;
+      if (hitsWall(x, y, TR + 4)) continue;
+      let d = foes.length ? Infinity : Math.random();   // niemand lebt: irgendeine freie Zelle
+      for (const q of foes) d = Math.min(d, Math.hypot(q.x - x, q.y - y));
+      if (d > best) { best = d; c = cc; r = rr; }
+    }
+    if (best < 0) { c = Math.random() * COLS | 0; r = Math.random() * ROWS | 0; }
+    a = Math.atan2(ROWS / 2 - 0.5 - r, COLS / 2 - 0.5 - c);
   }
   const keepScore = p.score;
-  resetPlayer(p, c, r, p.i === 0 ? 0 : Math.PI);
+  resetPlayer(p, c, r, a);
   p.score = keepScore; p.protT = 1.5;
   ring(p.x, p.y, 8, 0.5, p.def.color); burst(p.x, p.y, p.def.color, 20, 200, 0.5, 3);
   sfx('go');
 }
 function returnFlag(f) {
   f.carrier = null; f.home = true; f.x = f.hx; f.y = f.hy; f.dropT = 0;
-  ring(f.hx, f.hy, 8, 0.4, PDEF[f.i].color);
+  ring(f.hx, f.hy, 8, 0.4, players[f.i].def.color);
 }
 function dropFlags(p) {
   for (const f of flags) if (f.carrier === p) {
     f.carrier = null; f.home = false; f.x = p.x; f.y = p.y; f.dropT = 10;
-    floatText(p.x, p.y - 40, 'Fahne verloren', PDEF[f.i].color);
+    floatText(p.x, p.y - 40, 'Fahne verloren', players[f.i].def.color);
   }
 }
 function updMode(dt) {
@@ -674,7 +735,7 @@ function updMode(dt) {
   if (endT > 0) return;
   if (modeKey === 'koth') {
     const inZ = players.filter(p => p.alive && Math.hypot(p.x - ZONE.x, p.y - ZONE.y) < ZONE.r);
-    zoneOwner = inZ.length === 1 ? inZ[0].i : inZ.length > 1 ? 2 : -1;
+    zoneOwner = inZ.length === 1 ? inZ[0].i : inZ.length > 1 ? NOBODY_SPECIAL : -1;
     if (inZ.length === 1) {
       const p = inZ[0];
       p.hold += dt;
@@ -715,7 +776,15 @@ function updMode(dt) {
 // ================== Effekte ==================
 const r1 = v => Math.round(v * 10) / 10;
 function rec(e) { if (netRec && net && net.role === 'host' && net.connected) netEvents.push(e); }
-function sfx(name) { rec(['s', name]); SFX[name](); }
+function sfx(name) {
+  // im Zeitraffer höchstens ein Schuss- bzw. Abprallton pro 0,1 s
+  if (tlOn && (name === 'shoot' || name === 'bounce')) {
+    const t = performance.now();
+    if (t - (tlSfxT[name] || 0) < 100) return;
+    tlSfxT[name] = t;
+  }
+  rec(['s', name]); SFX[name]();
+}
 function ring(x, y, r, life, color) { rec(['r', r1(x), r1(y), r, life, color]); rings.push({ x, y, r, life, max: life, color }); }
 function burst(x, y, color, n, spd, life, size = 3) {
   rec(['b', r1(x), r1(y), color, n, spd, life, size]);
@@ -727,7 +796,18 @@ function burst(x, y, color, n, spd, life, size = 3) {
 function floatText(x, y, text, color) { rec(['f', r1(x), r1(y), text, color]); floats.push({ x, y, text, color, life: 1.2 }); }
 
 // ================== Aktionen ==================
-const other = p => players[1 - p.i];
+const enemies = p => players.filter(q => q.team !== p.team);
+function nearestEnemy(p, { alive = true, sight = false, from = p } = {}) {
+  let best = null, bd = Infinity;
+  for (const q of enemies(p)) {
+    if (alive && !q.alive) continue;
+    if (sight && !clearLine(from.x, from.y, q.x, q.y)) continue;
+    const d = Math.hypot(q.x - from.x, q.y - from.y);
+    if (d < bd) { bd = d; best = q; }
+  }
+  return best;
+}
+const other = p => nearestEnemy(p, { alive: false });
 function wallAt(x, y, r) {
   for (const w of walls) {
     const cx = clamp(x, w.x, w.x + w.w), cy = clamp(y, w.y, w.y + w.h);
@@ -767,7 +847,7 @@ function fire(p) {
     rec(['L', pts]);
     beams.push({ pts, life: 0.5, color: PUPS.laser.color });
     for (const b of r.bounces) burst(b[0], b[1], PUPS.laser.color, 8, 220, 0.35, 2.5);
-    if (r.hit) hit(r.hit);
+    if (r.hit) hit(r.hit, p);
     shake = Math.max(shake, 7); sfx('laser');
     return;
   }
@@ -792,7 +872,7 @@ function fire(p) {
   burst(sx, sy, p.def.color, 6, 160, 0.2, 2);
   p.v -= 40; sfx('shoot');
 }
-function hit(p) {
+function hit(p, by = null) {
   if (!p.alive || p.protT > 0) return;
   if (p.shieldT > 0) {
     p.shieldT = 0; burst(p.x, p.y, PUPS.shield.color, 30, 300, 0.5, 3);
@@ -806,16 +886,34 @@ function hit(p) {
   burst(p.x, p.y, p.def.color, 12, 70, 1.8, 14); // Tintenkleckse
   ring(p.x, p.y, 10, 0.6, p.def.color);
   shake = 16; sfx('boom');
-  if (!MODE().respawn) { if (endT <= 0) endT = 2.2; return; }
+  awardKill(p, by);
+  if (!MODE().respawn) { if (endT <= 0 && players.filter(q => q.alive).length <= 1) endT = 2.2; return; }
   // Modi mit Wiedereinstieg
   p.respawnT = 2;
   dropFlags(p);
-  if (modeKey === 'hunt' && endT <= 0) {
-    const o = other(p);
+}
+// Punkte für einen Abschuss. Bei 2 Panzern wie früher (Klassisch: nur der Überlebende punktet, Jagd: der andere);
+// ab 3 Panzern: Verursacher +1, Selbsttreffer 0 (Jagd: −1, nicht unter 0), unbekannter Verursacher 0.
+// Nach der Entscheidung (Rundenend-Timer läuft) zählt kein Abschuss mehr.
+function awardKill(victim, by) {
+  const mode = modeKey;
+  if (players.length === 2) {
+    if (mode !== 'hunt' || endT > 0) return;
+    const o = other(victim);
     o.score++;
-    floatText(o.alive ? o.x : p.x, (o.alive ? o.y : p.y) - 34, '+1', o.def.color);
+    floatText(o.alive ? o.x : victim.x, (o.alive ? o.y : victim.y) - 34, '+1', o.def.color);
     checkWin();
+    return;
   }
+  if (mode !== 'hunt' && mode !== 'classic' && mode !== 'chaos') return;
+  if (endT > 0 || !by) return;
+  if (by === victim) {
+    if (mode !== 'hunt' || by.score <= 0) return;
+    by.score--; floatText(by.x, by.y - 34, '−1', by.def.color);
+  } else {
+    by.score++; floatText(by.alive ? by.x : victim.x, (by.alive ? by.y : victim.y) - 34, '+1', by.def.color);
+  }
+  checkWin();
 }
 function explodeMine(m) {
   if (m.dead) return;
@@ -825,7 +923,7 @@ function explodeMine(m) {
   burst(m.x, m.y, PUPS.mine.color, 10, 60, 1.6, 12);
   ring(m.x, m.y, 10, 0.45, PUPS.mine.color);
   shake = Math.max(shake, 12); sfx('boom');
-  for (const p of players) if (p.alive && Math.hypot(p.x - m.x, p.y - m.y) < MINE_BLAST + TR) hit(p);
+  for (const p of players) if (p.alive && Math.hypot(p.x - m.x, p.y - m.y) < MINE_BLAST + TR) hit(p, m.owner);
   for (const b of bullets) if (!b.dead && Math.hypot(b.x - m.x, b.y - m.y) < MINE_BLAST) b.dead = true;
   for (const o of mines) if (!o.dead && Math.hypot(o.x - m.x, o.y - m.y) < MINE_BLAST) explodeMine(o);
 }
@@ -871,6 +969,7 @@ const AI_LEVELS = [
 const AI_PUP_VALUE = { laser: 1, rocket: 0.9, shield: 0.85, confuse: 0.75, triple: 0.7, cluster: 0.6, shotgun: 0.55, drill: 0.5, speed: 0.5, ghost: 0.45, mine: 0.45 };
 const AI_RAYS = 180, EV_DT = 0.025, BR = BK.n.r;
 let aiLevel = 1, vsAI = false, aiCtl = [null, null];
+const isAI = i => !!aiCtl[i];
 const aiDebug = new URLSearchParams(location.search).has('kidebug');
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const cellOf = (x, y) => clamp((y - OY) / CS | 0, 0, ROWS - 1) * COLS + clamp((x - OX) / CS | 0, 0, COLS - 1);
@@ -989,9 +1088,44 @@ function aiPickShot(c, p, o, L, g, prev) {
   }
 }
 
+// ---- Zielwahl (jeder gegen jeden): alle lebenden Gegner bewerten, Menschen und Computer gleich ----
+// Nah zählt am meisten; freie Schusslinie macht ein Ziel attraktiver, der Geist (nicht zu sehen) viel weniger,
+// ein Schild (braucht zwei Treffer) und der Schutz nach dem Wiedereinstieg (unverwundbar) ebenfalls weniger.
+function aiTargetScore(p, q) {
+  const d = Math.hypot(q.x - p.x, q.y - p.y);
+  let s = 1000 / (d + 150);
+  if (q.ghostT > 0 && q.flash <= 0 && d >= 150) s *= 0.25;
+  else if (clearLine(p.x, p.y, q.x, q.y)) s *= 1.5;
+  if (q.protT > 0) s *= 0.2;
+  else if (q.shieldT > 0) s *= 0.5;
+  return s;
+}
+// Trägheit: das bisherige Ziel bleibt, solange es lebt und kein anderes um mehr als 30 % besser ist.
+// null = kein lebender Gegner (dann behält die KI ihr altes, totes Ziel und wartet wie bisher)
+function aiPickTarget(c, p) {
+  let best = null, bs = -1;
+  for (const q of enemies(p)) {
+    if (!q.alive) continue;
+    const s = aiTargetScore(p, q);
+    if (s > bs) { bs = s; best = q; }
+  }
+  const cur = c.target;
+  if (best && cur && cur !== best && cur.alive && bs <= aiTargetScore(p, cur) * 1.3) return cur;
+  return best;
+}
+// Neues Ziel: alles vergessen, was zum alten gehörte (letzte Position, Schussplan, Nachlauf, Salve, Suche)
+function aiRetarget(c, p, t) {
+  c.target = t;
+  Object.assign(c.bb, { ex: p.x, ey: p.y, ea: 0, ev: 0, seen: -9, vis: false, shot: null });
+  Object.assign(c, { shotSeen: -9, wander: -1, volley: 0, aimClock: 0 });
+}
+
 // ---- Wahrnehmung + Planung: schreibt Fakten auf die Tafel (bb), die Entscheidung liest nur dort ----
-function aiSense(c, p, o, L) {
-  const bb = c.bb;
+function aiSense(c, p, L) {
+  const bb = c.bb, t = aiPickTarget(c, p);
+  if (t && t !== c.target) aiRetarget(c, p, t);
+  const o = c.target;
+  if (!o) { bb.vis = false; bb.shot = null; bb.drop = false; bb.goal = null; bb.path = null; return; }
   // Das Spielfeld ist für beide offen sichtbar – nur der Geist versteckt den Gegner (dann nur aus der Nähe)
   bb.vis = o.alive && (o.ghostT <= 0 || o.flash > 0 || Math.hypot(o.x - p.x, o.y - p.y) < 150);
   if (bb.vis) { bb.ex = o.x; bb.ey = o.y; bb.ea = o.a; bb.ev = o.v; bb.seen = time; c.wander = -1; }
@@ -1079,9 +1213,9 @@ function aiBulletPaths(p, L, steps) {
       const t = k * EV_DT;
       if (b.age + t > b.life) break;
       if (b.kind === 'r') {
-        const sp = Math.min(330, Math.hypot(q.vx, q.vy) + 260 * EV_DT), tg = other(b.owner);
+        const sp = Math.min(330, Math.hypot(q.vx, q.vy) + 260 * EV_DT), tg = nearestEnemy(b.owner, { sight: true, from: q });
         let ang = Math.atan2(q.vy, q.vx);
-        if (tg.alive && b.age + t > 0.3 && clearLine(q.x, q.y, tg.x, tg.y))
+        if (tg && b.age + t > 0.3)
           ang += clamp(angDiff(Math.atan2(tg.y - q.y, tg.x - q.x), ang), -3.4 * EV_DT, 3.4 * EV_DT);
         q.vx = Math.cos(ang) * sp; q.vy = Math.sin(ang) * sp;
       }
@@ -1155,7 +1289,7 @@ function aiReset(c) {
   Object.assign(c, {
     round, state: 'warten', stateT: 0, sense: 0, evT: 0, fireT: 0.4, shotSince: 0, shotSeen: -9, aimA: 0, noise: 0,
     evade: null, evadeUntil: 0, unstuckT: 0, unstuckRot: 1, stuckClock: 0, sx: 0, sy: 0, confAt: -1,
-    weaponT: 0, lastWeapon: null, wander: -1, trans: 0, moveT: 0, aimClock: 0, volley: 0,
+    weaponT: 0, lastWeapon: null, wander: -1, trans: 0, moveT: 0, aimClock: 0, volley: 0, target: null,
     bb: { ex: 0, ey: 0, ea: 0, ev: 0, seen: -9, vis: false, shot: null, drop: false, goal: null, path: null },
   });
 }
@@ -1165,14 +1299,16 @@ function aiSetState(c, s) {
   if (c.log) c.log.push([time, s]);
 }
 function aiThink(c, dt) {
-  const p = players[c.i], o = other(p), L = AI_LEVELS[c.lvl];
+  const p = players[c.i], L = AI_LEVELS[c.lvl];
   if (c.round !== round) aiReset(c);
   navSync();
   const w = p.ammo > 0 ? p.weapon : null;
   if (w !== c.lastWeapon) { c.lastWeapon = w; c.weaponT = 0; } else c.weaponT += dt;
   if (p.confT > 0) { if (c.confAt < 0) c.confAt = time; } else c.confAt = -1;
   c.sense -= dt; c.evT -= dt; c.fireT -= dt; c.stateT += dt; c.unstuckT -= dt;
-  if (c.sense <= 0) { c.sense = 0.1; aiSense(c, p, o, L); }
+  if (c.sense <= 0) { c.sense = 0.1; aiSense(c, p, L); }
+  // Ziel aus der Zielwahl in aiSense; ohne jeden lebenden Gegner seit Rundenbeginn ein Platzhalter (tot = kein Ziel)
+  const o = c.target || { x: p.x, y: p.y, a: 0, v: 0, alive: false };
   // Stellungswechsel: nach einer Salve ohne Treffer oder 3 s Zielen ohne Schuss kurz auf den Gegner zufahren,
   // statt ewig aus derselben Ecke zu schießen (bricht Pattsituationen auf)
   c.moveT -= dt;
@@ -1250,9 +1386,8 @@ function updTank(p, dt) {
       p.weapon = u.type; p.ammo = def.ammo;
       floatText(u.x, u.y - 24, def.label, def.ink); sfx('pickup');
     } else if (u.type === 'confuse') {
-      const o = other(p);
       floatText(u.x, u.y - 24, def.label, def.ink);
-      if (o.alive) {
+      for (const o of enemies(p)) if (o.alive) {
         o.confT = def.time;
         floatText(o.x, o.y - 34, 'Verwirrt', def.ink);
         burst(o.x, o.y, def.color, 30, 200, 0.7, 3); ring(o.x, o.y, 12, 0.5, def.color);
@@ -1304,8 +1439,8 @@ function updBullets(dt) {
       // Rakete: beschleunigt und lenkt zum Gegner, sobald freie Sicht besteht
       const sp = Math.min(330, Math.hypot(b.vx, b.vy) + 260 * dt);
       let ang = Math.atan2(b.vy, b.vx);
-      const t = other(b.owner);
-      if (t.alive && b.age > 0.3 && clearLine(b.x, b.y, t.x, t.y)) {
+      const t = nearestEnemy(b.owner, { sight: true, from: b });
+      if (t && b.age > 0.3) {
         let d = Math.atan2(t.y - b.y, t.x - b.x) - ang;
         d = Math.atan2(Math.sin(d), Math.cos(d));
         ang += clamp(d, -3.4 * dt, 3.4 * dt);
@@ -1323,7 +1458,7 @@ function updBullets(dt) {
         if (!p.alive || b.dead) continue;
         if (p === b.owner && b.age < (b.kind === 'r' ? 0.5 : 0.15)) continue;
         const dx = p.x - b.x, dy = p.y - b.y, rr = TR + b.r;
-        if (dx * dx + dy * dy < rr * rr) { b.dead = true; hit(p); }
+        if (dx * dx + dy * dy < rr * rr) { b.dead = true; hit(p, b.owner); }
       }
       for (const m of mines) {
         if (b.dead || m.dead) continue;
@@ -1394,9 +1529,26 @@ function updFx(dt) {
   floats = floats.filter(f => f.life > 0);
   shake = Math.max(0, shake - dt * 40);
 }
+// Zeitraffer: lebt kein Mensch mehr (nur Computer, mindestens zwei), läuft die Runde dreifach schnell
+function timeScale() {
+  if ((modeKey !== 'classic' && modeKey !== 'chaos') || state !== 'play' || endT > 0) return 1;
+  let alive = 0;
+  for (let i = 0; i < players.length; i++) {
+    if (!players[i].alive) continue;
+    if (!isAI(i)) return 1;
+    alive++;
+  }
+  return alive >= 2 ? 3 : 1;
+}
+let tlOn = false, tlSfxT = {};
 function update(dt) {
-  netRec = true;
-  try { simulate(dt); } finally { netRec = false; }
+  const n = timeScale();
+  tlOn = n > 1;
+  for (let k = 0; k < n; k++) {
+    if (k) time += dt;   // Zeitraffer: die Uhr (KI-Zeitgeber) läuft mit der simulierten Zeit; den ersten Schritt zählt step()
+    netRec = true;
+    try { simulate(dt); } finally { netRec = false; }
+  }
 }
 function simulate(dt) {
   if (freezeT > 0) {
@@ -1405,15 +1557,15 @@ function simulate(dt) {
   } else {
     goT -= dt;
     for (const p of players) updTank(p, dt);
-    // Panzer schieben sich gegenseitig
-    const [a, b] = players;
-    if (a.alive && b.alive) {
+    // Panzer schieben sich gegenseitig (jedes Paar; genau übereinander, z. B. gleicher Wiedereinstiegsplatz: entlang x)
+    for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) {
+      const a = players[i], b = players[j];
+      if (!a.alive || !b.alive) continue;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
-      if (d < TR * 2 && d > 0.01) {
-        const push = (TR * 2 - d) / 2;
-        a.x -= dx / d * push; a.y -= dy / d * push; b.x += dx / d * push; b.y += dy / d * push;
-        pushOut(a, TR); pushOut(b, TR);
-      }
+      if (d >= TR * 2) continue;
+      const ux = d > 0.01 ? dx / d : 1, uy = d > 0.01 ? dy / d : 0, push = (TR * 2 - d) / 2;
+      a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push;
+      pushOut(a, TR); pushOut(b, TR);
     }
     updBullets(dt);
     updPups(dt);
@@ -1423,7 +1575,7 @@ function simulate(dt) {
     endT -= dt;
     if (endT < 1.4 && lastRoundWinner === -1) {
       const alive = players.filter(p => p.alive);
-      lastRoundWinner = alive.length === 1 ? alive[0].i : 2;
+      lastRoundWinner = alive.length === 1 ? alive[0].i : NOBODY_SPECIAL;
     }
     if (endT <= 0) finishRound();
   }
@@ -1457,6 +1609,10 @@ function tankBody(p) {
   if (p.weapon) { c.fillStyle = PUPS[p.weapon].color; c.fillRect(19, -3.5, 7, 7); }
   c.fillStyle = p.def.ink; c.beginPath(); c.arc(0, 0, 8, 0, 6.2832); c.fill();
   c.fillStyle = SHEET; c.beginPath(); c.arc(0, 0, 3, 0, 6.2832); c.fill();
+  if (p.num && players.length > 2) { // ab 3 Panzern: Nummer aufrecht auf dem Turm (hilft, ähnliche Farben zu unterscheiden)
+    c.save(); c.rotate(-(p.a || 0)); c.fillStyle = p.def.ink; c.beginPath(); c.arc(0, 0, 8, 0, 6.2832); c.fill();
+    text(String(p.num), 0, 0.5, 12, SHEET, 700, 'center', MONO); c.restore();
+  }
 }
 function drawTank(p) {
   const ghost = p.ghostT > 0;
@@ -1648,7 +1804,57 @@ function drawFx() {
     text(f.text, f.x, f.y, 14, f.color, 600); ctx.restore();
   }
 }
+// Kopfzeile ab 3 Panzern: ein Eintrag je Panzer in einer Reihe (y 8–62, „zurück in“ y 67), Mitteltext darunter (y 84)
+// Hinweis „Zeitraffer“: lokal (Host/offline) aus timeScale(), beim Freund nur aus dem Flag des Hosts (er simuliert nicht)
+const showTimeLapse = () => net && net.role === 'client' ? !!net.tl : timeScale() > 1;
+function drawHudMulti() {
+  const n = players.length, sw = (W - 80) / n, dots = target <= 10;
+  for (const p of players) {
+    const x0 = 40 + p.i * sw, right = x0 + sw - 10, dim = !p.alive && !(p.respawnT > 0);
+    ctx.save(); if (!p.alive) ctx.globalAlpha = 0.6;
+    // Marke wie der Turm: Farbscheibe, innen Tinte mit Nummer
+    ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(x0 + 12, 22, 11, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = p.def.ink; ctx.beginPath(); ctx.arc(x0 + 12, 22, 8, 0, 6.2832); ctx.fill();
+    text(String(p.num), x0 + 12, 22.5, 12, SHEET, 700, 'center', MONO);
+    text(p.def.name, x0 + 30, 22, 15, dim ? MUTED : p.def.ink, 600, 'left');
+    ctx.restore();
+    if (!p.alive && p.respawnT > 0) text('zurück in ' + p.respawnT.toFixed(1) + ' s', x0 + 6, 67, 11, MUTED, 500, 'left');
+    if (p.alive && p.weapon) {
+      if (p.ammo > 1) text('×' + p.ammo, right, 22, 12, PUPS[p.weapon].ink, 600, 'right');
+      drawPupIcon(p.weapon, right - (p.ammo > 1 ? textW('×' + p.ammo, 12, 600) + 12 : 8), 22, 0.8);
+    }
+    // Punkte: Kreise bis Ziel 10, darüber eine Zahl
+    let ex = x0 + 6;
+    if (dots) {
+      for (let k = 0; k < target; k++) {
+        ctx.beginPath(); ctx.arc(x0 + 10 + k * 13, 48, 4.5, 0, 6.2832);
+        if (k < p.score) { ctx.fillStyle = p.def.color; ctx.fill(); }
+        else { ctx.strokeStyle = TH.dot; ctx.lineWidth = 1.5; ctx.stroke(); }
+      }
+      ex = x0 + 10 + target * 13 + 4;
+    } else {
+      text(String(p.score), x0 + 6, 48, 18, p.def.ink, 700, 'left', MONO);
+      text('/ ' + target, x0 + 10 + textW(String(p.score), 18, 700, MONO), 49, 12, MUTED, 500, 'left');
+      ex = x0 + 62 + textW(String(p.score), 18, 700, MONO);
+    }
+    // aktive Wirkungen als kleine Symbole
+    if (p.alive) for (const [k, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT']])
+      if (p[f] > 0 && ex + 16 <= right + 4) { drawPupIcon(k, ex + 8, 48, 0.75); ex += 19; }
+  }
+  const mid = (MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round) + ' · Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name;
+  text(mid, W / 2, 84, 12, MUTED, 500);
+  // Online-/Computer-Zeile rechts neben dem Mitteltext (links von „Zeitraffer“)
+  let sx = W / 2 + textW(mid, 12, 500) / 2 + 18;
+  if (net && net.connected) {
+    const me = net.role === 'host' ? 0 : 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
+    const t1 = 'Online · du bist ' + players[me].def.name;
+    text(t1, sx, 84, 12, players[me].def.ink, 500, 'left');
+    text('· ' + Math.round(net.ping) + ' ms', sx + textW(t1, 12, 500) + 8, 84, 12, pc, 500, 'left');
+  } else if (aiCtl.some(Boolean)) text('Computer · ' + AI_LEVELS[aiCtl.find(Boolean).lvl].name, sx, 84, 12, players[aiCtl.findIndex(Boolean)].def.ink, 500, 'left');
+  if (showTimeLapse()) text('Zeitraffer', W - 40, 84, 14, INK, 600, 'right');
+}
 function drawHud() {
+  if (players.length > 2) { drawHudMulti(); return; }
   for (const p of players) {
     const left = p.i === 0, x = left ? 40 : W - 40, al = left ? 'left' : 'right';
     text(p.def.name, x, 32, 20, p.def.ink, 600, al);
@@ -1678,6 +1884,7 @@ function drawHud() {
   }
   text(MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round, W / 2, 32, 16, INK, 600);
   text('Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name, W / 2, 56, 12, MUTED);
+  if (showTimeLapse()) text('Zeitraffer', W / 2, 98, 14, INK, 600);
   if (net && net.connected) {
     const me = net.role === 'host' ? 0 : 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
     text('Online · du bist ' + PDEF[me].name, W / 2 - 4, 78, 12, PDEF[me].ink, 500, 'right');
@@ -1925,8 +2132,9 @@ function drawTitle() {
   x = noteSetting(x, 612, [], 'Modus', MODE().name, 'ModePrev', 'ModeNext') + 36;
   x = noteSetting(x, 612, [], 'Karte', MAPS[mapKind].name, 'MapPrev', 'MapNext') + 36;
   x = noteSetting(x, 612, [], 'Ziel', target + ' ' + MODE().unit, 'GoalDown', 'GoalUp') + 36;
+  x = noteSetting(x, 612, [], 'Panzer', String(tankCount), 'TankPrev', 'TankNext') + 36;
   noteSetting(x, 612, [], 'Computer', AI_LEVELS[aiLevel].name, 'AiPrev', 'AiNext');
-  text(MODE().desc, 96, 648, 13, MUTED, 400, 'left');
+  text(modeDesc(), 96, 648, 13, MUTED, 400, 'left');
 
   keyHints([{ keys: ['↑', '↓'], label: 'wählen' }, { keys: ['Leertaste'], label: 'los' }], 96, 690, 12, MUTED, 500, 'left');
   hintSpots(keyHints([
@@ -1954,9 +2162,9 @@ function drawReload() {
 // Hügel-Zone und Fahnen-Basen liegen unter allem anderen
 function drawModeBack() {
   if (modeKey === 'koth') {
-    const own = zoneOwner, col = own === 0 || own === 1 ? PDEF[own].color : own === 2 ? INK2 : MUTED;
+    const own = zoneOwner, col = players[own] ? players[own].def.color : own === NOBODY_SPECIAL ? INK2 : MUTED;
     ctx.save();
-    ctx.globalAlpha = own === 0 || own === 1 ? 0.14 + Math.sin(time * 6) * 0.04 : 0.07;
+    ctx.globalAlpha = players[own] ? 0.14 + Math.sin(time * 6) * 0.04 : 0.07;
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ZONE.x, ZONE.y, ZONE.r, 0, 6.2832); ctx.fill();
     ctx.globalAlpha = 0.7; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -time * 20;
     ctx.beginPath(); ctx.arc(ZONE.x, ZONE.y, ZONE.r, 0, 6.2832); ctx.stroke();
@@ -1967,10 +2175,10 @@ function drawModeBack() {
       ctx.beginPath(); ctx.arc(ZONE.x, ZONE.y, rr, -Math.PI / 2, -Math.PI / 2 + p.hold / HOLD_T * 6.2832); ctx.stroke();
     }
     ctx.restore();
-    text(own === 2 ? 'umkämpft' : 'Hügel', ZONE.x, ZONE.y + ZONE.r + 14, 12, own === 2 ? INK : MUTED, 600);
+    text(own === NOBODY_SPECIAL ? 'umkämpft' : 'Hügel', ZONE.x, ZONE.y + ZONE.r + 14, 12, own === NOBODY_SPECIAL ? INK : MUTED, 600);
   } else if (modeKey === 'ctf') {
     for (const f of flags) {
-      const p = PDEF[f.i];
+      const p = players[f.i].def;
       ctx.save(); ctx.strokeStyle = p.color; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
       ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.roundRect(f.hx - 26, f.hy - 26, 52, 52, 8); ctx.stroke();
       ctx.globalAlpha = 0.1; ctx.fillStyle = p.color; ctx.fill();
@@ -1981,7 +2189,7 @@ function drawModeBack() {
 }
 function drawFlags() {
   for (const f of flags) {
-    const p = PDEF[f.i], carried = !!f.carrier;
+    const p = players[f.i].def, carried = !!f.carrier;
     if (!f.home && !carried && f.dropT < 3 && Math.sin(time * 20) > 0) continue; // kurz vor der Rückkehr blinken
     const x = f.x + (carried ? 10 : 0), y = f.y - (carried ? 16 : 0);
     ctx.save();
@@ -2035,7 +2243,7 @@ function render() {
       overlay(0.5);
       if (MODE().respawn) {
         display(MODE().name, W / 2, H / 2 - 16, 80, INK);
-        text(MODE().desc, W / 2, H / 2 + 44, 16, TEXT2);
+        text(modeDesc(), W / 2, H / 2 + 44, 16, TEXT2);
       } else {
         display('Runde ' + round, W / 2, H / 2 - 16, 80, INK);
         text(MAPS[curMap].name + ' · macht euch bereit', W / 2, H / 2 + 44, 16, TEXT2);
@@ -2046,7 +2254,7 @@ function render() {
     }
     if (!paused && lastRoundWinner !== -1 && endT > 0) {
       overlay(0.4);
-      if (lastRoundWinner === 2) display('Unentschieden', W / 2, H / 2, 64, INK);
+      if (lastRoundWinner === NOBODY_SPECIAL) display('Unentschieden', W / 2, H / 2, 64, INK);
       else {
         const p = players[lastRoundWinner].def;
         display(MODE().respawn ? p.name + ' gewinnt' : 'Punkt für ' + p.name, W / 2, H / 2, 64, p.ink);
@@ -2061,24 +2269,47 @@ function render() {
   }
   if (state === 'over') {
     overlay(0.82);
-    const p = players[winner].def;
-    display(p.name, W / 2, H / 2 - 80, 104, p.ink);
-    display('gewinnt', W / 2, H / 2 + 4, 56, INK);
-    text(players[0].score + ' : ' + players[1].score, W / 2, H / 2 + 64, 28, INK, 500, 'center', MONO);
+    const p = players[winner].def, multi = players.length > 2;
+    let hy = H / 2 + 128;
+    if (!multi) {
+      display(p.name, W / 2, H / 2 - 80, 104, p.ink);
+      display('gewinnt', W / 2, H / 2 + 4, 56, INK);
+      text(players[0].score + ' : ' + players[1].score, W / 2, H / 2 + 64, 28, INK, 500, 'center', MONO);
+    } else { // Rangliste: Sieger zuerst, dann nach Punkten (bei Gleichstand nach Platz)
+      display(p.name, W / 2, H / 2 - 196, 88, p.ink);
+      display('gewinnt', W / 2, H / 2 - 124, 48, INK);
+      const rank = players.slice().sort((a, b) => (b.i === winner) - (a.i === winner) || b.score - a.score || a.i - b.i);
+      rank.forEach((q, r) => {
+        const y = H / 2 - 66 + r * 32, L = W / 2 - 170, win = q.i === winner;
+        text((r + 1) + '.', L + 14, y, 16, MUTED, 500, 'right', MONO);
+        ctx.fillStyle = q.def.color; ctx.beginPath(); ctx.arc(L + 38, y, 11, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = q.def.ink; ctx.beginPath(); ctx.arc(L + 38, y, 8, 0, 6.2832); ctx.fill();
+        text(String(q.num), L + 38, y + 0.5, 12, SHEET, 700, 'center', MONO);
+        text(q.def.name, L + 60, y, 18, win ? q.def.ink : INK2, win ? 700 : 500, 'left');
+        text(String(q.score), L + 340, y, 20, win ? INK : TEXT2, win ? 700 : 500, 'right', MONO);
+      });
+      hy = H / 2 - 66 + players.length * 32 + 24;
+    }
     hintSpots(keyHints([
       { keys: ['Leertaste'], label: 'Revanche', color: INK, weight: 600 },
       { keys: ['Esc'], label: net ? 'Verlassen' : 'Menü' },
-    ], W / 2, H / 2 + 128, 16), H / 2 + 128, ['Space', 'Escape']);
+    ], W / 2, hy, 16), hy, ['Space', 'Escape']);
   }
 }
 
 // ================== Hauptschleife ==================
 function setTarget(v) { target = clamp(v, 1, 30); SFX.click(); }
+let tankChoice = 2;   // zuletzt außerhalb von Fahnenraub gewählte Panzerzahl
 function cycleMode(d) {
+  const was = modeKey;
+  if (was !== 'ctf') tankChoice = tankCount;
   modeKey = MODE_KEYS[(MODE_KEYS.indexOf(modeKey) + d + MODE_KEYS.length) % MODE_KEYS.length];
   target = MODE().target; SFX.click();
+  if (modeKey === 'ctf') tankCount = 2;                 // Fahnenraub gibt es nur zu zweit
+  else if (was === 'ctf') tankCount = tankChoice;       // beim Verlassen die vorherige Wahl zurück
   genMaze(); // Hügel braucht eine freie Mitte – Vorschau im Hintergrund passend neu bauen
 }
+function setTanks(n) { tankCount = modeKey === 'ctf' ? 2 : clamp(n, 2, MAX_TANKS); SFX.click(); }
 function cycleMap(d) {
   mapKind = MAP_KEYS[(MAP_KEYS.indexOf(mapKind) + d + MAP_KEYS.length) % MAP_KEYS.length];
   SFX.click(); genMaze();
@@ -2105,6 +2336,8 @@ function handleMeta() {
     if (pressed.has('MapNext')) cycleMap(1);
     if (pressed.has('GoalDown')) setTarget(target - 1);
     if (pressed.has('GoalUp')) setTarget(target + 1);
+    if (pressed.has('TankPrev')) setTanks(tankCount - 1);
+    if (pressed.has('TankNext')) setTanks(tankCount + 1);
     if (pressed.has('AiPrev')) aiStep(-1);
     if (pressed.has('AiNext')) aiStep(1);
     // Tastatur nur fürs Wesentliche: Spielart wählen und starten
@@ -2125,7 +2358,7 @@ function handleMeta() {
 }
 
 // ================== Online (PeerJS / WebRTC) ==================
-const PEER_PREFIX = 'rikoschett-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const PEER_PREFIX = 'rikoschett-v2-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const $ = id => document.getElementById(id);
 const lobbyOpen = () => !$('lobby').hidden;
 function setStatus(t) { $('lobbyStatus').textContent = t; }
@@ -2253,6 +2486,7 @@ function sendSnap() {
   const m = {
     t: 's', st: state, pa: paused ? 1 : 0, rd: round, tg: target, fz: r1(freezeT), go: r1(goT), en: r1(endT),
     lw: lastRoundWinner, wn: winner, sh: r1(shake), gm: modeKey, mp: curMap, zo: zoneOwner,
+    n: players.length, ai: players.map((_, i) => isAI(i) ? '1' : '0').join(''), tl: timeScale() > 1 ? 1 : 0,
     P: players.map(p => [r1(p.x), r1(p.y), Math.round(p.a * 1000) / 1000, p.alive ? 1 : 0, r1(p.shieldT || 0), p.weapon || '',
       p.ammo || 0, r1(p.speedT || 0), r1(p.tread || 0), p.flash > 0 ? 1 : 0, p.score, r1(p.v || 0), r1(p.ghostT || 0), r1(p.confT || 0),
       r1(p.respawnT || 0), r1(p.protT || 0), r1(p.hold || 0), r1(Math.max(0, p.cd || 0)), r1(p.cdMax || 1)]),
@@ -2269,25 +2503,36 @@ function applySnap(m) {
   net.gotSnap = true;
   if (m.st === 'over' && state !== 'over') fwT = 0;
   state = m.st; paused = !!m.pa; round = m.rd; target = m.tg; freezeT = m.fz; goT = m.go; endT = m.en;
-  lastRoundWinner = m.lw; winner = m.wn; shake = Math.max(shake, m.sh);
-  if (players.length !== 2) mkPlayers();
+  // Platzanzahl und KI-Plätze kommen vom Host; nur gültige Werte (2…MAX_TANKS, je Platz '0'/'1') werden übernommen
+  const nOk = Number.isInteger(m.n) && m.n >= 2 && m.n <= MAX_TANKS && typeof m.ai === 'string' && m.ai.length === m.n && /^[01]+$/.test(m.ai);
+  const n = nOk ? m.n : players.length;
+  if (nOk && (players.length !== n || m.ai !== players.map((_, i) => isAI(i) ? '1' : '0').join(''))) {
+    const t0 = tankCount;
+    tankCount = n; aiCtl = Array.from(m.ai, c => c === '1' ? { lvl: 0, remote: true } : null); mkPlayers(); tankCount = t0;
+  } else if (!players.length) mkPlayers();
+  // Index aus dem Netz: nur ganze Zahlen 0 … Plätze − 1, alles andere ist ungültig (−1)
+  const idx = v => Number.isInteger(v) && v >= 0 && v < players.length ? v : -1;
+  // lw/zo dürfen zusätzlich den Sonderwert NOBODY_SPECIAL tragen („Unentschieden“ / „umkämpft“)
+  const idxS = v => v === NOBODY_SPECIAL ? v : idx(v);
+  lastRoundWinner = idxS(m.lw); winner = idx(m.wn);
+  net.tl = !!m.tl;
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   if (has(MODES, m.gm)) modeKey = m.gm;
   if (has(MAPS, m.mp)) curMap = m.mp;
-  zoneOwner = m.zo ?? -1;
-  m.P.forEach((a, i) => Object.assign(players[i], {
+  zoneOwner = idxS(m.zo);
+  (Array.isArray(m.P) ? m.P : []).slice(0, players.length).forEach((a, i) => Object.assign(players[i], {
     x: a[0], y: a[1], a: a[2], alive: !!a[3], shieldT: a[4], weapon: has(PUPS, a[5]) ? a[5] : null, ammo: a[6], speedT: a[7],
     tread: a[8], flash: a[9] ? 1 : 0, score: a[10], v: a[11], ghostT: a[12] || 0, confT: a[13] || 0,
     respawnT: a[14] || 0, protT: a[15] || 0, hold: a[16] || 0, cd: a[17] || 0, cdMax: a[18] || 1,
   }));
-  flags = (m.F || []).slice(0, 2).map((a, i) => ({ i, x: a[0], y: a[1], carrier: a[2] >= 0 ? players[a[2] ? 1 : 0] : null, home: !!a[3], dropT: a[4], hx: a[5], hy: a[6] }));
-  bullets = m.B.filter(a => has(BK, a[7])).map(a => {
-    const owner = players[a[6] ? 1 : 0], kind = a[7];
+  flags = (m.F || []).slice(0, 2).map((a, i) => ({ i, x: a[0], y: a[1], carrier: idx(a[2]) >= 0 ? players[a[2]] : null, home: !!a[3], dropT: a[4], hx: a[5], hy: a[6] }));
+  bullets = (m.B || []).filter(a => has(BK, a[7]) && idx(a[6]) >= 0).map(a => {
+    const owner = players[a[6]], kind = a[7];
     const color = kind === 'r' ? PUPS.rocket.color : kind === 'd' ? PUPS.drill.color : kind === 'c' ? PUPS.cluster.color : owner.def.color;
     return { x: a[0], y: a[1], vx: a[2], vy: a[3], age: a[4], life: a[5], owner, kind, r: BK[kind].r, color };
   });
-  mines = (m.M || []).map(a => ({ x: a[0], y: a[1], owner: players[a[2] ? 1 : 0], armed: !!a[3] }));
-  pups = m.U.filter(a => has(PUPS, a[2])).map(a => ({ x: a[0], y: a[1], type: a[2], age: a[3], life: a[4] }));
+  mines = (m.M || []).filter(a => idx(a[2]) >= 0).map(a => ({ x: a[0], y: a[1], owner: players[a[2]], armed: !!a[3] }));
+  pups = (m.U || []).filter(a => has(PUPS, a[2])).map(a => ({ x: a[0], y: a[1], type: a[2], age: a[3], life: a[4] }));
   for (const e of m.E || []) {
     if (e[0] === 'b') burst(e[1], e[2], themeColor(e[3]), e[4], e[5], e[6], e[7]);
     else if (e[0] === 'r') rings.push({ x: e[1], y: e[2], r: e[3], life: e[4], max: e[4], color: themeColor(e[5]) });
@@ -2303,7 +2548,7 @@ function netTick(dt, now) {
   if (net.role === 'host') {
     if (now - lastSnap >= 15) { lastSnap = now; sendSnap(); }
   } else {
-    const inp = readInput(PDEF, pads[0]);
+    const inp = readInput(HUMAN, pads[0]);
     netSend({ t: 'in', thr: inp.thr, rot: inp.rot, f: inp.fire ? 1 : 0 });
   }
 }
@@ -2338,8 +2583,9 @@ function ambient(dt) {
     if (fwT <= 0) {
       fwT = rnd(0.3, 0.6);
       const x = rnd(150, W - 150), y = rnd(130, H - 150);
-      burst(x, y, PDEF[winner].color, 30, 300, 1.1, 3); burst(x, y, PDEF[winner].color, 6, 50, 1.6, 12);
-      rings.push({ x, y, r: 5, life: 0.5, max: 0.5, color: PDEF[winner].color });
+      const wc = players[winner].def.color;
+      burst(x, y, wc, 30, 300, 1.1, 3); burst(x, y, wc, 6, 50, 1.6, 12);
+      rings.push({ x, y, r: 5, life: 0.5, max: 0.5, color: wc });
     }
   }
   updFx(dt);

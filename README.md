@@ -7,5 +7,6 @@ Panzerduell für zwei Spieler im Browser. Kugeln prallen bis zu dreimal von den 
 - **An einer Tastatur:** Spieler 1 = WASD + Leertaste, Spieler 2 = Pfeiltasten + Enter
 - **Gegen den Computer:** Im Menü mit `3` die Stärke wählen (Leicht, Mittel, Schwer), dann `K` drücken. Du steuerst mit WASD oder den Pfeiltasten.
 - **Online:** Im Menü `O` drücken → „Spiel erstellen“ → Einladungslink an einen Freund schicken
+- **Mehr Panzer:** Im Menü 2 bis 6 Panzer wählen – alle über die Menschen hinaus fährt der Computer, jeder gegen jeden (auch online).
 
 Online-Verbindung per WebRTC (PeerJS), direkt zwischen den beiden Browsern.
