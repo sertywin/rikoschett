@@ -125,11 +125,11 @@ let tankCount = 2;
 let teamMode = false;
 const TANK_OPTS = [[2, false], [3, false], [4, false], [5, false], [6, false], [4, true], [6, true]];
 const TEAM_NAMES = ['Blau', 'Rot'];
-const captain = t => players[t];
+const captain = t => players[t];   // Kapitän: Platz 1 (Blau) bzw. 2 (Rot), startet bei Festungen in der Burg
 // Wer bekommt die Punkte? Im Teamspiel immer der Kapitän (auch tot/beim Wiedereinstieg), sonst der Spieler selbst
 const scoreFor = p => teamMode ? captain(p.team) : p;
 // Fahnen-/Basisplatz: im Teamspiel je Team, sonst je Spieler
-const flagSlot = p => teamMode ? p.team : p.i;   // Kapitän: Platz 1 (Blau) bzw. 2 (Rot), startet bei Festungen in der Burg
+const flagSlot = p => teamMode ? p.team : p.i;
 // Anzeige der Panzerwahl im Menü
 function tankLabel() { return teamMode ? tankCount / 2 + ' gegen ' + tankCount / 2 : String(tankCount); }
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -652,18 +652,24 @@ function traceRay(p, maxSeg, maxLen) {
 // ================== Spielzustand ==================
 const MODES = {
   classic: { name: 'Klassisch',  target: 5,  unit: 'Punkte',    respawn: false, desc: 'Wer die Runde überlebt, punktet. Jede Runde eine neue Karte.',
-             descMany: 'Jeder Abschuss zählt, wer überlebt, bekommt einen Bonuspunkt.' },
-  hunt:    { name: 'Jagd',       target: 10, unit: 'Abschüsse', respawn: true,  desc: 'Nach 2 Sekunden wieder im Spiel – wer zuerst genug Abschüsse hat, gewinnt.' },
-  koth:    { name: 'Hügel',      target: 5,  unit: 'Punkte',    respawn: true,  desc: 'Halte die Zone in der Mitte allein – alle 4 Sekunden gibt es einen Punkt.' },
-  ctf:     { name: 'Fahnenraub', target: 3,  unit: 'Fahnen',    respawn: true,  desc: 'Klau die gegnerische Fahne und bring sie zu deiner Basis.' },
-  chaos:   { name: 'Chaos',      target: 5,  unit: 'Punkte',    respawn: false, desc: 'Power-ups regnen vom Himmel und jeder startet bewaffnet.' },
-  king:    { name: 'König',      target: 30, unit: 'Punkte',    respawn: true,  desc: 'Wer die Krone trägt, bekommt jede Sekunde einen Punkt. Wer den König abschießt, übernimmt sie.' },
+             descMany: 'Jeder Abschuss zählt, wer überlebt, bekommt einen Bonuspunkt.',
+             descTeam: 'Das Team, das zuletzt noch Panzer auf dem Feld hat, bekommt den Punkt.' },
+  hunt:    { name: 'Jagd',       target: 10, unit: 'Abschüsse', respawn: true,  desc: 'Nach 2 Sekunden wieder im Spiel – wer zuerst genug Abschüsse hat, gewinnt.',
+             descTeam: 'Nach 2 Sekunden wieder im Spiel – jeder Abschuss zählt fürs eigene Team.' },
+  koth:    { name: 'Hügel',      target: 5,  unit: 'Punkte',    respawn: true,  desc: 'Halte die Zone in der Mitte allein – alle 4 Sekunden gibt es einen Punkt.',
+             descTeam: 'Haltet die Zone in der Mitte mit eurem Team – ist nur euer Team darin, gibt es alle 4 Sekunden einen Punkt.' },
+  ctf:     { name: 'Fahnenraub', target: 3,  unit: 'Fahnen',    respawn: true,  desc: 'Klau die gegnerische Fahne und bring sie zu deiner Basis.',
+             descTeam: 'Klaut die gegnerische Fahne und bringt sie zu eurer Basis.' },
+  chaos:   { name: 'Chaos',      target: 5,  unit: 'Punkte',    respawn: false, desc: 'Power-ups regnen vom Himmel und jeder startet bewaffnet.',
+             descTeam: 'Power-ups regnen vom Himmel, jeder startet bewaffnet – das letzte Team auf dem Feld punktet.' },
+  king:    { name: 'König',      target: 30, unit: 'Punkte',    respawn: true,  desc: 'Wer die Krone trägt, bekommt jede Sekunde einen Punkt. Wer den König abschießt, übernimmt sie.',
+             descTeam: 'Wer die Krone trägt, sammelt jede Sekunde einen Punkt fürs Team. Wer den König abschießt, übernimmt sie.' },
 };
 const MODE_KEYS = Object.keys(MODES);
 let modeKey = 'classic';
 const MODE = () => MODES[modeKey];
 // Modustext; ab 3 Panzern gelten in Klassisch andere Punkte (n: im Spiel die echte, sonst die gewählte Anzahl)
-const modeDesc = (n = state === 'play' ? players.length : tankCount) => n > 2 && MODE().descMany || MODE().desc;
+const modeDesc = (n = state === 'play' ? players.length : tankCount) => teamMode && MODE().descTeam || n > 2 && MODE().descMany || MODE().desc;
 let players = [], bullets = [], mines = [], parts = [], rings = [], pups = [], beams = [], floats = [], flags = [];
 // König: crown = { holder: Spieler | null, x, y } (liegt frei, wenn holder null ist); sonst null
 let crown = null;
@@ -754,9 +760,9 @@ function newRound() {
   freezeT = 1.4; goT = 0; endT = 0; lastRoundWinner = -1; zoneOwner = -1;
   pupT = modeKey === 'chaos' ? 0.5 : rnd(2, 4);
 }
-// Wer das Ziel erreicht hat: der höchste Punktestand, bei Gleichstand der kleinere Platz
 // Teams mit lebenden Panzern (Teamspiel)
 function aliveTeams() { return [0, 1].filter(t => players.some(p => p.alive && p.team === t)); }
+// Wer das Ziel erreicht hat: der höchste Punktestand, bei Gleichstand der kleinere Platz
 function champion() {
   return players.filter(p => p.score >= target).sort((a, b) => b.score - a.score || a.i - b.i)[0];
 }
@@ -790,11 +796,15 @@ function respawn(p) {
     }
   } else {
     // ab 3 Panzern: freie Zelle, deren nächster lebender Gegner am weitesten weg ist; Blick zur Feldmitte
+    // Teamspiel: nur die eigene Hälfte (Blau links, Rot rechts), nicht auf der Zelle eines lebenden Mitspielers
     const foes = enemies(p).filter(q => q.alive);
+    const allies = teamMode ? players.filter(q => q !== p && q.alive && q.team === p.team) : [];
     let best = -1;
     for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++) {
+      if (teamMode && (cc + 0.5 < COLS / 2) !== (p.team === 0)) continue;
       const x = OX + cc * CS + CS / 2, y = OY + rr * CS + CS / 2;
       if (hitsWall(x, y, TR + 4)) continue;
+      if (allies.some(q => Math.hypot(q.x - x, q.y - y) < CS)) continue;
       let d = foes.length ? Infinity : Math.random();   // niemand lebt: irgendeine freie Zelle
       for (const q of foes) d = Math.min(d, Math.hypot(q.x - x, q.y - y));
       if (d > best) { best = d; c = cc; r = rr; }
@@ -1768,6 +1778,10 @@ function drawTank(p) {
   ctx.save(); ctx.translate(p.x + 2, p.y + 3); ctx.rotate(p.a); ctx.fillStyle = SHADOW;
   ctx.beginPath(); ctx.roundRect(-17, -15, 34, 30, 4); ctx.rect(4, -2.5, 21, 5); ctx.fill(); ctx.restore();
   ctx.translate(p.x, p.y);
+  if (teamMode && !aiCtl[p.i]) {   // Teamspiel: dezenter Tintenring unter Menschen, damit man sich unter gleichfarbigen Panzern findet
+    ctx.save(); ctx.strokeStyle = p.def.ink; ctx.globalAlpha = 0.55 * base; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.arc(0, 0, 23, 0, 6.2832); ctx.stroke(); ctx.restore();
+  }
   if (p.shieldT > 0) {
     const blink = p.shieldT < 2 ? (Math.sin(time * 30) > 0 ? 1 : 0.3) : 1;
     ctx.save();
@@ -1855,7 +1869,8 @@ function drawMines() {
     }
     ctx.fillStyle = PUPS.mine.color; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(0, 0, MINE_R, 0, 6.2832); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = m.armed ? (Math.sin(time * 9) > 0 ? TH.bad : INK2) : m.owner.def.color;
+    // Teamspiel: die Mine blinkt zwischen Teamfarbe des Besitzers und Rot – so erkennt man die der eigenen Seite
+    ctx.fillStyle = m.armed ? (Math.sin(time * 9) > 0 ? TH.bad : teamMode ? m.owner.def.color : INK2) : m.owner.def.color;
     ctx.beginPath(); ctx.arc(0, 0, 3, 0, 6.2832); ctx.fill();
     ctx.restore();
   }
@@ -2550,7 +2565,7 @@ function cycleMode(d) {
   modeKey = MODE_KEYS[(MODE_KEYS.indexOf(modeKey) + d + MODE_KEYS.length) % MODE_KEYS.length];
   target = MODE().target; SFX.click();
   if (modeKey === 'ctf') { if (!teamMode) tankCount = 2; }   // Fahnenraub: zu zweit oder im Team
-  else if (was === 'ctf') [tankCount, teamMode] = tankChoice; // beim Verlassen die vorherige Wahl zurück
+  else if (was === 'ctf' && !teamMode) [tankCount, teamMode] = tankChoice; // beim Verlassen die vorherige Wahl zurück – eine Teamwahl bleibt (gilt in jedem Modus)
   genMaze(); // Hügel braucht eine freie Mitte – Vorschau im Hintergrund passend neu bauen
 }
 // Panzerwahl blättern (d = ±1); bei Fahnenraub nur 2 und die Teamaufstellungen

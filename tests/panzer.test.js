@@ -1,4 +1,4 @@
-test('2 Panzer: Klassisch – Überlebender bekommt den Punkt', () => {
+﻿test('2 Panzer: Klassisch – Überlebender bekommt den Punkt', () => {
   G(`modeKey='classic'; mapKind='pillars'; target=99; tankCount=2; newGame(false)`); sim(2);
   G(`hit(players[1])`); sim(3);
   eq(G(`players.map(p=>p.score).join(':')`), '1:0');
@@ -241,7 +241,7 @@ test('TankNext/TankPrev blättern 2–6, dann die Teamaufstellungen', () => {
   G(`pressed.add('TankPrev'); handleMeta(); pressed.clear()`); eq(G(`tankCount`), 5);
   G(`teamMode=false; tankCount=2`);
 });
-test('Fahnenraub nie mit > 2 Panzern', () => {
+test('Fahnenraub: ohne Teams nie mehr als 2 Panzer', () => {
   G(`state='title'; teamMode=false; tankCount=5; modeKey='hunt'`);
   for (let k = 0; k < 5; k++) { G(`pressed.add('ModeNext'); handleMeta(); pressed.clear()`);
     if (G(`modeKey`) === 'ctf') eq(G(`tankCount`), 2); }
@@ -673,3 +673,45 @@ test('Teams Hügel: Zonenfortschritt des Teams überlebt den Tod des Kapitäns',
   eq(G(`captain(0).score`), 1, 'Team Blau punktet nach der Restzeit');
   G(`teamMode=false; tankCount=2; modeKey='classic'`);
 });
+
+// ---- Teams: Abschluss-Fixes ----
+test('Teams Regeltexte: Menü und Hügel-Rundenstart zeigen Teamtexte', () => {
+  G(`state='title'; teamMode=true; tankCount=4; modeKey='classic'`);
+  let tx = textsOf(`render();`).join('|');
+  ok(tx.includes('zuletzt noch Panzer auf dem Feld'), 'Teamtext Klassisch fehlt');
+  ok(!tx.includes('Jeder Abschuss zählt'), 'FFA-Text im Teammenü');
+  G(`teamMode=false; tankCount=4`);
+  ok(textsOf(`render();`).join('|').includes('Jeder Abschuss zählt'), 'FFA-Text fehlt ohne Teams');
+  G(`teamMode=true; tankCount=4; modeKey='koth'; target=99; newGame(true)`);
+  tx = textsOf(`render();`).join('|');
+  ok(tx.includes('mit eurem Team') && !tx.includes('allein'), 'Hügel-Teamtext im Spiel: ' + tx);
+  G(`teamMode=false; tankCount=2; modeKey='classic'; state='title'`);
+});
+test('Teams Fahnenraub: Teamwahl bleibt beim Moduswechsel', () => {
+  G(`state='title'; teamMode=false; tankCount=2; modeKey='koth'; tankChoice=[2,false]`);
+  G(`cycleMode(1)`); eq(G(`modeKey`), 'ctf');
+  G(`teamMode=true; tankCount=6`);
+  G(`cycleMode(1)`); G(`cycleMode(1)`); eq(G(`modeKey`), 'king');
+  eq(G(`tankLabel()`), '3 gegen 3');
+  // ohne Teamwahl in Fahnenraub: die alte Wahl (5) kommt zurück
+  G(`modeKey='koth'; teamMode=false; tankCount=5; cycleMode(1)`); eq(G(`tankCount`), 2);
+  G(`cycleMode(1)`); eq(G(`tankCount`), 5);
+  G(`teamMode=false; tankCount=2; modeKey='classic'`);
+});
+test('Teams Wiedereinstieg: eigene Hälfte', () => {
+  G(`teamMode=true; tankCount=6; modeKey='hunt'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  for (let k = 0; k < 12; k++) {
+    const i = [0, 2, 4, 1, 3, 5][k % 6];
+    G(`respawn(players[${i}])`);
+    const left = G(`players[${i}].x < OX + COLS * CS / 2`);
+    eq(left, i % 2 === 0, 'Platz ' + i + ' falsche Hälfte');
+  }
+  G(`teamMode=false; tankCount=2; modeKey='classic'`);
+});
+test('Teams Rendern: 3 gegen 3 mit Minen ohne Fehler', () => {
+  G(`teamMode=true; tankCount=6; modeKey='classic'; target=99; newGame(true); freezeT=0; aiCtl=players.map((p,i)=>i<2?null:aiNew(i,1));
+     mines.push({x:players[0].x+40,y:players[0].y,owner:players[0],armed:true},{x:players[1].x+40,y:players[1].y,owner:players[1],armed:true})`);
+  G(`render()`); G(`render()`);
+  G(`teamMode=false; tankCount=2; modeKey='classic'`);
+});
+
