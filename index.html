@@ -121,6 +121,13 @@ const TR = 15;
 const MAX_TANKS = 6;
 const NOBODY_SPECIAL = 99; // Sonderwert für „unentschieden“ (lastRoundWinner) und „umkämpft“ (zoneOwner): kein Spielerplatz
 let tankCount = 2;
+// Teams: 2 gegen 2 (4 Panzer) bzw. 3 gegen 3 (6 Panzer); Team = Platz % 2, sonst jeder für sich
+let teamMode = false;
+const TANK_OPTS = [[2, false], [3, false], [4, false], [5, false], [6, false], [4, true], [6, true]];
+const TEAM_NAMES = ['Blau', 'Rot'];
+const captain = t => players[t];   // Kapitän: Platz 1 (Blau) bzw. 2 (Rot), startet bei Festungen in der Burg
+// Anzeige der Panzerwahl im Menü
+function tankLabel() { return teamMode ? tankCount / 2 + ' gegen ' + tankCount / 2 : String(tankCount); }
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
@@ -666,9 +673,9 @@ function mkPlayers() {
   const nAI = aiCtl.filter(Boolean).length;
   let k = 0;
   players = Array.from({ length: tankCount }, (_, i) => {
-    const d = PDEF[i];
+    const team = teamMode ? i % 2 : i, d = PDEF[team];
     const def = isAI(i) ? Object.create(d, { name: { value: nAI > 1 ? 'Computer ' + (++k) : 'Computer', enumerable: true } }) : d;
-    return { i, team: i, num: i + 1, def, score: 0, x: 0, y: 0, a: 0, alive: true };
+    return { i, team, num: i + 1, def, score: 0, x: 0, y: 0, a: 0, alive: true };
   });
 }
 function resetPlayer(p, col, row, a) {
@@ -682,13 +689,15 @@ function resetPlayer(p, col, row, a) {
 function newGame(ai = vsAI) {
   goFullscreen(); // Spielstart kommt von Taste/Klick → Vollbild ist hier erlaubt
   vsAI = ai && !net;
-  if (modeKey === 'ctf') tankCount = 2;   // Fahnenraub gibt es nur zu zweit
+  if (tankCount !== 4 && tankCount !== 6) teamMode = false;   // Teams nur bei 2 gegen 2 / 3 gegen 3
+  if (modeKey === 'ctf' && !teamMode) tankCount = 2;           // Fahnenraub: zu zweit oder im Team
   aiCtl = Array.from({ length: tankCount }, (_, i) => i === 0 || (i === 1 && (!vsAI || net)) ? null : aiNew(i, aiLevel));
   mkPlayers(); round = 0; winner = -1;
   newRound(); state = 'play'; paused = false; SFX.click();
 }
 // Startzellen [Spalte, Reihe, Winkel] für n Panzer; n = 2: gespiegelt wie immer
 function spawnCells(n) {
+  if (teamMode && n >= 4) return teamSpawnCells(n);
   if (n <= 2) { const [c, r] = spawnCell; return [[c, r, 0], [COLS - 1 - c, ROWS - 1 - r, Math.PI]].slice(0, n); }
   // 3 Panzer (ohne Burgen): Dreieck mit etwa gleichen Abständen; sonst Ecken zuerst, dann die Mitten der langen Seiten
   const want = n === 3 && curMap !== 'fort' ? [[0, 0], [COLS - 1, 0], [COLS / 2, ROWS - 1]]
@@ -708,6 +717,25 @@ function spawnCells(n) {
     best = best || want[k];
     taken.push(best);
     out.push([best[0], best[1], Math.atan2(ROWS / 2 - 0.5 - best[1], COLS / 2 - 0.5 - best[0])]);
+  }
+  return out;
+}
+// Teamspiel: Blau (gerade Plätze) links, Rot (ungerade) gespiegelt rechts; Kapitäne bei Festungen in den Burgen
+function teamSpawnCells(n) {
+  const per = n / 2, taken = [], out = [];
+  const want = curMap === 'fort' ? [spawnCell, [0, ROWS - 1], [0, 0]] : [[0, 0], [0, ROWS - 1], [0, ROWS / 2]];
+  const free = (c, r) => !hitsWall(OX + c * CS + CS / 2, OY + r * CS + CS / 2, TR + 4) && taken.every(t => Math.hypot(t[0] - c, t[1] - r) >= 2);
+  for (let k = 0; k < per; k++) for (let t = 0; t < 2; t++) {
+    const w = t ? [COLS - 1 - want[k][0], ROWS - 1 - want[k][1]] : want[k];
+    let best = null, bd = 1e9;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      if (t ? c + 0.5 <= COLS / 2 : c + 0.5 >= COLS / 2) continue;   // eigene Hälfte
+      const d = Math.hypot(c - w[0], r - w[1]);
+      if (d < bd && free(c, r)) { bd = d; best = [c, r]; }
+    }
+    best = best || w;
+    taken.push(best);
+    out[k * 2 + t] = [best[0], best[1], Math.atan2(ROWS / 2 - 0.5 - best[1], COLS / 2 - 0.5 - best[0])];
   }
   return out;
 }
@@ -2229,7 +2257,7 @@ function drawTitle() {
   x = noteSetting(x, 612, [], 'Modus', MODE().name, 'ModePrev', 'ModeNext') + 36;
   x = noteSetting(x, 612, [], 'Karte', MAPS[mapKind].name, 'MapPrev', 'MapNext') + 36;
   x = noteSetting(x, 612, [], 'Ziel', target + ' ' + MODE().unit, 'GoalDown', 'GoalUp') + 36;
-  x = noteSetting(x, 612, [], 'Panzer', String(tankCount), 'TankPrev', 'TankNext') + 36;
+  x = noteSetting(x, 612, [], 'Panzer', tankLabel(), 'TankPrev', 'TankNext') + 36;
   noteSetting(x, 612, [], 'Computer', AI_LEVELS[aiLevel].name, 'AiPrev', 'AiNext');
   text(modeDesc(), 96, 648, 13, MUTED, 400, 'left');
 
@@ -2422,17 +2450,23 @@ function render() {
 
 // ================== Hauptschleife ==================
 function setTarget(v) { target = clamp(v, 1, 30); SFX.click(); }
-let tankChoice = 2;   // zuletzt außerhalb von Fahnenraub gewählte Panzerzahl
+let tankChoice = [2, false];   // zuletzt außerhalb von Fahnenraub gewählte Panzerwahl [Anzahl, Teams]
 function cycleMode(d) {
   const was = modeKey;
-  if (was !== 'ctf') tankChoice = tankCount;
+  if (was !== 'ctf') tankChoice = [tankCount, teamMode];
   modeKey = MODE_KEYS[(MODE_KEYS.indexOf(modeKey) + d + MODE_KEYS.length) % MODE_KEYS.length];
   target = MODE().target; SFX.click();
-  if (modeKey === 'ctf') tankCount = 2;                 // Fahnenraub gibt es nur zu zweit
-  else if (was === 'ctf') tankCount = tankChoice;       // beim Verlassen die vorherige Wahl zurück
+  if (modeKey === 'ctf') { if (!teamMode) tankCount = 2; }   // Fahnenraub: zu zweit oder im Team
+  else if (was === 'ctf') [tankCount, teamMode] = tankChoice; // beim Verlassen die vorherige Wahl zurück
   genMaze(); // Hügel braucht eine freie Mitte – Vorschau im Hintergrund passend neu bauen
 }
-function setTanks(n) { tankCount = modeKey === 'ctf' ? 2 : clamp(n, 2, MAX_TANKS); SFX.click(); }
+// Panzerwahl blättern (d = ±1); bei Fahnenraub nur 2 und die Teamaufstellungen
+function stepTanks(d) {
+  const opts = modeKey === 'ctf' ? TANK_OPTS.filter(([n, t]) => n === 2 || t) : TANK_OPTS;
+  let i = opts.findIndex(([n, t]) => n === tankCount && t === teamMode);
+  if (i < 0) i = d > 0 ? -1 : 0;
+  [tankCount, teamMode] = opts[(i + d + opts.length) % opts.length]; SFX.click();
+}
 function cycleMap(d) {
   mapKind = MAP_KEYS[(MAP_KEYS.indexOf(mapKind) + d + MAP_KEYS.length) % MAP_KEYS.length];
   SFX.click(); genMaze();
@@ -2461,8 +2495,8 @@ function handleMeta() {
     if (pressed.has('MapNext')) cycleMap(1);
     if (pressed.has('GoalDown')) setTarget(target - 1);
     if (pressed.has('GoalUp')) setTarget(target + 1);
-    if (pressed.has('TankPrev')) setTanks(tankCount - 1);
-    if (pressed.has('TankNext')) setTanks(tankCount + 1);
+    if (pressed.has('TankPrev')) stepTanks(-1);
+    if (pressed.has('TankNext')) stepTanks(1);
     if (pressed.has('AiPrev')) aiStep(-1);
     if (pressed.has('AiNext')) aiStep(1);
     // Tastatur nur fürs Wesentliche: Spielart wählen und starten

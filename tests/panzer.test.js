@@ -234,18 +234,19 @@ test('Mehrspieler-HUD zeigt Online-Zeile (Rolle, Ping) und Computer-Stufe', () =
   } finally { G(`net = window.__net0`); }
 });
 
-test('TankNext/TankPrev blättern 2–6 und klemmen', () => {
-  G(`state='title'; modeKey='classic'; tankCount=2`);
-  for (let k = 0; k < 6; k++) G(`pressed.add('TankNext'); handleMeta(); pressed.clear()`);
-  eq(G(`tankCount`), 6);
+test('TankNext/TankPrev blättern 2–6, dann die Teamaufstellungen', () => {
+  G(`state='title'; modeKey='classic'; teamMode=false; tankCount=2`);
+  for (let k = 0; k < 4; k++) G(`pressed.add('TankNext'); handleMeta(); pressed.clear()`);
+  eq(G(`tankCount`), 6); eq(G(`teamMode`), false);
   G(`pressed.add('TankPrev'); handleMeta(); pressed.clear()`); eq(G(`tankCount`), 5);
+  G(`teamMode=false; tankCount=2`);
 });
 test('Fahnenraub nie mit > 2 Panzern', () => {
-  G(`state='title'; tankCount=5; modeKey='hunt'`);
+  G(`state='title'; teamMode=false; tankCount=5; modeKey='hunt'`);
   for (let k = 0; k < 5; k++) { G(`pressed.add('ModeNext'); handleMeta(); pressed.clear()`);
     if (G(`modeKey`) === 'ctf') eq(G(`tankCount`), 2); }
-  G(`modeKey='ctf'; pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankCount`), 2);
-  G(`modeKey='ctf'; tankCount=4; newGame(false)`); eq(G(`players.length`), 2);
+  G(`modeKey='ctf'; teamMode=false; tankCount=2; pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankLabel()`), '2 gegen 2');
+  G(`modeKey='ctf'; teamMode=false; tankCount=4; newGame(false)`); eq(G(`players.length`), 2);
 });
 
 // ---- Task 7: Online mit bis zu 6 Panzern ----
@@ -461,4 +462,39 @@ test('König online: Schnappschuss überträgt Träger und Lage der Krone', () =
     G(SNAP_CLIENT(4, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.K[0] = 17`));
     ok(G(`crown.holder === null`), 'ungültiger Träger-Index wurde übernommen');
   } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+
+test('Teams: 3 gegen 3 – Teams, Farben, Namen', () => {
+  G(`modeKey='classic'; teamMode=true; tankCount=6; newGame(true)`);
+  eq(G(`players.map(p=>p.team).join('')`), '010101');
+  eq(new Set(G(`players.filter(p=>p.team===0).map(p=>p.def.color)`)).size, 1);
+  ok(G(`players[2].def.color === players[0].def.color && players[3].def.color === players[1].def.color`), 'Teamfarben');
+  eq(G(`players.map(p=>p.def.name).join('|')`), 'Spieler 1|Computer 1|Computer 2|Computer 3|Computer 4|Computer 5');
+  G(`teamMode=false; tankCount=2`);
+});
+test('Teams: Startplätze – Blau links, Rot rechts, frei', () => {
+  for (const m of ['maze','mirror','pillars','fort','rooms']) for (const n of [4, 6]) {
+    G(`teamMode=true; tankCount=${n}; mapKind='${m}'; modeKey='classic'; newGame(true)`);
+    const ps = G(`players.map(p=>[p.x, p.team, hitsWall(p.x,p.y,TR)])`), mid = G(`OX + COLS*CS/2`);
+    ok(ps.every(([x, t, w]) => !w && (t === 0 ? x < mid : x > mid)), m + '/' + n);
+  }
+  G(`teamMode=false; tankCount=2; mapKind='maze'`);
+});
+test('Teams: Menü blättert 2…6, 2 gegen 2, 3 gegen 3; Fahnenraub nur 2 / Teams', () => {
+  G(`state='title'; modeKey='classic'; teamMode=false; tankCount=6`);
+  G(`pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankLabel()`), '2 gegen 2');
+  G(`pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankLabel()`), '3 gegen 3');
+  G(`pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankLabel()`), '2');
+  G(`modeKey='ctf'; teamMode=false; tankCount=2; pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankLabel()`), '2 gegen 2');
+  G(`pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankLabel()`), '3 gegen 3');
+  G(`modeKey='ctf'; teamMode=true; tankCount=6; newGame(false)`); eq(G(`players.length`), 6);
+  G(`modeKey='ctf'; teamMode=false; tankCount=5; newGame(false)`); eq(G(`players.length`), 2);
+  G(`modeKey='classic'; teamMode=false; tankCount=2; state='title'`);
+});
+test('Teams: Theme-Wechsel und Rückkehr zu jeder gegen jeden', () => {
+  G(`teamMode=true; tankCount=4; modeKey='classic'; newGame(true); applyTheme('dark')`);
+  ok(G(`players[2].def.color === players[0].def.color`), 'dunkel: Teamfarbe');
+  G(`applyTheme('light'); teamMode=false; tankCount=4; newGame(true)`);
+  eq(G(`players.map(p=>p.team).join('')`), '0123'); eq(new Set(G(`players.map(p=>p.def.color)`)).size, 4);
+  G(`tankCount=2`);
 });
