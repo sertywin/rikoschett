@@ -125,7 +125,11 @@ let tankCount = 2;
 let teamMode = false;
 const TANK_OPTS = [[2, false], [3, false], [4, false], [5, false], [6, false], [4, true], [6, true]];
 const TEAM_NAMES = ['Blau', 'Rot'];
-const captain = t => players[t];   // Kapitän: Platz 1 (Blau) bzw. 2 (Rot), startet bei Festungen in der Burg
+const captain = t => players[t];
+// Wer bekommt die Punkte? Im Teamspiel immer der Kapitän (auch tot/beim Wiedereinstieg), sonst der Spieler selbst
+const scoreFor = p => teamMode ? captain(p.team) : p;
+// Fahnen-/Basisplatz: im Teamspiel je Team, sonst je Spieler
+const flagSlot = p => teamMode ? p.team : p.i;   // Kapitän: Platz 1 (Blau) bzw. 2 (Rot), startet bei Festungen in der Burg
 // Anzeige der Panzerwahl im Menü
 function tankLabel() { return teamMode ? tankCount / 2 + ' gegen ' + tankCount / 2 : String(tankCount); }
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -744,13 +748,15 @@ function newRound() {
   round++; genMaze();
   bullets = []; mines = []; pups = []; beams = []; floats = []; rings = []; parts = [];
   spawnCells(players.length).forEach(([c, r, a], i) => resetPlayer(players[i], c, r, a));
-  flags = modeKey === 'ctf' ? players.map(p => ({ i: p.i, hx: p.x, hy: p.y, x: p.x, y: p.y, carrier: null, home: true, dropT: 0 })) : [];
+  flags = modeKey === 'ctf' ? (teamMode ? [0, 1].map(t => captain(t)) : players).map(p => ({ i: flagSlot(p), hx: p.x, hy: p.y, x: p.x, y: p.y, carrier: null, home: true, dropT: 0 })) : [];
   if (modeKey === 'chaos') for (const p of players) { p.weapon = WEAPON_KEYS[Math.random() * WEAPON_KEYS.length | 0]; p.ammo = PUPS[p.weapon].ammo; }
   crown = modeKey === 'king' ? { holder: null, ...crownHome() } : null;
   freezeT = 1.4; goT = 0; endT = 0; lastRoundWinner = -1; zoneOwner = -1;
   pupT = modeKey === 'chaos' ? 0.5 : rnd(2, 4);
 }
 // Wer das Ziel erreicht hat: der höchste Punktestand, bei Gleichstand der kleinere Platz
+// Teams mit lebenden Panzern (Teamspiel)
+function aliveTeams() { return [0, 1].filter(t => players.some(p => p.alive && p.team === t)); }
 function champion() {
   return players.filter(p => p.score >= target).sort((a, b) => b.score - a.score || a.i - b.i)[0];
 }
@@ -758,7 +764,8 @@ function finishRound() {
   // Überlebensbonus nur, wenn das Spiel nicht schon mitten in der Runde entschieden wurde (checkWin)
   if (!MODE().respawn && !champion()) {
     const alive = players.filter(p => p.alive);
-    if (alive.length === 1) alive[0].score++;
+    if (teamMode) { if (aliveTeams().length === 1) scoreFor(alive[0]).score++; }
+    else if (alive.length === 1) alive[0].score++;
   }
   const champ = champion();
   if (champ) { state = 'over'; winner = champ.i; fwT = 0; sfx('win'); }
@@ -770,8 +777,8 @@ function checkWin() {
   if (champ && endT <= 0) { endT = 2.2; lastRoundWinner = champ.i; }
 }
 function respawn(p) {
-  let c, r, a = p.i === 0 ? 0 : Math.PI;
-  if (modeKey === 'ctf') { c = (flags[p.i].hx - OX) / CS | 0; r = (flags[p.i].hy - OY) / CS | 0; }
+  let c, r, a = flagSlot(p) === 0 ? 0 : Math.PI;
+  if (modeKey === 'ctf') { const fl = flags[flagSlot(p)]; c = (fl.hx - OX) / CS | 0; r = (fl.hy - OY) / CS | 0; }
   else if (players.length === 2) {
     // 2 Panzer: eigene Hälfte, möglichst weit weg vom Gegner (wie immer)
     const o = nearestEnemy(p);
@@ -795,9 +802,11 @@ function respawn(p) {
     if (best < 0) { c = Math.random() * COLS | 0; r = Math.random() * ROWS | 0; }
     a = Math.atan2(ROWS / 2 - 0.5 - r, COLS / 2 - 0.5 - c);
   }
-  const keepScore = p.score;
+  // Hügel im Teamspiel: der Zonenfortschritt liegt auf dem Kapitän und gehört dem Team – sein Wiedereinstieg löscht ihn nicht
+  const keepScore = p.score, keepHold = p.hold;
   resetPlayer(p, c, r, a);
   p.score = keepScore; p.protT = 1.5;
+  if (teamMode && modeKey === 'koth') p.hold = keepHold;
   ring(p.x, p.y, 8, 0.5, p.def.color); burst(p.x, p.y, p.def.color, 20, 200, 0.5, 3);
   sfx('go');
 }
@@ -839,9 +848,11 @@ function updMode(dt) {
   if (endT > 0) return;
   if (modeKey === 'koth') {
     const inZ = players.filter(p => p.alive && Math.hypot(p.x - ZONE.x, p.y - ZONE.y) < ZONE.r);
-    zoneOwner = inZ.length === 1 ? inZ[0].i : inZ.length > 1 ? NOBODY_SPECIAL : -1;
-    if (inZ.length === 1) {
-      const p = inZ[0];
+    // Teamspiel: die Zone gehört dem Team, wenn alle Lebenden darin zu ihm gehören; Fortschritt liegt auf dem Kapitän
+    const solo = teamMode ? (inZ.length && inZ.every(q => q.team === inZ[0].team) ? captain(inZ[0].team) : null) : (inZ.length === 1 ? inZ[0] : null);
+    zoneOwner = solo ? solo.i : inZ.length ? NOBODY_SPECIAL : -1;
+    if (solo) {
+      const p = solo;
       p.hold += dt;
       if (p.hold >= HOLD_T) {
         p.hold = 0; p.score++;
@@ -855,7 +866,7 @@ function updMode(dt) {
     if (k) {
       crown.x = k.x; crown.y = k.y;
       k.hold += dt;
-      if (k.hold >= 1) { k.hold -= 1; k.score++; floatText(k.x, k.y - 44, '+1', k.def.color); checkWin(); }
+      if (k.hold >= 1) { k.hold -= 1; scoreFor(k).score++; floatText(k.x, k.y - 44, '+1', k.def.color); checkWin(); }
     } else {
       for (const p of players) if (p.alive && Math.hypot(p.x - crown.x, p.y - crown.y) < TR + 14) { takeCrown(p); break; }
     }
@@ -865,7 +876,7 @@ function updMode(dt) {
       if (!f.home) { f.dropT -= dt; if (f.dropT <= 0) { returnFlag(f); continue; } }
       for (const p of players) {
         if (!p.alive || f.carrier || Math.hypot(p.x - f.x, p.y - f.y) > TR + 14) continue;
-        if (p.i !== f.i) {
+        if (flagSlot(p) !== f.i) {
           f.carrier = p; f.home = false;
           floatText(f.x, f.y - 30, 'Fahne geklaut', p.def.color); sfx('pickup');
         } else if (!f.home) {
@@ -875,9 +886,9 @@ function updMode(dt) {
     }
     for (const p of players) {
       if (!p.alive) continue;
-      const loot = flags.find(f => f.carrier === p), own = flags[p.i];
+      const loot = flags.find(f => f.carrier === p), own = flags[flagSlot(p)];
       if (loot && own.home && Math.hypot(p.x - own.hx, p.y - own.hy) < 34) {
-        returnFlag(loot); p.score++;
+        returnFlag(loot); scoreFor(p).score++;
         floatText(p.x, p.y - 36, 'Erobert', p.def.color);
         burst(p.x, p.y, p.def.color, 60, 380, 0.9, 4); ring(p.x, p.y, 12, 0.6, p.def.color);
         shake = Math.max(shake, 8); sfx('win'); checkWin();
@@ -1002,7 +1013,10 @@ function hit(p, by = null) {
   ring(p.x, p.y, 10, 0.6, p.def.color);
   shake = 16; sfx('boom');
   awardKill(p, by);
-  if (!MODE().respawn) { if (endT <= 0 && players.filter(q => q.alive).length <= 1) endT = 2.2; return; }
+  if (!MODE().respawn) {
+    if (endT <= 0 && (teamMode ? aliveTeams().length <= 1 : players.filter(q => q.alive).length <= 1)) endT = 2.2;
+    return;
+  }
   // Modi mit Wiedereinstieg
   p.respawnT = 2;
   dropFlags(p);
@@ -1023,6 +1037,15 @@ function awardKill(victim, by) {
   }
   if (mode !== 'hunt' && mode !== 'classic' && mode !== 'chaos') return;
   if (endT > 0 || !by) return;
+  if (teamMode) {   // Teamspiel: nur Jagd vergibt Abschusspunkte (Klassisch/Chaos: Überlebenspunkt in finishRound); alles über den Kapitän
+    if (mode !== 'hunt') return;
+    const cap = scoreFor(by);
+    if (by === victim) { if (cap.score <= 0) return; cap.score--; floatText(by.x, by.y - 34, '−1', by.def.color); }
+    else if (by.team !== victim.team) { cap.score++; floatText(by.alive ? by.x : victim.x, (by.alive ? by.y : victim.y) - 34, '+1', by.def.color); }
+    else return;
+    checkWin();
+    return;
+  }
   if (by === victim) {
     if (mode !== 'hunt' || by.score <= 0) return;
     by.score--; floatText(by.x, by.y - 34, '−1', by.def.color);
@@ -1697,7 +1720,7 @@ function simulate(dt) {
     endT -= dt;
     if (endT < 1.4 && lastRoundWinner === -1) {
       const alive = players.filter(p => p.alive);
-      lastRoundWinner = alive.length === 1 ? alive[0].i : NOBODY_SPECIAL;
+      lastRoundWinner = teamMode ? (aliveTeams().length === 1 ? captain(alive[0].team).i : NOBODY_SPECIAL) : alive.length === 1 ? alive[0].i : NOBODY_SPECIAL;
     }
     if (endT <= 0) finishRound();
   }

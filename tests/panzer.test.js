@@ -521,3 +521,36 @@ test('Ohne Teams treffen Kugeln weiterhin jeden', () => {
      Object.assign(players[2],{x:640,y:400,protT:0,shieldT:0}); shotId++; const b=spawnBullet(players[0], 0, 'n', 600, 400); b.age=1`); sim(0.3);
   ok(!G(`players[2].alive`), 'Treffer fehlt ohne Teams');
 });
+
+// ---- Teams: Punkte in allen Modi ----
+test('Teams Klassisch: Team mit Überlebenden bekommt den Punkt', () => {
+  G(`teamMode=true; tankCount=4; modeKey='classic'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  G(`hit(players[1], players[0]); hit(players[0], players[3])`);   // Blau: noch Platz 2, Rot: noch Platz 3
+  ok(G(`endT <= 0`), 'Runde endet zu früh');
+  G(`hit(players[3], players[2])`); sim(3);
+  eq(G(`captain(0).score + ':' + captain(1).score`), '1:0');
+});
+test('Teams Jagd: Abschuss zählt fürs Team, auch wenn der Kapitän tot ist', () => {   // Review Focus 3
+  G(`teamMode=true; tankCount=4; modeKey='hunt'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  G(`hit(players[0], players[1]); hit(players[3], players[2])`);
+  eq(G(`captain(0).score + ':' + captain(1).score`), '1:1');
+});
+test('Teams Hügel: zwei aus einem Team in der Zone = Fortschritt, gemischt = umkämpft', () => {
+  G(`teamMode=true; tankCount=4; modeKey='koth'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null);
+     Object.assign(players[0],{x:ZONE.x-15,y:ZONE.y}); Object.assign(players[2],{x:ZONE.x+15,y:ZONE.y})`); sim(4.2);
+  eq(G(`captain(0).score`), 1);
+  G(`Object.assign(players[1],{x:ZONE.x,y:ZONE.y+20})`); sim(0.2); eq(G(`zoneOwner`), 99);
+});
+test('Teams König: Sekunden des Königs zählen fürs Team', () => {
+  G(`teamMode=true; tankCount=4; modeKey='king'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null);
+     Object.assign(players[3],{x:crown.x,y:crown.y})`); sim(2.1);
+  ok(G(`captain(1).score`) >= 2, 'Team Rot hat keine Punkte'); eq(G(`players[3].score`), 0);
+});
+test('Teams Fahnenraub: Mitspieler erobert die gegnerische Fahne für sein Team', () => {
+  G(`teamMode=true; tankCount=4; modeKey='ctf'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  eq(G(`flags.length`), 2);
+  G(`Object.assign(players[2],{x:flags[1].x,y:flags[1].y})`); sim(0.1);
+  ok(G(`flags[1].carrier === players[2]`), 'Fahne nicht geklaut');
+  G(`Object.assign(players[2],{x:flags[0].hx,y:flags[0].hy})`); sim(0.1);
+  eq(G(`captain(0).score`), 1);
+});
