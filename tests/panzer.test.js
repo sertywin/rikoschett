@@ -554,3 +554,14 @@ test('Teams Fahnenraub: Mitspieler erobert die gegnerische Fahne für sein Team'
   G(`Object.assign(players[2],{x:flags[0].hx,y:flags[0].hy})`); sim(0.1);
   eq(G(`captain(0).score`), 1);
 });
+test('Teams: Kopfzeile zeigt Team Blau und Team Rot mit Teampunkten', () => {
+  const t = textsOf(`teamMode=true; tankCount=6; modeKey='hunt'; newGame(true); captain(0).score=3; captain(1).score=5; render()`);
+  ok(t.some(s => s.includes('Blau')) && t.some(s => s.includes('Rot')), 'Teamnamen fehlen');
+  ok(t.some(s => s.includes('3')) && t.some(s => s.includes('5')), 'Teampunkte fehlen');
+});
+test('Teams: Rundenbanner und Endbildschirm nennen das Team', () => {
+  const t1 = textsOf(`teamMode=true; tankCount=4; modeKey='classic'; newGame(true); freezeT=0; lastRoundWinner=1; endT=1; render()`);
+  ok(t1.some(s => s.includes('Rot')), 'Banner ohne Team');
+  const t2 = textsOf(`state='over'; winner=0; render()`);
+  ok(t2.some(s => s.includes('Blau')), 'Endbildschirm ohne Team');
+});

@@ -1986,6 +1986,10 @@ function drawHudMulti() {
     if (p.alive) for (const [k, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT']])
       if (p[f] > 0 && ex + 16 <= right + 4) { drawPupIcon(k, ex + 8, 48, 0.75); ex += 19; }
   }
+  drawHudMid();
+}
+// Mittellinie der Mehrspieler-Kopfzeile (y 84): Modus/Runde, Karte, Krone, Online-/Computer-Info, Zeitraffer
+function drawHudMid() {
   const mid = (MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round) + ' · Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name + crownInfo();
   text(mid, W / 2, 84, 12, MUTED, 500);
   // Online-/Computer-Zeile rechts neben dem Mitteltext (links von „Zeitraffer“)
@@ -1998,8 +2002,52 @@ function drawHudMulti() {
   } else if (aiCtl.some(Boolean)) text('Computer · ' + AI_LEVELS[aiCtl.find(Boolean).lvl].name, sx, 84, 12, players[aiCtl.findIndex(Boolean)].def.ink, 500, 'left');
   if (showTimeLapse()) text('Zeitraffer', W - 40, 84, 14, INK, 600, 'right');
 }
+// Teamspiel: links Team Blau, rechts Team Rot; je Block Teamname + Teampunkte (Kapitän), darunter ein Chip je Mitglied.
+// Rechts bleibt die obere Ecke (Theme-Knopf, in der Pause sichtbar) frei: Block endet bei W − 56.
+function drawHudTeams() {
+  const BW = 520, dots = target <= 10;
+  for (let t = 0; t < 2; t++) {
+    const left = t === 0, x0 = left ? 40 : W - 56 - BW, x1 = x0 + BW, cap = captain(t), d = cap.def;
+    const mem = players.filter(p => p.team === t), name = 'Team ' + TEAM_NAMES[t], al = left ? 'left' : 'right';
+    text(name, left ? x0 : x1, 20, 20, d.ink, 600, al);
+    const nw = textW(name, 20, 600) + 16;
+    if (dots) {
+      for (let k = 0; k < target; k++) {
+        const px = left ? x0 + nw + 6 + k * 13 : x1 - nw - 6 - k * 13;
+        ctx.beginPath(); ctx.arc(px, 21, 4.5, 0, 6.2832);
+        if (k < cap.score) { ctx.fillStyle = d.color; ctx.fill(); }
+        else { ctx.strokeStyle = TH.dot; ctx.lineWidth = 1.5; ctx.stroke(); }
+      }
+    } else {
+      const sc = String(cap.score), sw = textW(sc, 20, 700, MONO), tt = '/ ' + target;
+      if (left) { text(sc, x0 + nw, 21, 20, d.ink, 700, 'left', MONO); text(tt, x0 + nw + sw + 6, 22, 12, MUTED, 500, 'left'); }
+      else { text(sc, x1 - nw, 21, 20, d.ink, 700, 'right', MONO); text(tt, x1 - nw - sw - 6, 22, 12, MUTED, 500, 'right'); }
+    }
+    const cw = BW / mem.length;
+    mem.forEach((p, k) => {
+      const cx = x0 + k * cw, right = cx + cw - 10, dead = !p.alive, wait = dead && p.respawnT > 0;
+      ctx.save(); if (dead) ctx.globalAlpha = 0.6;
+      ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(cx + 12, 47, 11, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = p.def.ink; ctx.beginPath(); ctx.arc(cx + 12, 47, 8, 0, 6.2832); ctx.fill();
+      text(String(p.num), cx + 12, 47.5, 12, SHEET, 700, 'center', MONO);
+      text(p.def.name, cx + 30, 47, 14, dead ? MUTED : p.def.ink, 600, 'left');
+      ctx.restore();
+      if (wait) text('zurück in ' + p.respawnT.toFixed(1) + ' s', cx + 2, 67, 11, MUTED, 500, 'left');
+      if (!dead) {
+        if (p.weapon) {
+          if (p.ammo > 1) text('×' + p.ammo, right, 47, 12, PUPS[p.weapon].ink, 600, 'right');
+          drawPupIcon(p.weapon, right - (p.ammo > 1 ? textW('×' + p.ammo, 12, 600) + 12 : 8), 47, 0.8);
+        }
+        let ex = cx + 8;
+        for (const [kk, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT']])
+          if (p[f] > 0 && ex + 16 <= right + 4) { drawPupIcon(kk, ex + 8, 67, 0.75); ex += 19; }
+      }
+    });
+  }
+  drawHudMid();
+}
 function drawHud() {
-  if (players.length > 2) { drawHudMulti(); return; }
+  if (players.length > 2) { if (teamMode) drawHudTeams(); else drawHudMulti(); return; }
   for (const p of players) {
     const left = p.i === 0, x = left ? 40 : W - 40, al = left ? 'left' : 'right';
     text(p.def.name, x, 32, 20, p.def.ink, 600, al);
@@ -2431,7 +2479,8 @@ function render() {
       if (lastRoundWinner === NOBODY_SPECIAL) display('Unentschieden', W / 2, H / 2, 64, INK);
       else {
         const p = players[lastRoundWinner].def;
-        display(MODE().respawn ? p.name + ' gewinnt' : 'Punkt für ' + p.name, W / 2, H / 2, 64, p.ink);
+        const who = teamMode ? 'Team ' + TEAM_NAMES[players[lastRoundWinner].team] : p.name;
+        display(MODE().respawn ? who + ' gewinnt' : 'Punkt für ' + who, W / 2, H / 2, 64, p.ink);
       }
     }
     if (paused) {
@@ -2446,7 +2495,26 @@ function render() {
     overlay(0.82);
     const p = players[winner].def, multi = players.length > 2;
     let hy = H / 2 + 128;
-    if (!multi) {
+    if (teamMode && multi) { // Teamsieger groß, darunter beide Teams mit Mitgliedern und Teampunkten
+      const wt = players[winner].team;
+      display('Team ' + TEAM_NAMES[wt], W / 2, H / 2 - 196, 88, p.ink);
+      display('gewinnt', W / 2, H / 2 - 124, 48, INK);
+      const y0 = H / 2 - 62, per = players.length / 2;
+      for (let t = 0; t < 2; t++) {
+        const d = players[t].def, win = t === wt, L = W / 2 + (t ? 30 : -330), R = L + 300;
+        text('Team ' + TEAM_NAMES[t], L, y0, 24, win ? d.ink : INK2, win ? 700 : 500, 'left');
+        text(String(players[t].score), R, y0, 28, win ? INK : TEXT2, win ? 700 : 500, 'right', MONO);
+        ctx.strokeStyle = d.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(L, y0 + 22); ctx.lineTo(R, y0 + 22); ctx.stroke();
+        players.filter(q => q.team === t).forEach((q, k) => {
+          const y = y0 + 48 + k * 30;
+          ctx.fillStyle = q.def.color; ctx.beginPath(); ctx.arc(L + 12, y, 11, 0, 6.2832); ctx.fill();
+          ctx.fillStyle = q.def.ink; ctx.beginPath(); ctx.arc(L + 12, y, 8, 0, 6.2832); ctx.fill();
+          text(String(q.num), L + 12, y + 0.5, 12, SHEET, 700, 'center', MONO);
+          text(q.def.name, L + 34, y, 17, win ? INK : INK2, win ? 600 : 500, 'left');
+        });
+      }
+      hy = y0 + 48 + (per - 1) * 30 + 52;
+    } else if (!multi) {
       display(p.name, W / 2, H / 2 - 80, 104, p.ink);
       display('gewinnt', W / 2, H / 2 + 4, 56, INK);
       text(players[0].score + ' : ' + players[1].score, W / 2, H / 2 + 64, 28, INK, 500, 'center', MONO);
