@@ -565,3 +565,31 @@ test('Teams: Rundenbanner und Endbildschirm nennen das Team', () => {
   const t2 = textsOf(`state='over'; winner=0; render()`);
   ok(t2.some(s => s.includes('Blau')), 'Endbildschirm ohne Team');
 });
+
+// ---- Task 5 (Teams): Online ----
+test('Teams online: Freund baut 3 gegen 3 mit Teams und Teamfarben auf', () => {
+  try {
+    G(SNAP_HOST(`modeKey='hunt'; teamMode=true; tankCount=6; newGame(false); freezeT=0`));
+    G(SNAP_CLIENT(2));
+    ok(G(`teamMode`), 'teamMode fehlt beim Freund');
+    eq(G(`players.map(p=>p.team).join('')`), '010101');
+    ok(G(`players[4].def.color === players[0].def.color`), 'Teamfarbe beim Freund');
+  } finally { G(`teamMode=false; netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+test('Teams online: Freund mit lokalem teamMode=true übernimmt Nicht-Team-Schnappschuss', () => {
+  try {
+    G(SNAP_HOST(`teamMode=false; modeKey='classic'; tankCount=3; newGame(false); freezeT=0`));
+    G(SNAP_CLIENT(2, `teamMode=true`));
+    eq(G(`teamMode`), false);
+    eq(G(`players.map(p=>p.team).join('')`), '012');
+  } finally { G(`teamMode=false; netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+test('Teams online: ungültiges tm wird ignoriert', () => {
+  try {
+    for (const bad of [`'x'`, `2`, `'1'`]) {
+      G(SNAP_HOST(`teamMode=false; modeKey='classic'; tankCount=3; newGame(false); freezeT=0`));
+      G(SNAP_CLIENT(3, `teamMode=true; window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.tm=${bad}`));
+      eq(G(`teamMode`), true, 'tm=' + bad);
+    }
+  } finally { G(`teamMode=false; netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
