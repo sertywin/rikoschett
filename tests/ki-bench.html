@@ -37,12 +37,12 @@ window.perf = (n, lvl, seconds) => {
   ms.sort((x, y) => x - y);
   return { avgMs: +(ms.reduce((s, x) => s + x, 0) / ms.length).toFixed(3), p99Ms: +ms[Math.floor(ms.length * 0.99)].toFixed(2) };
 };
-// Extrem gegen Extrem ohne einen Schalter
+// Was bringt ein Schalter? Extrem mit und Extrem ohne ihn spielen je gegen Schwer (Spiegelduelle haben zu wenige Abschüsse)
 window.ablate = (flag, minutes) => {
   const i = AI_LEVELS.findIndex(l => l.name === 'Extrem-ohne');
   const L = { ...AI_LEVELS[3], name: 'Extrem-ohne', [flag]: false };
   if (i >= 0) AI_LEVELS[i] = L; else AI_LEVELS.push(L);
-  return duel(3, AI_LEVELS.findIndex(l => l.name === 'Extrem-ohne'), minutes);
+  return [duel(3, 2, minutes), duel(AI_LEVELS.findIndex(l => l.name === 'Extrem-ohne'), 2, minutes)];
 };
 'ok'`;
 
@@ -57,7 +57,7 @@ const RUN = {
     const r = W().duel(a, b, m, n); return `duel ${name(a)} gegen ${name(b)} (${m} min, ${n} Panzer): ${r[0]} : ${r[1]}`; },
   perf: (n, l, s) => { [n, l, s] = [n, l, s].map(int); return `perf ${n} Panzer × ${name(l)} (${s} s): ${JSON.stringify(W().perf(n, l, s))}`; },
   ablate: (f, m) => { if (!FLAGS.includes(f)) throw new Error('unbekannter Schalter: ' + f); m = int(m);
-    const r = W().ablate(f, m); return `ablate ${f} (${m} min): mit ${r[0]} : ohne ${r[1]}`; },
+    const r = W().ablate(f, m); return `ablate ${f} (je ${m} min gegen Schwer): mit ${r[0][0]}:${r[0][1]}, ohne ${r[1][0]}:${r[1][1]}`; },
 };
 function runSpec(spec) {
   for (const part of spec.split(';').filter(Boolean)) {

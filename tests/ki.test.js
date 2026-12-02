@@ -25,3 +25,43 @@ test('Extrem: KI gegen KI 30 s ohne Fehler (2 und 6 Panzer)', () => {
     eq(G(`state`), 'play', `${n} Panzer`);
   }
 });
+
+// ---- Task 2: feiner zielen ----
+const DEG = Math.PI / 180;
+test('Extrem fine: gerader Schuss auf 0,1° genau', () => {
+  duelSetup(); emptyArena(); place(1, 300, 396, 0); place(0, 1000, 431, Math.PI);
+  sense();
+  const a = G(`aiCtl[1].bb.shot && aiCtl[1].bb.shot.a`);
+  ok(a !== null && a !== false, 'kein Schuss gefunden');
+  ok(Math.abs(G(`angDiff(${a}, Math.atan2(35, 700))`)) < 0.0017, `Winkel ${a} statt ${Math.atan2(35, 700)}`);
+});
+test('Extrem fine: schmales Bandenfenster wird gefunden, das 2°-Raster findet es nicht', () => {
+  duelSetup(); emptyArena();
+  // Wand bei x=600 von y=150 bis zum unteren Rand: nur über den oberen Rand durch die Lücke kommt ein Schuss durch
+  G(`walls.push({ x: 596, y: 150, w: 8, h: 550 }); navSync()`);
+  place(1, 100, 396, 0);
+  const opt = `{ segs: 2, len: 1500, spd: 360, lead: 0, hitR: 12 }`;
+  // Szene suchen: Ziel so legen, dass das Trefferfenster < 1,5° ist, keinen 2°-Strahl, aber einen 1°-Strahl enthält
+  let found = null;
+  for (let y = 300; y <= 650 && !found; y += 1) {
+    place(0, 1200, y, Math.PI);
+    const hits = G(`(() => { const h = []; for (let k = 0; k < 3600; k++) if (aiTrace(players[1], k * Math.PI / 1800, players[0], ${opt}).hit === 1) h.push(k / 10); return h; })()`);
+    if (!hits.length) continue;
+    const lo = Math.min(...hits), hi = Math.max(...hits), even = [], odd = [];
+    for (let d = Math.ceil(lo); d <= hi; d++) (d % 2 ? odd : even).push(d);
+    if (hi - lo < 1.5 && hi - lo > 0.2 && !even.length && odd.length) found = { y, lo, hi };
+  }
+  ok(found, 'keine passende Szene gefunden');
+  place(0, 1200, found.y, Math.PI);
+  const fine = G(`aiFindShot(players[1], players[0], ${opt}, null, { fine: true })`);
+  const coarse = G(`aiFindShot(players[1], players[0], ${opt}, null, {})`);
+  ok(fine, `Extrem findet das Fenster ${found.lo}°–${found.hi}° nicht`);
+  ok(!coarse, '2°-Raster hat das Fenster doch gefunden');
+  ok(fine.a / DEG > found.lo - 0.05 && fine.a / DEG < found.hi + 0.05, 'Winkel liegt nicht im Fenster');
+});
+test('Extrem: Geist außerhalb 150 px wird nicht anvisiert', () => {
+  duelSetup(); emptyArena(); place(1, 300, 396, 0); place(0, 900, 396, Math.PI);
+  G(`players[0].ghostT = 5; players[0].flash = 0`);
+  sense();
+  eq(G(`aiCtl[1].bb.shot`), null);
+});

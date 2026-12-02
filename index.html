@@ -1129,18 +1129,33 @@ function aiTrace(p, a, o, opt) {
 }
 // Alle Richtungen durchprobieren und den besten Treffer wählen: kurz, wenig Abpraller, wenig Drehen,
 // breites Trefferfenster (Nachbarstrahlen treffen auch) und möglichst der bisher anvisierte Schuss
+// fine (Extrem): 1°-Raster statt 2°, danach in 0,1°-Schritten die Ränder des Trefferfensters suchen und in seine Mitte zielen
 function aiFindShot(p, o, opt, prev, L) {
+  const fine = L && L.fine, N = fine ? 360 : AI_RAYS, full = fine ? Math.PI * 2 : 6.2832;
   const hits = [];
-  for (let k = 0; k < AI_RAYS; k++) hits.push(aiTrace(p, k / AI_RAYS * 6.2832, o, opt));
+  for (let k = 0; k < N; k++) hits.push(aiTrace(p, k / N * full, o, opt));
   let best = null;
-  for (let k = 0; k < AI_RAYS; k++) {
+  for (let k = 0; k < N; k++) {
     const r = hits[k];
     if (r.hit !== 1) continue;
-    const a = k / AI_RAYS * 6.2832;
-    const nb = (hits[(k + 1) % AI_RAYS].hit === 1) + (hits[(k + AI_RAYS - 1) % AI_RAYS].hit === 1);
+    const a = k / N * full;
+    const nb = (hits[(k + 1) % N].hit === 1) + (hits[(k + N - 1) % N].hit === 1);
     let s = r.len + r.bounces * 120 + Math.abs(angDiff(a, p.a)) * 90 - nb * 60;
     if (prev && Math.abs(angDiff(a, prev.a)) < 0.05) s -= 80;
     if (!best || s < best.s) best = { a, s, r, tol: 0.02, opt };
+  }
+  if (best && fine) {
+    // nur dieselbe Bahn zählt (gleich viele Abpraller) – sonst verschmilzt das Fenster mit einem Nachbarfenster über Bande
+    const step = Math.PI / 1800, nb = best.r.bounces, same = a => { const r = aiTrace(p, a, o, opt); return r.hit === 1 && r.bounces === nb; };
+    const edge = dir => {
+      let e = best.a;
+      for (let i = 1; i <= 20 && same(best.a + dir * i * step); i++) e = best.a + dir * i * step;
+      return e;
+    };
+    const lo = edge(-1), hi = edge(1);
+    best.a = (lo + hi) / 2; best.tol = clamp((hi - lo) / 3, 0.003, 0.02);
+    const r = aiTrace(p, best.a, o, opt);
+    if (r.hit === 1) best.r = r;
   }
   return best;
 }
