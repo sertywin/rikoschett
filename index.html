@@ -66,6 +66,10 @@
   kbd{font:500 12px/1 var(--mono);color:var(--ink);background:var(--sheet);border:1px solid var(--line-strong);
     border-bottom-width:2px;border-radius:4px;padding:3px 6px}
   .hint{font-size:14px;color:var(--text-2);line-height:22px;margin:16px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+  .card a.home{display:inline-flex;margin:-12px 0 8px -4px;padding:2px 4px;border-radius:6px;font:500 15px/24px var(--ui);
+    color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
+  .card a.home:hover{color:var(--ink)}
+  .card a.home:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
@@ -74,6 +78,7 @@
 <canvas id="c"></canvas>
 <div id="lobby" hidden>
   <div class="card">
+    <a class="home" href="spiele.html">‹ Alle Spiele</a>
     <h2>Online spielen</h2>
     <div id="lobbyMain">
       <button id="btnHost">Spiel erstellen</button>
@@ -195,13 +200,23 @@ function applyTheme(name, redraw = true) {
   renderWalls();
 }
 const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
-function storedTheme() { try { return localStorage.getItem('rikoschett-theme'); } catch (e) { return null; } }
+// Hell/Dunkel gilt für alle Spiele (Startmenü, Formklau, Rikoschett): gemeinsame Wahl in 'spiele-theme',
+// der alte Schlüssel 'rikoschett-theme' wird nur noch gelesen
+function storedTheme() {
+  let t = null;
+  try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
+  return t === 'dark' || t === 'light' ? t : null;
+}
+const preferredTheme = () => storedTheme() || (darkQuery && darkQuery.matches ? 'dark' : 'light');
 function toggleTheme() {
   const next = themeName === 'dark' ? 'light' : 'dark';
-  try { localStorage.setItem('rikoschett-theme', next); } catch (e) {}
+  try { localStorage.setItem('spiele-theme', next); } catch (e) {}
   applyTheme(next);
 }
-applyTheme(storedTheme() || (darkQuery && darkQuery.matches ? 'dark' : 'light'), false);
+applyTheme(preferredTheme(), false);
+// in einem anderen Spiel umgeschaltet (anderer Tab, oder per Zurück-Taste wiederhergestellte Seite)
+addEventListener('storage', e => { if (e.key === 'spiele-theme' && preferredTheme() !== themeName) applyTheme(preferredTheme()); });
+addEventListener('pageshow', () => { if (preferredTheme() !== themeName) applyTheme(preferredTheme()); });
 // Geschoss-Arten: n=normal, p=Schrot, r=Rakete, d=Bohrer, c=Streubombe
 const BK = {
   n: { r: 4, spd: 360, life: 7 },
@@ -2333,6 +2348,8 @@ function render() {
       display('Pause', W / 2, H / 2 - 24, 88, INK);
       hintSpots(keyHints([{ keys: ['Esc', 'P'], label: 'weiter' }, { keys: ['Q'], label: net ? 'Spiel verlassen' : 'zum Menü' }], W / 2, H / 2 + 48, 16),
         H / 2 + 48, ['Escape', 'KeyQ']);
+      hintSpots(keyHints([{ label: '‹ Alle Spiele' }, { label: themeName === 'dark' ? 'Hell' : 'Dunkel' }], W / 2, H / 2 + 96, 14, TEXT2, 500),
+        H / 2 + 96, ['GameMenu', 'ThemeToggle']);
     }
   }
   if (state === 'over') {
@@ -2362,6 +2379,8 @@ function render() {
       { keys: ['Leertaste'], label: 'Revanche', color: INK, weight: 600 },
       { keys: ['Esc'], label: net ? 'Verlassen' : 'Menü' },
     ], W / 2, hy, 16), hy, ['Space', 'Escape']);
+    hintSpots(keyHints([{ label: '‹ Alle Spiele' }, { label: themeName === 'dark' ? 'Hell' : 'Dunkel' }], W / 2, hy + 44, 14, TEXT2, 500),
+      hy + 44, ['GameMenu', 'ThemeToggle']);
   }
 }
 
@@ -2385,6 +2404,8 @@ function cycleMap(d) {
 function handleMeta() {
   if (pressed.has('KeyM')) { muted = !muted; if (!muted) SFX.click(); }
   if (pressed.has('ThemeToggle')) { toggleTheme(); SFX.click(); }
+  // zurück zur Spieleauswahl (Titel, Pause, Spielende); online vorher sauber abmelden
+  if (pressed.has('GameMenu')) { if (net) leaveOnline(); location.href = 'spiele.html'; return; }
   const client = net && net.role === 'client';
   if (state === 'title') {
     if (client) return;
@@ -2395,7 +2416,6 @@ function handleMeta() {
     // Klicks (Einstellungen, Fenster, Ton)
     const key = (...codes) => codes.some(c => pressed.has(c));
     const aiStep = d => { aiLevel = (aiLevel + d + AI_LEVELS.length) % AI_LEVELS.length; SFX.click(); };
-    if (pressed.has('GameMenu')) { location.href = 'spiele.html'; return; }
     if (pressed.has('ShowControls')) { menu = 'controls'; SFX.click(); return; }
     if (pressed.has('ShowPups')) { menu = 'pups'; SFX.click(); return; }
     if (pressed.has('Sound')) { muted = !muted; if (!muted) SFX.click(); }

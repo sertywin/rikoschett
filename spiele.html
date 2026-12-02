@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Spieleauswahl</title>
-<meta name="description" content="Formklau oder Rikoschett starten – zwei Duelle für zwei Spieler.">
+<meta name="description" content="Formklau, Rikoschett oder Größen schätzen starten – Spiele für zwei.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=JetBrains+Mono:wght@500&family=Mali:wght@400;600&family=Permanent+Marker&display=swap" rel="stylesheet">
 <script>
-  // Gleiches Farbschema wie Rikoschett: gespeicherte Wahl, sonst System
+  // Hell/Dunkel gilt für alle Spiele: gemeinsame Wahl in 'spiele-theme', sonst System
   (function () {
     var t = null;
-    try { t = localStorage.getItem('rikoschett-theme'); } catch (e) {}
+    try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
     if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', t);
   })();
@@ -42,12 +42,17 @@
   body{background:var(--desk);color:var(--ink);font:400 16px/24px var(--ui);
     display:flex;align-items:center;justify-content:center;min-height:100vh;padding:48px 16px}
 
-  main{width:min(880px,100%)}
-  header{margin:0 0 40px;padding:0 8px}
+  main{width:min(1080px,100%)}
+  header{margin:0 0 40px;padding:0 8px;display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
+  .theme-btn{flex:none;margin-top:4px;height:32px;padding:0 12px;border-radius:8px;cursor:pointer;
+    font:600 15px/20px var(--ui);color:var(--text-2);background:transparent;border:1px solid var(--line-strong);
+    transition:color .15s var(--ease),background-color .15s var(--ease)}
+  .theme-btn:hover{color:var(--ink);background:var(--paper)}
+  .theme-btn:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
   h1{margin:0 0 8px;font:600 28px/36px var(--ui);letter-spacing:-.01em}
   header p{margin:0;max-width:52ch;color:var(--text-2);font-size:17px;line-height:26px}
 
-  .desk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;list-style:none;margin:0;padding:0}
+  .desk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;list-style:none;margin:0;padding:0}
 
   /* Ein Blatt pro Spiel: das ganze Blatt ist der Startknopf */
   .sheet{display:flex;flex-direction:column;height:100%;padding:24px 24px 20px;border-radius:4px;
@@ -56,7 +61,8 @@
     transform:rotate(var(--tilt));
     transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
   .desk li:first-child .sheet{--tilt:-1.2deg}
-  .desk li:last-child .sheet{--tilt:.9deg}
+  .desk li:nth-child(2) .sheet{--tilt:.9deg}
+  .desk li:nth-child(3) .sheet{--tilt:-.6deg}
   .sheet:hover,.sheet:focus-visible{transform:rotate(0) translateY(-4px);
     box-shadow:0 2px 4px var(--shadow-1),0 20px 44px var(--shadow-3)}
   .sheet:focus-visible{outline:2px solid var(--p1);outline-offset:6px}
@@ -73,6 +79,7 @@
   .sheet h2{margin:0 0 8px;font-weight:400}
   .formklau h2{font:400 34px/40px var(--marker)}
   .rikoschett h2{font:400 42px/40px var(--brush)}
+  .groessen h2{font:600 28px/40px var(--ui);letter-spacing:-.01em}
   .sheet p{margin:0 0 24px;color:var(--text-2);font-size:16px;line-height:25px;max-width:42ch}
 
   .go{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;
@@ -127,7 +134,23 @@
   @keyframes hit{0%,100%{transform:translate(0,0)}30%{transform:translate(4px,-2px)}60%{transform:translate(-2px,1px)}}
   .rk .bounce{transform-box:fill-box;transform-origin:center}
 
-  /* ---------- Online: ein Zettel unter den beiden Blättern ---------- */
+  /* ---------- Größen-Szene: Turm, Mensch, Lineal, zwei Schätzungen ---------- */
+  .gs .ground{stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+  .gs .tower{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+  .gs .person{fill:none;stroke:var(--ink);stroke-width:1.75;stroke-linecap:round}
+  .gs .scale{stroke:var(--ink);stroke-width:1.5;stroke-linecap:round}
+  .gs .tick{stroke:var(--line-strong);stroke-width:1.25}
+  .gs .q{fill:var(--muted);font:400 30px var(--brush)}
+  .gs .g1 line{stroke:var(--p1)} .gs .g2 line{stroke:var(--p2)}
+  .gs .g1 line,.gs .g2 line{stroke-width:2.5;stroke-linecap:round}
+  .gs .g1 circle{fill:var(--p1)} .gs .g2 circle{fill:var(--p2)}
+  .gs .g1,.gs .g2{transition:transform .7s var(--ease)}
+  .gs .truth{stroke:var(--ink);stroke-width:2;stroke-dasharray:3 4;opacity:0;transition:opacity .3s var(--ease) .5s}
+  .sheet:hover .gs .g1,.sheet:focus-visible .gs .g1{transform:translateY(-34px)}
+  .sheet:hover .gs .g2,.sheet:focus-visible .gs .g2{transform:translateY(24px)}
+  .sheet:hover .gs .truth,.sheet:focus-visible .gs .truth{opacity:1}
+
+  /* ---------- Online: ein Zettel unter den Blättern ---------- */
   .invite{margin-top:48px;padding:28px;border-radius:4px;background:var(--sheet);border:1px solid var(--line);
     box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2);
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:48px;row-gap:24px}
@@ -173,15 +196,20 @@
   .invite p.status:empty{margin:0;min-height:0}
 
   @media (prefers-reduced-motion:reduce){
-    .sheet,.fk .grab,.fk .grab .free,.go span{transition:none}
+    .sheet,.fk .grab,.fk .grab .free,.go span,.gs .g1,.gs .g2,.gs .truth{transition:none}
     .sheet:hover,.sheet:focus-visible{transform:rotate(0)}
   }
 
+  @media (max-width:1000px){
+    .desk{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .desk li:nth-child(3){grid-column:1/-1;max-width:calc(50% - 18px)}
+  }
   @media (max-width:720px){
     body{align-items:flex-start;padding:32px 16px 48px}
     header{margin-bottom:28px;padding:0}
     h1{font-size:24px;line-height:32px}
     .desk{grid-template-columns:minmax(0,1fr);gap:28px}
+    .desk li:nth-child(3){max-width:none}
     .sheet{padding:20px 20px 16px}
     .scene{max-width:400px}
     .go kbd{display:none}
@@ -193,8 +221,11 @@
 <body>
 <main>
   <header>
-    <h1>Was spielt ihr?</h1>
-    <p>Beide Spiele gehen zu zweit an einer Tastatur, online mit einem Freund oder allein gegen den Computer.</p>
+    <div>
+      <h1>Was spielt ihr?</h1>
+      <p>Alle Spiele gehen zu zweit an einem Gerät oder allein. Formklau und Rikoschett auch online mit einem Freund.</p>
+    </div>
+    <button class="theme-btn" id="btnTheme" type="button">Dunkel</button>
   </header>
 
   <ul class="desk">
@@ -266,6 +297,28 @@
         <div class="go"><span>Rikoschett starten</span><kbd>R</kbd></div>
       </a>
     </li>
+    <li>
+      <a class="sheet groessen" href="groessen.html" data-key="g">
+        <svg class="scene gs" viewBox="0 0 320 200" role="img" aria-label="Ein Turm neben einem Menschen, daneben ein Lineal mit zwei Schätzungen">
+          <line class="ground" x1="20" y1="180" x2="300" y2="180"/>
+          <path class="tower" d="M86 180 L108 40 L130 180 M98 104 H118 M93 140 H123 M104 66 H112 M108 40 V24"/>
+          <g class="person" transform="translate(152 158)">
+            <circle cx="0" cy="0" r="3.5"/><path d="M0 3.5 V14 M0 7 L-5 11 M0 7 L5 11 M0 14 L-4 22 M0 14 L4 22"/>
+          </g>
+          <line class="scale" x1="214" y1="180" x2="214" y2="20"/>
+          <line class="tick" x1="214" y1="140" x2="224" y2="140"/>
+          <line class="tick" x1="214" y1="100" x2="224" y2="100"/>
+          <line class="tick" x1="214" y1="60" x2="224" y2="60"/>
+          <line class="truth" x1="108" y1="24" x2="276" y2="24"/>
+          <g class="g1"><line x1="204" y1="58" x2="252" y2="58"/><circle cx="258" cy="58" r="5"/></g>
+          <g class="g2"><line x1="204" y1="48" x2="270" y2="48"/><circle cx="276" cy="48" r="5"/></g>
+          <text class="q" x="246" y="140">?</text>
+        </svg>
+        <h2>Größen schätzen</h2>
+        <p>Wie hoch ist der Kölner Dom, wie dick ein Haar? Zehn Fragen auf einem Lineal, wer näher dran ist, holt die Punkte.</p>
+        <div class="go"><span>Größen schätzen starten</span><kbd>G</kbd></div>
+      </a>
+    </li>
   </ul>
 
   <section class="invite" aria-labelledby="invTitle">
@@ -317,6 +370,30 @@
   const rkSheet = rk.closest('.sheet');
   rkSheet.addEventListener('pointerenter', fire);
   rkSheet.addEventListener('focus', fire);
+
+  // ---------- Hell/Dunkel: eine Wahl für alle Spiele ----------
+  const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  function storedTheme() {
+    let t = null;
+    try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
+    return t === 'dark' || t === 'light' ? t : null;
+  }
+  const preferredTheme = () => storedTheme() || (darkQuery && darkQuery.matches ? 'dark' : 'light');
+  const themeBtn = document.getElementById('btnTheme');
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    themeBtn.textContent = t === 'dark' ? 'Hell' : 'Dunkel';
+  }
+  applyTheme(preferredTheme());
+  themeBtn.onclick = () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('spiele-theme', next); } catch (e) {}
+    applyTheme(next);
+  };
+  // in einem Spiel umgeschaltet (anderer Tab, oder per Zurück-Taste wiederhergestellte Seite)
+  addEventListener('storage', e => { if (e.key === 'spiele-theme') applyTheme(preferredTheme()); });
+  addEventListener('pageshow', () => applyTheme(preferredTheme()));
+  if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', () => { if (!storedTheme()) applyTheme(preferredTheme()); });
 
   // ---------- Online: Code hier erstellen, das Spiel übernimmt ihn per ?host=CODE ----------
   // Die Verbindung selbst baut erst die Spielseite auf (PeerJS), das Menü reicht nur Code und Link weiter.
@@ -379,7 +456,7 @@
     location.href = playUrl(game(), 'join=' + c);
   });
 
-  // Tastatur: F startet Formklau, R startet Rikoschett, Pfeiltasten wechseln das Blatt
+  // Tastatur: F startet Formklau, R startet Rikoschett, G startet Größen schätzen, Pfeiltasten wechseln das Blatt
   const sheets = [...document.querySelectorAll('.sheet')];
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.invite')) return;
