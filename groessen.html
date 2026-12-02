@@ -180,7 +180,30 @@
   }
   @keyframes star{0%{opacity:0;transform:scale(.3) rotate(-30deg)}70%{opacity:1;transform:scale(1.15)}100%{transform:none}}
 
+  /* ---------- Online zu zweit ---------- */
+  .online{margin:0 0 8px;padding:20px 0 0;border-top:1.5px dashed var(--line-strong)}
+  .on-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+  .online h3{margin:0 0 4px;font:600 17px/24px var(--ui)}
+  .online p{margin:0 0 14px;color:var(--text-2);font-size:15px;line-height:23px}
+  .online input[type=text]{min-width:0;height:48px;box-sizing:border-box;padding:0 12px;border-radius:8px;outline:none;
+    color:var(--ink);background:var(--paper);border:1px solid var(--line-strong);font:400 14px var(--ui)}
+  .online input[type=text]:focus{border-color:var(--ink)}
+  .online input:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .code-row{display:flex;gap:8px}
+  .code-row input{flex:1}
+  #codeIn{font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;text-align:center}
+  #codeIn::placeholder{color:var(--muted);letter-spacing:.3em}
+  .online .code{margin:4px 0 12px;font:500 40px/48px var(--mono);letter-spacing:.2em;color:var(--ink)}
+  #link{display:block;width:100%;margin-bottom:4px}
+  button.btn.secondary{color:var(--ink);background:transparent;border-color:var(--line-strong)}
+  button.btn.secondary:hover{opacity:1;background:var(--paper)}
+  button.btn.quiet{color:var(--text-2);background:transparent;border-color:transparent;padding:0 8px}
+  button.btn.quiet:hover{opacity:1;color:var(--ink)}
+  .net-status{margin:12px 0 0;min-height:23px;color:var(--text-2);font-size:15px;line-height:23px}
+  .net-status:empty{display:none}
+
   @media (max-width:640px){
+    .on-cols{grid-template-columns:minmax(0,1fr);gap:24px}
     body{padding:52px 12px 32px}
     .sheet{padding:16px 16px 24px}
     h1{font-size:40px;line-height:44px}
@@ -188,6 +211,8 @@
     .keys,.hide-sm{display:none}
   }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
+  integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 </head>
 <body>
 <main class="sheet">
@@ -203,13 +228,43 @@
     <div class="pick" role="radiogroup" aria-label="Spieler">
       <label><input type="radio" name="mode" value="1" checked><span>Allein</span></label>
       <label><input type="radio" name="mode" value="2"><span>Zu zweit</span></label>
+      <label><input type="radio" name="mode" value="online"><span>Online</span></label>
     </div>
-    <div><button class="btn" id="go">Los geht’s<kbd class="hide-sm">Enter</kbd></button></div>
+    <div class="online" id="online" hidden>
+      <div class="on-cols" id="onStart">
+        <div>
+          <h3>Spiel erstellen</h3>
+          <p>Du bekommst einen Code und einen Link für deinen Freund.</p>
+          <button class="btn" id="btnHost" type="button">Spiel erstellen</button>
+        </div>
+        <div>
+          <h3>Code bekommen?</h3>
+          <p>Gib den Code deines Freundes ein.</p>
+          <form class="code-row" id="joinForm">
+            <input type="text" id="codeIn" maxlength="5" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Code deines Freundes">
+            <button class="btn">Beitreten</button>
+          </form>
+        </div>
+      </div>
+      <div id="onWait" hidden>
+        <h3>Schick deinem Freund den Code oder den Link</h3>
+        <p class="code" id="codeOut"></p>
+        <input type="text" id="link" readonly aria-label="Link zum Spiel">
+        <div class="actions">
+          <button class="btn secondary" id="btnCopy" type="button">Link kopieren</button>
+          <button class="btn secondary" id="btnShare" type="button" hidden>Teilen</button>
+          <button class="btn quiet" id="btnCancel" type="button">Abbrechen</button>
+        </div>
+      </div>
+      <p class="net-status" id="netStatus" aria-live="polite"></p>
+    </div>
+    <div id="goWrap"><button class="btn" id="go">Los geht’s<kbd class="hide-sm">Enter</kbd></button></div>
     <ul class="how">
       <li>8 Runden: Menschen, Tiere, Bauwerke, Fahrzeuge und Kleinkram.</li>
       <li>Beide Dinge lassen sich frei verschieben, auch übereinander. Am runden Griff ziehst du die Größe.</li>
       <li>Genau getroffen gibt 100 Punkte, wer dreimal so groß oder klein zieht, bekommt keine.</li>
       <li id="howTwo" hidden>Zu zweit zieht ihr nacheinander. Wer nicht dran ist, schaut weg.</li>
+      <li id="howOnline" hidden>Online schätzt ihr gleichzeitig, jeder auf seinem Gerät. Aufgedeckt wird, wenn beide festgelegt haben.</li>
     </ul>
     <p class="best" id="best" hidden></p>
   </section>
@@ -332,7 +387,10 @@ let k = 1;        // aktueller Maßstab der rechten Silhouette (Pixel pro Pfad-E
 let pos = null;   // { ref:{x,y}, tar:{x,y} }: linke Unterkante der beiden Silhouetten, frei verschiebbar
 let drag = null;  // laufendes Ziehen: verschieben (ref/tar) oder Größe (size)
 
-const who = p => mode === 1 ? SOLO : PLAYERS[p];
+// online: Spieler 0 ist der Gastgeber, 1 der Freund; die Namen aus Sicht des eigenen Geräts
+const who = p => mode === 1 ? SOLO
+  : mode === 'online' ? { ...PLAYERS[p], name: p === net.me ? 'Du' : 'Dein Freund', short: p === net.me ? 'Du' : 'F' }
+  : PLAYERS[p];
 const guessMeters = kk => cur.tar.size * kk / cur.kTrue;
 
 function show(id) { for (const s of ['start', 'play', 'end']) $(s).hidden = s !== id; }
@@ -353,7 +411,9 @@ function buildDeck() {
 }
 
 function startGame() {
-  mode = +document.querySelector('input[name=mode]:checked').value;
+  const v = document.querySelector('input[name=mode]:checked').value;
+  if (v === 'online') return; // online startet der Gastgeber, sobald der Freund da ist
+  mode = +v;
   try { localStorage.setItem('groessen-mode', mode); } catch (e) {}
   deck = buildDeck();
   round = 0; totals = [0, 0]; history = [];
@@ -366,15 +426,17 @@ function startRound() {
   fitStage();
   const roomW = VB.w - VB.left - VB.gap - VB.right, roomH = VB.ground - VB.top;
   // Pixel pro Meter: beide passen in echter Größe, rechts bleibt Platz für das 1,8-Fache; etwas Zufall, damit der Rahmen nichts verrät
-  const P = rand(0.72, 1) * Math.min(roomW / (ref.wm + 1.8 * tar.wm), roomH / Math.max(ref.hm, 1.8 * tar.hm));
+  const pr = mode === 'online' ? onlineParams[round].pr : rand(0.72, 1);
+  const P = pr * Math.min(roomW / (ref.wm + 1.8 * tar.wm), roomH / Math.max(ref.hm, 1.8 * tar.hm));
   const ax = VB.left + ref.wm * P + VB.gap;
   const kTrue = P * tar.mpu;
   const kMax = Math.min((VB.w - VB.right - ax) / tar.bb.w, roomH / tar.bb.h);
   const kMin = Math.max(kTrue / 8, 3 / Math.max(tar.bb.w, tar.bb.h));
   // Start deutlich daneben, mal zu klein, mal zu groß
-  const kStart = Math.min(kMax, kTrue * (Math.random() < 0.5 ? rand(0.4, 0.7) : rand(1.35, 1.7)));
+  const sf = mode === 'online' ? onlineParams[round].sf : (Math.random() < 0.5 ? rand(0.4, 0.7) : rand(1.35, 1.7));
+  const kStart = Math.min(kMax, kTrue * sf);
   cur = { ref, tar, P, ax, kTrue, kMin, kMax, kStart,
-    order: mode === 1 ? [0] : (round % 2 ? [1, 0] : [0, 1]),
+    order: mode === 1 ? [0] : mode === 'online' ? [net.me] : (round % 2 ? [1, 0] : [0, 1]),
     step: 0, guesses: [null, null], phase: 'guess' };
   k = kStart;
   resetPos();
@@ -461,6 +523,7 @@ function renderScore() {
   if (!$('start').hidden) { el.innerHTML = ''; return; }
   el.innerHTML = mode === 1
     ? `<span class="s2">Punkte <b>${totals[0]}</b></span>`
+    : mode === 'online' ? [net.me, 1 - net.me].map(p => `<span class="s${p + 1}">${who(p).name}: <b>${totals[p]}</b></span>`).join('')
     : `<span class="s1">1: <b>${totals[0]}</b></span><span class="s2">2: <b>${totals[1]}</b></span>`;
 }
 
@@ -624,20 +687,25 @@ $('again').onclick = toStart;
 $('plus').onclick = () => setK(k * 1.02);
 $('minus').onclick = () => setK(k / 1.02);
 
-document.querySelectorAll('input[name=mode]').forEach(i => i.addEventListener('change', () => {
-  $('howTwo').hidden = !(i.value === '2' && i.checked);
-}));
+function syncMode() {
+  const v = document.querySelector('input[name=mode]:checked').value;
+  $('howTwo').hidden = v !== '2'; $('howOnline').hidden = v !== 'online';
+  $('online').hidden = v !== 'online'; $('goWrap').hidden = v === 'online';
+}
+function selectMode(v) { document.querySelector(`input[name=mode][value="${v}"]`).checked = true; syncMode(); }
+document.querySelectorAll('input[name=mode]').forEach(i => i.addEventListener('change', syncMode));
 try {
   const m = localStorage.getItem('groessen-mode');
   const el = document.querySelector(`input[name=mode][value="${m}"]`);
-  if (el) { el.checked = true; $('howTwo').hidden = m !== '2'; }
+  if (el) { el.checked = true; syncMode(); }
 } catch (e) {}
 
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const onButton = e.target.tagName === 'BUTTON' || e.target.tagName === 'A';
   if (!$('start').hidden) {
-    if (e.key === '1' || e.key === '2') { const el = document.querySelector(`input[name=mode][value="${e.key}"]`); el.checked = true; el.dispatchEvent(new Event('change')); }
+    if (e.target.tagName === 'INPUT') return; // Code tippen
+    if (e.key === '1' || e.key === '2' || e.key === '3') selectMode(e.key === '3' ? 'online' : e.key);
     if (e.key === 'Enter' && !onButton) { e.preventDefault(); startGame(); }
     return;
   }
@@ -652,6 +720,160 @@ addEventListener('keydown', e => {
     else if ((e.key === 'Enter' || e.key === ' ') && !onButton) { e.preventDefault(); lockIn(); }
   } else if ((e.key === 'Enter' || e.key === ' ') && !onButton) { e.preventDefault(); next(); }
 });
+
+// ---------- Online zu zweit (PeerJS) ----------
+// Der Gastgeber entscheidet: er mischt die Runden und deckt auf. Über die Leitung gehen keine Pixel,
+// nur Namen der Dinge, Zufallswerte (pr, sf) und Schätzungen als Anteil der echten Größe (q = k / kTrue).
+const PEER_PREFIX = 'groessen-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let net = null;          // { role: 'host'|'guest', me: 0|1, code, peer, conn, connected, opened }
+let joinPatience = 0;    // per Link: so lange auf den Gastgeber warten (Zeitpunkt)
+let onlineParams = null; // je Runde { pr, sf } vom Gastgeber
+const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), n => CODE_CHARS[n % CODE_CHARS.length]).join('');
+const shareUrl = c => (/\.github\.io$/.test(location.hostname) ? new URL('groessen.html', location.href).href
+  : 'https://sertywin.github.io/rikoschett/groessen.html') + '?join=' + c;
+const netStatus = t => { $('netStatus').textContent = t; };
+const noPeer = () => netStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?');
+function onlineView(v) { $('onStart').hidden = v !== 'start'; $('onWait').hidden = v !== 'wait'; }
+function netSend(m) { if (net && net.conn && net.connected) { try { net.conn.send(m); } catch (e) {} } }
+function teardownNet() {
+  const n = net; net = null;
+  if (!n) return;
+  try { n.conn && n.conn.close(); } catch (e) {}
+  try { n.peer && n.peer.destroy(); } catch (e) {}
+}
+function leaveOnline(msg = '') {
+  if (net && net.connected) netSend({ t: 'bye' });
+  teardownNet(); joinPatience = 0;
+  if (mode === 'online') mode = 2;
+  selectMode('online'); onlineView('start'); toStart(); netStatus(msg);
+}
+function wireNet(c) {
+  c.on('data', onNetData);
+  const gone = () => { if (net && net.conn === c && net.connected) leaveOnline('Dein Freund hat das Spiel verlassen.'); };
+  c.on('close', gone); c.on('error', gone);
+}
+function onNetData(m) {
+  if (!net || !m || typeof m !== 'object') return;
+  switch (m.t) {
+    case 'hello': if (net.role === 'guest' && !net.connected) { net.connected = true; netSend({ t: 'hi' }); netStatus('Verbunden – gleich geht es los…'); } break;
+    case 'hi': if (net.role === 'host' && !net.connected) { net.connected = true; beginHost(); } break;
+    case 'bye': if (net.connected) leaveOnline('Dein Freund hat das Spiel verlassen.'); break;
+    case 'start': if (net.role === 'guest' && net.connected) acceptStart(m); break;
+  }
+}
+// Gastgeber: Runden mischen, an den Freund schicken, selbst anfangen
+function beginHost() {
+  const d = buildDeck();
+  const params = d.map(() => ({ pr: rand(0.72, 1), sf: Math.random() < 0.5 ? rand(0.4, 0.7) : rand(1.35, 1.7) }));
+  netSend({ t: 'start', deck: d.map(([ref, tar]) => [ref.name, tar.name]), params });
+  startOnlineGame(d, params);
+}
+// Freund: nur gültige Runden annehmen (Namen aus der eigenen Liste, Zahlen im erlaubten Bereich)
+function acceptStart(m) {
+  const byName = n => ITEMS.find(it => it.name === n);
+  if (!Array.isArray(m.deck) || !Array.isArray(m.params) || m.deck.length !== m.params.length || !m.deck.length) return;
+  const d = m.deck.map(pair => Array.isArray(pair) ? [byName(pair[0]), byName(pair[1])] : []);
+  const okP = q => q && Number.isFinite(q.pr) && q.pr >= 0.5 && q.pr <= 1 && Number.isFinite(q.sf) && q.sf >= 0.2 && q.sf <= 2;
+  if (!d.every(pair => pair[0] && pair[1]) || !m.params.every(okP)) return;
+  startOnlineGame(d, m.params.map(q => ({ pr: q.pr, sf: q.sf })));
+}
+function startOnlineGame(d, params) {
+  mode = 'online'; deck = d; onlineParams = params;
+  round = 0; totals = [0, 0]; history = [];
+  netStatus('');
+  show('play');
+  startRound();
+}
+
+function hostOnline(fixed) {
+  if (!window.Peer) return noPeer();
+  teardownNet();
+  const code = typeof fixed === 'string' && /^[A-Z0-9]{5}$/.test(fixed) ? fixed : newCode();
+  netStatus('Spiel wird erstellt…');
+  const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
+  const me = net = { role: 'host', me: 0, code, peer, conn: null, connected: false };
+  peer.on('open', () => {
+    if (net !== me) return;
+    $('codeOut').textContent = code; $('link').value = shareUrl(code);
+    $('btnShare').hidden = !navigator.share;
+    onlineView('wait'); netStatus('Warte auf deinen Freund…');
+  });
+  peer.on('connection', c => {
+    if (net !== me || me.connected) { c.on('open', () => setTimeout(() => c.close(), 500)); return; }
+    if (me.conn) { try { me.conn.close(); } catch (e) {} } // ein Aufbau, der nie bestätigt wurde, macht Platz
+    me.conn = c;
+    c.on('close', () => { if (net === me && me.conn === c && !me.connected) me.conn = null; });
+    c.on('open', () => { if (net === me && me.conn === c) { wireNet(c); try { c.send({ t: 'hello' }); } catch (e) {} } });
+  });
+  peer.on('error', e => {
+    if (net !== me) return;
+    if (e.type === 'unavailable-id') { hostOnline(); return; }
+    if (me.connected) return;
+    teardownNet(); onlineView('start');
+    netStatus('Das Spiel konnte nicht erstellt werden (' + e.type + '). Bitte nochmal versuchen.');
+  });
+}
+
+// patient: per Link gekommen – warten, bis der Gastgeber das Spiel geöffnet hat (bis joinPatience)
+function joinOnline(code, patient) {
+  if (patient !== true) joinPatience = 0;
+  if (!window.Peer) return noPeer();
+  teardownNet();
+  netStatus('Verbinde mit ' + code + '…');
+  const peer = new Peer({ debug: 0 });
+  const me = net = { role: 'guest', me: 1, code, peer, conn: null, connected: false, opened: false };
+  const fail = msg => {
+    if (net !== me || me.connected) return;
+    teardownNet();
+    if (Date.now() >= joinPatience) { onlineView('start'); netStatus(msg); return; }
+    netStatus('Dein Freund hat das Spiel noch nicht geöffnet – warte auf ihn…');
+    setTimeout(() => { if (!net && Date.now() < joinPatience) joinOnline(code, true); }, 2500);
+  };
+  setTimeout(() => { if (!me.opened) fail('Keine Verbindung. Stimmt der Code? Ist das Spiel noch offen?'); }, patient === true ? 8000 : 15000);
+  peer.on('open', () => {
+    if (net !== me) return;
+    const c = peer.connect(PEER_PREFIX + code, { reliable: true });
+    me.conn = c;
+    c.on('open', () => {
+      if (net !== me) return;
+      me.opened = true; wireNet(c);
+      setTimeout(() => { if (net === me && !me.connected) { me.opened = false; fail('Keine Antwort vom Spiel. Bitte nochmal versuchen.'); } }, 15000);
+    });
+  });
+  peer.on('error', e => fail(e.type === 'peer-unavailable' ? 'Kein Spiel mit dem Code ' + code + ' gefunden.' : 'Verbindungsfehler (' + e.type + ').'));
+}
+
+$('btnHost').onclick = () => hostOnline();
+$('btnCancel').onclick = () => leaveOnline('');
+$('btnCopy').onclick = () => {
+  const t = $('link').value;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
+    .then(() => netStatus('Link kopiert. Schick ihn deinem Freund.'),
+          () => { $('link').select(); netStatus('Kopieren hat nicht geklappt. Der Link ist markiert, kopiere ihn mit Strg+C.'); });
+};
+$('btnShare').onclick = () => navigator.share({ title: 'Größen schätzen', text: 'Schätz mit mir Größen! Code: ' + net.code, url: $('link').value }).catch(() => {});
+$('link').addEventListener('focus', e => e.target.select());
+$('codeIn').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
+$('joinForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const c = $('codeIn').value;
+  if (c.length !== 5) { netStatus('Der Code hat 5 Zeichen.'); $('codeIn').focus(); return; }
+  joinOnline(c);
+});
+addEventListener('pagehide', () => { if (net && net.connected) netSend({ t: 'bye' }); });
+// Aus der Lobby oder per Link: ?host=CODE eröffnet mit genau diesem Code, ?join=CODE tritt bei (wartet bis zu 5 Minuten)
+(() => {
+  const q = new URLSearchParams(location.search), j = q.get('join'), h = q.get('host');
+  if (!j && !h) return;
+  window.history.replaceState(null, '', location.pathname); // „history“ ist hier der Rundenverlauf
+  const code = (j || h).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  selectMode('online');
+  if (h) { hostOnline(code); return; }
+  $('codeIn').value = code;
+  if (code.length !== 5) return;
+  joinPatience = Date.now() + 300000;
+  joinOnline(code, true);
+})();
 
 // ---------- Hell/Dunkel: eine Wahl für alle Spiele ----------
 const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
