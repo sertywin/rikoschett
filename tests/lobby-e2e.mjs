@@ -351,6 +351,27 @@ test('aus Rikoschett zurück in die Lobby', async () => {
   await host.close(); await guest.close();
 });
 
+// Formklau liegt neben dem Rikoschett-Ordner (../formklau/); lokal braucht der Fall beide Ordner nebeneinander
+test('aus Formklau zurück in die Lobby', async () => {
+  const fk = new URL('../formklau/index.html', BASE).href, code = randomCode(), host = await tab(), guest = await tab();
+  await host.go(fk + '?host=' + code); await sleep(1500); await guest.go(fk + '?join=' + code);
+  const IN_GAME = `typeof net !== 'undefined' && net && net.connected`;
+  await until(guest, IN_GAME, 30000, 'location.pathname'); await until(host, IN_GAME, 10000, 'location.pathname');
+  await host.call('Page.bringToFront');
+  await until(host, `state === 'play' || state === 'count'`, 10000, 'state');
+  await host.ev(`winner = players[0]; players[0].wins = WINS_NEEDED; state = 'matchEnd'; stateT = 1; 0`); // Match vorbei
+  await until(guest, `state === 'matchEnd'`, 5000, 'state');
+  await guest.call('Page.bringToFront');
+  await sleep(300);
+  for (const type of ['keyDown', 'keyUp']) await guest.call('Input.dispatchKeyEvent', { type, key: 'l', code: 'KeyL', windowsVirtualKeyCode: 76, text: type === 'keyDown' ? 'l' : undefined });
+  const BACK = `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && ${CONNECTED} && ${VIEW} === 'vote'`;
+  await until(guest, BACK, 40000, `[location.pathname, typeof lobby !== 'undefined' && lobby && lobby.role]`);
+  await host.call('Page.bringToFront');
+  await until(host, BACK, 10000, `[location.pathname, typeof lobby !== 'undefined' && lobby && lobby.role]`);
+  if (await host.ev('lobby.role') !== 'host' || await guest.ev('lobby.role') !== 'guest') throw new Error('Rollen in der Lobby vertauscht');
+  await host.close(); await guest.close();
+});
+
 // ---------- Lauf ----------
 let failed = 0;
 try {
