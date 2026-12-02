@@ -588,7 +588,8 @@ function traceRay(p, maxSeg, maxLen) {
 
 // ================== Spielzustand ==================
 const MODES = {
-  classic: { name: 'Klassisch',  target: 5,  unit: 'Punkte',    respawn: false, desc: 'Wer die Runde überlebt, punktet. Jede Runde eine neue Karte.' },
+  classic: { name: 'Klassisch',  target: 5,  unit: 'Punkte',    respawn: false, desc: 'Wer die Runde überlebt, punktet. Jede Runde eine neue Karte.',
+             descMany: 'Jeder Abschuss zählt, wer überlebt, bekommt einen Bonuspunkt.' },
   hunt:    { name: 'Jagd',       target: 10, unit: 'Abschüsse', respawn: true,  desc: 'Nach 2 Sekunden wieder im Spiel – wer zuerst genug Abschüsse hat, gewinnt.' },
   koth:    { name: 'Hügel',      target: 5,  unit: 'Punkte',    respawn: true,  desc: 'Halte die Zone in der Mitte allein – alle 4 Sekunden gibt es einen Punkt.' },
   ctf:     { name: 'Fahnenraub', target: 3,  unit: 'Fahnen',    respawn: true,  desc: 'Klau die gegnerische Fahne und bring sie zu deiner Basis.' },
@@ -597,6 +598,8 @@ const MODES = {
 const MODE_KEYS = Object.keys(MODES);
 let modeKey = 'classic';
 const MODE = () => MODES[modeKey];
+// Modustext; ab 3 Panzern gelten in Klassisch andere Punkte (n: im Spiel die echte, sonst die gewählte Anzahl)
+const modeDesc = (n = state === 'play' ? players.length : tankCount) => n > 2 && MODE().descMany || MODE().desc;
 let players = [], bullets = [], mines = [], parts = [], rings = [], pups = [], beams = [], floats = [], flags = [];
 let state = 'title', round = 0, target = 5, endT = 0, freezeT = 0, goT = 0, shake = 0, pupT = 0, time = 0;
 let paused = false, winner = -1, lastRoundWinner = -1, fwT = 0, shotId = 0, wallsDirty = false, zoneOwner = -1;
@@ -632,7 +635,9 @@ function newGame(ai = vsAI) {
 // Startzellen [Spalte, Reihe, Winkel] für n Panzer; n = 2: gespiegelt wie immer
 function spawnCells(n) {
   if (n <= 2) { const [c, r] = spawnCell; return [[c, r, 0], [COLS - 1 - c, ROWS - 1 - r, Math.PI]].slice(0, n); }
-  const want = [[0, 0], [COLS - 1, ROWS - 1], [COLS - 1, 0], [0, ROWS - 1], [5, 0], [6, ROWS - 1]], taken = [], out = [];
+  // 3 Panzer (ohne Burgen): Dreieck mit etwa gleichen Abständen; sonst Ecken zuerst, dann die Mitten der langen Seiten
+  const want = n === 3 && curMap !== 'fort' ? [[0, 0], [COLS - 1, 0], [COLS / 2, ROWS - 1]]
+    : [[0, 0], [COLS - 1, ROWS - 1], [COLS - 1, 0], [0, ROWS - 1], [5, 0], [6, ROWS - 1]], taken = [], out = [];
   const free = (c, r) => !hitsWall(OX + c * CS + CS / 2, OY + r * CS + CS / 2, TR + 4) && taken.every(t => Math.hypot(t[0] - c, t[1] - r) >= 2);
   let k0 = 0;
   if (curMap === 'fort') {   // Festungen: Platz 1 und 2 starten in den Burgen
@@ -2129,7 +2134,7 @@ function drawTitle() {
   x = noteSetting(x, 612, [], 'Ziel', target + ' ' + MODE().unit, 'GoalDown', 'GoalUp') + 36;
   x = noteSetting(x, 612, [], 'Panzer', String(tankCount), 'TankPrev', 'TankNext') + 36;
   noteSetting(x, 612, [], 'Computer', AI_LEVELS[aiLevel].name, 'AiPrev', 'AiNext');
-  text(MODE().desc, 96, 648, 13, MUTED, 400, 'left');
+  text(modeDesc(), 96, 648, 13, MUTED, 400, 'left');
 
   keyHints([{ keys: ['↑', '↓'], label: 'wählen' }, { keys: ['Leertaste'], label: 'los' }], 96, 690, 12, MUTED, 500, 'left');
   hintSpots(keyHints([
@@ -2238,7 +2243,7 @@ function render() {
       overlay(0.5);
       if (MODE().respawn) {
         display(MODE().name, W / 2, H / 2 - 16, 80, INK);
-        text(MODE().desc, W / 2, H / 2 + 44, 16, TEXT2);
+        text(modeDesc(), W / 2, H / 2 + 44, 16, TEXT2);
       } else {
         display('Runde ' + round, W / 2, H / 2 - 16, 80, INK);
         text(MAPS[curMap].name + ' · macht euch bereit', W / 2, H / 2 + 44, 16, TEXT2);
@@ -2294,10 +2299,14 @@ function render() {
 
 // ================== Hauptschleife ==================
 function setTarget(v) { target = clamp(v, 1, 30); SFX.click(); }
+let tankChoice = 2;   // zuletzt außerhalb von Fahnenraub gewählte Panzerzahl
 function cycleMode(d) {
+  const was = modeKey;
+  if (was !== 'ctf') tankChoice = tankCount;
   modeKey = MODE_KEYS[(MODE_KEYS.indexOf(modeKey) + d + MODE_KEYS.length) % MODE_KEYS.length];
   target = MODE().target; SFX.click();
-  if (modeKey === 'ctf') tankCount = 2;
+  if (modeKey === 'ctf') tankCount = 2;                 // Fahnenraub gibt es nur zu zweit
+  else if (was === 'ctf') tankCount = tankChoice;       // beim Verlassen die vorherige Wahl zurück
   genMaze(); // Hügel braucht eine freie Mitte – Vorschau im Hintergrund passend neu bauen
 }
 function setTanks(n) { tankCount = modeKey === 'ctf' ? 2 : clamp(n, 2, MAX_TANKS); SFX.click(); }
@@ -2349,7 +2358,7 @@ function handleMeta() {
 }
 
 // ================== Online (PeerJS / WebRTC) ==================
-const PEER_PREFIX = 'rikoschett-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const PEER_PREFIX = 'rikoschett-v2-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const $ = id => document.getElementById(id);
 const lobbyOpen = () => !$('lobby').hidden;
 function setStatus(t) { $('lobbyStatus').textContent = t; }

@@ -377,3 +377,24 @@ test('Wiedereinstieg (4 Panzer): weit weg von allen lebenden Gegnern, Blick zur 
     ok(Math.abs(a - Math.atan2(G('ROWS') / 2 - 0.5 - r, G('COLS') / 2 - 0.5 - c)) < 1e-9, 'Blick zur Mitte');
   }
 });
+test('Startplätze 3 Panzer: oben links, oben rechts, unten Mitte', () => {
+  G(`tankCount=3; mapKind='pillars'; newGame(true)`);
+  const cells = G(`players.map(p=>[(p.x-OX)/CS|0, (p.y-OY)/CS|0])`);
+  ok(cells[0][0] <= 1 && cells[0][1] <= 1, 'Platz 0: ' + cells[0]);
+  ok(cells[1][0] >= 10 && cells[1][1] <= 1, 'Platz 1: ' + cells[1]);
+  ok(cells[2][0] >= 4 && cells[2][0] <= 7 && cells[2][1] >= 4, 'Platz 2: ' + cells[2]);
+});
+test('Klassisch: Modustext passt zur Panzerzahl', () => {
+  G(`state='title'; modeKey='classic'; tankCount=2`);
+  ok(G(`modeDesc()`).includes('überlebt, punktet'), G(`modeDesc()`));
+  G(`tankCount=4`);
+  ok(G(`modeDesc()`).includes('Jeder Abschuss zählt'), G(`modeDesc()`));
+  ok(textsOf(`render();`).includes(G(`modeDesc()`)), 'Menü zeigt modeDesc()');
+});
+test('Fahnenraub-Blättern merkt sich die Panzerzahl (5 → 2 → 5)', () => {
+  G(`state='title'; modeKey='koth'; tankCount=5`);
+  G(`pressed.add('ModeNext'); handleMeta(); pressed.clear()`); eq(G(`modeKey`), 'ctf'); eq(G(`tankCount`), 2);
+  G(`pressed.add('ModeNext'); handleMeta(); pressed.clear()`); eq(G(`modeKey`), 'chaos'); eq(G(`tankCount`), 5);
+  G(`pressed.add('ModePrev'); handleMeta(); pressed.clear(); pressed.add('ModePrev'); handleMeta(); pressed.clear()`);
+  eq(G(`modeKey`), 'koth'); eq(G(`tankCount`), 5);
+});
