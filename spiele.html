@@ -162,15 +162,6 @@
   .invite p{margin:0 0 16px;color:var(--text-2);font-size:15px;line-height:23px;max-width:40ch}
   .inv-join{padding-left:48px;margin-left:-48px;border-left:1px solid var(--line)}
 
-  .pick{display:inline-flex;padding:4px;gap:4px;border-radius:10px;background:var(--paper);border:1px solid var(--line)}
-  .pick label{position:relative;cursor:pointer}
-  .pick input{position:absolute;opacity:0;width:1px;height:1px}
-  .pick span{display:block;padding:6px 16px;border-radius:7px;font-weight:600;font-size:15px;line-height:24px;color:var(--text-2);
-    transition:background-color .15s var(--ease),color .15s var(--ease)}
-  .pick label:hover span{color:var(--ink)}
-  .pick input:checked+span{background:var(--ink);color:var(--sheet)}
-  .pick input:focus-visible+span{outline:2px solid var(--p1);outline-offset:2px}
-
   .invite button{font:600 15px/20px var(--ui);color:var(--sheet);background:var(--ink);border:1px solid var(--ink);
     border-radius:8px;height:44px;padding:0 20px;cursor:pointer;
     transition:opacity .15s var(--ease),background-color .15s var(--ease),transform .12s var(--ease)}
@@ -190,9 +181,19 @@
   .invite #link{display:block;width:100%;margin-bottom:8px;font:400 14px var(--ui);color:var(--text-2)}
   .invite #codeIn{font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;text-align:center}
   .invite #codeIn::placeholder{color:var(--muted);letter-spacing:.3em}
-  #hostReady .row{margin-bottom:8px}
-  #hostReady .row button{flex:1}
-  .invite p.note{margin:12px 0 0;font-size:14px;line-height:21px}
+  .inv-wait .row{margin-bottom:8px}
+  .inv-wait .row button{flex:1}
+  /* Lobby: eine Ansicht nach der anderen (data-view auf dem Kasten, data-show auf den Teilen) */
+  .invite [data-show]{display:none}
+  .invite[data-view="start"] [data-show~="start"],.invite[data-view="wait"] [data-show~="wait"],
+  .invite[data-view="vote"] [data-show~="vote"],.invite[data-view="result"] [data-show~="result"]{display:block}
+  .inv-wait,.inv-vote,.inv-foot{grid-column:1/-1}
+  .inv-wait p.code{margin:4px 0 12px}
+  .inv-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .inv-foot p.status{margin:0}
+  .invite button.ghost{height:32px;padding:0 4px;background:transparent;border-color:transparent;color:var(--text-2);font-weight:500}
+  .invite button.ghost:hover{opacity:1;color:var(--ink)}
+  .invite[data-view="start"] .inv-foot p.status:empty{display:none}
   .invite p.status{margin:12px 0 0;min-height:21px;font-size:14px;line-height:21px}
   .invite p.status:empty{margin:0;min-height:0}
 
@@ -227,6 +228,8 @@
   .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
   .theme-toggle svg{width:18px;height:18px;display:block}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
+  integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 </head>
 <body>
 <main>
@@ -324,40 +327,39 @@
     </li>
   </ul>
 
-  <section class="invite" aria-labelledby="invTitle">
+  <section class="invite" aria-labelledby="invTitle" data-view="start">
     <div class="inv-head">
       <h2 id="invTitle">Online mit einem Freund</h2>
-      <div class="pick" role="radiogroup" aria-label="Spiel">
-        <label><input type="radio" name="game" value="formklau" checked><span>Formklau</span></label>
-        <label><input type="radio" name="game" value="rikoschett"><span>Rikoschett</span></label>
-      </div>
     </div>
-    <div class="inv-host">
-      <h3>Freund einladen</h3>
-      <div id="hostStart">
-        <p>Du bekommst einen Link für deinen Freund und wartest dann im Spiel auf ihn.</p>
-        <button id="btnInvite">Einladung erstellen</button>
-      </div>
-      <div id="hostReady" hidden>
-        <p class="code" id="codeOut"></p>
-        <input type="text" id="link" readonly aria-label="Einladungslink">
-        <div class="row">
-          <button class="secondary" id="btnCopy">Link kopieren</button>
-          <button class="secondary" id="btnShare" hidden>Teilen</button>
-        </div>
-        <button class="wide" id="btnGo">Formklau öffnen und warten</button>
-        <p class="note">Öffnet dein Freund den Link zuerst, wartet sein Spiel ein paar Minuten auf dich.</p>
-      </div>
-      <p class="status" id="hostStatus" aria-live="polite"></p>
+    <div class="inv-host" data-show="start">
+      <h3>Lobby erstellen</h3>
+      <p>Du bekommst einen Code und einen Link für deinen Freund. Dann stimmt ihr ab, was ihr spielt.</p>
+      <button id="btnLobby" type="button">Lobby erstellen</button>
     </div>
-    <div class="inv-join">
+    <div class="inv-join" data-show="start">
       <h3>Code bekommen?</h3>
-      <p>Gib den Code deines Freundes ein, dann landest du direkt in seinem Spiel.</p>
+      <p>Gib den Code deines Freundes ein, dann landest du in seiner Lobby.</p>
       <form class="row" id="joinForm">
         <input type="text" id="codeIn" maxlength="5" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Code deines Freundes">
         <button>Beitreten</button>
       </form>
-      <p class="status" id="joinStatus" aria-live="polite"></p>
+    </div>
+    <div class="inv-wait" data-show="wait">
+      <h3>Schick deinem Freund den Code oder den Link</h3>
+      <p class="code" id="codeOut"></p>
+      <input type="text" id="link" readonly aria-label="Link zur Lobby">
+      <div class="row">
+        <button class="secondary" id="btnCopy" type="button">Link kopieren</button>
+        <button class="secondary" id="btnShare" type="button" hidden>Teilen</button>
+      </div>
+    </div>
+    <div class="inv-vote" data-show="vote result">
+      <h3 id="voteTitle">Verbunden – stimmt ab</h3>
+      <p id="voteHint">Klick oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme, und was der andere gewählt hat, seht ihr erst, wenn beide abgestimmt haben.</p>
+    </div>
+    <div class="inv-foot">
+      <p class="status" id="lobbyStatus" aria-live="polite"></p>
+      <button class="ghost" id="btnLeave" type="button" data-show="wait vote">Lobby verlassen</button>
     </div>
   </section>
 </main>
@@ -413,66 +415,160 @@
     document.body.appendChild(b); sync();
   })();
 
-  // ---------- Online: Code hier erstellen, das Spiel übernimmt ihn per ?host=CODE ----------
-  // Die Verbindung selbst baut erst die Spielseite auf (PeerJS), das Menü reicht nur Code und Link weiter.
+  // ---------- Spiele ----------
+  // online: kann das Spiel per ?host=CODE / ?join=CODE zu zweit gestartet werden (nur dann in der Lobby wählbar)
   const GAMES = {
-    formklau:   { name: 'Formklau',   dir: '../formklau/', pub: 'https://sertywin.github.io/formklau/' },
-    rikoschett: { name: 'Rikoschett', dir: './',           pub: 'https://sertywin.github.io/rikoschett/' },
+    formklau:   { name: 'Formklau',        dir: '../formklau/', page: 'index.html',    key: 'f', online: true },
+    rikoschett: { name: 'Rikoschett',      dir: './',           page: 'index.html',    key: 'r', online: true },
+    groessen:   { name: 'Größen schätzen', dir: './',           page: 'groessen.html', key: 'g', online: false },
   };
-  const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // wie in beiden Spielen
   const $ = id => document.getElementById(id);
-  const picks = [...document.querySelectorAll('input[name=game]')];
-  const game = () => picks.find(p => p.checked).value;
-  const playUrl = (g, q) => new URL(GAMES[g].dir + 'index.html?' + q, location.href).href;
+  const playUrl = (g, q) => new URL(GAMES[g].dir + GAMES[g].page + '?' + q, location.href).href;
+  const REDUCED = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
+
+  // ---------- Lobby: verbinden per Code oder Link (PeerJS) ----------
+  // Der Gastgeber nimmt genau einen Freund an und entscheidet alles; der Freund folgt seinen Nachrichten.
+  const LOBBY_PREFIX = 'spiele-lobby-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), n => CODE_CHARS[n % CODE_CHARS.length]).join('');
   // Der Link muss für den Freund erreichbar sein: online relativ, lokal (Datei, localhost) die veröffentlichte Seite
-  const shareUrl = (g, c) => (/\.github\.io$/.test(location.hostname)
-    ? new URL(GAMES[g].dir, location.href).href : GAMES[g].pub) + '?join=' + c;
-  let code = '';
+  const lobbyUrl = c => (/\.github\.io$/.test(location.hostname) ? new URL('spiele.html', location.href).href
+    : 'https://sertywin.github.io/rikoschett/spiele.html') + '?lobby=' + c;
+  let lobby = null;      // { role: 'host'|'guest', code, peer, conn, connected, votes: { host, guest }, locked }
+  let joinPatience = 0;  // per Link: so lange auf den Gastgeber warten (Zeitpunkt)
 
-  try { const g = localStorage.getItem('spiele-online'); const p = picks.find(x => x.value === g); if (p) p.checked = true; } catch (e) {}
-  function refresh() {
-    const g = game();
-    $('btnGo').textContent = GAMES[g].name + ' öffnen und warten';
-    if (code) $('link').value = shareUrl(g, code);
-    $('hostStatus').textContent = '';
+  function setLobbyView(view) {
+    document.querySelector('.invite').dataset.view = view;
+    document.body.classList.toggle('lobby-on', view === 'vote' || view === 'result');
   }
-  picks.forEach(p => p.addEventListener('change', () => {
-    try { localStorage.setItem('spiele-online', game()); } catch (e) {}
-    refresh();
-  }));
-  refresh();
+  const lobbyStatus = t => { $('lobbyStatus').textContent = t; };
+  function lobbySend(m) { if (lobby && lobby.conn && lobby.connected) { try { lobby.conn.send(m); } catch (e) {} } }
+  function teardownLobby() {
+    const l = lobby; lobby = null;
+    if (!l) return;
+    try { l.conn && l.conn.close(); } catch (e) {}
+    try { l.peer && l.peer.destroy(); } catch (e) {}
+  }
+  function leaveLobby(msg = '') {
+    if (lobby && lobby.connected) lobbySend({ t: 'bye' });
+    teardownLobby(); joinPatience = 0;
+    setLobbyView('start'); lobbyStatus(msg);
+  }
+  const newLobby = (role, code, peer) => ({ role, code, peer, conn: null, connected: false, votes: { host: null, guest: null }, locked: false });
+  const noPeer = () => lobbyStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?');
 
-  $('btnInvite').onclick = () => {
-    code = Array.from(crypto.getRandomValues(new Uint32Array(5)), n => CODE_CHARS[n % CODE_CHARS.length]).join('');
-    $('codeOut').textContent = code;
-    $('hostStart').hidden = true; $('hostReady').hidden = false;
-    $('btnShare').hidden = !navigator.share;
-    refresh();
-    $('btnCopy').focus();
-  };
+  function onLobbyConnected() {
+    joinPatience = 0;
+    setLobbyView('vote'); lobbyStatus('');
+    document.querySelector('.desk').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
+  }
+  function wireLobby(c) {
+    c.on('data', onLobbyData);
+    const gone = () => { if (lobby && lobby.conn === c) leaveLobby('Dein Freund hat die Lobby verlassen.'); };
+    c.on('close', gone); c.on('error', gone);
+  }
+  function onLobbyData(m) {
+    if (!lobby || !m || typeof m !== 'object') return;
+    switch (m.t) {
+      case 'hello': if (lobby.role === 'guest' && !lobby.connected) { lobby.connected = true; onLobbyConnected(); } break;
+      case 'full': teardownLobby(); joinPatience = 0; setLobbyView('start'); lobbyStatus('Die Lobby ist voll – es spielen schon zwei.'); break;
+      case 'bye': leaveLobby('Dein Freund hat die Lobby verlassen.'); break;
+    }
+  }
+
+  // fixed: Code vorgeben (z. B. für Tests), sonst ein neuer
+  function openLobby(fixed) {
+    if (!window.Peer) return noPeer();
+    teardownLobby();
+    const code = typeof fixed === 'string' && /^[A-Z0-9]{5}$/.test(fixed) ? fixed : newCode();
+    lobbyStatus('Lobby wird erstellt…');
+    const peer = new Peer(LOBBY_PREFIX + code, { debug: 0 });
+    const me = lobby = newLobby('host', code, peer);
+    peer.on('open', () => {
+      if (lobby !== me) return;
+      $('codeOut').textContent = code; $('link').value = lobbyUrl(code);
+      $('btnShare').hidden = !navigator.share;
+      setLobbyView('wait'); lobbyStatus('Warte auf deinen Freund…');
+    });
+    peer.on('connection', c => {
+      if (lobby !== me || me.conn) { // genau zwei: jeder weitere bekommt „voll“
+        c.on('open', () => { try { c.send({ t: 'full' }); } catch (e) {} setTimeout(() => c.close(), 1000); });
+        return;
+      }
+      me.conn = c;
+      c.on('open', () => {
+        if (lobby !== me) return;
+        me.connected = true; wireLobby(c); lobbySend({ t: 'hello' }); onLobbyConnected();
+      });
+    });
+    peer.on('error', e => {
+      if (lobby !== me) return;
+      if (e.type === 'unavailable-id') { openLobby(); return; }
+      if (me.connected) return;
+      teardownLobby(); setLobbyView('start');
+      lobbyStatus('Die Lobby konnte nicht erstellt werden (' + e.type + '). Bitte nochmal versuchen.');
+    });
+  }
+
+  // patient: per Link gekommen – warten, bis der Gastgeber seine Lobby geöffnet hat (bis joinPatience)
+  function joinLobby(code, patient) {
+    if (patient !== true) joinPatience = 0;
+    if (!window.Peer) return noPeer();
+    teardownLobby();
+    lobbyStatus('Verbinde mit der Lobby ' + code + '…');
+    const peer = new Peer({ debug: 0 });
+    const me = lobby = newLobby('guest', code, peer);
+    const fail = msg => {
+      if (lobby !== me || me.connected) return;
+      teardownLobby();
+      if (Date.now() >= joinPatience) { setLobbyView('start'); lobbyStatus(msg); return; }
+      lobbyStatus('Dein Freund hat die Lobby noch nicht geöffnet – warte auf ihn…');
+      setTimeout(() => { if (!lobby && Date.now() < joinPatience) joinLobby(code, true); }, 2500);
+    };
+    setTimeout(() => fail('Keine Verbindung. Stimmt der Code? Ist die Lobby noch offen?'), patient === true ? 8000 : 15000);
+    peer.on('open', () => {
+      if (lobby !== me) return;
+      const c = peer.connect(LOBBY_PREFIX + code, { reliable: true });
+      me.conn = c;
+      c.on('open', () => { if (lobby === me) wireLobby(c); }); // verbunden erst mit dem „hello“ des Gastgebers
+    });
+    peer.on('error', e => fail(e.type === 'peer-unavailable' ? 'Keine Lobby mit dem Code ' + code + ' gefunden.' : 'Verbindungsfehler (' + e.type + ').'));
+  }
+
+  $('btnLobby').onclick = () => openLobby();
+  $('btnLeave').onclick = () => leaveLobby('');
   $('btnCopy').onclick = () => {
     const t = $('link').value;
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
-      .then(() => { $('hostStatus').textContent = 'Link kopiert. Schick ihn deinem Freund und öffne dann das Spiel.'; },
-            () => { $('link').select(); $('hostStatus').textContent = 'Kopieren hat nicht geklappt. Der Link ist markiert, kopiere ihn mit Strg+C.'; });
+      .then(() => lobbyStatus('Link kopiert. Schick ihn deinem Freund.'),
+            () => { $('link').select(); lobbyStatus('Kopieren hat nicht geklappt. Der Link ist markiert, kopiere ihn mit Strg+C.'); });
   };
   $('btnShare').onclick = () => {
-    const g = GAMES[game()];
-    navigator.share({ title: g.name, text: 'Spiel ' + g.name + ' mit mir! Code: ' + code, url: $('link').value }).catch(() => {});
+    navigator.share({ title: 'Spiele-Lobby', text: 'Komm in meine Lobby, wir stimmen ab, was wir spielen! Code: ' + lobby.code, url: $('link').value }).catch(() => {});
   };
   $('link').addEventListener('focus', e => e.target.select());
-  $('btnGo').onclick = () => { location.href = playUrl(game(), 'host=' + code); };
-
   $('codeIn').addEventListener('input', e => {
     e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-    $('joinStatus').textContent = '';
+    if (!lobby) lobbyStatus('');
   });
   $('joinForm').addEventListener('submit', e => {
     e.preventDefault();
     const c = $('codeIn').value;
-    if (c.length !== 5) { $('joinStatus').textContent = 'Der Code hat 5 Zeichen.'; $('codeIn').focus(); return; }
-    location.href = playUrl(game(), 'join=' + c);
+    if (c.length !== 5) { lobbyStatus('Der Code hat 5 Zeichen.'); $('codeIn').focus(); return; }
+    joinLobby(c);
   });
+  // Seite schließen oder verlassen: dem Freund Bescheid geben
+  addEventListener('pagehide', () => { if (lobby && lobby.connected) lobbySend({ t: 'bye' }); });
+  // Link zur Lobby: ?lobby=CODE tritt automatisch bei und wartet bis zu 5 Minuten auf den Gastgeber
+  (() => {
+    const j = new URLSearchParams(location.search).get('lobby');
+    if (!j) return;
+    history.replaceState(null, '', location.pathname);
+    const code = j.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    $('codeIn').value = code;
+    if (code.length !== 5) return;
+    joinPatience = Date.now() + 300000;
+    joinLobby(code, true);
+  })();
 
   // Tastatur: F startet Formklau, R startet Rikoschett, G startet Größen schätzen, Pfeiltasten wechseln das Blatt
   const sheets = [...document.querySelectorAll('.sheet')];
