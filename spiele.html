@@ -472,7 +472,8 @@
     // Spieleranzahl: beim Warten bist nur du da, ab der Abstimmung beide
     const n = view === 'wait' ? 1 : 2;
     document.querySelectorAll('#seats .seat').forEach((d, i) => d.classList.toggle('on', i < n));
-    $('seatsText').textContent = n + ' von 2 Spielern da';
+    const t = n + ' von 2 Spielern da';
+    if ($('seatsText').textContent !== t) $('seatsText').textContent = t;
   }
   const lobbyStatus = t => { $('lobbyStatus').textContent = t; };
   function lobbySend(m) { if (lobby && lobby.conn && lobby.connected) { try { lobby.conn.send(m); } catch (e) {} } }

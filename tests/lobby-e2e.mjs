@@ -372,6 +372,28 @@ test('aus Formklau zurück in die Lobby', async () => {
   await host.close(); await guest.close();
 });
 
+// Der Freund wählt die Lobby, während man selbst schon die Revanche gestartet hat: man folgt trotzdem
+test('Lobby-Wunsch kommt auch nach dem Neustart an (Rikoschett)', async () => {
+  const code = randomCode(), host = await tab(), guest = await tab(), rk = new URL('index.html', BASE).href;
+  await host.go(rk + '?host=' + code); await sleep(1500); await guest.go(rk + '?join=' + code);
+  await until(guest, `net && net.connected`, 30000, 'location.pathname'); await until(host, `net && net.connected`, 10000, 'location.pathname');
+  await host.call('Page.bringToFront');
+  await host.ev(`newGame(); state = 'play'; onNetData({ t: 'lobby' }); 0`);
+  await until(host, `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && lobby && lobby.role === 'host' && lobby.code === ${JSON.stringify(code)}`, 15000, 'location.pathname');
+  await host.close(); await guest.close();
+});
+
+test('Lobby-Wunsch kommt auch nach dem Neustart an (Formklau)', async () => {
+  const fk = new URL('../formklau/index.html', BASE).href, code = randomCode(), host = await tab(), guest = await tab();
+  await host.go(fk + '?host=' + code); await sleep(1500); await guest.go(fk + '?join=' + code);
+  await until(guest, `net && net.connected`, 30000, 'location.pathname'); await until(host, `net && net.connected`, 10000, 'location.pathname');
+  await host.call('Page.bringToFront');
+  await until(host, `state === 'play' || state === 'count'`, 10000, 'state');
+  await host.ev(`onNetData({ t: 'lobby' }); 0`);
+  await until(host, `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && lobby && lobby.role === 'host' && lobby.code === ${JSON.stringify(code)}`, 15000, 'location.pathname');
+  await host.close(); await guest.close();
+});
+
 // ---------- Lauf ----------
 let failed = 0;
 try {

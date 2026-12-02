@@ -274,6 +274,13 @@ test('Nochmal geht weiter wie bisher', async () => {
   await host.close(); await guest.close();
 });
 
+test('Lobby-Wunsch kommt auch nach Nochmal an', async () => {
+  const { host, guest } = await pair();
+  await host.ev(`onNetData({ t: 'lobby' }); 0`); // mitten im Spiel, z. B. nach einem Neustart
+  await until(host, `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && lobby && lobby.role === 'host'`, 15000, 'location.pathname');
+  await host.close(); await guest.close();
+});
+
 test('unpassender Start meldet sich statt zu hängen', async () => {
   const code = randomCode(), host = await tab(), guest = await tab();
   await host.go(url('host=' + code));

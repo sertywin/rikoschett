@@ -702,7 +702,7 @@ stage.addEventListener('wheel', e => {
 $('go').onclick = startGame;
 $('lock').onclick = lockIn;
 $('next').onclick = next;
-const again = () => mode !== 'online' ? toStart() : net && net.gone ? leaveOnline('') : onlineAgain();
+const again = () => net && net.toLobby ? undefined : mode !== 'online' ? toStart() : net && net.gone ? leaveOnline('') : onlineAgain();
 $('again').onclick = again;
 $('plus').onclick = () => setK(k * 1.02);
 $('minus').onclick = () => setK(k / 1.02);
@@ -811,7 +811,7 @@ function onNetData(m) {
       onlineReveal(m.q); break;
     case 'ready': if (Number.isInteger(m.r)) { otherReady[m.r] = true; maybeAdvance(); } break;
     case 'again': otherAgain = true; maybeAgain(); break;
-    case 'lobby': if (net.connected && mode === 'online' && !$('end').hidden) toLobby(true); break;
+    case 'lobby': if (net.connected) toLobby(true); break; // immer folgen: der Freund ist schon auf dem Weg in die Lobby
   }
 }
 // Zurück in die Lobby: beide gehen hin; der Gastgeber öffnet sie unter dem Spiel-Code, der Freund tritt dort bei
