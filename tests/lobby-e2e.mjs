@@ -46,7 +46,7 @@ for (const d of readdirSync(tmpdir())) {
 }
 process.on('exit', cleanup);
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) process.on(sig, () => process.exit(130));
-const killer = setTimeout(() => { console.log('ABBRUCH: Zeitlimit 6 Minuten'); process.exit(1); }, 360000);
+const killer = setTimeout(() => { console.log('ABBRUCH: Zeitlimit 15 Minuten'); process.exit(1); }, 900000);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const url = q => BASE + (BASE.includes('?') ? '&' : '?') + q;
 
@@ -124,23 +124,26 @@ test('Link vor dem Gastgeber', async () => {
 
 test('voll', async () => {
   const { host, guest, code } = await pair();
-  const third = await tab();
-  await third.go(url('lobby=' + code));
-  await until(third, `${STATUS}.includes('Lobby ist voll') && lobby === null`, 20000, STATUS);
-  if (!(await host.ev(CONNECTED)) || !(await guest.ev(CONNECTED))) throw new Error('der Dritte hat die Lobby gestört');
-  await third.close(); await host.close(); await guest.close();
+  const more = [];
+  for (let k = 0; k < 2; k++) { const t = await tab(); more.push(t); await t.go(url('lobby=' + code)); await until(t, CONNECTED, 30000, STATUS); }
+  const fifth = await tab();
+  await fifth.go(url('lobby=' + code));
+  await until(fifth, `${STATUS}.includes('Lobby ist voll') && lobby === null`, 20000, STATUS);
+  if (!(await host.ev(CONNECTED)) || !(await guest.ev(CONNECTED))) throw new Error('der Fünfte hat die Lobby gestört');
+  if (await host.ev('lobby.players.length') !== 4) throw new Error('nicht vier in der Lobby: ' + await host.ev('lobby.players.length'));
+  for (const t of [fifth, ...more, host, guest]) await t.close();
 });
 
 test('Abbruch', async () => {
   const { host, guest } = await pair();
   await guest.close();
   await host.call('Page.bringToFront');
-  await until(host, `${STATUS}.includes('Dein Freund hat die Lobby verlassen') && ${VIEW} === 'start'`, 5000, STATUS);
+  await until(host, `${STATUS}.includes('Dein Freund hat die Lobby verlassen') && ${VIEW} === 'wait' && lobby && !lobby.connected`, 5000, STATUS);
   await host.close();
 });
 
 // ---------- Abstimmung (Task 2) ----------
-const VOTE = role => `lobby && lobby.votes.${role}`;
+const VOTE = role => `lobby && lobby.votes.${role === 'guest' ? 'g1' : role}`; // der erste Freund heißt g1
 // Taste wie ein Mensch drücken (echte Tastatur-Ereignisse über CDP)
 async function press(t, key) {
   await t.call('Page.bringToFront');
@@ -300,7 +303,7 @@ test('Verlassen während des Auslosens räumt auf', async () => {
   await until(host, `document.body.dataset.view === 'result'`, 5000, VIEW);
   await sleep(700);
   await guest.close();
-  await until(host, `${VIEW} === 'start'`, 5000, STATUS);
+  await until(host, `${VIEW} === 'wait'`, 5000, STATUS);
   await sleep(4000); // länger als die ganze Animation
   const left = await host.ev(`[document.querySelectorAll('a.sheet.pick, a.sheet.winner').length, document.getElementById('voteTitle').textContent, location.pathname]`);
   if (left[0] !== 0 || left[1].includes('startet') || !left[2].endsWith('spiele.html')) throw new Error('Reste des Auslosens: ' + JSON.stringify(left));
@@ -339,14 +342,14 @@ test('Spieleranzahl', async () => {
   await host.go(BASE);
   if (await host.ev(SEATS) !== '') throw new Error('Anzeige schon vor der Lobby: ' + await host.ev(SEATS));
   await host.ev('openLobby()');
-  await until(host, `${VIEW} === 'wait' && ${SEATS}.includes('1 von 2')`, 20000, SEATS);
+  await until(host, `${VIEW} === 'wait' && ${SEATS}.includes('1 von 4')`, 20000, SEATS);
   const code = await host.ev('lobby.code');
   await guest.go(url('lobby=' + code));
-  await until(guest, `${CONNECTED} && ${SEATS}.includes('2 von 2')`, 30000, SEATS);
-  await until(host, `${CONNECTED} && ${SEATS}.includes('2 von 2')`, 10000, SEATS);
+  await until(guest, `${CONNECTED} && ${SEATS}.includes('2 von 4')`, 30000, SEATS);
+  await until(host, `${CONNECTED} && ${SEATS}.includes('2 von 4')`, 10000, SEATS);
   await guest.close();
   await host.call('Page.bringToFront');
-  await until(host, `${VIEW} === 'start' && ${SEATS} === ''`, 5000, SEATS);
+  await until(host, `${VIEW} === 'wait' && ${SEATS}.includes('1 von 4')`, 5000, SEATS);
   await host.close();
 });
 
@@ -423,6 +426,86 @@ test('Lobby-Wunsch kommt auch nach dem Neustart an (Formklau)', async () => {
   await host.ev(`onNetData({ t: 'lobby' }); 0`);
   await until(host, `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && lobby && lobby.role === 'host' && lobby.code === ${JSON.stringify(code)}`, 15000, 'location.pathname');
   await host.close(); await guest.close();
+});
+
+// ---------- Mehr als zwei ----------
+async function trio() {
+  const { host, guest, code } = await pair();
+  const third = await tab();
+  await third.go(url('lobby=' + code));
+  await until(third, CONNECTED, 30000, STATUS);
+  await until(host, `lobby.players.length === 3`, 5000, 'lobby.players');
+  await until(guest, `lobby.players.length === 3`, 5000, 'lobby.players');
+  return { host, guest, third, code };
+}
+const NO_TRAVEL = `navigateTo = () => {}; 0`; // im Test nicht ins Spiel wechseln
+
+test('drei in der Lobby', async () => {
+  const { host, guest, third } = await trio();
+  for (const t of [host, guest, third]) await until(t, `${SEATS}.includes('3 von 4')`, 5000, SEATS);
+  if (await third.ev('lobby.me') !== 'g2') throw new Error('Platz des Dritten: ' + await third.ev('lobby.me'));
+  for (const t of [host, guest, third]) await t.close();
+});
+
+test('Mehrheit gewinnt', async () => {
+  const { host, guest, third } = await trio();
+  for (const t of [host, guest, third]) await t.ev(NO_TRAVEL);
+  await host.ev(`castVote('groessen')`); await guest.ev(`castVote('rikoschett')`);
+  await until(host, `lobby.votes.g1 === 'rikoschett'`, 5000, 'lobby.votes');
+  if (await host.ev('lobby.locked')) throw new Error('fest, obwohl einer noch nicht abgestimmt hat');
+  await third.ev(`castVote('rikoschett')`);
+  for (const t of [host, guest, third]) {
+    await t.call('Page.bringToFront');
+    await until(t, `document.querySelector('a.sheet.winner') && document.querySelector('a.sheet.winner').classList.contains('rikoschett')`, 8000, `document.getElementById('voteTitle').textContent`);
+  }
+  const hint = await third.ev(`document.getElementById('voteHint').textContent`);
+  if (!hint.includes('2 von 3')) throw new Error('Hinweis: ' + hint);
+  for (const t of [host, guest, third]) await t.close();
+});
+
+test('Formklau ab drei gesperrt', async () => {
+  const { host, guest, third } = await trio();
+  await host.ev(`castVote('formklau')`);
+  if (await host.ev(VOTE('host'))) throw new Error('Formklau ließ sich zu dritt wählen');
+  if (!(await host.ev(STATUS)).includes('nur zu zweit')) throw new Error('kein Hinweis: ' + await host.ev(STATUS));
+  if (!(await host.ev(`document.querySelector('a.sheet.formklau').classList.contains('toomany')`))) throw new Error('Karte nicht als gesperrt markiert');
+  for (const t of [host, guest, third]) await t.close();
+});
+
+test('Stimme für Formklau fällt weg, wenn ein Dritter kommt', async () => {
+  const { host, guest, code } = await pair();
+  await guest.ev(`castVote('formklau')`);
+  await until(host, `${VOTE('guest')} === 'formklau'`, 5000, VOTE('guest'));
+  const third = await tab();
+  await third.go(url('lobby=' + code));
+  await until(third, CONNECTED, 30000, STATUS);
+  await guest.call('Page.bringToFront');
+  await until(guest, `!(${VOTE('guest')}) && ${STATUS}.includes('nochmal ab')`, 5000, `[${VOTE('guest')}, ${STATUS}]`);
+  for (const t of [host, guest, third]) await t.close();
+});
+
+test('Einer geht, die anderen bleiben', async () => {
+  const { host, guest, third } = await trio();
+  await third.close();
+  await host.call('Page.bringToFront');
+  await until(host, `lobby.players.length === 2 && ${CONNECTED} && ${SEATS}.includes('2 von 4')`, 8000, SEATS);
+  await until(guest, `lobby.players.length === 2 && ${CONNECTED}`, 5000, 'lobby.players');
+  await host.close(); await guest.close();
+});
+
+test('decideResult mit mehr Stimmen', async () => {
+  const t = await tab();
+  await t.go(BASE);
+  const a = await t.ev(`decideResult(['groessen', 'rikoschett', 'groessen'], () => 0.5)`);
+  if (JSON.stringify(a) !== JSON.stringify({ win: 'groessen', path: ['groessen'] })) throw new Error(JSON.stringify(a));
+  const wins = new Set();
+  for (const x of [0.1, 0.5, 0.9]) {
+    const r = await t.ev(`decideResult(['groessen', 'rikoschett', 'formklau'], () => ${x})`);
+    if (r.path.at(-1) !== r.win || r.path.length < 7 || r.path.some((g, i) => i && g === r.path[i - 1])) throw new Error(JSON.stringify(r));
+    wins.add(r.win);
+  }
+  if (wins.size !== 3) throw new Error('nicht jedes Spiel mit den meisten Stimmen kann gewinnen: ' + [...wins]);
+  await t.close();
 });
 
 // ---------- Lauf ----------

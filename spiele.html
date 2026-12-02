@@ -22,7 +22,7 @@
     --ink:#1f1b16; --text-2:#5e554a; --muted:#6f665a;
     --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24); --grid:rgba(31,111,134,.10);
     --mm:rgba(196,110,40,.09); --mm-strong:rgba(196,110,40,.18);
-    --p1:#1f6f86; --p1-soft:rgba(31,111,134,.22); --p2:#d0553a; --p2-soft:rgba(208,85,58,.20);
+    --p1:#1f6f86; --p1-soft:rgba(31,111,134,.22); --p2:#d0553a; --p2-soft:rgba(208,85,58,.20); --p3:#4d7a2a; --p4:#7a4a8c;
     --rule:rgba(31,111,134,.14); --margin:rgba(208,85,58,.34); --hot:#b8321c;
     --shadow-1:rgba(31,27,22,.06); --shadow-2:rgba(31,27,22,.12); --shadow-3:rgba(31,27,22,.18);
     --ease:cubic-bezier(.22,1,.36,1);
@@ -35,7 +35,7 @@
     --ink:#ece9e1; --text-2:#aeaa9f; --muted:#959186;
     --line:rgba(236,233,225,.10); --line-strong:rgba(236,233,225,.22); --grid:rgba(79,179,207,.10);
     --mm:rgba(232,150,80,.07); --mm-strong:rgba(232,150,80,.15);
-    --p1:#4fb3cf; --p1-soft:rgba(79,179,207,.26); --p2:#f07a5c; --p2-soft:rgba(240,122,92,.24);
+    --p1:#4fb3cf; --p1-soft:rgba(79,179,207,.26); --p2:#f07a5c; --p2-soft:rgba(240,122,92,.24); --p3:#8cc65a; --p4:#c08ad6;
     --rule:rgba(79,179,207,.10); --margin:rgba(240,122,92,.24); --hot:#ff6a4a;
     --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45); --shadow-3:rgba(0,0,0,.55);
     color-scheme:dark;
@@ -220,12 +220,13 @@
   .invite[data-view="start"] .inv-foot:has(p.status:empty),.invite[data-view="result"] .inv-foot:has(p.status:empty){display:none}
   .inv-foot #btnLeave{margin-left:auto}
   .invite p.status{margin:12px 0 0;min-height:21px;font-size:14px;line-height:21px}
-  /* Spieleranzahl: zwei Plätze, besetzte gefüllt */
+  /* Spieleranzahl: vier Plätze, besetzte in der Farbe des Spielers */
   .invite p.seats{display:none;align-items:center;gap:6px;margin:0;font:500 14px/20px var(--ui);color:var(--text-2);max-width:none}
   .invite:not([data-view="start"]) p.seats{display:flex}
   .seats .seat{width:12px;height:12px;border-radius:50%;border:2px solid var(--line-strong);box-sizing:border-box;transition:background-color .2s var(--ease),border-color .2s var(--ease)}
-  .seats .seat.on{border-color:var(--p1);background:var(--p1)}
-  .seats .seat.on + .seat.on{border-color:var(--p2);background:var(--p2)}
+  .seats .seat:nth-child(1){--c:var(--p1)} .seats .seat:nth-child(2){--c:var(--p2)} .seats .seat:nth-child(3){--c:var(--p3)} .seats .seat:nth-child(4){--c:var(--p4)}
+  .seats .seat.on{border-color:var(--c);background:var(--c)}
+  .invite p.more{margin:0;font-size:14px;color:var(--muted)}
   .seats #seatsText{margin-left:4px}
   .invite p.status:empty{margin:0;min-height:0}
 
@@ -237,11 +238,17 @@
   .stamp.friend{--rot:5deg}
   .stamp.on{display:block;animation:stamp .3s var(--ease) both}
   @keyframes stamp{from{opacity:0;transform:rotate(var(--rot)) scale(1.6)}}
-  body[data-role="host"] .stamp.me,body[data-role="guest"] .stamp.friend{color:var(--p1)}
-  body[data-role="guest"] .stamp.me,body[data-role="host"] .stamp.friend{color:var(--p2)}
+  /* eigene Stimme in der eigenen Farbe; die anderen zu zweit in der Farbe des Freundes, mehr als zwei neutral */
+  .stamp.me{color:var(--me,var(--p1))}
+  body[data-role="host"] .stamp.friend{color:var(--p2)} body[data-role="guest"] .stamp.friend{color:var(--p1)}
+  body[data-many="1"] .stamp.friend{color:var(--ink)}
   .soon{display:none;padding:2px 10px;border:1.5px dashed var(--line-strong);border-radius:6px;background:var(--sheet);
     font:600 13px/20px var(--ui);color:var(--muted)}
   body.lobby-on .soon{display:block}
+  .soon.only2,body.lobby-on .soon.only2{display:none}
+  body.lobby-on .sheet.toomany .soon.only2{display:block}
+  body.lobby-on .sheet.toomany{cursor:not-allowed}
+  body.lobby-on .sheet.toomany > :not(.stamps){opacity:.5}
   body.lobby-on .sheet.offline{cursor:not-allowed}
   body.lobby-on .sheet.offline > :not(.stamps){opacity:.5}
   /* Auslosen: eine Markierung springt zwischen den gewählten Karten, bleibt auf dem Gewinner stehen */
@@ -416,12 +423,12 @@
 
   <section class="invite" aria-labelledby="invTitle" data-view="start">
     <div class="inv-head">
-      <h2 id="invTitle">Online mit einem Freund</h2>
-      <p class="seats" id="seats" aria-live="polite"><span class="seat"></span><span class="seat"></span><span id="seatsText"></span></p>
+      <h2 id="invTitle">Online mit Freunden</h2>
+      <p class="seats" id="seats" aria-live="polite"><span class="seat"></span><span class="seat"></span><span class="seat"></span><span class="seat"></span><span id="seatsText"></span></p>
     </div>
     <div class="inv-host" data-show="start">
       <h3>Lobby erstellen</h3>
-      <p>Du bekommst einen Code und einen Link für deinen Freund. Dann stimmt ihr ab, was ihr spielt.</p>
+      <p>Du bekommst einen Code und einen Link für deine Freunde, bis zu drei können dazukommen. Dann stimmt ihr ab, was ihr spielt.</p>
       <button id="btnLobby" type="button">Lobby erstellen</button>
     </div>
     <div class="inv-join" data-show="start">
@@ -433,7 +440,7 @@
       </form>
     </div>
     <div class="inv-wait" data-show="wait">
-      <h3>Schick deinem Freund den Code oder den Link</h3>
+      <h3>Schick deinen Freunden den Code oder den Link</h3>
       <p class="code" id="codeOut"></p>
       <input type="text" id="link" readonly aria-label="Link zur Lobby">
       <div class="row">
@@ -444,6 +451,7 @@
     <div class="inv-vote" data-show="vote result">
       <h3 id="voteTitle">Verbunden – stimmt ab</h3>
       <p id="voteHint">Klick oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme, und was der andere gewählt hat, seht ihr erst, wenn beide abgestimmt haben.</p>
+      <p class="more" id="moreCode" hidden></p>
     </div>
     <div class="inv-foot">
       <p class="status" id="lobbyStatus" aria-live="polite"></p>
@@ -504,42 +512,63 @@
   })();
 
   // ---------- Spiele ----------
-  // online: kann das Spiel per ?host=CODE / ?join=CODE zu zweit gestartet werden (nur dann in der Lobby wählbar)
+  // online: kann das Spiel per ?host=CODE / ?join=CODE gestartet werden (nur dann in der Lobby wählbar); max: so viele Spieler online
   const GAMES = {
-    formklau:   { name: 'Formklau',        dir: '../formklau/', page: 'index.html',    key: 'f', online: true },
-    rikoschett: { name: 'Rikoschett',      dir: './',           page: 'index.html',    key: 'r', online: true },
-    groessen:   { name: 'Größen schätzen', dir: './',           page: 'groessen.html', key: 'g', online: true },
-    hakenschlag: { name: 'Hakenschlag',    dir: './',           page: 'hakenschlag.html', key: 'h', online: true },
+    formklau:   { name: 'Formklau',        dir: '../formklau/', page: 'index.html',    key: 'f', online: true, max: 2 },
+    rikoschett: { name: 'Rikoschett',      dir: './',           page: 'index.html',    key: 'r', online: true, max: 4 },
+    groessen:   { name: 'Größen schätzen', dir: './',           page: 'groessen.html', key: 'g', online: true, max: 4 },
+    hakenschlag: { name: 'Hakenschlag',    dir: './',           page: 'hakenschlag.html', key: 'h', online: true, max: 4 },
   };
   const $ = id => document.getElementById(id);
   const playUrl = (g, q) => new URL(GAMES[g].dir + GAMES[g].page + '?' + q, location.href).href;
   const REDUCED = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
 
   // ---------- Lobby: verbinden per Code oder Link (PeerJS) ----------
-  // Der Gastgeber nimmt genau einen Freund an und entscheidet alles; der Freund folgt seinen Nachrichten.
-  const LOBBY_PREFIX = 'spiele-lobby-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  // Der Gastgeber nimmt bis zu drei Freunde an und entscheidet alles; die Freunde folgen seinen Nachrichten.
+  const LOBBY_PREFIX = 'spiele-lobby-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', MAX_PLAYERS = 4;
   const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), n => CODE_CHARS[n % CODE_CHARS.length]).join('');
   // Der Link muss für den Freund erreichbar sein: online relativ, lokal (Datei, localhost) die veröffentlichte Seite
   const lobbyUrl = c => (/\.github\.io$/.test(location.hostname) ? new URL('spiele.html', location.href).href
     : 'https://sertywin.github.io/rikoschett/spiele.html') + '?lobby=' + c;
-  let lobby = null;      // { role: 'host'|'guest', code, peer, conn, connected, votes: { host, guest }, locked }
+  // lobby = { role: 'host'|'guest', me: Spieler-ID ('host', 'g1', 'g2', …), code, peer,
+  //           conn (Freund: Leitung zum Gastgeber), guests (Gastgeber: ID → Leitung), players: IDs in Beitrittsreihenfolge,
+  //           votes: ID → Spiel (der Freund kennt nur seine eigene), voted: IDs, die abgestimmt haben, locked, going, revealed, allVotes }
+  let lobby = null;
   let joinPatience = 0;  // per Link: so lange auf den Gastgeber warten (Zeitpunkt)
+  const fits = g => !!(GAMES[g] && GAMES[g].online && (!lobby || lobby.players.length <= GAMES[g].max));
 
   function setLobbyView(view) {
     document.querySelector('.invite').dataset.view = view;
     document.body.classList.toggle('lobby-on', view === 'vote' || view === 'result');
-    // Spieleranzahl: beim Warten bist nur du da, ab der Abstimmung beide
-    const n = view === 'wait' ? 1 : 2;
+    renderSeats();
+  }
+  // Spieleranzahl: beim Warten bist nur du da, sonst alle, die gerade in der Lobby sind
+  function renderSeats() {
+    const n = lobby && lobby.connected ? lobby.players.length : 1;
     document.querySelectorAll('#seats .seat').forEach((d, i) => d.classList.toggle('on', i < n));
-    const t = n + ' von 2 Spielern da';
+    const t = n + ' von ' + MAX_PLAYERS + ' Spielern da';
     if ($('seatsText').textContent !== t) $('seatsText').textContent = t;
+    const me = lobby && lobby.connected ? lobby.players.indexOf(lobby.me) : 0;
+    document.body.style.setProperty('--me', 'var(--p' + (me + 1) + ')');
+    document.body.dataset.many = n > 2 ? '1' : '';
+    // Platz für weitere: wer schon drin ist, kann den Code weitergeben
+    const more = !!(lobby && lobby.connected && !lobby.locked && n < MAX_PLAYERS);
+    $('moreCode').hidden = !more;
+    if (more) $('moreCode').textContent = 'Noch Platz für ' + (MAX_PLAYERS - n) + ': Code ' + lobby.code + ' weitergeben.';
   }
   const lobbyStatus = t => { $('lobbyStatus').textContent = t; };
-  function lobbySend(m) { if (lobby && lobby.conn && lobby.connected) { try { lobby.conn.send(m); } catch (e) {} } }
+  const send = (c, m) => { try { c.send(m); } catch (e) {} };
+  // Gastgeber: an alle Freunde; Freund: an den Gastgeber
+  function lobbySend(m) {
+    if (!lobby) return;
+    if (lobby.role === 'host') lobby.guests.forEach(c => send(c, m));
+    else if (lobby.conn && lobby.connected) send(lobby.conn, m);
+  }
   function teardownLobby() {
     const l = lobby; lobby = null;
     if (!l) return;
     try { l.conn && l.conn.close(); } catch (e) {}
+    if (l.guests) l.guests.forEach(c => { try { c.close(); } catch (e) {} });
     try { l.peer && l.peer.destroy(); } catch (e) {}
   }
   function leaveLobby(msg = '') {
@@ -549,7 +578,8 @@
     document.body.dataset.view = '';
     document.querySelectorAll('a.sheet').forEach(a => a.classList.remove('pick', 'winner'));
   }
-  const newLobby = (role, code, peer) => ({ role, code, peer, conn: null, connected: false, votes: { host: null, guest: null }, locked: false });
+  const newLobby = (role, code, peer) => ({ role, me: role === 'host' ? 'host' : null, code, peer, conn: null, guests: new Map(), seq: 0,
+    players: role === 'host' ? ['host'] : [], connected: false, votes: {}, voted: [], locked: false, round: 0 });
   const noPeer = () => lobbyStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?');
 
   function onLobbyConnected() {
@@ -558,36 +588,88 @@
     document.querySelectorAll('a.sheet').forEach(a => a.classList.remove('pick', 'winner'));
     document.querySelector('.desk').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
   }
+  // Freund: Nachrichten vom Gastgeber
   function wireLobby(c) {
     c.on('data', onLobbyData);
-    // nur eine bestätigte Verbindung zählt; nach dem Ergebnis ist der andere schon im Spiel
-    const gone = () => { if (lobby && lobby.conn === c && lobby.connected && !lobby.going) leaveLobby('Dein Freund hat die Lobby verlassen.'); };
+    // nur eine bestätigte Verbindung zählt; nach dem Ergebnis ist der Gastgeber schon im Spiel
+    const gone = () => { if (lobby && lobby.conn === c && lobby.connected && !lobby.going) leaveLobby('Die Lobby wurde geschlossen.'); };
     c.on('close', gone); c.on('error', gone);
   }
   function onLobbyData(m) {
-    if (!lobby || !m || typeof m !== 'object') return;
+    if (!lobby || lobby.role !== 'guest' || !m || typeof m !== 'object') return;
+    const l = lobby;
     switch (m.t) {
-      case 'hello': if (lobby.role === 'guest' && !lobby.connected) { lobby.connected = true; lobbySend({ t: 'hi' }); onLobbyConnected(); } break;
-      case 'hi': if (lobby.role === 'host' && !lobby.connected) { lobby.connected = true; onLobbyConnected(); } break;
-      case 'full': teardownLobby(); joinPatience = 0; setLobbyView('start'); lobbyStatus('Die Lobby ist voll – es spielen schon zwei.'); break;
-      case 'bye': if (lobby.connected && !lobby.navigating) leaveLobby('Dein Freund hat die Lobby verlassen.'); break;
-      // Abstimmung: der Freund schickt seine Stimme, der Gastgeber nur, WER abgestimmt hat (nicht wofür)
-      case 'vote':
-        if (lobby.role !== 'host' || lobby.locked || !GAMES[m.g] || !GAMES[m.g].online) break;
-        lobby.votes.guest = m.g; hostUpdate(); break;
-      case 'state':
-        if (lobby.role !== 'guest') break;
-        lobby.otherVoted = !!m.host; lobby.locked = !!m.locked;
-        if (m.mine === null || GAMES[m.mine]) lobby.votes.guest = m.mine; // so hat der Gastgeber meine Stimme gezählt
-        renderVotes(); break;
+      case 'hello': if (!l.connected) send(l.conn, { t: 'hi' }); break;
+      // verbunden erst, wenn der Gastgeber einen Platz vergeben hat
+      case 'welcome':
+        if (l.connected || typeof m.id !== 'string' || !/^g\d{1,3}$/.test(m.id)) break;
+        l.me = m.id; l.players = ['host', m.id]; l.connected = true; onLobbyConnected(); break;
+      case 'full': teardownLobby(); joinPatience = 0; setLobbyView('start'); lobbyStatus('Die Lobby ist voll – es sind schon ' + MAX_PLAYERS + ' Spieler drin.'); break;
+      case 'bye': if (l.connected && !l.navigating) leaveLobby('Die Lobby wurde geschlossen.'); break;
+      // Stand: wer da ist und WER abgestimmt hat (nicht wofür); dazu meine eigene Stimme, wie der Gastgeber sie gezählt hat
+      case 'state': {
+        if (!l.connected || l.going) break;
+        const ids = a => Array.isArray(a) && a.length <= MAX_PLAYERS && a.every(x => typeof x === 'string' && /^(host|g\d{1,3})$/.test(x));
+        if (!ids(m.players) || !ids(m.voted) || !m.players.includes(l.me)) break;
+        const dropped = l.votes[l.me] && m.mine === null && !m.locked;
+        l.players = m.players; l.voted = m.voted; l.locked = !!m.locked;
+        l.otherVoted = m.voted.some(id => id !== l.me);
+        if (m.mine === null || GAMES[m.mine]) l.votes[l.me] = m.mine;
+        if (dropped) lobbyStatus('Jetzt seid ihr mehr – stimm bitte nochmal ab.');
+        renderVotes(); renderSeats(); break;
+      }
       case 'result': // der Freund wechselt nach seiner eigenen Animation ins Spiel, unabhängig vom Gastgeber
-        if (lobby.role === 'guest' && Array.isArray(m.votes) && GAMES[m.win] && Array.isArray(m.path) && /^[A-Z0-9]{5}$/.test(m.code))
+        if (Array.isArray(m.votes) && m.votes.every(g => GAMES[g]) && GAMES[m.win] && Array.isArray(m.path) && m.path.every(g => GAMES[g])
+          && /^[A-Z0-9]{5}$/.test(m.code))
           showResult(m, () => navigateTo(playUrl(m.win, 'join=' + m.code)));
         break;
     }
   }
+  // Gastgeber: Nachrichten eines Freundes (c.lobbyId = sein Platz, sobald er den Gruß beantwortet hat)
+  function onHostData(c, m) {
+    const l = lobby;
+    if (!l || l.role !== 'host' || !m || typeof m !== 'object') return;
+    switch (m.t) {
+      case 'hi': {
+        if (c.lobbyId) break;
+        if (l.going || l.locked || l.players.length >= MAX_PLAYERS) { send(c, { t: 'full' }); setTimeout(() => c.close(), 1000); break; }
+        const id = 'g' + (++l.seq);
+        c.lobbyId = id; l.guests.set(id, c); l.players.push(id);
+        send(c, { t: 'welcome', id });
+        if (!l.connected) { l.connected = true; onLobbyConnected(); } else lobbyStatus('');
+        hostUpdate(); break;
+      }
+      // Stimme eines Freundes; der Gastgeber schickt nur, WER abgestimmt hat (nicht wofür)
+      case 'vote':
+        if (!c.lobbyId || l.locked || !fits(m.g)) break;
+        l.votes[c.lobbyId] = m.g; hostUpdate(); break;
+      case 'bye': if (c.lobbyId) guestLeft(c.lobbyId); break;
+    }
+  }
+  function guestLeft(id) {
+    const l = lobby;
+    if (!l || !l.guests.has(id)) return;
+    l.guests.delete(id); l.players = l.players.filter(x => x !== id); delete l.votes[id];
+    if (l.going) { // schon ausgelost: wer bleibt, geht ins Spiel; allein geht das nicht
+      if (l.players.length < 2) { abortResult(l); lobbyStatus('Dein Freund hat die Lobby verlassen.'); }
+      return;
+    }
+    if (l.players.length < 2) { // wieder allein: Lobby bleibt offen, Code und Link stehen wieder da
+      l.connected = false; l.votes = {}; l.locked = false;
+      setLobbyView('wait'); renderVotes(); lobbyStatus('Dein Freund hat die Lobby verlassen.');
+      return;
+    }
+    lobbyStatus('Ein Spieler hat die Lobby verlassen.');
+    hostUpdate();
+  }
+  function abortResult(l) {
+    l.round++; l.going = false; l.locked = false; l.revealed = false; l.votes = {}; l.connected = l.players.length > 1;
+    document.querySelectorAll('a.sheet').forEach(a => a.classList.remove('pick', 'winner'));
+    document.body.dataset.view = '';
+    setLobbyView(l.connected ? 'vote' : 'wait'); renderVotes();
+  }
 
-  // fixed: Code vorgeben (z. B. für Tests), sonst ein neuer
+  // fixed: Code vorgeben (Rückkehr aus dem Spiel, Tests), sonst ein neuer
   function openLobby(fixed, tries = 0) {
     if (!window.Peer) return noPeer();
     teardownLobby();
@@ -602,23 +684,20 @@
       setLobbyView('wait'); lobbyStatus('Warte auf deinen Freund…');
     });
     peer.on('connection', c => {
-      if (lobby !== me || me.connected) { // genau zwei: jeder weitere bekommt „voll“
-        c.on('open', () => { try { c.send({ t: 'full' }); } catch (e) {} setTimeout(() => c.close(), 1000); });
-        return;
-      }
-      // ein Aufbau, der nie fertig wurde (Freund hat abgebrochen oder neu versucht), macht Platz
-      if (me.conn) { try { me.conn.close(); } catch (e) {} }
-      me.conn = c;
-      c.on('close', () => { if (lobby === me && me.conn === c && !me.connected) me.conn = null; });
-      // verbunden erst, wenn der Freund den Gruß beantwortet: eine halb offene Leitung (Freund hat aufgegeben) blockiert nichts
+      if (lobby !== me) { c.on('open', () => c.close()); return; }
+      // verbunden erst, wenn der Freund den Gruß beantwortet: eine halb offene Leitung belegt keinen Platz
       c.on('open', () => {
-        if (lobby !== me || me.conn !== c) return;
-        wireLobby(c); try { c.send({ t: 'hello' }); } catch (e) {}
+        if (lobby !== me) return;
+        if (me.going || me.locked || me.players.length >= MAX_PLAYERS) { send(c, { t: 'full' }); setTimeout(() => c.close(), 1000); return; }
+        c.on('data', m => { if (lobby === me) onHostData(c, m); });
+        send(c, { t: 'hello' });
       });
+      const gone = () => { if (lobby === me && c.lobbyId) guestLeft(c.lobbyId); };
+      c.on('close', gone); c.on('error', gone);
     });
     peer.on('error', e => {
       if (lobby !== me) return;
-      if (e.type === 'unavailable-id') { // fester Code (Rückkehr aus dem Spiel): kurz noch belegt, der Freund wartet auf genau diesen
+      if (e.type === 'unavailable-id') { // fester Code (Rückkehr aus dem Spiel): kurz noch belegt, die Freunde warten auf genau diesen
         if (typeof fixed === 'string' && tries < 5) { teardownLobby(); setTimeout(() => { if (!lobby) openLobby(fixed, tries + 1); }, 1500); }
         else openLobby();
         return;
@@ -649,7 +728,7 @@
       if (lobby !== me) return;
       const c = peer.connect(LOBBY_PREFIX + code, { reliable: true });
       me.conn = c;
-      c.on('open', () => { // verbunden erst mit dem „hello“ des Gastgebers
+      c.on('open', () => { // verbunden erst mit dem Platz vom Gastgeber
         if (lobby !== me) return;
         me.opened = true; wireLobby(c);
         setTimeout(() => { if (lobby === me && !me.connected) { me.opened = false; fail('Keine Antwort aus der Lobby. Bitte nochmal versuchen.'); } }, 15000);
@@ -705,7 +784,7 @@
     const g = gameOf(a), box = document.createElement('div');
     box.className = 'stamps';
     box.innerHTML = '<span class="stamp me">Deine Stimme</span><span class="stamp friend">Stimme deines Freundes</span>'
-      + (GAMES[g].online ? '' : '<span class="soon">Online kommt bald</span>');
+      + (GAMES[g].online ? '<span class="soon only2">Nur zu zweit</span>' : '<span class="soon">Online kommt bald</span>');
     a.appendChild(box);
     a.classList.toggle('offline', !GAMES[g].online);
     const label = a.querySelector('.go span');
@@ -718,80 +797,101 @@
     const l = lobby;
     if (!l || !l.connected || l.locked || !GAMES[g]) return;
     if (!GAMES[g].online) { lobbyStatus(GAMES[g].name + ' gibt es noch nicht online. Stimm für ein anderes Spiel.'); return; }
+    if (!fits(g)) { lobbyStatus(GAMES[g].name + ' geht nur zu zweit. Stimm für ein anderes Spiel.'); return; }
     lobbyStatus('');
-    l.votes[l.role] = g;
+    l.votes[l.me] = g;
     if (l.role === 'host') hostUpdate(); else { lobbySend({ t: 'vote', g }); renderVotes(); }
   }
-  // Gastgeber: Stand an den Freund (ohne die Stimme des Gastgebers); sobald beide abgestimmt haben, ist die Wahl fest
+  // Gastgeber: Stand an jeden Freund (ohne fremde Stimmen); sobald alle abgestimmt haben, ist die Wahl fest
   function hostUpdate() {
-    const l = lobby, both = !!(l.votes.host && l.votes.guest);
-    if (both) l.locked = true;
-    lobbySend({ t: 'state', host: !!l.votes.host, guest: !!l.votes.guest, locked: l.locked, mine: l.votes.guest });
-    renderVotes();
-    if (both) onBothVoted();
+    const l = lobby;
+    for (const id of Object.keys(l.votes)) if (!fits(l.votes[id])) delete l.votes[id]; // jetzt zu viele für dieses Spiel
+    const voted = l.players.filter(id => l.votes[id]), all = l.players.length >= 2 && voted.length === l.players.length;
+    if (all) l.locked = true;
+    l.guests.forEach((c, id) => send(c, { t: 'state', players: l.players, voted, locked: l.locked, mine: l.votes[id] || null }));
+    renderVotes(); renderSeats();
+    if (all) onAllVoted();
   }
-  // ---------- Ergebnis: gleiche Wahl gewinnt, sonst Zufall; dann gemeinsam ins Spiel ----------
-  // Zufall des Gastgebers (für Tests austauschbar); der Freund würfelt nie selbst, er zeigt nur das Ergebnis
+  // ---------- Ergebnis: die meisten Stimmen gewinnen, bei Gleichstand der Zufall; dann gemeinsam ins Spiel ----------
+  // Zufall des Gastgebers (für Tests austauschbar); die Freunde würfeln nie selbst, sie zeigen nur das Ergebnis
   let lobbyRnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
-  // votes = [Gastgeber, Freund]. path: Reihenfolge der Markierung, abwechselnd, endet auf dem Gewinner
+  // votes = Stimmen in Beitrittsreihenfolge (Gastgeber zuerst). path: Reihenfolge der Markierung, reihum über
+  // die Spiele mit den meisten Stimmen, endet auf dem Gewinner
   function decideResult(votes, rnd) {
-    if (votes[0] === votes[1]) return { win: votes[0], path: [votes[0]] };
-    const wi = rnd() < 0.5 ? 0 : 1;
-    return { win: votes[wi], path: Array.from({ length: wi === 0 ? 7 : 8 }, (_, i) => votes[i % 2]) };
+    const count = {};
+    votes.forEach(g => { count[g] = (count[g] || 0) + 1; });
+    const top = Math.max(...Object.values(count)), tied = [...new Set(votes)].filter(g => count[g] === top);
+    if (tied.length === 1) return { win: tied[0], path: [tied[0]] };
+    const wi = Math.min(tied.length - 1, Math.floor(rnd() * tied.length));
+    let len = 7;
+    while ((len - 1) % tied.length !== wi) len++;
+    return { win: tied[wi], path: Array.from({ length: len }, (_, i) => tied[i % tied.length]) };
   }
-  function onBothVoted() {
-    const l = lobby, votes = [l.votes.host, l.votes.guest], res = decideResult(votes, lobbyRnd), code = newCode();
-    lobbySend({ t: 'result', votes, win: res.win, path: res.path, code });
-    showResult({ votes, ...res }, () => goPlay(res.win, code));
+  function onAllVoted() {
+    const l = lobby, votes = l.players.map(id => l.votes[id]), res = decideResult(votes, lobbyRnd), code = newCode(), n = l.players.length;
+    lobbySend({ t: 'result', votes, win: res.win, path: res.path, code, n });
+    showResult({ votes, ...res }, () => goPlay(res.win, code, n));
   }
-  // Gastgeber: als Gastgeber ins Spiel (kurz nach dem Freund; der wartet dort ohnehin bis zu 5 Minuten)
-  function goPlay(g, code) { setTimeout(() => navigateTo(playUrl(g, 'host=' + code)), 600); }
+  // Gastgeber: als Gastgeber ins Spiel (kurz nach den Freunden; die warten dort ohnehin bis zu 5 Minuten)
+  function goPlay(g, code, n) { setTimeout(() => navigateTo(playUrl(g, 'host=' + code + (n > 2 ? '&n=' + n : ''))), 600); }
   function navigateTo(href) { if (lobby) lobby.navigating = true; location.href = href; }
   function showResult({ votes, win, path }, done) {
     const l = lobby;
     if (!l) return;
-    l.votes.host = votes[0]; l.votes.guest = votes[1]; l.locked = true; l.revealed = true; l.going = true;
+    l.allVotes = votes; l.locked = true; l.revealed = true; l.going = true;
+    const tok = l.round, live = () => lobby === l && l.round === tok; // verlassen oder abgebrochen: nichts mehr anfassen
     renderVotes();
     setLobbyView('result'); document.body.dataset.view = 'result';
     const sheetOf = g => document.querySelector('a.sheet.' + g);
-    const tie = votes[0] !== votes[1];
-    $('voteTitle').textContent = tie ? 'Gleichstand – der Zufall entscheidet' : 'Ihr seid euch einig';
+    const tie = path.length > 1, same = votes.every(g => g === votes[0]);
+    $('voteTitle').textContent = tie ? 'Gleichstand – der Zufall entscheidet' : same ? (votes.length === 2 ? 'Ihr seid euch einig' : 'Alle sind sich einig') : 'Die Mehrheit hat entschieden';
     $('voteHint').textContent = '';
     const finish = () => {
-      if (lobby !== l) return; // Lobby inzwischen verlassen: nichts mehr anfassen
+      if (!live()) return;
       document.querySelectorAll('a.sheet').forEach(a => a.classList.remove('pick'));
       sheetOf(win).classList.add('winner');
       $('voteTitle').textContent = GAMES[win].name + ' startet…';
-      $('voteHint').textContent = tie ? 'Der Zufall hat für ' + GAMES[win].name + ' entschieden.' : 'Ihr habt beide für ' + GAMES[win].name + ' gestimmt.';
-      if (done) setTimeout(() => { if (lobby === l) done(); }, 900);
+      const k = votes.filter(g => g === win).length;
+      $('voteHint').textContent = tie ? 'Der Zufall hat für ' + GAMES[win].name + ' entschieden.'
+        : same ? (votes.length === 2 ? 'Ihr habt beide' : 'Ihr habt alle') + ' für ' + GAMES[win].name + ' gestimmt.'
+        : k + ' von ' + votes.length + ' haben für ' + GAMES[win].name + ' gestimmt.';
+      if (done) setTimeout(() => { if (live()) done(); }, 900);
     };
     if (REDUCED || path.length < 2) { finish(); return; }
     let i = 0;
     const step = () => {
-      if (lobby !== l) return;
+      if (!live()) return;
       document.querySelectorAll('a.sheet').forEach(a => a.classList.toggle('pick', a === sheetOf(path[i])));
       if (++i < path.length) setTimeout(step, 250); else setTimeout(finish, 250);
     };
-    setTimeout(step, 600); // kurz beide Stempel zeigen, dann auslosen
+    setTimeout(step, 600); // kurz alle Stempel zeigen, dann auslosen
   }
 
   function renderVotes() {
     const l = lobby, on = !!(l && l.connected);
     document.body.dataset.role = on ? l.role : '';
-    const mine = on ? l.votes[l.role] : null, otherRole = on && l.role === 'host' ? 'guest' : 'host';
+    const mine = on ? l.votes[l.me] : null, n = on ? l.players.length : 2;
     document.querySelectorAll('a.sheet').forEach(a => {
       const g = gameOf(a), lab = a.querySelector('.go span');
       a.querySelector('.stamp.me').classList.toggle('on', mine === g);
-      a.querySelector('.stamp.friend').classList.toggle('on', !!(on && l.revealed && l.votes[otherRole] === g));
+      // nach dem Aufdecken: die Stimmen der anderen
+      const others = on && l.revealed ? l.allVotes.filter(v => v === g).length - (mine === g ? 1 : 0) : 0, fr = a.querySelector('.stamp.friend');
+      fr.classList.toggle('on', others > 0);
+      fr.textContent = n === 2 ? 'Stimme deines Freundes' : others === 1 ? '1 weitere Stimme' : others + ' weitere Stimmen';
+      a.classList.toggle('toomany', on && !!GAMES[g].online && n > GAMES[g].max);
       lab.textContent = on ? lab.dataset.vote : lab.dataset.start;
     });
     if (!on) return;
-    const otherVoted = l.role === 'host' ? !!l.votes.guest : !!l.otherVoted;
-    const [title, hint] = l.locked ? ['Beide haben abgestimmt', '']
-      : mine && otherVoted ? ['Beide haben abgestimmt', '']
-      : mine ? ['Deine Stimme: ' + GAMES[mine].name, 'Dein Freund überlegt noch. Bis er abstimmt, kannst du noch umstimmen.']
-      : otherVoted ? ['Dein Freund hat abgestimmt', 'Jetzt du: Klick oben auf das Spiel, das du spielen willst.']
-      : ['Verbunden – stimmt ab', 'Klick oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme, und was der andere gewählt hat, seht ihr erst, wenn beide abgestimmt haben.'];
+    const voted = l.role === 'host' ? l.players.filter(id => l.votes[id]).length : l.voted.length + (mine && !l.voted.includes(l.me) ? 1 : 0);
+    const othersVoted = l.role === 'host' ? l.players.some(id => id !== l.me && l.votes[id]) : !!l.otherVoted;
+    const open = n - voted, many = n > 2;
+    const [title, hint] = l.locked ? [many ? 'Alle haben abgestimmt' : 'Beide haben abgestimmt', '']
+      : mine && !open ? [many ? 'Alle haben abgestimmt' : 'Beide haben abgestimmt', '']
+      : mine ? ['Deine Stimme: ' + GAMES[mine].name, many ? 'Noch ' + open + (open === 1 ? ' überlegt' : ' überlegen') + '. Bis alle abgestimmt haben, kannst du noch umstimmen.'
+        : 'Dein Freund überlegt noch. Bis er abstimmt, kannst du noch umstimmen.']
+      : othersVoted ? [many ? voted + ' von ' + n + ' haben abgestimmt' : 'Dein Freund hat abgestimmt', 'Jetzt du: Klick oben auf das Spiel, das du spielen willst.']
+      : ['Verbunden – stimmt ab', many ? 'Klick oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme; was die anderen gewählt haben, seht ihr erst, wenn alle abgestimmt haben. Die meisten Stimmen gewinnen, bei Gleichstand entscheidet der Zufall.'
+        : 'Klick oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme, und was der andere gewählt hat, seht ihr erst, wenn beide abgestimmt haben.'];
     $('voteTitle').textContent = title; $('voteHint').textContent = hint;
   }
 
