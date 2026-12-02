@@ -1527,6 +1527,7 @@ function update(dt) {
   const n = timeScale();
   tlOn = n > 1;
   for (let k = 0; k < n; k++) {
+    if (k) time += dt;   // Zeitraffer: die Uhr (KI-Zeitgeber) läuft mit der simulierten Zeit; den ersten Schritt zählt step()
     netRec = true;
     try { simulate(dt); } finally { netRec = false; }
   }

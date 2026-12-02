@@ -352,3 +352,14 @@ test('Schnappschuss: Unentschieden und umkämpft (99) kommen beim Freund an', ()
   G(SNAP_CLIENT(2, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.lw=98; window.__cap.zo='99'`));
   eq(G(`lastRoundWinner`), -1); eq(G(`zoneOwner`), -1);
 });
+test('Zeitraffer: die Uhr (time) läuft mit der simulierten Zeit', () => {
+  const frame = `(() => { const t0 = time; time += 1 / 60; update(1 / 60); return time - t0; })()`;
+  G(`modeKey='classic'; target=99; tankCount=6; newGame(true); freezeT=0; hit(players[0], players[1])`);
+  eq(G(`timeScale()`), 3);
+  const d3 = G(frame);
+  ok(Math.abs(d3 - 3 / 60) < 1e-9, 'Zeitraffer: ' + d3);
+  G(`newGame(true); freezeT=0`);
+  eq(G(`timeScale()`), 1);
+  const d1 = G(frame);
+  ok(Math.abs(d1 - 1 / 60) < 1e-9, 'ohne Zeitraffer: ' + d1);
+});
