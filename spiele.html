@@ -193,7 +193,9 @@
   .inv-foot p.status{margin:0}
   .invite button.ghost{height:32px;padding:0 4px;background:transparent;border-color:transparent;color:var(--text-2);font-weight:500}
   .invite button.ghost:hover{opacity:1;color:var(--ink)}
-  .invite[data-view="start"] .inv-foot p.status:empty{display:none}
+  .inv-foot p.status:empty{display:none}
+  .invite[data-view="start"] .inv-foot:has(p.status:empty),.invite[data-view="result"] .inv-foot:has(p.status:empty){display:none}
+  .inv-foot #btnLeave{margin-left:auto}
   .invite p.status{margin:12px 0 0;min-height:21px;font-size:14px;line-height:21px}
   .invite p.status:empty{margin:0;min-height:0}
 
@@ -212,6 +214,9 @@
   body.lobby-on .soon{display:block}
   body.lobby-on .sheet.offline{cursor:not-allowed}
   body.lobby-on .sheet.offline > :not(.stamps){opacity:.5}
+  /* Auslosen: eine Markierung springt zwischen den gewählten Karten, bleibt auf dem Gewinner stehen */
+  .sheet.pick,.sheet.winner{box-shadow:0 0 0 3px var(--ink),0 20px 44px var(--shadow-3);transform:rotate(0) translateY(-4px)}
+  body[data-view="result"] .sheet:not(.winner):not(.pick){opacity:.55}
 
   @media (prefers-reduced-motion:reduce){
     .stamp.on{animation:none}
@@ -469,6 +474,8 @@
     if (lobby && lobby.connected) lobbySend({ t: 'bye' });
     teardownLobby(); joinPatience = 0;
     setLobbyView('start'); lobbyStatus(msg); renderVotes();
+    document.body.dataset.view = '';
+    document.querySelectorAll('a.sheet').forEach(a => a.classList.remove('pick', 'winner'));
   }
   const newLobby = (role, code, peer) => ({ role, code, peer, conn: null, connected: false, votes: { host: null, guest: null }, locked: false });
   const noPeer = () => lobbyStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?');
@@ -480,7 +487,7 @@
   }
   function wireLobby(c) {
     c.on('data', onLobbyData);
-    const gone = () => { if (lobby && lobby.conn === c) leaveLobby('Dein Freund hat die Lobby verlassen.'); };
+    const gone = () => { if (lobby && lobby.conn === c && !lobby.going) leaveLobby('Dein Freund hat die Lobby verlassen.'); };
     c.on('close', gone); c.on('error', gone);
   }
   function onLobbyData(m) {
@@ -488,7 +495,7 @@
     switch (m.t) {
       case 'hello': if (lobby.role === 'guest' && !lobby.connected) { lobby.connected = true; onLobbyConnected(); } break;
       case 'full': teardownLobby(); joinPatience = 0; setLobbyView('start'); lobbyStatus('Die Lobby ist voll – es spielen schon zwei.'); break;
-      case 'bye': leaveLobby('Dein Freund hat die Lobby verlassen.'); break;
+      case 'bye': if (!lobby.going) leaveLobby('Dein Freund hat die Lobby verlassen.'); break;
       // Abstimmung: der Freund schickt seine Stimme, der Gastgeber nur, WER abgestimmt hat (nicht wofür)
       case 'vote':
         if (lobby.role !== 'host' || lobby.locked || !GAMES[m.g] || !GAMES[m.g].online) break;
@@ -498,6 +505,12 @@
         lobby.otherVoted = !!m.host; lobby.locked = !!m.locked;
         if (m.mine === null || GAMES[m.mine]) lobby.votes.guest = m.mine; // so hat der Gastgeber meine Stimme gezählt
         renderVotes(); break;
+      case 'result':
+        if (lobby.role === 'guest' && Array.isArray(m.votes) && GAMES[m.win] && Array.isArray(m.path)) showResult(m);
+        break;
+      case 'go':
+        if (lobby.role !== 'guest' || !GAMES[m.g] || !/^[A-Z0-9]{5}$/.test(m.code)) break;
+        lobby.going = true; location.href = playUrl(m.g, 'join=' + m.code); break;
     }
   }
 
@@ -583,7 +596,7 @@
     joinLobby(c);
   });
   // Seite schließen oder verlassen: dem Freund Bescheid geben
-  addEventListener('pagehide', () => { if (lobby && lobby.connected) lobbySend({ t: 'bye' }); });
+  addEventListener('pagehide', () => { if (lobby && lobby.connected && !lobby.going) lobbySend({ t: 'bye' }); });
   // Link zur Lobby: ?lobby=CODE tritt automatisch bei und wartet bis zu 5 Minuten auf den Gastgeber
   (() => {
     const j = new URLSearchParams(location.search).get('lobby');
@@ -627,7 +640,54 @@
     renderVotes();
     if (both) onBothVoted();
   }
-  function onBothVoted() { /* Task 3: Ergebnis auslosen und gemeinsam starten */ }
+  // ---------- Ergebnis: gleiche Wahl gewinnt, sonst Zufall; dann gemeinsam ins Spiel ----------
+  // Zufall des Gastgebers (für Tests austauschbar); der Freund würfelt nie selbst, er zeigt nur das Ergebnis
+  let lobbyRnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+  // votes = [Gastgeber, Freund]. path: Reihenfolge der Markierung, abwechselnd, endet auf dem Gewinner
+  function decideResult(votes, rnd) {
+    if (votes[0] === votes[1]) return { win: votes[0], path: [votes[0]] };
+    const wi = rnd() < 0.5 ? 0 : 1;
+    return { win: votes[wi], path: Array.from({ length: wi === 0 ? 7 : 8 }, (_, i) => votes[i % 2]) };
+  }
+  function onBothVoted() {
+    const l = lobby, votes = [l.votes.host, l.votes.guest], res = decideResult(votes, lobbyRnd);
+    lobbySend({ t: 'result', votes, win: res.win, path: res.path });
+    showResult({ votes, ...res }, () => goPlay(res.win));
+  }
+  // Gastgeber: neuen Spielcode an den Freund, dann selbst als Gastgeber ins Spiel (der Freund wartet dort auf ihn)
+  function goPlay(g) {
+    const l = lobby;
+    if (!l || l.role !== 'host' || !l.connected) return;
+    const code = newCode();
+    l.going = true;
+    lobbySend({ t: 'go', g, code });
+    setTimeout(() => { location.href = playUrl(g, 'host=' + code); }, 600);
+  }
+  function showResult({ votes, win, path }, done) {
+    const l = lobby;
+    if (!l) return;
+    l.votes.host = votes[0]; l.votes.guest = votes[1]; l.locked = true; l.revealed = true;
+    renderVotes();
+    setLobbyView('result'); document.body.dataset.view = 'result';
+    const sheetOf = g => document.querySelector('a.sheet.' + g);
+    const tie = votes[0] !== votes[1];
+    $('voteTitle').textContent = tie ? 'Gleichstand – der Zufall entscheidet' : 'Ihr seid euch einig';
+    $('voteHint').textContent = '';
+    const finish = () => {
+      document.querySelectorAll('a.sheet').forEach(a => a.classList.remove('pick'));
+      sheetOf(win).classList.add('winner');
+      $('voteTitle').textContent = GAMES[win].name + ' startet…';
+      $('voteHint').textContent = tie ? 'Der Zufall hat für ' + GAMES[win].name + ' entschieden.' : 'Ihr habt beide für ' + GAMES[win].name + ' gestimmt.';
+      if (done) setTimeout(done, 900);
+    };
+    if (REDUCED || path.length < 2) { finish(); return; }
+    let i = 0;
+    const step = () => {
+      document.querySelectorAll('a.sheet').forEach(a => a.classList.toggle('pick', a === sheetOf(path[i])));
+      if (++i < path.length) setTimeout(step, 250); else setTimeout(finish, 250);
+    };
+    setTimeout(step, 600); // kurz beide Stempel zeigen, dann auslosen
+  }
 
   function renderVotes() {
     const l = lobby, on = !!(l && l.connected);

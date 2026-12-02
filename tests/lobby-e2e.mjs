@@ -167,6 +167,50 @@ test('nicht online', async () => {
   await host.close(); await guest.close();
 });
 
+// ---------- Ergebnis und Start (Task 3) ----------
+test('decideResult gleich', async () => {
+  const t = await tab();
+  await t.go(BASE);
+  const r = await t.ev(`decideResult(['formklau', 'formklau'], () => 0.9)`);
+  if (JSON.stringify(r) !== JSON.stringify({ win: 'formklau', path: ['formklau'] })) throw new Error(JSON.stringify(r));
+  await t.close();
+});
+
+test('decideResult Zufall', async () => {
+  const t = await tab();
+  await t.go(BASE);
+  const wins = new Set();
+  for (const x of [0.1, 0.9]) {
+    const r = await t.ev(`decideResult(['formklau', 'rikoschett'], () => ${x})`);
+    const ok = ['formklau', 'rikoschett'].includes(r.win) && r.path.at(-1) === r.win
+      && r.path.every((g, i) => i === 0 || g !== r.path[i - 1]) && r.path.length >= 7 && r.path.length <= 8;
+    if (!ok) throw new Error(`rnd ${x}: ` + JSON.stringify(r));
+    wins.add(r.win);
+  }
+  if (wins.size !== 2) throw new Error('nur ein Gewinner möglich: ' + [...wins]);
+  await t.close();
+});
+
+test('gleiches Ziel', async () => {
+  const { host, guest } = await pair();
+  // Gastgeber würfelt so, dass die Stimme des Freundes (Rikoschett) gewinnt – lokal gibt es nur Rikoschett neben spiele.html
+  await host.ev(`lobbyRnd = () => 0.9; 0`);
+  await host.ev(`castVote('formklau')`);
+  await until(guest, `lobby.otherVoted === true`, 5000, 'lobby.otherVoted');
+  await guest.ev(`castVote('rikoschett')`);
+  await host.call('Page.bringToFront'); // jeder Spieler hat sein Gerät im Vordergrund; Hintergrund-Tabs bremsen Zeitgeber
+  await until(host, `document.body.dataset.view === 'result'`, 5000, `[document.body.dataset.view, document.getElementById('voteTitle').textContent]`);
+  const IN_GAME = `/\\/rikoschett\\/index\\.html$|\\/index\\.html$/.test(location.pathname) && typeof net !== 'undefined' && net`;
+  await until(host, IN_GAME, 10000, 'location.pathname');
+  await until(guest, IN_GAME, 10000, 'location.pathname');
+  if (await host.ev('location.pathname') !== await guest.ev('location.pathname')) throw new Error('verschiedene Spiele');
+  if (await host.ev('net.role') !== 'host' || await guest.ev('net.role') !== 'client') throw new Error('Rollen falsch');
+  if (await host.ev('net.code') !== await guest.ev('net.code')) throw new Error('verschiedene Codes');
+  await until(host, 'net.connected', 20000, 'net && net.connected');
+  await until(guest, 'net.connected', 20000, 'net && net.connected');
+  await host.close(); await guest.close();
+});
+
 // ---------- Lauf ----------
 let failed = 0;
 try {
