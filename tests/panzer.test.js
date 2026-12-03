@@ -917,3 +917,16 @@ test('Demo-Tintenfresser: 20 s, ein Schuss lähmt 1,5 s, nach 3 Opfern satt (ohn
     eq(G(`monster.t`), 30, 'ohne Demo: nicht 30 s');
   } finally { G(`demo = false`); }
 });
+test('KI zittert nicht vor einem Geist: fährt zur letzten bekannten Stelle, statt bei 90 px vor- und zurückzusetzen', () => {
+  try {
+    G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); freezeT=0; pups=[]; pupT=999; walls=walls.filter(w=>w.border); renderWalls();
+       aiCtl=[null, aiNew(1,1)]; navSync(); Object.assign(players[0],{x:675,y:400,ghostT:20,protT:99}); Object.assign(players[1],{x:590,y:400,a:0});
+       aiReset(aiCtl[1]); Object.assign(aiCtl[1], { target: players[0], wander: -1 }); Object.assign(aiCtl[1].bb, { ex: 675, ey: 400, seen: time - 1 });
+       window.__fl = 0; window.__ls = 0; window.__near = 999; window.__o = aiThink;
+       aiThink = (cc, dt) => { const r = window.__o(cc, dt); if (cc.i === 1) { const s = Math.sign(r.thr); if (s && window.__ls && s !== window.__ls) window.__fl++; if (s) window.__ls = s;
+         window.__near = Math.min(window.__near, Math.hypot(players[0].x - players[1].x, players[0].y - players[1].y)); } return r; }`);
+    G(`for (let k = 0; k < 120; k++) { players[0].ghostT = 20; players[0].protT = 99; pupT = 999; time += 1/60; update(1/60); }`);
+    ok(G(`window.__fl`) <= 2, 'Vor/Zurück-Wechsel in 2 s: ' + G(`window.__fl`));
+    ok(G(`window.__near`) < 60, 'fährt nicht zur letzten bekannten Stelle: ' + Math.round(G(`window.__near`)));
+  } finally { G(`aiThink = window.__o || aiThink; demo = false`); }
+});

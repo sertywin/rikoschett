@@ -1491,8 +1491,10 @@ function aiSteer(p, tx, ty, dt) {
 function aiFollow(c, p, dt) {
   const { path, goal } = c.bb;
   if (!goal) return { thr: 0, rot: 0 };
-  // Nicht in den Gegner hineinfahren – kurz vor ihm zu ihm drehen und Abstand gewinnen (z. B. alle 5 Kugeln unterwegs)
-  if (goal.kind === 'gegner' && Math.hypot(goal.x - p.x, goal.y - p.y) < 90 && clearLine(p.x, p.y, goal.x, goal.y))
+  // Nicht in den Gegner hineinfahren – kurz vor ihm zu ihm drehen und Abstand gewinnen (z. B. alle 5 Kugeln unterwegs).
+  // Nur, wenn sie ihn gerade sieht: Ist er weg (Geist, außer Sicht), fährt sie bis an die zuletzt bekannte Stelle,
+  // statt 90 px davor endlos vor- und zurückzusetzen
+  if (goal.kind === 'gegner' && c.bb.vis && Math.hypot(goal.x - p.x, goal.y - p.y) < 90 && clearLine(p.x, p.y, goal.x, goal.y))
     return { thr: -0.6, rot: aiTurn(p, angDiff(Math.atan2(goal.y - p.y, goal.x - p.x), p.a), dt) };
   let tx = goal.x, ty = goal.y;
   if (path && path.length > 1) {
