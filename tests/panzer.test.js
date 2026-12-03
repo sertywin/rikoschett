@@ -809,3 +809,32 @@ test('Tintenfresser-Demo (?fresser): legt schnell Tintenfresser aus, ohne Demo b
     ok(G(`window.__fn < 40`), 'ohne Demo zu häufig: ' + G(`window.__fn`) + ' von 400');
   } finally { G(`fresserDemo = false`); }
 });
+// ---- Geist: unsichtbar bis zum Schuss ----
+test('Geist: hält 30 s, der erste Schuss beendet ihn', () => {
+  G(`modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=aiCtl.map(()=>null); freezeT=0; walls=walls.filter(w=>w.border); renderWalls();
+     Object.assign(players[0],{x:300,y:360}); Object.assign(players[1],{x:1000,y:360}); pups=[{x:300,y:360,type:'ghost',age:0,life:15}]`);
+  sim(0.1);
+  ok(G(`players[0].ghostT > 29`), 'Geist nicht 30 s: ' + G(`players[0].ghostT`));
+  G(`players[0].cd = 0; fire(players[0])`);
+  eq(G(`players[0].ghostT`), 0, 'Schuss beendet den Geist nicht');
+});
+test('Geist: für die anderen ganz unsichtbar, nur der eigene Bildschirm zeigt einen Hauch', () => {
+  try {
+    G(`modeKey='hunt'; teamMode=false; tankCount=3; newGame(true); aiCtl=[null, aiNew(1,1), aiNew(2,1)]; players[0].ghostT=10; players[1].ghostT=10`);
+    ok(G(`ghostAlpha(players[0]) > 0.1`), 'allein gegen Computer: sich selbst nicht sehen');
+    eq(G(`ghostAlpha(players[1])`), 0, 'Computer-Geist sichtbar');
+    G(`aiCtl=[null, null, aiNew(2,1)]`);
+    eq(G(`ghostAlpha(players[0])`), 0, 'zu zweit an einem Bildschirm: Geist sichtbar');
+    G(`window.__n0 = net; net = { role: 'client' }`);
+    ok(G(`ghostAlpha(players[1]) > 0.1 && ghostAlpha(players[0]) === 0`), 'online: falscher Panzer zu sehen');
+    G(`net = window.__n0; players[1].ghostT = 1; time = 0.05`);
+    ok(G(`ghostAlpha(players[1]) > 0.5`), 'kurz vor Ablauf blinkt er nicht');
+  } finally { G(`net = window.__n0 === undefined ? net : window.__n0`); }
+});
+test('Geist: Computer sehen ihn erst, wenn er fast anstößt', () => {
+  pickSetup([[300, 360], [420, 360], [1100, 100], [1100, 600]]);
+  G(`players[2].alive = false; players[3].alive = false; players[1].ghostT = 10; c.target = players[1]; aiSense(c, players[0], AI_LEVELS[1])`);
+  eq(G(`c.bb.vis`), false, 'sieht den Geist auf 120 px');
+  G(`players[1].x = 345; aiSense(c, players[0], AI_LEVELS[1])`);
+  eq(G(`c.bb.vis`), true, 'sieht ihn auch beim Anstoßen nicht');
+});

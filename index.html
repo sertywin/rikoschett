@@ -192,7 +192,7 @@ const PUPS = {
   cluster: { label: 'Streubombe', color: '#2b2620', ink: '#2b2620', ammo: 1, desc: 'Platzt in 14 Kugeln' },
   shield:  { label: 'Schild',     color: '#3a4fc4', ink: '#3343a8', time: 12, desc: 'Blockt einen Treffer' },
   speed:   { label: 'Turbo',      color: '#8a4a8f', ink: '#7a3f80', time: 8,  desc: 'Schneller fahren' },
-  ghost:   { label: 'Geist',      color: '#7d93a8', ink: '#5e7388', time: 8,  desc: 'Fast unsichtbar' },
+  ghost:   { label: 'Geist',      color: '#7d93a8', ink: '#5e7388', time: 30, desc: 'Unsichtbar bis zum Schuss' },
   confuse: { label: 'Verwirrung', color: '#b0388a', ink: '#962f76', time: 5,  desc: 'Gegner steuert verkehrt' },
   fresser: { label: 'Tintenfresser', color: '#2f4858', ink: '#253a47', desc: 'Jagt 30 s die Gegner' },
 };
@@ -1092,6 +1092,10 @@ function fire(p) {
   const w = p.ammo > 0 ? p.weapon : null;
   if (!w && bullets.filter(b => b.owner === p && b.kind === 'n' && !b.cl).length >= 5) { sfx('pop'); p.cd = 0.12; return; }
   if (w) { p.ammo--; if (p.ammo <= 0) { p.weapon = null; p.ammo = 0; } }
+  if (p.ghostT > 0) {   // Geist: der Schuss verrät einen, die Unsichtbarkeit ist weg
+    p.ghostT = 0;
+    burst(p.x, p.y, PUPS.ghost.color, 18, 160, 0.5, 3); ring(p.x, p.y, 10, 0.4, PUPS.ghost.color);
+  }
   p.flash = 0.08; shotId++;
   p.cd = p.cdMax = FIRE_CD[w] || FIRE_CD.n;
   if (w === 'laser') {
@@ -1363,7 +1367,7 @@ function aiPickShot(c, p, o, L, g, prev) {
 function aiTargetScore(p, q) {
   const d = Math.hypot(q.x - p.x, q.y - p.y);
   let s = 1000 / (d + 150);
-  if (q.ghostT > 0 && q.flash <= 0 && d >= 150) s *= 0.25;
+  if (q.ghostT > 0 && d >= 60) s *= 0.25;
   else if (clearLine(p.x, p.y, q.x, q.y)) s *= 1.5;
   if (q.protT > 0) s *= 0.2;
   else if (q.shieldT > 0) s *= 0.5;
@@ -1396,8 +1400,8 @@ function aiSense(c, p, L) {
   if (t && t !== c.target) aiRetarget(c, p, t);
   const o = c.target;
   if (!o) { bb.vis = false; bb.shot = null; bb.drop = false; bb.goal = null; bb.path = null; return; }
-  // Das Spielfeld ist für beide offen sichtbar – nur der Geist versteckt den Gegner (dann nur aus der Nähe)
-  bb.vis = o.alive && (o.ghostT <= 0 || o.flash > 0 || Math.hypot(o.x - p.x, o.y - p.y) < 150);
+  // Das Spielfeld ist für beide offen sichtbar – nur der Geist versteckt den Gegner (dann erst, wenn er fast anstößt)
+  bb.vis = o.alive && (o.ghostT <= 0 || Math.hypot(o.x - p.x, o.y - p.y) < 60);
   if (bb.vis) { bb.ex = o.x; bb.ey = o.y; bb.ea = o.a; bb.ev = o.v; bb.seen = time; c.wander = -1; }
   const fresh = o.alive && time - bb.seen < 0.6;
   const foe = bb.vis ? o : { x: bb.ex, y: bb.ey, a: bb.ea, v: 0 };
@@ -1911,9 +1915,20 @@ function tankBody(p) {
     text(String(p.num), 0, 0.5, 12, SHEET, 700, 'center', MONO); c.restore();
   }
 }
+// Wer schaut auf diesen Bildschirm? Online der eigene Panzer (Host 0, Gast 1), lokal nur, wenn genau ein Mensch spielt; sonst -1
+function viewerIdx() {
+  if (net) return net.role === 'host' ? 0 : 1;
+  const hs = players.filter(p => !aiCtl[p.i]);
+  return hs.length === 1 ? hs[0].i : -1;
+}
+// Geist: für die anderen ganz unsichtbar, nur der eigene Bildschirm zeigt einen Hauch; kurz vor Ablauf blinkt er für alle
+function ghostAlpha(p) {
+  if (p.ghostT < 1.5) return Math.sin(time * 25) > 0 ? 0.6 : 0;
+  return p.i === viewerIdx() ? 0.18 + Math.abs(Math.sin(time * 3)) * 0.06 : 0;
+}
 function drawTank(p) {
   const ghost = p.ghostT > 0;
-  const base = (ghost ? (p.ghostT < 1.5 && Math.sin(time * 25) > 0 ? 0.6 : 0.1 + Math.abs(Math.sin(time * 3)) * 0.07) : 1)
+  const base = (ghost ? ghostAlpha(p) : 1)
     * (p.protT > 0 && Math.sin(time * 30) > 0 ? 0.35 : 1); // Schutz nach dem Wiedereinstieg blinkt
   ctx.save(); ctx.globalAlpha = base;
   // harter Schatten: die Figur liegt auf dem Blatt
