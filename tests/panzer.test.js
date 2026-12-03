@@ -1050,3 +1050,29 @@ test('Demo: Minen und 3-fach sind herausgenommen (liegen nicht aus, nicht im Fen
     ok(G(`pupKeys().includes('mine') && pupKeys().includes('triple') && window.__seen.has('mine') && window.__seen.has('triple')`), 'ohne Demo fehlen sie');
   } finally { G(`demo = false; modeKey = 'classic'`); }
 });
+test('Demo: Verwirrung verwirrt auch den gegnerischen Tintenfresser 1,5 s, er läuft dann vom Ziel weg (ohne Demo nicht)', () => {
+  try {
+    const setup = `Object.assign(players[0],{x:150,y:150}); Object.assign(players[1],{x:600,y:400,protT:0}); Object.assign(players[2],{x:1100,y:650});
+      monster = { x: 800, y: 400, owner: players[0], t: 15, stun: 0 }; pups = [{ x: 1100, y: 650, type: 'confuse', age: 0, life: 15 }]`;
+    FRESS(3, `demo = true; ` + setup);
+    G(`time += 1/60; update(1/60)`);
+    ok(G(`monster.confT > 1.4 && monster.confT <= 1.5`), 'nicht 1,5 s verwirrt: ' + G(`monster.confT`));
+    const d0 = G(`Math.hypot(monster.x - players[1].x, monster.y - players[1].y)`);
+    sim(0.6);
+    const d1 = G(`Math.hypot(monster.x - players[1].x, monster.y - players[1].y)`);
+    ok(d1 > d0 + 40, 'läuft verwirrt nicht weg: ' + Math.round(d0) + ' → ' + Math.round(d1));
+    sim(1.2);
+    eq(G(`monster.confT <= 0`), true, 'bleibt länger als 1,5 s verwirrt');
+    G(`window.__tg = monster.target`);
+    const d2 = G(`Math.hypot(monster.x - window.__tg.x, monster.y - window.__tg.y)`);
+    sim(0.3);
+    ok(G(`Math.hypot(monster.x - window.__tg.x, monster.y - window.__tg.y)`) < d2 - 20, 'jagt danach nicht wieder');
+    // der eigene Rufer verwirrt seinen Fresser nicht
+    FRESS(3, `demo = true; ` + setup + `; pups = [{ x: 150, y: 150, type: 'confuse', age: 0, life: 15 }]`);
+    G(`time += 1/60; update(1/60)`);
+    ok(G(`!(monster.confT > 0)`), 'eigener Fresser verwirrt');
+    FRESS(3, `demo = false; ` + setup);
+    G(`time += 1/60; update(1/60)`);
+    ok(G(`!(monster.confT > 0)`), 'ohne Demo verwirrt');
+  } finally { G(`demo = false`); }
+});

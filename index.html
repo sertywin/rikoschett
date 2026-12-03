@@ -686,7 +686,7 @@ let crown = null;
 // Tintenfresser: monster = { x, y, owner, t (Restzeit), stun (gelähmt), kx/ky (Rückstoß), target, path } oder null
 const FRESS_T = 30, FRESS_R = 18, FRESS_SPEED = 195, FRESS_SAFE = 250;
 // Demo-Balance: jagt 20 statt 30 s, ist nach dem ersten Opfer satt, ein Schuss lähmt ihn 1,5 statt 0,6 s
-const FRESS_DEMO = { t: 20, full: 1, stun: 1.5 };
+const FRESS_DEMO = { t: 20, full: 1, stun: 1.5, conf: 1.5 };   // conf: so lange verwirrt ihn das Verwirrungsfeld
 const fressT = () => demo ? FRESS_DEMO.t : FRESS_T;
 let monster = null;
 // Klon (Demo): ein zweiter Panzer in der Farbe seines Besitzers fährt 15 s als Trupp neben ihm her und schießt mit,
@@ -901,8 +901,9 @@ function beamNear(pts, x, y, r) {
 function updFresser(dt) {
   const m = monster;
   if (!m) return;
-  m.kx = m.kx || 0; m.ky = m.ky || 0; m.retarget = m.retarget || 0;   // auch für von außen gesetzte Fresser
+  m.kx = m.kx || 0; m.ky = m.ky || 0; m.retarget = m.retarget || 0; m.confT = m.confT || 0;   // auch für von außen gesetzte Fresser
   m.t -= dt;
+  if (m.confT > 0) m.confT -= dt;
   if (m.t <= 0) {
     burst(m.x, m.y, INK2, 50, 300, 0.9, 4); burst(m.x, m.y, PUPS.fresser.color, 16, 60, 1.8, 14);
     floatText(m.x, m.y - 30, 'zerlaufen', MUTED); sfx('pop'); monster = null; return;
@@ -937,7 +938,8 @@ function updFresser(dt) {
       tx = cellX(m.path[k]); ty = cellY(m.path[k]);
     }
     const d = Math.hypot(tx - m.x, ty - m.y), st = Math.min(d, FRESS_SPEED * dt);
-    if (d > 0.01) { m.x += (tx - m.x) / d * st; m.y += (ty - m.y) / d * st; }
+    const dir = m.confT > 0 ? -1 : 1;   // verwirrt: läuft verkehrt herum, also vom Ziel weg
+    if (d > 0.01) { m.x += dir * (tx - m.x) / d * st; m.y += dir * (ty - m.y) / d * st; }
     pushOut(m, FRESS_R);
   }
   // Fressen: jeder Gegner des Rufers, den er berührt (Schild und Schutz wirken wie bei Treffern)
@@ -971,7 +973,7 @@ function drawFresser() {
   // Tropfen unten
   for (const dx of [-8, 3, 10]) { ctx.beginPath(); ctx.arc(dx, FRESS_R + 2 + Math.sin(time * 4 + dx) * 2, 3, 0, 6.2832); ctx.fill(); }
   // Blick zum Ziel
-  const q = m.target, ang = q ? Math.atan2(q.y - m.y, q.x - m.x) : 0, ex = Math.cos(ang) * 2.5, ey = Math.sin(ang) * 2.5;
+  const q = m.target, ang = m.confT > 0 ? time * 12 : q ? Math.atan2(q.y - m.y, q.x - m.x) : 0, ex = Math.cos(ang) * 2.5, ey = Math.sin(ang) * 2.5;   // verwirrt: Augen kreisen
   ctx.fillStyle = SHEET;
   for (const sx of [-6, 6]) { ctx.beginPath(); ctx.arc(sx, -5, 4.2, 0, 6.2832); ctx.fill(); }
   ctx.fillStyle = m.owner.def.color;
@@ -982,6 +984,11 @@ function drawFresser() {
   for (let k = 0; k <= 6; k++) ctx.lineTo(-9 + k * 3, 5 + (k % 2 ? open : 0));
   ctx.lineTo(9, 5); ctx.closePath(); ctx.fill();
   ctx.restore();
+  if (m.confT > 0) {   // Verwirrt: kreisende Punkte über ihm wie bei Panzern
+    ctx.save(); ctx.fillStyle = PUPS.confuse.color;
+    for (let k = 0; k < 3; k++) { const a = time * 6 + k * 2.094; ctx.beginPath(); ctx.arc(m.x + Math.cos(a) * 18, m.y - 32 + Math.sin(a) * 5, 3, 0, 6.2832); ctx.fill(); }
+    ctx.restore();
+  }
   // Restzeit
   ctx.save(); ctx.strokeStyle = m.owner.def.color; ctx.lineWidth = 2; ctx.globalAlpha = 0.7;
   ctx.beginPath(); ctx.arc(m.x, m.y, FRESS_R + 7, -Math.PI / 2, -Math.PI / 2 + Math.min(1, Math.max(0, m.t) / fressT()) * 6.2832); ctx.stroke(); ctx.restore();
@@ -1814,6 +1821,12 @@ function updTank(p, dt) {
         o.confT = def.time;
         floatText(o.x, o.y - 34, 'Verwirrt', def.ink);
         burst(o.x, o.y, def.color, 30, 200, 0.7, 3); ring(o.x, o.y, 12, 0.5, def.color);
+      }
+      // Demo: ein gegnerischer Tintenfresser wird kurz mitverwirrt und läuft so lange von seinem Ziel weg
+      if (demo && monster && monster.owner !== p && !friendly(p, monster.owner)) {
+        monster.confT = FRESS_DEMO.conf;
+        floatText(monster.x, monster.y - 34, 'Verwirrt', def.ink);
+        burst(monster.x, monster.y, def.color, 30, 200, 0.7, 3); ring(monster.x, monster.y, 12, 0.5, def.color);
       }
       sfx('confuse');
     } else {
@@ -3100,7 +3113,7 @@ function sendSnap() {
     F: flags.map(f => [r1(f.x), r1(f.y), f.carrier ? f.carrier.i : -1, f.home ? 1 : 0, r1(f.dropT), r1(f.hx), r1(f.hy)]),
     K: crown ? [crown.holder ? crown.holder.i : -1, r1(crown.x), r1(crown.y)] : null,
     C: clones.filter(c => c.alive).map(c => [r1(c.x), r1(c.y), Math.round(c.a * 1000) / 1000, c.owner.i]),
-    X: monster ? [r1(monster.x), r1(monster.y), monster.owner.i, r1(monster.t), monster.stun > 0 ? 1 : 0] : null,
+    X: monster ? [r1(monster.x), r1(monster.y), monster.owner.i, r1(monster.t), monster.stun > 0 ? 1 : 0, monster.confT > 0 ? 1 : 0] : null,
     B: bullets.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.age), r1(b.life), b.owner.i, b.kind]),
     M: mines.map(m => [r1(m.x), r1(m.y), m.owner.i, m.armed ? 1 : 0]),
     U: pups.map(u => [u.x, u.y, u.type, r1(u.age), u.life]),
@@ -3151,7 +3164,7 @@ function applySnap(m) {
   crown = K && Number.isFinite(kx) && Number.isFinite(ky) ? { holder: players[idx(K[0])] || null, x: kx, y: ky } : null;
   // Tintenfresser: Rufer-Index prüfen, Lage und Restzeit nur als endliche Zahlen
   const X = Array.isArray(m.X) ? m.X : null, mx = X && +X[0], my = X && +X[1], mo = X && players[idx(X[2])], mt = X && +X[3];
-  monster = X && mo && Number.isFinite(mx) && Number.isFinite(my) && Number.isFinite(mt) ? { x: mx, y: my, owner: mo, t: mt, stun: X[4] ? 1 : 0 } : null;
+  monster = X && mo && Number.isFinite(mx) && Number.isFinite(my) && Number.isFinite(mt) ? { x: mx, y: my, owner: mo, t: mt, stun: X[4] ? 1 : 0, confT: X[5] ? 1 : 0 } : null;
   bullets = (m.B || []).filter(a => has(BK, a[7]) && idx(a[6]) >= 0).map(a => {
     const owner = players[a[6]], kind = a[7];
     const color = kind === 'r' ? PUPS.rocket.color : kind === 'd' ? PUPS.drill.color : kind === 'c' ? PUPS.cluster.color : owner.def.color;
