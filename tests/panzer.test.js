@@ -877,3 +877,18 @@ test('Demo im Menü: „Demo: an“ schaltet um, und ein eröffnetes Online-Spie
     eq(G(`demo`), false, 'Menü schaltet Demo nicht aus');
   } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false; state = 'title'`); }
 });
+test('Demo-Geist: der Tintenfresser sieht ihn nicht und jagt einen anderen (ohne Demo jagt er ihn)', () => {
+  try {
+    const setup = `Object.assign(players[1],{x:500,y:360,ghostT:20}); Object.assign(players[2],{x:1100,y:600,ghostT:0}); Object.assign(players[0],{x:150,y:150});
+      monster = { x: 300, y: 360, owner: players[0], t: 30, stun: 0 }`;
+    FRESS(3, `demo = true; ` + setup);
+    sim(0.3);
+    eq(G(`monster.target && monster.target.i`), 2, 'Demo: jagt den Geist');
+    G(`players[2].ghostT = 20; monster.retarget = 0`);
+    sim(0.3);
+    eq(G(`monster.target`), null, 'Demo: jagt einen Geist, obwohl alle unsichtbar sind');
+    FRESS(3, `demo = false; ` + setup);
+    sim(0.3);
+    eq(G(`monster.target && monster.target.i`), 1, 'ohne Demo: jagt den nächsten (Geist) nicht');
+  } finally { G(`demo = false`); }
+});

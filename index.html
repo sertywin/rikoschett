@@ -892,14 +892,16 @@ function updFresser(dt) {
     pushOut(m, FRESS_R); return;
   }
   navSync();
-  // Ziel: der Gegner des Rufers, der auf dem Weg durchs Labyrinth am nächsten ist (viermal pro Sekunde neu)
+  // Ziel: der Gegner des Rufers, der auf dem Weg durchs Labyrinth am nächsten ist (viermal pro Sekunde neu).
+  // Demo: einen Geist sieht er nicht und jagt ihn nicht (wer ihm trotzdem hineinfährt, wird gefressen)
+  const hidden = q => demo && q.ghostT > 0;
   m.retarget -= dt;
-  if (m.retarget <= 0 || !m.target || !m.target.alive) {
+  if (m.retarget <= 0 || !m.target || !m.target.alive || hidden(m.target)) {
     m.retarget = 0.25;
     const g = bfs(cellOf(m.x, m.y), new Set());
     let best = null, bd = Infinity;
     for (const q of players) {
-      if (!q.alive || q === m.owner || friendly(m.owner, q)) continue;
+      if (!q.alive || q === m.owner || friendly(m.owner, q) || hidden(q)) continue;
       const d = g.dist[cellOf(q.x, q.y)] * CS + Math.hypot(q.x - m.x, q.y - m.y) * 0.01;
       if (d < bd) { bd = d; best = q; }
     }
