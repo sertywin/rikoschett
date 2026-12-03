@@ -4,7 +4,8 @@
 //   lokal:  node tests/groessen-e2e.mjs "file:///D:/%23Claude.Code.Projekte/Rikoschett/groessen.html"
 //   live:   node tests/groessen-e2e.mjs "https://sertywin.github.io/rikoschett/groessen.html"
 // Braucht Internet (PeerJS-Server). Endet mit Code 1, wenn ein Fall scheitert.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -12,10 +13,27 @@ const BASE = process.argv[2], FILTER = process.argv[3] || '';
 if (!BASE) { console.error('Aufruf: node tests/groessen-e2e.mjs <URL von groessen.html> [Filter]'); process.exit(2); }
 const EDGE = process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const port = 9500 + Math.floor(Math.random() * 400);
+const profile = mkdtempSync(join(tmpdir(), 'groessen-e2e-'));
 const proc = spawn(EDGE, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--window-size=1280,900',
-  '--allow-file-access-from-files', `--remote-debugging-port=${port}`, `--user-data-dir=${join(tmpdir(), 'groessen-e2e-' + port)}`, 'about:blank'],
+  '--allow-file-access-from-files', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'],
   { stdio: 'ignore' });
-const killer = setTimeout(() => { console.log('ABBRUCH: Zeitlimit 6 Minuten'); proc.kill(); process.exit(1); }, 360000);
+// Edge samt Unterprozessen beenden und das Profil (500–850 MB) wieder löschen: bei Erfolg, Fehlschlag,
+// Absturz, Zeitlimit und Strg+C. Windows sperrt die Dateien, solange noch ein Edge-Prozess läuft.
+function stopEdge() {
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
+  proc.kill();
+}
+let cleaned = false;
+function cleanup() {
+  if (cleaned) return;
+  cleaned = true;
+  stopEdge();
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+  catch (e) { console.error(`Profil nicht gelöscht: ${profile} (${e.code || e.message})`); }
+}
+process.on('exit', cleanup);
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) process.on(sig, () => process.exit(130));
+const killer = setTimeout(() => { console.log('ABBRUCH: Zeitlimit 6 Minuten'); process.exit(1); }, 360000);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const url = q => BASE + (BASE.includes('?') ? '&' : '?') + q;
 
@@ -300,6 +318,6 @@ try {
     try { await c.fn(); console.log(`ok    ${c.name} (${((Date.now() - t0) / 1000).toFixed(1)} s)`); }
     catch (e) { failed++; console.log(`FEHL  ${c.name}: ${e.message}`); }
   }
-} finally { clearTimeout(killer); proc.kill(); }
+} finally { clearTimeout(killer); cleanup(); }
 console.log(failed ? `${failed} Fall/Fälle fehlgeschlagen` : 'alle Fälle ok');
 process.exit(failed ? 1 : 0);
