@@ -40,4 +40,4 @@ Gleiches System wie die anderen Spiele (Papier/Tinte, Tafel im Dunkelmodus, „�
 Eigener Charakter: liniertes Heftpapier mit rotem Rand, Plattformen als dicke Filzstiftstriche, wer rausfliegt, hinterlässt einen Tintenklecks am Blattrand.
 
 ## Bewusst noch nicht drin
-Online, Eintrag im Startmenü.
+Online (im Startmenü steht in der Lobby deshalb „Online kommt bald“).

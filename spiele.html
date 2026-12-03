@@ -23,6 +23,7 @@
     --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24); --grid:rgba(31,111,134,.10);
     --mm:rgba(196,110,40,.09); --mm-strong:rgba(196,110,40,.18);
     --p1:#1f6f86; --p1-soft:rgba(31,111,134,.22); --p2:#d0553a; --p2-soft:rgba(208,85,58,.20);
+    --rule:rgba(31,111,134,.14); --margin:rgba(208,85,58,.34); --hot:#b8321c;
     --shadow-1:rgba(31,27,22,.06); --shadow-2:rgba(31,27,22,.12); --shadow-3:rgba(31,27,22,.18);
     --ease:cubic-bezier(.22,1,.36,1);
     --ui:'Mali',system-ui,sans-serif; --marker:'Permanent Marker','Mali',cursive; --brush:'Caveat Brush','Mali',cursive; --mono:'JetBrains Mono',ui-monospace,monospace;
@@ -35,6 +36,7 @@
     --line:rgba(236,233,225,.10); --line-strong:rgba(236,233,225,.22); --grid:rgba(79,179,207,.10);
     --mm:rgba(232,150,80,.07); --mm-strong:rgba(232,150,80,.15);
     --p1:#4fb3cf; --p1-soft:rgba(79,179,207,.26); --p2:#f07a5c; --p2-soft:rgba(240,122,92,.24);
+    --rule:rgba(79,179,207,.10); --margin:rgba(240,122,92,.24); --hot:#ff6a4a;
     --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45); --shadow-3:rgba(0,0,0,.55);
     color-scheme:dark;
   }
@@ -44,12 +46,12 @@
   body{background:var(--desk);color:var(--ink);font:400 16px/24px var(--ui);
     display:flex;align-items:center;justify-content:center;min-height:100vh;padding:48px 16px}
 
-  main{width:min(1080px,100%)}
+  main{width:min(1300px,100%)}
   header{margin:0 0 40px;padding:0 8px;display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
   h1{margin:0 0 8px;font:600 28px/36px var(--ui);letter-spacing:-.01em}
   header p{margin:0;max-width:52ch;color:var(--text-2);font-size:17px;line-height:26px}
 
-  .desk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;list-style:none;margin:0;padding:0}
+  .desk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px;list-style:none;margin:0;padding:0}
 
   /* Ein Blatt pro Spiel: das ganze Blatt ist der Startknopf */
   .sheet{display:flex;flex-direction:column;height:100%;padding:24px 24px 20px;border-radius:4px;
@@ -60,6 +62,7 @@
   .desk li:first-child .sheet{--tilt:-1.2deg}
   .desk li:nth-child(2) .sheet{--tilt:.9deg}
   .desk li:nth-child(3) .sheet{--tilt:-.6deg}
+  .desk li:nth-child(4) .sheet{--tilt:1.2deg}
   .sheet:hover,.sheet:focus-visible{transform:rotate(0) translateY(-4px);
     box-shadow:0 2px 4px var(--shadow-1),0 20px 44px var(--shadow-3)}
   .sheet:focus-visible{outline:2px solid var(--p1);outline-offset:6px}
@@ -77,6 +80,11 @@
       linear-gradient(var(--mm) 1px,transparent 1px),
       linear-gradient(90deg,var(--mm) 1px,transparent 1px);
     background-size:20px 20px,20px 20px,4px 4px,4px 4px;background-position:-1px -1px}
+  /* Rauswurf liegt auf liniertem Heftpapier mit rotem Rand */
+  .sheet.rauswurf{background-image:
+      linear-gradient(90deg,transparent 12px,var(--margin) 12px,var(--margin) 13.5px,transparent 13.5px),
+      linear-gradient(var(--rule) 1px,transparent 1px);
+    background-size:100% 100%,100% 25px;background-position:0 0,0 -1px}
 
   .scene{display:block;width:100%;height:auto;margin:0 0 20px;overflow:visible}
 
@@ -84,6 +92,8 @@
   .formklau h2{font:400 34px/40px var(--marker)}
   .rikoschett h2{font:400 42px/40px var(--brush)}
   .groessen h2{font:600 28px/40px var(--ui);letter-spacing:-.01em}
+  .rauswurf h2{font:400 34px/40px var(--marker);transform:rotate(-2.5deg);transform-origin:left center;
+    text-transform:uppercase;letter-spacing:.02em}
   .sheet p{margin:0 0 24px;color:var(--text-2);font-size:16px;line-height:25px;max-width:42ch}
 
   .go{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;
@@ -150,6 +160,36 @@
   .gs .knob{transition:transform .7s var(--ease)}
   .sheet:hover .gs .grow,.sheet:focus-visible .gs .grow{transform:scale(1)}
   .sheet:hover .gs .knob,.sheet:focus-visible .gs .knob{transform:translate(40.9px,-56px)}
+
+  /* ---------- Rauswurf-Szene: Blau schießt, Rot fliegt vom Blatt und hinterlässt einen Klecks ---------- */
+  .rw .plat{stroke:var(--ink);stroke-width:5;stroke-linecap:round}
+  .rw .stage{fill:var(--ink)}
+  .rw .b1 .body{fill:var(--p1)} .rw .b2 .body{fill:var(--p2)}
+  .rw .body{stroke:var(--ink);stroke-width:2}
+  .rw .gun{fill:var(--ink)}
+  .rw .eye{fill:#fff} .rw .pupil{fill:#1f1b16}
+  .rw .x{stroke:#fff;stroke-width:1.8;stroke-linecap:round;opacity:0}
+  .rw .shot{fill:var(--p1);stroke:var(--ink);stroke-width:1.5}
+  .rw .trail circle{fill:var(--p2);opacity:0}
+  .rw .splat{fill:var(--p2);transform-box:fill-box;transform-origin:center;transform:scale(0)}
+  .rw .pct{font:400 22px/1 var(--brush);fill:var(--ink)}
+  .rw .pct.hot{fill:var(--hot)}
+  .rw .face{stroke:var(--ink);stroke-width:1.5}
+  .rw .face.p1{fill:var(--p1)} .rw .face.p2{fill:var(--p2)}
+  .rw .shot,.rw .fly,.rw .eyes,.rw .x,.rw .trail circle,.rw .splat{transition:transform .25s var(--ease),opacity .2s var(--ease)}
+  .rw .fly{transform-box:fill-box;transform-origin:center;transition:transform .75s var(--ease) .18s}
+  .sheet:hover .rw .shot,.sheet:focus-visible .rw .shot{transform:translateX(48px);opacity:0;transition-duration:.2s,.15s;transition-delay:0s,.12s}
+  .sheet:hover .rw .fly,.sheet:focus-visible .rw .fly{transform:translate(84px,-60px) rotate(40deg);opacity:0;
+    transition:transform .75s var(--ease) .18s,opacity .12s linear .78s}
+  .sheet:hover .rw .eyes,.sheet:focus-visible .rw .eyes{opacity:0}
+  .sheet:hover .rw .x,.sheet:focus-visible .rw .x{opacity:1}
+  .sheet:hover .rw .trail circle,.sheet:focus-visible .rw .trail circle{opacity:.5}
+  .sheet:hover .rw .trail circle:nth-child(2),.sheet:focus-visible .rw .trail circle:nth-child(2){transition-delay:.28s}
+  .sheet:hover .rw .trail circle:nth-child(3),.sheet:focus-visible .rw .trail circle:nth-child(3){transition-delay:.36s}
+  .sheet:hover .rw .trail circle:nth-child(4),.sheet:focus-visible .rw .trail circle:nth-child(4){transition-delay:.44s}
+  .sheet:hover .rw .trail circle:nth-child(5),.sheet:focus-visible .rw .trail circle:nth-child(5){transition-delay:.52s}
+  .sheet:hover .rw .trail circle:nth-child(1),.sheet:focus-visible .rw .trail circle:nth-child(1){transition-delay:.2s}
+  .sheet:hover .rw .splat,.sheet:focus-visible .rw .splat{transform:scale(1);transition:transform .35s cubic-bezier(.3,1.6,.5,1) .7s}
 
   /* ---------- Online: ein Zettel unter den Blättern ---------- */
   .invite{margin-top:48px;padding:28px;border-radius:4px;background:var(--sheet);border:1px solid var(--line);
@@ -227,20 +267,21 @@
 
   @media (prefers-reduced-motion:reduce){
     .stamp.on{animation:none}
-    .sheet,.fk .grab,.fk .grab .free,.go span,.gs .grow,.gs .knob{transition:none}
+    .sheet,.fk .grab,.fk .grab .free,.go span,.gs .grow,.gs .knob,
+    .rw .shot,.rw .fly,.rw .eyes,.rw .x,.rw .trail circle,.rw .splat{transition:none!important}
     .sheet:hover,.sheet:focus-visible{transform:rotate(0)}
   }
 
-  @media (max-width:1000px){
+  /* Vier Blätter nebeneinander nur auf breiten Bildschirmen, sonst zwei mal zwei */
+  @media (max-width:1240px){
+    main{width:min(1000px,100%)}
     .desk{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .desk li:nth-child(3){grid-column:1/-1;max-width:calc(50% - 18px)}
   }
   @media (max-width:720px){
     body{align-items:flex-start;padding:32px 16px 48px}
     header{margin-bottom:28px;padding:0}
     h1{font-size:24px;line-height:32px}
     .desk{grid-template-columns:minmax(0,1fr);gap:28px}
-    .desk li:nth-child(3){max-width:none}
     .sheet{padding:20px 20px 16px}
     .scene{max-width:400px}
     .go kbd{display:none}
@@ -265,7 +306,7 @@
   <header>
     <div>
       <h1>Was spielt ihr?</h1>
-      <p>Alle Spiele gehen zu zweit an einem Gerät, allein oder online mit einem Freund.</p>
+      <p>Alle Spiele gehen zu zweit an einem Gerät oder allein, fast alle auch online mit einem Freund.</p>
     </div>
   </header>
 
@@ -352,6 +393,51 @@
         <h2>Größen schätzen</h2>
         <p>Ein Mensch steht im echten Maßstab da – wie groß ist die Giraffe daneben? Zieh sie auf ihre wahre Größe, wer näher dran ist, holt die Punkte.</p>
         <div class="go"><span>Größen schätzen starten</span><kbd>G</kbd></div>
+      </a>
+    </li>
+    <li>
+      <a class="sheet rauswurf" href="rauswurf.html" data-key="w">
+        <svg class="scene rw" viewBox="0 0 320 200" role="img" aria-label="Zwei Kreise auf Plattformen: der blaue schießt, der rote fliegt vom Blatt">
+          <!-- Plattformen und festes Podest, wie in der Arena „Heft“ -->
+          <line class="plat" x1="126" y1="48" x2="194" y2="48"/>
+          <line class="plat" x1="48" y1="104" x2="138" y2="104"/>
+          <line class="plat" x1="182" y1="104" x2="272" y2="104"/>
+          <rect class="stage" x="34" y="148" width="252" height="18" rx="5"/>
+          <!-- Klecks am Blattrand, wo Rot rausfliegt -->
+          <g transform="translate(300 28)"><g class="splat">
+            <path d="M0-16c7-1 11 5 14 9s4 10 0 14-6 9-13 8-11-4-14-9-5-10-1-15 7-7 14-7z"/>
+            <circle cx="-21" cy="11" r="3.5"/><circle cx="-15" cy="24" r="2.5"/><circle cx="5" cy="24" r="2"/>
+          </g></g>
+          <!-- Tintenspur hinter Rot -->
+          <g class="trail">
+            <circle cx="243" cy="73" r="8.5"/><circle cx="259" cy="62" r="7.5"/><circle cx="274" cy="51" r="6.5"/>
+            <circle cx="287" cy="42" r="5.5"/><circle cx="298" cy="34" r="4.5"/>
+          </g>
+          <!-- Blau auf der linken Plattform, schaut nach rechts -->
+          <g class="b1" transform="translate(92 86)">
+            <rect class="gun" x="10" y="-1" width="19" height="7" rx="2"/>
+            <circle class="body" r="15"/>
+            <ellipse class="eye" cx="2" cy="-4" rx="3.2" ry="4.2"/><ellipse class="eye" cx="10" cy="-4" rx="3.2" ry="4.2"/>
+            <circle class="pupil" cx="3.4" cy="-3.3" r="1.9"/><circle class="pupil" cx="11.4" cy="-3.3" r="1.9"/>
+          </g>
+          <circle class="shot" cx="158" cy="88" r="4"/>
+          <!-- Rot auf der rechten Plattform, schaut nach links; fliegt beim Zeigen vom Blatt -->
+          <g class="fly"><g class="b2" transform="translate(228 86)">
+            <rect class="gun" x="-29" y="-1" width="19" height="7" rx="2"/>
+            <circle class="body" r="15"/>
+            <g class="eyes">
+              <ellipse class="eye" cx="-2" cy="-4" rx="3.2" ry="4.2"/><ellipse class="eye" cx="-10" cy="-4" rx="3.2" ry="4.2"/>
+              <circle class="pupil" cx="-3.4" cy="-3.3" r="1.9"/><circle class="pupil" cx="-11.4" cy="-3.3" r="1.9"/>
+            </g>
+            <path class="x" d="M-5-8l5 6M0-8l-5 6M-13-8l5 6M-8-8l-5 6"/>
+          </g></g>
+          <!-- Anzeige wie im Spiel: Gesicht und Prozent -->
+          <circle class="face p1" cx="104" cy="186" r="6"/><text class="pct" x="115" y="194">12%</text>
+          <circle class="face p2" cx="200" cy="186" r="6"/><text class="pct hot" x="211" y="194">87%</text>
+        </svg>
+        <h2>Rauswurf</h2>
+        <p>Treffer tun nicht weh, sie schubsen – und je öfter du getroffen wirst, desto weiter fliegst du. Wer vom Blatt fliegt, ist raus.</p>
+        <div class="go"><span>Rauswurf starten</span><kbd>W</kbd></div>
       </a>
     </li>
   </ul>
@@ -451,6 +537,7 @@
     formklau:   { name: 'Formklau',        dir: '../formklau/', page: 'index.html',    key: 'f', online: true },
     rikoschett: { name: 'Rikoschett',      dir: './',           page: 'index.html',    key: 'r', online: true },
     groessen:   { name: 'Größen schätzen', dir: './',           page: 'groessen.html', key: 'g', online: true },
+    rauswurf:   { name: 'Rauswurf',        dir: './',           page: 'rauswurf.html', key: 'w', online: false },
   };
   const $ = id => document.getElementById(id);
   const playUrl = (g, q) => new URL(GAMES[g].dir + GAMES[g].page + '?' + q, location.href).href;
@@ -736,7 +823,7 @@
     $('voteTitle').textContent = title; $('voteHint').textContent = hint;
   }
 
-  // Tastatur: F startet Formklau, R startet Rikoschett, G startet Größen schätzen (in der Lobby: abstimmen), Pfeiltasten wechseln das Blatt
+  // Tastatur: F startet Formklau, R startet Rikoschett, G startet Größen schätzen, W startet Rauswurf (in der Lobby: abstimmen), Pfeiltasten wechseln das Blatt
   const sheets = [...document.querySelectorAll('.sheet')];
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.invite')) return;
