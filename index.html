@@ -678,8 +678,8 @@ let players = [], bullets = [], mines = [], parts = [], rings = [], pups = [], b
 let crown = null;
 // Tintenfresser: monster = { x, y, owner, t (Restzeit), stun (gelähmt), kx/ky (Rückstoß), target, path } oder null
 const FRESS_T = 30, FRESS_R = 18, FRESS_SPEED = 195, FRESS_SAFE = 250;
-// Demo-Balance: jagt 20 statt 30 s, ist nach 3 Opfern satt, ein Schuss lähmt ihn 1,5 statt 0,6 s
-const FRESS_DEMO = { t: 20, full: 3, stun: 1.5 };
+// Demo-Balance: jagt 20 statt 30 s, ist nach dem ersten Opfer satt, ein Schuss lähmt ihn 1,5 statt 0,6 s
+const FRESS_DEMO = { t: 20, full: 1, stun: 1.5 };
 const fressT = () => demo ? FRESS_DEMO.t : FRESS_T;
 let monster = null;
 let state = 'title', round = 0, target = 5, endT = 0, freezeT = 0, goT = 0, shake = 0, pupT = 0, time = 0;
@@ -1945,7 +1945,7 @@ function viewerIdx() {
 // Geist: fast unsichtbar (wabernder Hauch, blinkt kurz vor Ablauf).
 // Demo-Geist: für die anderen ganz unsichtbar, nur der eigene Bildschirm zeigt einen Hauch; kurz vor Ablauf blinkt er für alle
 const GHOST_DEMO = { time: 30, desc: 'Unsichtbar bis zum Schuss' };
-const pupDesc = k => !demo ? PUPS[k].desc : k === 'ghost' ? GHOST_DEMO.desc : k === 'fresser' ? 'Jagt 20 s, satt nach 3' : PUPS[k].desc;
+const pupDesc = k => !demo ? PUPS[k].desc : k === 'ghost' ? GHOST_DEMO.desc : k === 'fresser' ? 'Jagt 20 s, frisst nur einen' : PUPS[k].desc;
 function ghostAlpha(p) {
   if (!demo) return p.ghostT < 1.5 && Math.sin(time * 25) > 0 ? 0.6 : 0.1 + Math.abs(Math.sin(time * 3)) * 0.07;
   if (p.ghostT < 1.5) return Math.sin(time * 25) > 0 ? 0.6 : 0;

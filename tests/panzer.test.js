@@ -897,7 +897,7 @@ test('Tintenfresser erscheint nie auf oder dicht neben einem Panzer', () => {
     const d = Math.min(...players.slice(1).map(p => Math.hypot(p.x - monster.x, p.y - monster.y))); if (d < FRESS_SAFE) bad.push(Math.round(d)); } return bad; })()`);
   eq(bad, [], 'zu nah an einem Panzer');
 });
-test('Demo-Tintenfresser: 20 s, ein Schuss lähmt 1,5 s, nach 3 Opfern satt (ohne Demo: 30 s, 0,6 s, frisst weiter)', () => {
+test('Demo-Tintenfresser: 20 s, ein Schuss lähmt 1,5 s, nach dem ersten Opfer satt (ohne Demo: 30 s, 0,6 s, frisst weiter)', () => {
   try {
     const three = `Object.assign(players[0],{x:150,y:150}); for (const i of [1,2,3]) Object.assign(players[i],{x:640,y:400,protT:0,shieldT:0,ghostT:0});
       monster = { x: 640, y: 400, owner: players[0], t: 15, stun: 0 }`;
@@ -908,8 +908,8 @@ test('Demo-Tintenfresser: 20 s, ein Schuss lähmt 1,5 s, nach 3 Opfern satt (ohn
     ok(G(`monster.stun > 1.4`), 'Demo: Schuss lähmt nicht 1,5 s: ' + G(`monster.stun`));
     FRESS(4, `demo = true; ` + three);
     sim(0.05);
-    eq(G(`monster`), null, 'Demo: nach 3 Opfern nicht satt');
-    eq(G(`players.filter(p => !p.alive).length`), 3);
+    eq(G(`monster`), null, 'Demo: nach dem ersten Opfer nicht satt');
+    eq(G(`players.filter(p => !p.alive).length`), 1, 'Demo: frisst mehr als einen');
     FRESS(4, `demo = false; ` + three);
     sim(0.05);
     ok(G(`monster !== null && monster.eaten === 3`), 'ohne Demo: hört nach 3 auf');
