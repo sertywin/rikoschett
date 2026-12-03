@@ -963,3 +963,77 @@ test('Zielvisier online: der Schnappschuss überträgt die Restzeit', () => {
     eq(G(`players[1].visT`), 12.5);
   } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false`); }
 });
+// ---- Klon (Demo) ----
+const KLON = (extra = '') => G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=[null, null]; freezeT=0; pups=[]; pupT=999;
+  walls=walls.filter(w=>w.border); renderWalls(); navSync(); Object.assign(players[0],{x:400,y:400,a:0}); Object.assign(players[1],{x:1100,y:150,a:Math.PI}); ${extra}`);
+test('Klon: nur im Demo-Modus, erscheint neben dem Besitzer und hält 15 s', () => {
+  try {
+    G(`demo = false`); ok(G(`!pupKeys().includes('klon')`), 'ohne Demo im Fenster');
+    KLON(`pups=[{x:400,y:400,type:'klon',age:0,life:15}]`);
+    G(`time += 1/60; update(1/60)`);
+    eq(G(`clones.length`), 1, 'kein Klon');
+    ok(G(`players[0].cloneT > 14.9`), 'nicht 15 s');
+    const d = G(`Math.hypot(clones[0].x - players[0].x, clones[0].y - players[0].y)`);
+    ok(d > 30 && d < 60, 'nicht neben dem Besitzer: ' + Math.round(d));
+  } finally { G(`demo = false`); }
+});
+test('Klon: fährt als Trupp mit und richtet sich nach dem Besitzer aus', () => {
+  try {
+    KLON(`summonClone(players[0])`);
+    // Besitzer fährt 2 s nach rechts unten (eingesetzt statt Tastatur), der Klon soll dranbleiben
+    G(`for (let k = 0; k < 120; k++) { players[0].a = 0.4; players[0].x += 140/60 * Math.cos(0.4); players[0].y += 140/60 * Math.sin(0.4); time += 1/60; update(1/60); }`);
+    const d = G(`Math.hypot(clones[0].x - players[0].x, clones[0].y - players[0].y)`);
+    ok(d < 90, 'Klon bleibt zurück: ' + Math.round(d));
+    G(`for (let k = 0; k < 90; k++) { time += 1/60; update(1/60); }`);
+    ok(G(`Math.abs(angDiff(clones[0].a, players[0].a)) < 0.15`), 'nicht ausgerichtet: ' + G(`clones[0].a`));
+  } finally { G(`demo = false`); }
+});
+test('Klon: schießt mit, wenn der Besitzer schießt; sein Abschuss zählt für den Besitzer', () => {
+  try {
+    KLON(`summonClone(players[0]); for (let k = 0; k < 60; k++) { time += 1/60; update(1/60); } bullets = []`);
+    G(`players[0].cd = 0; fire(players[0])`);
+    eq(G(`bullets.filter(b => b.kl).length`), 1, 'Klon schießt nicht mit');
+    eq(G(`bullets.filter(b => b.kl)[0].owner === players[0]`), true, 'Kugel gehört nicht dem Besitzer');
+    // Gegner direkt vor den Klon stellen, Klon schießt: Punkt für den Besitzer
+    G(`bullets = []; const c = clones[0]; Object.assign(players[1], { x: c.x + Math.cos(c.a) * 80, y: c.y + Math.sin(c.a) * 80, protT: 0, shieldT: 0 }); c.cd = 0; players[0].cd = 0; players[0].a += Math.PI; fire(players[0]);
+       for (let k = 0; k < 40; k++) { time += 1/60; update(1/60); }`);
+    eq(G(`players[0].score`), 1, 'Abschuss zählt nicht für den Besitzer');
+  } finally { G(`demo = false`); }
+});
+test('Klon: ein Treffer zerstört nur ihn; stirbt der Besitzer oder läuft die Zeit ab, verschwindet er', () => {
+  try {
+    KLON(`summonClone(players[0]); bullets = []`);
+    G(`const c = clones[0]; spawnBullet(players[1], 0, 'n', c.x - 12, c.y); updBullets(1/60)`);
+    eq(G(`clones.length`), 0, 'Treffer zerstört den Klon nicht');
+    eq(G(`players[0].alive`), true);
+    KLON(`summonClone(players[0]); players[0].protT = 0; players[0].shieldT = 0; hit(players[0], players[1]); time += 1/60; update(1/60)`);
+    eq(G(`clones.length`), 0, 'Klon bleibt nach dem Tod des Besitzers');
+    KLON(`summonClone(players[0]); players[0].cloneT = 0.01; time += 1/60; update(1/60); time += 1/60; update(1/60)`);
+    eq(G(`clones.length`), 0, 'Klon bleibt nach Ablauf');
+  } finally { G(`demo = false`); }
+});
+test('Klon online: Schnappschuss überträgt ihn, ungültige Besitzer werden verworfen; Zeichnen ohne Fehler', () => {
+  try {
+    G(SNAP_HOST(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0; summonClone(players[1])`));
+    G(SNAP_CLIENT(2));
+    ok(G(`clones.length === 1 && clones[0].owner === players[1]`), 'nicht übertragen');
+    G(`render()`);
+    G(SNAP_HOST(`summonClone(players[1])`));
+    G(SNAP_CLIENT(2, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.C[0][3] = 7`));
+    eq(G(`clones.length`), 0, 'ungültiger Besitzer übernommen');
+  } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false; clones = []`); }
+});
+test('Klon: Dauerlauf mit 6 Computern, alle mit Klon, in allen Modi', () => {
+  const fails = [];
+  try {
+    for (const mk of ['classic', 'hunt', 'koth', 'ctf', 'chaos', 'king']) {
+      try {
+        G(`demo = true; modeKey='${mk}'; teamMode=false; mapKind='maze'; target=999; tankCount=6; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,1)); freezeT=0; players.forEach(p => summonClone(p))`);
+        sim(12);
+        G(`render()`);
+        if (G(`state`) !== 'play') fails.push(mk + ': state=' + G(`state`));
+      } catch (e) { fails.push(mk + ': ' + (e && e.message)); }
+    }
+  } finally { G(`demo = false`); }
+  ok(fails.length === 0, fails.join(' | '));
+});

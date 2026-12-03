@@ -158,7 +158,7 @@ const THEMES = {
       laser: ['#e0b13a', '#ebc565'], triple: ['#86b86a', '#a0cc87'], rocket: ['#e05a74', '#ec8095'], mine: ['#b8b25a', '#cdc87a'],
       shotgun: ['#c89068', '#d8a985'], drill: ['#9aa7b3', '#b5c0ca'], cluster: ['#d4d0c5', '#e6e2d9'], shield: ['#7d8ff0', '#a0adf5'],
       speed: ['#c98bd0', '#d8a8de'], ghost: ['#a9bccd', '#c2d1de'], confuse: ['#e070bf', '#ea93d0'],
-      fresser: ['#7fa7b8', '#a3c2cf'], visier: ['#5cc4b2', '#85d6c8'],
+      fresser: ['#7fa7b8', '#a3c2cf'], visier: ['#5cc4b2', '#85d6c8'], klon: ['#e3a35c', '#ecbc85'],
     },
   },
 };
@@ -196,10 +196,11 @@ const PUPS = {
   confuse: { label: 'Verwirrung', color: '#b0388a', ink: '#962f76', time: 5,  desc: 'Gegner steuert verkehrt' },
   fresser: { label: 'Tintenfresser', color: '#2f4858', ink: '#253a47', desc: 'Jagt 30 s die Gegner' },
   visier:  { label: 'Zielvisier', color: '#2a8a7a', ink: '#1f6e62', time: 20, desc: 'Zeigt 20 s die Schussbahn' },
+  klon:    { label: 'Klon',       color: '#b86a1d', ink: '#94550f', time: 15, desc: 'Fährt 15 s als Trupp mit' },
 };
 const PUP_KEYS = Object.keys(PUPS);
 // Power-ups, die erst im Demo-Modus vorkommen (liegen nur dann auf dem Feld und stehen nur dann im Power-up-Fenster)
-const DEMO_PUPS = ['visier'];
+const DEMO_PUPS = ['visier', 'klon'];
 const pupKeys = () => demo ? PUP_KEYS : PUP_KEYS.filter(k => !DEMO_PUPS.includes(k));
 THEMES.light.p = PDEF.map(d => [d.color, d.ink]);
 THEMES.light.pups = Object.fromEntries(PUP_KEYS.map(k => [k, [PUPS[k].color, PUPS[k].ink]]));
@@ -686,6 +687,10 @@ const FRESS_T = 30, FRESS_R = 18, FRESS_SPEED = 195, FRESS_SAFE = 250;
 const FRESS_DEMO = { t: 20, full: 1, stun: 1.5 };
 const fressT = () => demo ? FRESS_DEMO.t : FRESS_T;
 let monster = null;
+// Klon (Demo): ein zweiter Panzer in der Farbe seines Besitzers fährt 15 s als Trupp neben ihm her und schießt mit,
+// wenn der Besitzer schießt. { owner, x, y, a, v, tread, cd, side, path, repath, alive }
+const KLON_T = 15, KLON_GAP = 46;
+let clones = [];
 let state = 'title', round = 0, target = 5, endT = 0, freezeT = 0, goT = 0, shake = 0, pupT = 0, time = 0;
 let paused = false, winner = -1, lastRoundWinner = -1, fwT = 0, shotId = 0, wallsDirty = false, zoneOwner = -1;
 // Online: net = { role: 'host'|'client', peer, conn, connected, remoteIn, ping, gotSnap }
@@ -704,7 +709,7 @@ function mkPlayers() {
 function resetPlayer(p, col, row, a) {
   Object.assign(p, {
     x: OX + col * CS + CS / 2, y: OY + row * CS + CS / 2, a, alive: true, cd: 0, cdMax: 1,
-    weapon: null, ammo: 0, shieldT: 0, speedT: 0, ghostT: 0, confT: 0, visT: 0, tread: 0, v: 0, flash: 0,
+    weapon: null, ammo: 0, shieldT: 0, speedT: 0, ghostT: 0, confT: 0, visT: 0, cloneT: 0, tread: 0, v: 0, flash: 0,
     protT: 0, respawnT: 0, hold: 0,
   });
 }
@@ -770,7 +775,7 @@ function newRound() {
   flags = modeKey === 'ctf' ? (teamMode ? [0, 1].map(t => captain(t)) : players).map(p => ({ i: flagSlot(p), hx: p.x, hy: p.y, x: p.x, y: p.y, carrier: null, home: true, dropT: 0 })) : [];
   if (modeKey === 'chaos') for (const p of players) { p.weapon = WEAPON_KEYS[Math.random() * WEAPON_KEYS.length | 0]; p.ammo = PUPS[p.weapon].ammo; }
   crown = modeKey === 'king' ? { holder: null, ...crownHome() } : null;
-  monster = null;
+  monster = null; clones = [];
   freezeT = 1.4; goT = 0; endT = 0; lastRoundWinner = -1; zoneOwner = -1;
   pupT = modeKey === 'chaos' ? 0.5 : rnd(2, 4);
 }
@@ -976,6 +981,97 @@ function drawFresser() {
   ctx.save(); ctx.strokeStyle = m.owner.def.color; ctx.lineWidth = 2; ctx.globalAlpha = 0.7;
   ctx.beginPath(); ctx.arc(m.x, m.y, FRESS_R + 7, -Math.PI / 2, -Math.PI / 2 + Math.min(1, Math.max(0, m.t) / fressT()) * 6.2832); ctx.stroke(); ctx.restore();
 }
+// ---- Klon (Demo) ----
+// Formationsplatz: neben dem Besitzer (die Seite, auf der er erschienen ist); ist dort Wand, hinter ihm, sonst bei ihm
+function cloneSpot(c) {
+  const o = c.owner, side = c.side || 1;
+  const sx = o.x + Math.cos(o.a + side * Math.PI / 2) * KLON_GAP, sy = o.y + Math.sin(o.a + side * Math.PI / 2) * KLON_GAP;
+  if (!hitsWall(sx, sy, TR + 2) && clearLine(o.x, o.y, sx, sy)) return [sx, sy];
+  const bx = o.x - Math.cos(o.a) * KLON_GAP, by = o.y - Math.sin(o.a) * KLON_GAP;
+  if (!hitsWall(bx, by, TR + 2) && clearLine(o.x, o.y, bx, by)) return [bx, by];
+  return [o.x, o.y];
+}
+function summonClone(p) {
+  clones = clones.filter(c => c.owner !== p);
+  const c = { owner: p, x: p.x, y: p.y, a: p.a, v: 0, tread: 0, cd: 0, side: 1, path: null, repath: 0, alive: true };
+  for (const side of [1, -1]) {
+    c.side = side;
+    const [x, y] = cloneSpot(c);
+    if (x !== p.x || y !== p.y) { c.x = x; c.y = y; break; }
+  }
+  clones.push(c); p.cloneT = KLON_T;
+  floatText(p.x, p.y - 34, PUPS.klon.label, PUPS.klon.ink);
+  burst(c.x, c.y, p.def.color, 24, 200, 0.5, 3); ring(c.x, c.y, 10, 0.5, p.def.color); sfx('pickup');
+}
+function killClone(c, quiet = false) {
+  if (!c.alive) return;
+  c.alive = false; c.owner.cloneT = 0;
+  burst(c.x, c.y, c.owner.def.color, quiet ? 16 : 34, quiet ? 120 : 280, 0.6, 3);
+  if (!quiet) { ring(c.x, c.y, 12, 0.5, c.owner.def.color); sfx('pop'); }
+  clones = clones.filter(k => k !== c);
+}
+// Der Klon schießt, wenn sein Besitzer schießt: immer eine normale Kugel in seine eigene Richtung (Waffen nicht doppelt)
+function cloneShoot(c) {
+  if (c.cd > 0 || bullets.filter(b => b.kl === c).length >= 5) return;
+  const [sx, sy] = muzzle(c, 7);
+  const b = spawnBullet(c.owner, c.a, 'n', sx, sy);
+  b.kl = c; c.cd = FIRE_CD.n;
+  burst(sx, sy, c.owner.def.color, 5, 140, 0.2, 2);
+}
+function updClones(dt) {
+  for (const c of [...clones]) {
+    const o = c.owner;
+    if (!o.alive || !(o.cloneT > 0)) {   // Besitzer tot oder Zeit um: zerläuft
+      if (o.alive) floatText(c.x, c.y - 30, 'zerlaufen', MUTED);
+      killClone(c, true); continue;
+    }
+    c.cd -= dt;
+    const [tx, ty] = cloneSpot(c), d = Math.hypot(tx - c.x, ty - c.y), fast = o.speedT > 0;
+    let gx = tx, gy = ty;
+    if (d > 8 && !aiCorridor(c.x, c.y, tx, ty)) {   // um Wände herum: Weg durchs Labyrinth zur Zelle des Platzes
+      c.repath -= dt;
+      if (c.repath <= 0 || !c.path) { c.repath = 0.25; navSync(); c.path = pathTo(bfs(cellOf(c.x, c.y), new Set()), cellOf(tx, ty)); }
+      if (c.path && c.path.length > 1) {
+        let k = 1;
+        if (Math.hypot(cellX(c.path[1]) - c.x, cellY(c.path[1]) - c.y) < 10 && c.path.length > 2) k = 2;
+        gx = cellX(c.path[k]); gy = cellY(c.path[k]);
+      }
+    } else c.path = null;
+    let thr = 0, rot;
+    if (d < 8) rot = clamp(angDiff(o.a, c.a) / (3.3 * Math.max(dt, 1e-3)), -1, 1);   // in Position: in Blickrichtung des Besitzers
+    else {
+      const ad = angDiff(Math.atan2(gy - c.y, gx - c.x), c.a), aa = Math.abs(ad);
+      rot = clamp(ad / (3.3 * Math.max(dt, 1e-3) * (fast ? 1.25 : 1)), -1, 1);
+      thr = (aa < 0.3 ? 1 : aa < 0.9 ? 0.45 : 0) * Math.min(1, d / 40 + 0.25);
+    }
+    c.a += rot * 3.3 * dt * (fast ? 1.25 : 1);
+    c.v += (thr * 175 * (fast ? 1.6 : 1) - c.v) * Math.min(1, dt * 14);
+    const mv = c.v * dt, steps = Math.max(1, Math.ceil(Math.abs(mv) / 4));
+    for (let k = 0; k < steps; k++) { c.x += Math.cos(c.a) * mv / steps; c.y += Math.sin(c.a) * mv / steps; pushOut(c, TR); }
+    c.tread += Math.abs(mv) + Math.abs(rot) * dt * 40;
+    // nicht in Panzer oder andere Klone hineinfahren (nur der Klon weicht)
+    for (const q of [...players.filter(q => q.alive), ...clones.filter(k => k !== c && k.alive)]) {
+      const dx = c.x - q.x, dy = c.y - q.y, dd = Math.hypot(dx, dy);
+      if (dd >= TR * 2) continue;
+      const ux = dd > 0.01 ? dx / dd : 1, uy = dd > 0.01 ? dy / dd : 0;
+      c.x += ux * (TR * 2 - dd); c.y += uy * (TR * 2 - dd); pushOut(c, TR);
+    }
+  }
+}
+// Klon zeichnen: wie ein Panzer seines Besitzers (auch unsichtbar, wenn der ein Geist ist), mit gestricheltem Ring;
+// kurz vor Ablauf blinkt er
+function drawClones() {
+  for (const c of clones) {
+    const o = c.owner;
+    if (!c.alive || (o.cloneT < 2 && Math.sin(time * 20) < 0)) continue;
+    const look = { i: o.i, x: c.x, y: c.y, a: c.a, def: o.def, ghostT: o.ghostT, protT: 0, shieldT: 0, confT: 0 };
+    drawTank(look);
+    const al = o.ghostT > 0 ? ghostAlpha(o) : 1;
+    if (!al) continue;
+    ctx.save(); ctx.globalAlpha = 0.8 * al; ctx.strokeStyle = o.def.ink; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.arc(c.x, c.y, 22, 0, 6.2832); ctx.stroke(); ctx.restore();
+  }
+}
 function returnFlag(f) {
   f.carrier = null; f.home = true; f.x = f.hx; f.y = f.hy; f.dropT = 0;
   ring(f.hx, f.hy, 8, 0.4, players[f.i].def.color);
@@ -1109,7 +1205,7 @@ function muzzle(p, r) {
 }
 function fire(p) {
   const w = p.ammo > 0 ? p.weapon : null;
-  if (!w && bullets.filter(b => b.owner === p && b.kind === 'n' && !b.cl).length >= 5) { sfx('pop'); p.cd = 0.12; return; }
+  if (!w && bullets.filter(b => b.owner === p && b.kind === 'n' && !b.cl && !b.kl).length >= 5) { sfx('pop'); p.cd = 0.12; return; }
   if (w) { p.ammo--; if (p.ammo <= 0) { p.weapon = null; p.ammo = 0; } }
   if (demo && p.ghostT > 0) {   // Demo-Geist: der Schuss verrät einen, die Unsichtbarkeit ist weg
     p.ghostT = 0;
@@ -1117,6 +1213,7 @@ function fire(p) {
   }
   p.flash = 0.08; shotId++;
   p.cd = p.cdMax = FIRE_CD[w] || FIRE_CD.n;
+  for (const c of clones) if (c.owner === p && c.alive) cloneShoot(c);
   if (w === 'laser') {
     const r = traceRay(p, MAX_BOUNCES + 1, 2800);
     const pts = r.pts.map(q => [r1(q[0]), r1(q[1])]);
@@ -1124,6 +1221,7 @@ function fire(p) {
     beams.push({ pts, life: 0.5, color: PUPS.laser.color });
     for (const b of r.bounces) burst(b[0], b[1], PUPS.laser.color, 8, 220, 0.35, 2.5);
     if (monster && beamNear(r.pts, monster.x, monster.y, FRESS_R + 4)) stunFresser(Math.cos(p.a), Math.sin(p.a), 3);
+    for (const c of clones) if (c.alive && !friendly(p, c.owner) && beamNear(r.pts, c.x, c.y, TR)) killClone(c);
     if (r.hit) hit(r.hit, p);
     shake = Math.max(shake, 7); sfx('laser');
     return;
@@ -1256,7 +1354,7 @@ const AI_LEVELS = [
   { name: 'Mittel', react: 0.5,  noise: 0.055, bounces: 1, fireGap: 0.85, horizon: 0.32, dodgeAge: 0.3,  lead: 0.3, verify: true,  adapt: 3,   greed: 0.85 },
   { name: 'Schwer', react: 0.28, noise: 0.022, bounces: 2, fireGap: 0.5,  horizon: 0.55, dodgeAge: 0.15, lead: 0.7, verify: true,  adapt: 1.5, greed: 1.1 },
 ];
-const AI_PUP_VALUE = { visier: 0.3, fresser: 0.95, laser: 1, rocket: 0.9, shield: 0.85, confuse: 0.75, triple: 0.7, cluster: 0.6, shotgun: 0.55, drill: 0.5, speed: 0.5, ghost: 0.45, mine: 0.45 };
+const AI_PUP_VALUE = { klon: 0.6, visier: 0.3, fresser: 0.95, laser: 1, rocket: 0.9, shield: 0.85, confuse: 0.75, triple: 0.7, cluster: 0.6, shotgun: 0.55, drill: 0.5, speed: 0.5, ghost: 0.45, mine: 0.45 };
 const AI_RAYS = 180, EV_DT = 0.025, BR = BK.n.r;
 let aiLevel = 1, vsAI = false, aiCtl = [null, null];
 const isAI = i => !!aiCtl[i];
@@ -1379,7 +1477,7 @@ function aiPickShot(c, p, o, L, g, prev) {
       if (los) return { a: direct, tol: 0.25 };
       return aiFindShot(p, o, { segs: L.bounces + 1, len: 1200, spd: 260, lead: 0, hitR: 16 }, prev);
     default:
-      if (!w && bullets.filter(b => b.owner === p && b.kind === 'n' && !b.cl).length >= 5) return null;
+      if (!w && bullets.filter(b => b.owner === p && b.kind === 'n' && !b.cl && !b.kl).length >= 5) return null;
       return aiFindShot(p, o, { segs: L.bounces + 1, len: 1500, spd: BK.n.spd, lead: L.lead, hitR: 12 }, prev);
   }
 }
@@ -1460,7 +1558,7 @@ function aiSense(c, p, L) {
       const uc = cellOf(u.x, u.y), du = g.dist[uc], def = PUPS[u.type];
       if (du === Infinity || u.life - u.age < du * 0.7 + 0.5) continue;
       if (def.ammo && p.weapon && p.ammo > 0) continue;
-      if ((u.type === 'shield' && p.shieldT > 2) || (u.type === 'speed' && p.speedT > 2) || (u.type === 'ghost' && p.ghostT > 2) || (u.type === 'visier' && p.visT > 2)) continue;
+      if ((u.type === 'shield' && p.shieldT > 2) || (u.type === 'speed' && p.speedT > 2) || (u.type === 'ghost' && p.ghostT > 2) || (u.type === 'visier' && p.visT > 2) || (u.type === 'klon' && p.cloneT > 2)) continue;
       const util = AI_PUP_VALUE[u.type] * L.greed * (du <= ge.dist[uc] + 1 ? 1 : 0.4) / (du + 1);
       if (util > bestU) { bestU = util; goal = { cell: uc, x: u.x, y: u.y, kind: 'pup' }; }
     }
@@ -1690,7 +1788,7 @@ function updTank(p, dt) {
   p.tread += mv + Math.abs(inp.rot) * dt * 40;
   exhaustFx(p, dt);
   p.cd -= dt; p.flash -= dt;
-  for (const k of ['shieldT', 'speedT', 'ghostT', 'confT', 'visT', 'protT']) if (p[k] > 0) p[k] -= dt;
+  for (const k of ['shieldT', 'speedT', 'ghostT', 'confT', 'visT', 'cloneT', 'protT']) if (p[k] > 0) p[k] -= dt;
   if (inp.fire && p.cd <= 0) fire(p);
   // Power-ups einsammeln
   for (let i = pups.length - 1; i >= 0; i--) {
@@ -1703,6 +1801,8 @@ function updTank(p, dt) {
       floatText(u.x, u.y - 24, def.label, def.ink); sfx('pickup');
     } else if (u.type === 'fresser') {
       summonFresser(p);
+    } else if (u.type === 'klon') {
+      summonClone(p);
     } else if (u.type === 'confuse') {
       floatText(u.x, u.y - 24, def.label, def.ink);
       for (const o of enemies(p)) if (o.alive) {
@@ -1778,6 +1878,10 @@ function updBullets(dt) {
         const dx = p.x - b.x, dy = p.y - b.y, rr = TR + b.r;
         if (dx * dx + dy * dy < rr * rr) { b.dead = true; hit(p, b.owner); }
       }
+      for (const c of clones) {
+        if (!c.alive || b.dead || friendly(b.owner, c.owner) || (b.kl === c && b.age < 0.15)) continue;
+        if (Math.hypot(c.x - b.x, c.y - b.y) < TR + b.r) { b.dead = true; killClone(c); }
+      }
       for (const m of mines) {
         if (b.dead || m.dead) continue;
         if (Math.hypot(m.x - b.x, m.y - b.y) < MINE_R + b.r) { b.dead = true; explodeMine(m); }
@@ -1833,6 +1937,7 @@ function updPups(dt) {
       // Tintenfresser ist selten und nie doppelt (nicht, solange einer jagt oder schon einer herumliegt)
       const pool = pupKeys();
       let type = fresserDemo ? 'fresser' : pool[Math.random() * pool.length | 0];
+      if (type === 'klon' && Math.random() < 0.5) type = pool.filter(k => k !== 'klon' && k !== 'fresser')[Math.random() * (pool.length - 2) | 0];
       if (type === 'fresser' && (monster || pups.some(u => u.type === 'fresser') || (!fresserDemo && Math.random() < 0.6)))
         type = pool.filter(k => k !== 'fresser')[Math.random() * (pool.length - 1) | 0];
       pups.push({ x, y, type, age: 0, life: 15 });
@@ -1897,6 +2002,7 @@ function simulate(dt) {
     updPups(dt);
     updMode(dt);
     updFresser(dt);
+    updClones(dt);
   }
   if (endT > 0) {
     endT -= dt;
@@ -2021,6 +2127,8 @@ function drawPupIcon(type, x, y, s, alpha = 1) {
       ctx.beginPath(); ctx.arc(0, -1, 6, Math.PI, 0); ctx.lineTo(6, 7); ctx.lineTo(4, 5); ctx.lineTo(2, 7); ctx.lineTo(0, 5);
       ctx.lineTo(-2, 7); ctx.lineTo(-4, 5); ctx.lineTo(-6, 7); ctx.closePath(); ctx.stroke();
       dot(-2.2, -1, 1.2); dot(2.2, -1, 1.2); break;
+    case 'klon':
+      ctx.strokeRect(-7, -6, 9, 8); ctx.fillRect(-2, -2, 9, 8); ctx.strokeRect(-2, -2, 9, 8); break;
     case 'visier':
       ctx.beginPath(); ctx.arc(0, 0, 6, 0, 6.2832); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(0, -3.5); ctx.moveTo(0, 3.5); ctx.lineTo(0, 9);
@@ -2202,7 +2310,7 @@ function drawHudMulti() {
       ex = x0 + 62 + textW(String(p.score), 18, 700, MONO);
     }
     // aktive Wirkungen als kleine Symbole
-    if (p.alive) for (const [k, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT'], ['visier', 'visT']])
+    if (p.alive) for (const [k, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT'], ['visier', 'visT'], ['klon', 'cloneT']])
       if (p[f] > 0 && ex + 16 <= right + 4) { drawPupIcon(k, ex + 8, 48, 0.75); ex += 19; }
   }
   drawHudMid();
@@ -2258,7 +2366,7 @@ function drawHudTeams() {
           drawPupIcon(p.weapon, right - (p.ammo > 1 ? textW('×' + p.ammo, 12, 600) + 12 : 8), 47, 0.8);
         }
         let ex = cx + 8;
-        for (const [kk, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT'], ['visier', 'visT']])
+        for (const [kk, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT'], ['visier', 'visT'], ['klon', 'cloneT']])
           if (p[f] > 0 && ex + 16 <= right + 4) { drawPupIcon(kk, ex + 8, 67, 0.75); ex += 19; }
       }
     });
@@ -2280,7 +2388,7 @@ function drawHud() {
     const st = [];
     if (p.alive) {
       if (p.weapon) st.push([p.weapon, PUPS[p.weapon].label + (p.ammo > 1 ? ' ×' + p.ammo : '')]);
-      for (const [k, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT'], ['visier', 'visT']])
+      for (const [k, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT'], ['visier', 'visT'], ['klon', 'cloneT']])
         if (p[f] > 0) st.push([k, Math.ceil(p[f]) + ' s']);
     }
     let ox = left ? x + target * 20 + 12 : x - target * 20 - 12;
@@ -2670,6 +2778,7 @@ function render() {
     drawPups();
     drawMines();
     drawLaserAim();
+    drawClones();
     for (const p of players) if (p.alive) drawTank(p);
     drawReload();
     drawFlags();
@@ -2982,9 +3091,10 @@ function sendSnap() {
     n: players.length, tm: teamMode ? 1 : 0, dm: demo ? 1 : 0, ai: players.map((_, i) => isAI(i) ? '1' : '0').join(''), tl: timeScale() > 1 ? 1 : 0,
     P: players.map(p => [r1(p.x), r1(p.y), Math.round(p.a * 1000) / 1000, p.alive ? 1 : 0, r1(p.shieldT || 0), p.weapon || '',
       p.ammo || 0, r1(p.speedT || 0), r1(p.tread || 0), p.flash > 0 ? 1 : 0, p.score, r1(p.v || 0), r1(p.ghostT || 0), r1(p.confT || 0),
-      r1(p.respawnT || 0), r1(p.protT || 0), r1(p.hold || 0), r1(Math.max(0, p.cd || 0)), r1(p.cdMax || 1), r1(p.visT || 0)]),
+      r1(p.respawnT || 0), r1(p.protT || 0), r1(p.hold || 0), r1(Math.max(0, p.cd || 0)), r1(p.cdMax || 1), r1(p.visT || 0), r1(p.cloneT || 0)]),
     F: flags.map(f => [r1(f.x), r1(f.y), f.carrier ? f.carrier.i : -1, f.home ? 1 : 0, r1(f.dropT), r1(f.hx), r1(f.hy)]),
     K: crown ? [crown.holder ? crown.holder.i : -1, r1(crown.x), r1(crown.y)] : null,
+    C: clones.filter(c => c.alive).map(c => [r1(c.x), r1(c.y), Math.round(c.a * 1000) / 1000, c.owner.i]),
     X: monster ? [r1(monster.x), r1(monster.y), monster.owner.i, r1(monster.t), monster.stun > 0 ? 1 : 0] : null,
     B: bullets.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.age), r1(b.life), b.owner.i, b.kind]),
     M: mines.map(m => [r1(m.x), r1(m.y), m.owner.i, m.armed ? 1 : 0]),
@@ -3025,8 +3135,11 @@ function applySnap(m) {
   (Array.isArray(m.P) ? m.P : []).slice(0, players.length).forEach((a, i) => Object.assign(players[i], {
     x: a[0], y: a[1], a: a[2], alive: !!a[3], shieldT: a[4], weapon: has(PUPS, a[5]) ? a[5] : null, ammo: a[6], speedT: a[7],
     tread: a[8], flash: a[9] ? 1 : 0, score: a[10], v: a[11], ghostT: a[12] || 0, confT: a[13] || 0,
-    respawnT: a[14] || 0, protT: a[15] || 0, hold: a[16] || 0, cd: a[17] || 0, cdMax: a[18] || 1, visT: +a[19] || 0,
+    respawnT: a[14] || 0, protT: a[15] || 0, hold: a[16] || 0, cd: a[17] || 0, cdMax: a[18] || 1, visT: +a[19] || 0, cloneT: +a[20] || 0,
   }));
+  // Klone: Besitzer muss ein gültiger Platz sein, Lage und Winkel endliche Zahlen
+  clones = (Array.isArray(m.C) ? m.C : []).filter(c => Array.isArray(c) && idx(c[3]) >= 0 && [c[0], c[1], c[2]].every(Number.isFinite))
+    .map(c => ({ owner: players[c[3]], x: c[0], y: c[1], a: c[2], v: 0, tread: 0, cd: 0, alive: true }));
   flags = (m.F || []).slice(0, 2).map((a, i) => ({ i, x: a[0], y: a[1], carrier: idx(a[2]) >= 0 ? players[a[2]] : null, home: !!a[3], dropT: a[4], hx: a[5], hy: a[6] }));
   // König: Träger-Index wie alle anderen prüfen, Lage nur als endliche Zahlen übernehmen
   const K = Array.isArray(m.K) ? m.K : null, kx = K && +K[1], ky = K && +K[2];
