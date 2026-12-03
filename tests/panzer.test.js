@@ -715,3 +715,85 @@ test('Teams Rendern: 3 gegen 3 mit Minen ohne Fehler', () => {
   G(`teamMode=false; tankCount=2; modeKey='classic'`);
 });
 
+
+// ---- Tintenfresser ----
+// Jagd mit 3 Panzern ohne KI und ohne Innenwände; danach lassen sich Panzer und Fresser gezielt setzen
+const FRESS = (n = 3, extra = '') => G(`modeKey='hunt'; teamMode=false; mapKind='pillars'; target=99; tankCount=${n}; newGame(true);
+  aiCtl=aiCtl.map(()=>null); freezeT=0; walls=walls.filter(w=>w.border); renderWalls(); ${extra}`);
+test('Tintenfresser: Power-up ruft ihn weit weg vom Rufer, für 30 s', () => {
+  FRESS(3, `Object.assign(players[0],{x:200,y:400}); pups=[{x:200,y:400,type:'fresser',age:1,life:15}]`);
+  sim(0.05);
+  ok(G(`!!monster && monster.owner === players[0]`), 'kein Fresser');
+  ok(G(`Math.hypot(monster.x-players[0].x, monster.y-players[0].y) > 4*CS`), 'zu nah am Rufer');
+  ok(G(`monster.t > 29 && monster.t <= 30`), 'Dauer stimmt nicht');
+  ok(!G(`hitsWall(monster.x, monster.y, FRESS_R)`), 'in der Wand');
+});
+test('Tintenfresser: jagt und frisst den nächsten Gegner, der Punkt geht an den Rufer', () => {
+  FRESS(3, `Object.assign(players[0],{x:150,y:150}); Object.assign(players[1],{x:700,y:400,protT:0,shieldT:0}); Object.assign(players[2],{x:1150,y:650,protT:0});
+    monster = { x: 900, y: 400, owner: players[0], t: 30, stun: 0 }`);
+  sim(1.6);   // nach ~1 s gefressen; in der Jagd nach 2 s wieder im Spiel, daher nicht länger warten
+  ok(!G(`players[1].alive`), 'Gegner nicht gefressen');
+  eq(G(`players[0].score`), 1);
+  ok(G(`players[0].alive`), 'Rufer gefressen');
+});
+test('Tintenfresser: Rufer und Mitspieler bleiben verschont', () => {
+  try {
+    G(`modeKey='hunt'; teamMode=true; mapKind='pillars'; target=99; tankCount=4; newGame(true); aiCtl=aiCtl.map(()=>null); freezeT=0;
+       walls=walls.filter(w=>w.border); renderWalls();
+       Object.assign(players[0],{x:640,y:400,protT:0}); Object.assign(players[2],{x:670,y:420,protT:0});
+       Object.assign(players[1],{x:150,y:150}); Object.assign(players[3],{x:1150,y:650});
+       monster = { x: 650, y: 405, owner: players[0], t: 30, stun: 0 }`);
+    sim(0.2);
+    ok(G(`players[0].alive && players[2].alive`), 'Rufer oder Mitspieler gefressen');
+  } finally { G(`teamMode=false`); }
+});
+test('Tintenfresser: eine Kugel drängt ihn zurück und verschwindet', () => {
+  FRESS(3, `Object.assign(players[1],{x:300,y:400,protT:0,shieldT:0}); Object.assign(players[0],{x:150,y:150}); Object.assign(players[2],{x:1150,y:650});
+    monster = { x: 600, y: 400, owner: players[0], t: 30, stun: 0 }; shotId++; const b = spawnBullet(players[1], 0, 'n', 540, 400); b.age = 1`);
+  sim(0.2);
+  ok(G(`monster.stun > 0`), 'nicht zurückgedrängt');
+  eq(G(`bullets.length`), 0);
+  const x0 = G(`monster.x`); sim(0.3);
+  ok(G(`monster.x`) >= x0 - 1, 'läuft trotz Treffer weiter aufs Ziel zu');
+});
+test('Tintenfresser: der Laser lähmt ihn länger', () => {
+  FRESS(3, `Object.assign(players[1],{x:300,y:400,a:0,protT:0}); players[1].weapon='laser'; players[1].ammo=1; players[1].cd=0;
+    Object.assign(players[0],{x:150,y:150}); Object.assign(players[2],{x:1150,y:650});
+    monster = { x: 700, y: 400, owner: players[0], t: 30, stun: 0 }; fire(players[1])`);
+  ok(G(`monster.stun >= 2`), 'Laser lähmt nicht');
+});
+test('Tintenfresser: nach Ablauf der Zeit ist er weg', () => {
+  FRESS(3, `Object.assign(players[0],{x:150,y:150}); Object.assign(players[1],{x:150,y:650,protT:99}); Object.assign(players[2],{x:300,y:650,protT:99});
+    monster = { x: 1100, y: 150, owner: players[0], t: 1, stun: 0 }`);
+  sim(1.2);
+  ok(G(`monster === null`), 'noch da');
+});
+test('Tintenfresser: Computer fliehen vor ihm', () => {
+  FRESS(3, `aiCtl[1] = aiNew(1, 1); Object.assign(players[1],{x:640,y:400}); Object.assign(players[0],{x:150,y:150,ghostT:99}); Object.assign(players[2],{x:150,y:650,ghostT:99});
+    monster = { x: 800, y: 400, owner: players[0], t: 30, stun: 99 }`);
+  const d0 = G(`Math.hypot(monster.x-players[1].x, monster.y-players[1].y)`);
+  sim(1.5);
+  const d1 = G(`Math.hypot(monster.x-players[1].x, monster.y-players[1].y)`);
+  ok(d1 > d0 + 60, 'flieht nicht: ' + Math.round(d0) + ' → ' + Math.round(d1));
+});
+test('Tintenfresser online: Schnappschuss überträgt ihn, ein ungültiger Rufer wird verworfen', () => {
+  try {
+    G(SNAP_HOST(`modeKey='hunt'; teamMode=false; tankCount=3; newGame(false); freezeT=0; monster = { x: 500, y: 300, owner: players[2], t: 12.5, stun: 0 }`));
+    G(SNAP_CLIENT(3));
+    ok(G(`!!monster && monster.owner === players[2] && monster.x === 500 && monster.y === 300`), 'nicht übertragen');
+    G(SNAP_HOST(`monster = { x: 500, y: 300, owner: players[1], t: 5, stun: 0 }`));
+    G(SNAP_CLIENT(3, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.X[2] = 42`));
+    ok(G(`monster === null`), 'ungültiger Rufer übernommen');
+  } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+test('Tintenfresser: Dauerlauf mit 6 Computern in allen Modi', () => {
+  const fails = [];
+  for (const mk of ['classic', 'hunt', 'koth', 'ctf', 'chaos', 'king']) {
+    try {
+      G(`modeKey='${mk}'; teamMode=false; mapKind='maze'; target=999; tankCount=6; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,1)); freezeT=0; summonFresser(players[0])`);
+      sim(20);
+      if (G(`state`) !== 'play') fails.push(mk + ': state=' + G(`state`));
+    } catch (e) { fails.push(mk + ': ' + (e && e.message)); }
+  }
+  ok(fails.length === 0, fails.join(' | '));
+});

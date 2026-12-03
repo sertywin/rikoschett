@@ -158,6 +158,7 @@ const THEMES = {
       laser: ['#e0b13a', '#ebc565'], triple: ['#86b86a', '#a0cc87'], rocket: ['#e05a74', '#ec8095'], mine: ['#b8b25a', '#cdc87a'],
       shotgun: ['#c89068', '#d8a985'], drill: ['#9aa7b3', '#b5c0ca'], cluster: ['#d4d0c5', '#e6e2d9'], shield: ['#7d8ff0', '#a0adf5'],
       speed: ['#c98bd0', '#d8a8de'], ghost: ['#a9bccd', '#c2d1de'], confuse: ['#e070bf', '#ea93d0'],
+      fresser: ['#7fa7b8', '#a3c2cf'],
     },
   },
 };
@@ -193,6 +194,7 @@ const PUPS = {
   speed:   { label: 'Turbo',      color: '#8a4a8f', ink: '#7a3f80', time: 8,  desc: 'Schneller fahren' },
   ghost:   { label: 'Geist',      color: '#7d93a8', ink: '#5e7388', time: 8,  desc: 'Fast unsichtbar' },
   confuse: { label: 'Verwirrung', color: '#b0388a', ink: '#962f76', time: 5,  desc: 'Gegner steuert verkehrt' },
+  fresser: { label: 'Tintenfresser', color: '#2f4858', ink: '#253a47', desc: 'Jagt 30 s die Gegner' },
 };
 const PUP_KEYS = Object.keys(PUPS);
 THEMES.light.p = PDEF.map(d => [d.color, d.ink]);
@@ -424,6 +426,7 @@ const SFX = {
   cluster: () => { noise(0.3, 0.35, 1500); tone(600, 0.2, 'square', 0.06, -400); },
   confuse: () => [700, 500, 700, 500].forEach((f, i) => tone(f, 0.1, 'triangle', 0.06, 0, i * 0.08)),
   ghost: () => tone(900, 0.5, 'sine', 0.08, -700),
+  fresser: () => { tone(110, 0.6, 'sawtooth', 0.09, -40); tone(70, 0.7, 'triangle', 0.08, 30, 0.1); noise(0.4, 0.2, 400); },
 };
 
 // ================== Karten ==================
@@ -673,6 +676,9 @@ const modeDesc = (n = state === 'play' ? players.length : tankCount) => teamMode
 let players = [], bullets = [], mines = [], parts = [], rings = [], pups = [], beams = [], floats = [], flags = [];
 // König: crown = { holder: Spieler | null, x, y } (liegt frei, wenn holder null ist); sonst null
 let crown = null;
+// Tintenfresser: monster = { x, y, owner, t (Restzeit), stun (gelähmt), kx/ky (Rückstoß), target, path } oder null
+const FRESS_T = 30, FRESS_R = 18, FRESS_SPEED = 195;
+let monster = null;
 let state = 'title', round = 0, target = 5, endT = 0, freezeT = 0, goT = 0, shake = 0, pupT = 0, time = 0;
 let paused = false, winner = -1, lastRoundWinner = -1, fwT = 0, shotId = 0, wallsDirty = false, zoneOwner = -1;
 // Online: net = { role: 'host'|'client', peer, conn, connected, remoteIn, ping, gotSnap }
@@ -757,6 +763,7 @@ function newRound() {
   flags = modeKey === 'ctf' ? (teamMode ? [0, 1].map(t => captain(t)) : players).map(p => ({ i: flagSlot(p), hx: p.x, hy: p.y, x: p.x, y: p.y, carrier: null, home: true, dropT: 0 })) : [];
   if (modeKey === 'chaos') for (const p of players) { p.weapon = WEAPON_KEYS[Math.random() * WEAPON_KEYS.length | 0]; p.ammo = PUPS[p.weapon].ammo; }
   crown = modeKey === 'king' ? { holder: null, ...crownHome() } : null;
+  monster = null;
   freezeT = 1.4; goT = 0; endT = 0; lastRoundWinner = -1; zoneOwner = -1;
   pupT = modeKey === 'chaos' ? 0.5 : rnd(2, 4);
 }
@@ -839,6 +846,116 @@ function crownFalls(p, by) {
   if (by && by !== p && by.alive) { takeCrown(by); return; }
   crown.holder = null; crown.x = p.x; crown.y = p.y;
   floatText(p.x, p.y - 44, 'Krone verloren', TH.warn);
+}
+// ---- Tintenfresser ----
+// Rufen: erscheint auf der freien Zelle, die am weitesten vom Rufer weg ist
+function summonFresser(p) {
+  let best = null, bd = -1;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const x = OX + c * CS + CS / 2, y = OY + r * CS + CS / 2;
+    if (hitsWall(x, y, FRESS_R + 4)) continue;
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (d > bd) { bd = d; best = { x, y }; }
+  }
+  if (!best) return;
+  monster = { x: best.x, y: best.y, owner: p, t: FRESS_T, stun: 0, kx: 0, ky: 0, target: null, path: null, retarget: 0 };
+  floatText(p.x, p.y - 34, PUPS.fresser.label, PUPS.fresser.ink);
+  burst(best.x, best.y, INK2, 40, 260, 0.8, 4); burst(best.x, best.y, PUPS.fresser.color, 12, 80, 1.6, 12);
+  ring(best.x, best.y, 12, 0.6, INK2); shake = Math.max(shake, 6); sfx('fresser');
+}
+// Treffer drängen ihn in Schussrichtung zurück und lähmen ihn kurz (Laser länger)
+function stunFresser(dx, dy, t) {
+  const s = Math.hypot(dx, dy) || 1;
+  monster.stun = Math.max(monster.stun, t); monster.kx = dx / s * 220; monster.ky = dy / s * 220;
+  burst(monster.x, monster.y, INK2, 14, 180, 0.4, 3); sfx('pop');
+}
+// Geht ein Strahl (Punktliste) dichter als r an (x, y) vorbei?
+function beamNear(pts, x, y, r) {
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy || 1;
+    const t = clamp(((x - ax) * vx + (y - ay) * vy) / l2, 0, 1);
+    if (Math.hypot(ax + vx * t - x, ay + vy * t - y) < r) return true;
+  }
+  return false;
+}
+function updFresser(dt) {
+  const m = monster;
+  if (!m) return;
+  m.kx = m.kx || 0; m.ky = m.ky || 0; m.retarget = m.retarget || 0;   // auch für von außen gesetzte Fresser
+  m.t -= dt;
+  if (m.t <= 0) {
+    burst(m.x, m.y, INK2, 50, 300, 0.9, 4); burst(m.x, m.y, PUPS.fresser.color, 16, 60, 1.8, 14);
+    floatText(m.x, m.y - 30, 'zerlaufen', MUTED); sfx('pop'); monster = null; return;
+  }
+  if (m.stun > 0) {   // gelähmt: rutscht nur mit dem Rückstoß aus, frisst nicht
+    m.stun -= dt; m.x += m.kx * dt; m.y += m.ky * dt; m.kx *= Math.pow(0.02, dt); m.ky *= Math.pow(0.02, dt);
+    pushOut(m, FRESS_R); return;
+  }
+  navSync();
+  // Ziel: der Gegner des Rufers, der auf dem Weg durchs Labyrinth am nächsten ist (viermal pro Sekunde neu)
+  m.retarget -= dt;
+  if (m.retarget <= 0 || !m.target || !m.target.alive) {
+    m.retarget = 0.25;
+    const g = bfs(cellOf(m.x, m.y), new Set());
+    let best = null, bd = Infinity;
+    for (const q of players) {
+      if (!q.alive || q === m.owner || friendly(m.owner, q)) continue;
+      const d = g.dist[cellOf(q.x, q.y)] * CS + Math.hypot(q.x - m.x, q.y - m.y) * 0.01;
+      if (d < bd) { bd = d; best = q; }
+    }
+    m.target = best; m.path = best ? pathTo(g, cellOf(best.x, best.y)) : null;
+  }
+  const q = m.target;
+  if (q) {
+    // freie Bahn: direkt drauf zu, sonst zur Mitte der nächsten Zelle auf dem Weg
+    let tx = q.x, ty = q.y;
+    if (!aiCorridor(m.x, m.y, q.x, q.y) && m.path && m.path.length > 1) {
+      let k = 1;
+      if (Math.hypot(cellX(m.path[1]) - m.x, cellY(m.path[1]) - m.y) < 8 && m.path.length > 2) k = 2;
+      tx = cellX(m.path[k]); ty = cellY(m.path[k]);
+    }
+    const d = Math.hypot(tx - m.x, ty - m.y), st = Math.min(d, FRESS_SPEED * dt);
+    if (d > 0.01) { m.x += (tx - m.x) / d * st; m.y += (ty - m.y) / d * st; }
+    pushOut(m, FRESS_R);
+  }
+  // Fressen: jeder Gegner des Rufers, den er berührt (Schild und Schutz wirken wie bei Treffern)
+  for (const p of players) {
+    if (!p.alive || p === m.owner || friendly(m.owner, p)) continue;
+    if (Math.hypot(p.x - m.x, p.y - m.y) < FRESS_R + TR) {
+      const shielded = p.shieldT > 0 || p.protT > 0;
+      hit(p, m.owner);
+      if (monster && shielded) { m.stun = Math.max(m.stun, 0.8); m.kx = (m.x - p.x) * 4; m.ky = (m.y - p.y) * 4; }
+      else if (!p.alive) { burst(p.x, p.y, INK2, 20, 120, 1, 6); m.retarget = 0; }
+    }
+  }
+  if (Math.random() < dt * 12) parts.push({ x: m.x + rnd(-10, 10), y: m.y + rnd(-10, 10), vx: rnd(-15, 15), vy: rnd(-15, 15), life: 1.2, max: 1.2, color: INK2, size: rnd(3, 6) });
+}
+// Tintenfresser zeichnen: wabernder Tintenklecks mit Zähnen und Augen, Restzeit als Ring
+function drawFresser() {
+  const m = monster;
+  if (!m) return;
+  ctx.save(); ctx.translate(m.x, m.y);
+  const wob = n => FRESS_R + Math.sin(time * 5 + n * 1.7) * 2.5 + Math.sin(time * 9 + n * 0.9) * 1.5;
+  ctx.fillStyle = INK2; ctx.beginPath();
+  for (let k = 0; k <= 14; k++) { const a = k / 14 * 6.2832, r = wob(k); k ? ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r) : ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  ctx.closePath(); ctx.fill();
+  // Tropfen unten
+  for (const dx of [-8, 3, 10]) { ctx.beginPath(); ctx.arc(dx, FRESS_R + 2 + Math.sin(time * 4 + dx) * 2, 3, 0, 6.2832); ctx.fill(); }
+  // Blick zum Ziel
+  const q = m.target, ang = q ? Math.atan2(q.y - m.y, q.x - m.x) : 0, ex = Math.cos(ang) * 2.5, ey = Math.sin(ang) * 2.5;
+  ctx.fillStyle = SHEET;
+  for (const sx of [-6, 6]) { ctx.beginPath(); ctx.arc(sx, -5, 4.2, 0, 6.2832); ctx.fill(); }
+  ctx.fillStyle = m.owner.def.color;
+  for (const sx of [-6, 6]) { ctx.beginPath(); ctx.arc(sx + ex, -5 + ey, 2, 0, 6.2832); ctx.fill(); }
+  // Zahnreihe, öffnet und schließt sich
+  const open = m.stun > 0 ? 1 : 3 + Math.abs(Math.sin(time * 8)) * 4;
+  ctx.fillStyle = SHEET; ctx.beginPath(); ctx.moveTo(-9, 5);
+  for (let k = 0; k <= 6; k++) ctx.lineTo(-9 + k * 3, 5 + (k % 2 ? open : 0));
+  ctx.lineTo(9, 5); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // Restzeit
+  ctx.save(); ctx.strokeStyle = m.owner.def.color; ctx.lineWidth = 2; ctx.globalAlpha = 0.7;
+  ctx.beginPath(); ctx.arc(m.x, m.y, FRESS_R + 7, -Math.PI / 2, -Math.PI / 2 + Math.max(0, m.t) / FRESS_T * 6.2832); ctx.stroke(); ctx.restore();
 }
 function returnFlag(f) {
   f.carrier = null; f.home = true; f.x = f.hx; f.y = f.hy; f.dropT = 0;
@@ -983,6 +1100,7 @@ function fire(p) {
     rec(['L', pts]);
     beams.push({ pts, life: 0.5, color: PUPS.laser.color });
     for (const b of r.bounces) burst(b[0], b[1], PUPS.laser.color, 8, 220, 0.35, 2.5);
+    if (monster && beamNear(r.pts, monster.x, monster.y, FRESS_R + 4)) stunFresser(Math.cos(p.a), Math.sin(p.a), 3);
     if (r.hit) hit(r.hit, p);
     shake = Math.max(shake, 7); sfx('laser');
     return;
@@ -1115,7 +1233,7 @@ const AI_LEVELS = [
   { name: 'Mittel', react: 0.5,  noise: 0.055, bounces: 1, fireGap: 0.85, horizon: 0.32, dodgeAge: 0.3,  lead: 0.3, verify: true,  adapt: 3,   greed: 0.85 },
   { name: 'Schwer', react: 0.28, noise: 0.022, bounces: 2, fireGap: 0.5,  horizon: 0.55, dodgeAge: 0.15, lead: 0.7, verify: true,  adapt: 1.5, greed: 1.1 },
 ];
-const AI_PUP_VALUE = { laser: 1, rocket: 0.9, shield: 0.85, confuse: 0.75, triple: 0.7, cluster: 0.6, shotgun: 0.55, drill: 0.5, speed: 0.5, ghost: 0.45, mine: 0.45 };
+const AI_PUP_VALUE = { fresser: 0.95, laser: 1, rocket: 0.9, shield: 0.85, confuse: 0.75, triple: 0.7, cluster: 0.6, shotgun: 0.55, drill: 0.5, speed: 0.5, ghost: 0.45, mine: 0.45 };
 const AI_RAYS = 180, EV_DT = 0.025, BR = BK.n.r;
 let aiLevel = 1, vsAI = false, aiCtl = [null, null];
 const isAI = i => !!aiCtl[i];
@@ -1322,6 +1440,18 @@ function aiSense(c, p, L) {
       const uc = cellOf(crown.x, crown.y), du = g.dist[uc];
       if (du !== Infinity && 2 * L.greed / (du + 1) > bestU) goal = { cell: uc, x: crown.x, y: crown.y, kind: 'pup' };
     }
+  }
+  // Tintenfresser in der Nähe: weg von ihm, statt zu zielen (die eigene Wegsuche, Ziel = Zelle weit weg vom Fresser)
+  if (monster && monster.owner !== p && !friendly(monster.owner, p) && Math.hypot(monster.x - p.x, monster.y - p.y) < 320) {
+    const gm = bfs(cellOf(monster.x, monster.y), new Set());
+    let best = -Infinity, bc = me;
+    for (let k = 0; k < COLS * ROWS; k++) {
+      if (g.dist[k] > 4 || gm.dist[k] === Infinity) continue;
+      const sc = gm.dist[k] * 2 - g.dist[k] * 0.5 + Math.hypot(cellX(k) - monster.x, cellY(k) - monster.y) / CS;
+      if (sc > best) { best = sc; bc = k; }
+    }
+    goal = { cell: bc, x: cellX(bc), y: cellY(bc), kind: 'flucht' };
+    bb.shot = null;
   }
   bb.goal = goal;
   bb.path = goal ? (pathTo(g, goal.cell) || pathTo(bfs(me, new Set()), goal.cell)) : null;
@@ -1540,6 +1670,8 @@ function updTank(p, dt) {
     if (def.ammo) {
       p.weapon = u.type; p.ammo = def.ammo;
       floatText(u.x, u.y - 24, def.label, def.ink); sfx('pickup');
+    } else if (u.type === 'fresser') {
+      summonFresser(p);
     } else if (u.type === 'confuse') {
       floatText(u.x, u.y - 24, def.label, def.ink);
       for (const o of enemies(p)) if (o.alive) {
@@ -1619,6 +1751,9 @@ function updBullets(dt) {
         if (b.dead || m.dead) continue;
         if (Math.hypot(m.x - b.x, m.y - b.y) < MINE_R + b.r) { b.dead = true; explodeMine(m); }
       }
+      if (monster && !b.dead && Math.hypot(monster.x - b.x, monster.y - b.y) < FRESS_R + b.r) {
+        b.dead = true; stunFresser(b.vx, b.vy, 0.6);
+      }
     }
     if (!b.dead && b.age > b.life) {
       if (b.kind === 'c') detonateCluster(b);
@@ -1664,7 +1799,11 @@ function updPups(dt) {
     for (let tries = 0; tries < 20; tries++) {
       const x = OX + (Math.random() * COLS | 0) * CS + CS / 2, y = OY + (Math.random() * ROWS | 0) * CS + CS / 2;
       if (players.some(p => Math.hypot(p.x - x, p.y - y) < 140) || pups.some(u => u.x === x && u.y === y)) continue;
-      pups.push({ x, y, type: PUP_KEYS[Math.random() * PUP_KEYS.length | 0], age: 0, life: 15 });
+      // Tintenfresser ist selten und nie doppelt (nicht, solange einer jagt oder schon einer herumliegt)
+      let type = PUP_KEYS[Math.random() * PUP_KEYS.length | 0];
+      if (type === 'fresser' && (monster || pups.some(u => u.type === 'fresser') || Math.random() < 0.6))
+        type = PUP_KEYS.filter(k => k !== 'fresser')[Math.random() * (PUP_KEYS.length - 1) | 0];
+      pups.push({ x, y, type, age: 0, life: 15 });
       ring(x, y, 5, 0.5, INK2);
       break;
     }
@@ -1725,6 +1864,7 @@ function simulate(dt) {
     updBullets(dt);
     updPups(dt);
     updMode(dt);
+    updFresser(dt);
   }
   if (endT > 0) {
     endT -= dt;
@@ -1834,6 +1974,10 @@ function drawPupIcon(type, x, y, s, alpha = 1) {
       ctx.beginPath(); ctx.arc(0, -1, 6, Math.PI, 0); ctx.lineTo(6, 7); ctx.lineTo(4, 5); ctx.lineTo(2, 7); ctx.lineTo(0, 5);
       ctx.lineTo(-2, 7); ctx.lineTo(-4, 5); ctx.lineTo(-6, 7); ctx.closePath(); ctx.stroke();
       dot(-2.2, -1, 1.2); dot(2.2, -1, 1.2); break;
+    case 'fresser':
+      ctx.beginPath(); ctx.arc(0, 0, 7, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = SHEET; dot(-2.5, -2, 1.6); dot(2.5, -2, 1.6);
+      line(-4, 3, -2, 5, 0, 3, 2, 5, 4, 3); ctx.strokeStyle = SHEET; ctx.lineWidth = 1.2; ctx.stroke(); break;
     case 'confuse':
       ctx.beginPath();
       for (let t = 0; t < 12.5; t += 0.3) { const r = t * 0.6; ctx.lineTo(Math.cos(t) * r, Math.sin(t) * r); }
@@ -2193,7 +2337,7 @@ function stepBtn(x, y, dir, code) {
 function drawMenu() {
   hotspots = [];
   overlay(0.7);
-  const L = W / 2 - 416, top = menu === 'controls' ? 164 : 188, w = 832, h = menu === 'controls' ? 392 : 344;
+  const L = W / 2 - 416, top = menu === 'controls' ? 164 : 156, w = 832, h = menu === 'controls' ? 392 : 408;
   hot(0, 0, W, H, 'Close');
   ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.roundRect(L, top + 4, w, h, 16); ctx.fill();
   ctx.fillStyle = TH.paper; ctx.strokeStyle = LINE; ctx.lineWidth = 1;
@@ -2214,7 +2358,7 @@ function drawMenu() {
     text('Online steuert jeder mit WASD oder den Pfeilen und schießt mit Leertaste oder Enter', W / 2, top + 360, 13, MUTED);
   } else {
     PUP_KEYS.forEach((k, j) => {
-      const x = L + 32 + 13 + (j % 4) * 196, y = top + 104 + (j / 4 | 0) * 64;
+      const x = L + 32 + 13 + (j % 3) * 262, y = top + 104 + (j / 3 | 0) * 64;
       pupToken(k, x, y, 30);
       text(PUPS[k].label, x + 26, y - 8, 14, PUPS[k].ink, 600, 'left');
       text(PUPS[k].desc, x + 26, y + 11, 12, TEXT2, 400, 'left');
@@ -2468,6 +2612,7 @@ function render() {
     drawReload();
     drawFlags();
     drawCrown();
+    drawFresser();
     drawAiDebug();
     drawBullets(); drawBeams(); drawFx();
   } else drawFx();
@@ -2630,7 +2775,7 @@ function handleMeta() {
 }
 
 // ================== Online (PeerJS / WebRTC) ==================
-const PEER_PREFIX = 'rikoschett-v4-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const PEER_PREFIX = 'rikoschett-v5-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const $ = id => document.getElementById(id);
 const lobbyOpen = () => !$('lobby').hidden;
 function setStatus(t) { $('lobbyStatus').textContent = t; }
@@ -2775,6 +2920,7 @@ function sendSnap() {
       r1(p.respawnT || 0), r1(p.protT || 0), r1(p.hold || 0), r1(Math.max(0, p.cd || 0)), r1(p.cdMax || 1)]),
     F: flags.map(f => [r1(f.x), r1(f.y), f.carrier ? f.carrier.i : -1, f.home ? 1 : 0, r1(f.dropT), r1(f.hx), r1(f.hy)]),
     K: crown ? [crown.holder ? crown.holder.i : -1, r1(crown.x), r1(crown.y)] : null,
+    X: monster ? [r1(monster.x), r1(monster.y), monster.owner.i, r1(monster.t), monster.stun > 0 ? 1 : 0] : null,
     B: bullets.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.age), r1(b.life), b.owner.i, b.kind]),
     M: mines.map(m => [r1(m.x), r1(m.y), m.owner.i, m.armed ? 1 : 0]),
     U: pups.map(u => [u.x, u.y, u.type, r1(u.age), u.life]),
@@ -2816,6 +2962,9 @@ function applySnap(m) {
   // König: Träger-Index wie alle anderen prüfen, Lage nur als endliche Zahlen übernehmen
   const K = Array.isArray(m.K) ? m.K : null, kx = K && +K[1], ky = K && +K[2];
   crown = K && Number.isFinite(kx) && Number.isFinite(ky) ? { holder: players[idx(K[0])] || null, x: kx, y: ky } : null;
+  // Tintenfresser: Rufer-Index prüfen, Lage und Restzeit nur als endliche Zahlen
+  const X = Array.isArray(m.X) ? m.X : null, mx = X && +X[0], my = X && +X[1], mo = X && players[idx(X[2])], mt = X && +X[3];
+  monster = X && mo && Number.isFinite(mx) && Number.isFinite(my) && Number.isFinite(mt) ? { x: mx, y: my, owner: mo, t: mt, stun: X[4] ? 1 : 0 } : null;
   bullets = (m.B || []).filter(a => has(BK, a[7]) && idx(a[6]) >= 0).map(a => {
     const owner = players[a[6]], kind = a[7];
     const color = kind === 'r' ? PUPS.rocket.color : kind === 'd' ? PUPS.drill.color : kind === 'c' ? PUPS.cluster.color : owner.def.color;
