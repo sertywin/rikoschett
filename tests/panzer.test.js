@@ -863,7 +863,17 @@ test('Demo online: der Freund übernimmt die Demo-Einstellung des Gastgebers und
     G(`demo = false`);
     G(SNAP_CLIENT(2));
     eq(G(`demo`), true, 'Demo nicht übernommen');
-    G(`leaveOnline()`);
-    eq(G(`demo`), G(`DEMO_URL`), 'Demo bleibt nach dem Verlassen');
+    G(`net = { role: 'client', menuDemo: false }; leaveOnline()`);
+    eq(G(`demo`), false, 'Demo bleibt nach dem Verlassen');
   } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false`); }
+});
+test('Demo im Menü: „Demo: an“ schaltet um, und ein eröffnetes Online-Spiel schickt es dem Freund', () => {
+  try {
+    G(`leaveOnline(); demo = false; state = 'title'; menu = null; pressed.add('Demo'); handleMeta(); pressed.clear()`);
+    eq(G(`demo`), true, 'Menü schaltet Demo nicht ein');
+    G(SNAP_HOST(`modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0`));
+    eq(G(`window.__cap.dm`), 1, 'Gastgeber schickt Demo nicht');
+    G(`netSend=window.__s; net=window.__n0; state = 'title'; pressed.add('Demo'); handleMeta(); pressed.clear()`);
+    eq(G(`demo`), false, 'Menü schaltet Demo nicht aus');
+  } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false; state = 'title'`); }
 });

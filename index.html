@@ -1242,7 +1242,7 @@ const AI_RAYS = 180, EV_DT = 0.025, BR = BK.n.r;
 let aiLevel = 1, vsAI = false, aiCtl = [null, null];
 const isAI = i => !!aiCtl[i];
 const aiDebug = new URLSearchParams(location.search).has('kidebug');
-// Demo: Neues kommt zuerst nur mit ?demo im Link ins Spiel, das normale Spiel bleibt gleich.
+// Demo: Neues kommt zuerst nur mit ?demo im Link oder „Demo: an“ im Menü ins Spiel, das normale Spiel bleibt gleich.
 // Online gilt, was der Gastgeber eingestellt hat (kommt im Schnappschuss als dm).
 const DEMO_URL = new URLSearchParams(location.search).has('demo');
 let demo = DEMO_URL;
@@ -2520,8 +2520,8 @@ function drawTitle() {
 
   keyHints([{ keys: ['↑', '↓'], label: 'wählen' }, { keys: ['Leertaste'], label: 'los' }], 96, 690, 12, MUTED, 500, 'left');
   hintSpots(keyHints([
-    { label: 'Steuerung' }, { label: 'Power-ups' }, { label: muted ? 'Ton an' : 'Ton aus' },
-  ], W - 96, 690, 13, TEXT2, 500, 'right'), 690, ['ShowControls', 'ShowPups', 'Sound']);
+    { label: demo ? 'Demo: an' : 'Demo: aus' }, { label: 'Steuerung' }, { label: 'Power-ups' }, { label: muted ? 'Ton an' : 'Ton aus' },
+  ], W - 96, 690, 13, TEXT2, 500, 'right'), 690, ['Demo', 'ShowControls', 'ShowPups', 'Sound']);
 
   if (menu) drawMenu();
   if (net && net.role === 'client' && net.connected) {
@@ -2770,6 +2770,8 @@ function handleMeta() {
     if (pressed.has('ShowControls')) { menu = 'controls'; SFX.click(); return; }
     if (pressed.has('ShowPups')) { menu = 'pups'; SFX.click(); return; }
     if (pressed.has('Sound')) { muted = !muted; if (!muted) SFX.click(); }
+    // Demo an/aus: gilt auch online, wenn man danach ein Spiel eröffnet (der Freund übernimmt es)
+    if (pressed.has('Demo')) { demo = !demo; SFX.click(); }
     if (pressed.has('ModePrev')) cycleMode(-1);
     if (pressed.has('ModeNext')) cycleMode(1);
     if (pressed.has('MapPrev')) cycleMap(-1);
@@ -2823,7 +2825,7 @@ function teardown() {
 function leaveOnline(msg) {
   if (net && net.conn && net.connected) { try { net.conn.send({ t: 'bye' }); } catch (e) {} }
   if (net && net.menuTeam !== undefined) teamMode = net.menuTeam;   // Teamwahl des Gastgebers verlässt das Menü des Freundes nicht
-  demo = DEMO_URL;   // ebenso die Demo-Einstellung
+  if (net && net.menuDemo !== undefined) demo = net.menuDemo;   // ebenso die Demo-Einstellung
   teardown();
   state = 'title'; paused = false; mkPlayers(); genMaze();
   bullets = []; pups = []; beams = []; parts = []; rings = []; floats = [];
@@ -2964,7 +2966,10 @@ function applySnap(m) {
   const n = nOk ? m.n : players.length;
   // Teammodus kommt ebenfalls vom Host (nur exakt 0/1); mkPlayers() liest teamMode für Teams und Farben
   const tmOk = m.tm === 0 || m.tm === 1, tmNew = tmOk ? m.tm === 1 : teamMode;
-  if (m.dm === 0 || m.dm === 1) demo = m.dm === 1;   // Demo-Regeln des Gastgebers gelten auch beim Freund
+  if (m.dm === 0 || m.dm === 1) {   // Demo-Regeln des Gastgebers gelten auch beim Freund; die eigene Wahl wird gemerkt
+    if (net.menuDemo === undefined) net.menuDemo = demo;
+    demo = m.dm === 1;
+  }
   if (nOk && (players.length !== n || tmNew !== teamMode || m.ai !== players.map((_, i) => isAI(i) ? '1' : '0').join(''))) {
     const t0 = tankCount;
     if (tmNew !== teamMode && net && net.menuTeam === undefined) net.menuTeam = teamMode;   // eigene Menüwahl merken, leaveOnline stellt sie wieder her
