@@ -930,3 +930,36 @@ test('KI zittert nicht vor einem Geist: fährt zur letzten bekannten Stelle, sta
     ok(G(`window.__near`) < 60, 'fährt nicht zur letzten bekannten Stelle: ' + Math.round(G(`window.__near`)));
   } finally { G(`aiThink = window.__o || aiThink; demo = false`); }
 });
+// ---- Zielvisier (Demo) ----
+test('Zielvisier: nur im Demo-Modus auf dem Feld und im Power-up-Fenster', () => {
+  try {
+    G(`demo = false`);
+    ok(G(`!pupKeys().includes('visier')`), 'ohne Demo im Fenster');
+    G(`modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); freezeT=0; window.__seen = new Set(); for (let i = 0; i < 400; i++) { pups = []; monster = null; pupT = 0; updPups(0.01); if (pups[0]) window.__seen.add(pups[0].type); }`);
+    ok(G(`!window.__seen.has('visier')`), 'ohne Demo ausgelegt');
+    G(`demo = true; window.__seen = new Set(); for (let i = 0; i < 400; i++) { pups = []; monster = null; pupT = 0; updPups(0.01); if (pups[0]) window.__seen.add(pups[0].type); }`);
+    ok(G(`window.__seen.has('visier') && pupKeys().includes('visier')`), 'Demo: nie ausgelegt');
+  } finally { G(`demo = false`); }
+});
+test('Zielvisier: hält 20 s und zeigt die Schussbahn mit Abprallern; ein Demo-Geist verrät sich damit nicht', () => {
+  try {
+    G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=[null, null]; freezeT=0; walls=walls.filter(w=>w.border); renderWalls();
+       Object.assign(players[0],{x:300,y:360,a:0}); Object.assign(players[1],{x:1000,y:150}); pups=[{x:300,y:360,type:'visier',age:0,life:15}]`);
+    sim(0.1);
+    ok(G(`players[0].visT > 19.8 && players[0].visT <= 20`), 'nicht 20 s: ' + G(`players[0].visT`));
+    G(`window.__rl = []; window.__orl = ricochetLine; ricochetLine = (pts, b, a, c) => window.__rl.push(b.length); drawLaserAim()`);
+    eq(G(`window.__rl.length`), 1, 'keine Bahn gezeichnet');
+    ok(G(`window.__rl[0] >= 1`), 'Bahn ohne Abpraller');
+    G(`aiCtl = [null, null]; players[0].ghostT = 10; window.__rl = []; drawLaserAim()`);
+    eq(G(`window.__rl.length`), 0, 'Geist verrät sich mit dem Visier');
+    G(`players[0].ghostT = 0; players[0].visT = 0; window.__rl = []; drawLaserAim()`);
+    eq(G(`window.__rl.length`), 0, 'Bahn nach Ablauf noch da');
+  } finally { G(`ricochetLine = window.__orl || ricochetLine; demo = false`); }
+});
+test('Zielvisier online: der Schnappschuss überträgt die Restzeit', () => {
+  try {
+    G(SNAP_HOST(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0; players[1].visT = 12.5`));
+    G(SNAP_CLIENT(2));
+    eq(G(`players[1].visT`), 12.5);
+  } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false`); }
+});
