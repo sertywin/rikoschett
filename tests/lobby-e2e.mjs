@@ -493,6 +493,14 @@ test('Einer geht, die anderen bleiben', async () => {
   await host.close(); await guest.close();
 });
 
+test('drei aus der Lobby zusammen in Größen schätzen', async () => {
+  const { host, guest, third } = await trio();
+  for (const t of [host, guest, third]) await t.ev(`castVote('groessen')`);
+  const IN = `location.pathname.endsWith('/groessen.html') && typeof mode !== 'undefined' && mode === 'online' && net && net.started && totals.length === 3`;
+  for (const t of [host, guest, third]) { await t.call('Page.bringToFront'); await until(t, IN, 40000, `[location.pathname, typeof net !== 'undefined' && net && net.n]`); }
+  for (const t of [host, guest, third]) await t.close();
+});
+
 test('decideResult mit mehr Stimmen', async () => {
   const t = await tab();
   await t.go(BASE);
@@ -506,6 +514,51 @@ test('decideResult mit mehr Stimmen', async () => {
   }
   if (wins.size !== 3) throw new Error('nicht jedes Spiel mit den meisten Stimmen kann gewinnen: ' + [...wins]);
   await t.close();
+});
+
+// ---------- Rikoschett mit mehr als zwei (aus der Lobby mit ?n=) ----------
+async function rkTrio() {
+  const rk = new URL('index.html', BASE).href, code = randomCode(), host = await tab(), a = await tab(), b = await tab();
+  await host.go(rk + '?host=' + code + '&n=3'); await sleep(1500);
+  await a.go(rk + '?join=' + code); await b.go(rk + '?join=' + code);
+  await host.call('Page.bringToFront');
+  await until(host, `state === 'play' && players.length >= 3 && net.guests.size === 2`, 40000, `[state, players.length, net && net.guests && net.guests.size]`);
+  for (const t of [a, b]) await until(t, `net && net.gotSnap`, 10000, `[net && net.gotSnap, notice && notice.text, document.getElementById('lobbyStatus').textContent]`); // Platz und erster Stand sind angekommen
+  return { host, a, b, all: [host, a, b] };
+}
+
+test('Rikoschett zu dritt', async () => {
+  const { host, a, b, all } = await rkTrio();
+  const slots = [await a.ev('net.me'), await b.ev('net.me')].sort();
+  if (JSON.stringify(slots) !== '[1,2]') throw new Error('Plätze: ' + slots);
+  if (await host.ev('isAI(1) || isAI(2)')) throw new Error('ein Mensch fährt als Computer');
+  await b.ev(`netSend({ t: 'in', thr: 1, rot: 0, f: 0 }); 0`);
+  const sb = await b.ev('net.me');
+  await until(host, `net.remoteIns[${sb}].thr === 1 && net.remoteIns[${3 - sb}].thr === 0`, 5000, 'JSON.stringify(net.remoteIns)');
+  for (const t of all) await t.close();
+});
+
+test('Rikoschett: einer geht, der Computer übernimmt', async () => {
+  const { host, a, b } = await rkTrio();
+  const sb = await b.ev('net.me');
+  await b.close();
+  await host.call('Page.bringToFront');
+  await until(host, `isAI(${sb}) && state === 'play' && net && net.connected && notice && notice.text.includes('verlassen')`, 8000, `[state, isAI(${sb}), notice && notice.text, [...net.guests.keys()], aiCtl.map(Boolean)]`);
+  if (!(await a.ev('net && net.connected'))) throw new Error('der andere Freund wurde mit rausgeworfen');
+  await host.close(); await a.close();
+});
+
+test('Rikoschett wartet auf alle, kann aber früher starten', async () => {
+  const rk = new URL('index.html', BASE).href, code = randomCode(), host = await tab(), a = await tab();
+  await host.go(rk + '?host=' + code + '&n=3'); await sleep(1500);
+  await a.go(rk + '?join=' + code);
+  await host.call('Page.bringToFront');
+  await until(host, `!document.getElementById('btnGoNow').hidden && document.getElementById('lobbyStatus').textContent.includes('2 von 3')`, 30000, `document.getElementById('lobbyStatus').textContent`);
+  if (await host.ev(`state`) === 'play') throw new Error('ohne den Dritten schon gestartet');
+  await host.ev(`document.getElementById('btnGoNow').click(); 0`);
+  await until(host, `state === 'play'`, 5000, 'state');
+  await until(a, `net.gotSnap && state === 'play'`, 8000, 'state');
+  await host.close(); await a.close();
 });
 
 // ---------- Lauf ----------

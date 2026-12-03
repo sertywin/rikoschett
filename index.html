@@ -104,6 +104,7 @@
       <div class="stack">
         <button id="btnLink" hidden>Einladungslink kopieren</button>
         <button id="btnCopy" class="secondary">Code kopieren</button>
+        <button id="btnGoNow" hidden>Jetzt starten</button>
       </div>
     </div>
     <p class="status" id="lobbyStatus" aria-live="polite"></p>
@@ -357,8 +358,9 @@ function padFor(i) {
 const dz = v => Math.abs(v) < 0.25 ? 0 : v;
 function getInput(i, dt) {
   if (net && net.role === 'host') {
-    if (i === 1) {
-      const r = net.remoteIn, f = r.fire > 0;
+    const r = net.remoteIns && net.remoteIns[i]; // Mitspieler auf diesem Platz
+    if (r) {
+      const f = r.fire > 0;
       if (f) r.fire--;
       return { thr: r.thr, rot: r.rot, fire: f };
     }
@@ -696,7 +698,7 @@ const KLON_T = 30, KLON_GAP = 46;
 let clones = [];
 let state = 'title', round = 0, target = 5, endT = 0, freezeT = 0, goT = 0, shake = 0, pupT = 0, time = 0;
 let paused = false, winner = -1, lastRoundWinner = -1, fwT = 0, shotId = 0, wallsDirty = false, zoneOwner = -1;
-// Online: net = { role: 'host'|'client', peer, conn, connected, remoteIn, ping, gotSnap }
+// Online: net = { role: 'host'|'client', peer, conn (Freund), guests (Gastgeber: Platz → Leitung), remoteIns (Platz → Eingabe), n, me (eigener Platz), connected, ping, gotSnap }
 let net = null, netRec = false, netEvents = [], notice = null;
 
 function mkPlayers() {
@@ -722,7 +724,12 @@ function newGame(ai = vsAI) {
   vsAI = ai && !net;
   if (tankCount !== 4 && tankCount !== 6) teamMode = false;   // Teams nur bei 2 gegen 2 / 3 gegen 3
   if (modeKey === 'ctf' && !teamMode) tankCount = 2;           // Fahnenraub: zu zweit oder im Team
-  aiCtl = Array.from({ length: tankCount }, (_, i) => i === 0 || (i === 1 && (!vsAI || net)) ? null : aiNew(i, aiLevel));
+  if (net && net.n > 2) { // mehr als zwei Menschen: jeder braucht einen Panzer
+    tankCount = Math.max(tankCount, net.n);
+    if (modeKey === 'ctf' && !teamMode) { teamMode = true; tankCount = Math.max(4, tankCount); }
+    if (teamMode && tankCount !== 4 && tankCount !== 6) tankCount = 4;
+  }
+  aiCtl = Array.from({ length: tankCount }, (_, i) => i === 0 || (net ? (net.remoteIns ? !!net.remoteIns[i] : i === 1) : i === 1 && !vsAI) ? null : aiNew(i, aiLevel));
   mkPlayers(); round = 0; winner = -1;
   newRound(); state = 'play'; paused = false; SFX.click();
 }
@@ -2342,8 +2349,8 @@ function drawHudMid() {
   // Online-/Computer-Zeile rechts neben dem Mitteltext (links von „Zeitraffer“)
   let sx = W / 2 + textW(mid, 12, 500) / 2 + 18;
   if (net && net.connected) {
-    const me = net.role === 'host' ? 0 : 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
-    const t1 = 'Online · du bist ' + players[me].def.name;
+    const me = net.role === 'host' ? 0 : net.me || 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
+    const t1 = 'Online · du bist ' + (players[me] ? players[me].def.name : PDEF[me].name);
     text(t1, sx, 84, 12, players[me].def.ink, 500, 'left');
     text('· ' + Math.round(net.ping) + ' ms', sx + textW(t1, 12, 500) + 8, 84, 12, pc, 500, 'left');
   } else if (aiCtl.some(Boolean)) text('Computer · ' + AI_LEVELS[aiCtl.find(Boolean).lvl].name, sx, 84, 12, players[aiCtl.findIndex(Boolean)].def.ink, 500, 'left');
@@ -2426,7 +2433,7 @@ function drawHud() {
   text('Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name + crownInfo(), W / 2, 56, 12, MUTED);
   if (showTimeLapse()) text('Zeitraffer', W / 2, 98, 14, INK, 600);
   if (net && net.connected) {
-    const me = net.role === 'host' ? 0 : 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
+    const me = net.role === 'host' ? 0 : net.me || 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
     text('Online · du bist ' + PDEF[me].name, W / 2 - 4, 78, 12, PDEF[me].ink, 500, 'right');
     text('· ' + Math.round(net.ping) + ' ms', W / 2 + 4, 78, 12, pc, 500, 'left');
   } else if (aiCtl[1]) text('Computer · ' + AI_LEVELS[aiCtl[1].lvl].name, W / 2, 78, 12, PDEF[1].ink);
@@ -3042,61 +3049,100 @@ function teardown() {
   if (!net) return;
   const n = net; net = null;
   try { n.conn && n.conn.close(); } catch (e) {}
+  if (n.guests) n.guests.forEach(c => { try { c.close(); } catch (e) {} });
   try { n.peer && n.peer.destroy(); } catch (e) {}
 }
 function leaveOnline(msg) {
-  if (net && net.conn && net.connected) { try { net.conn.send({ t: 'bye' }); } catch (e) {} }
+  if (net && net.connected) netSend({ t: 'bye' });
   if (net && net.menuTeam !== undefined) teamMode = net.menuTeam;   // Teamwahl des Gastgebers verlässt das Menü des Freundes nicht
   if (net && net.menuDemo !== undefined) demo = net.menuDemo;   // ebenso die Demo-Einstellung
   teardown();
+  $('btnGoNow').hidden = true;
   state = 'title'; paused = false; mkPlayers(); genMaze();
   bullets = []; pups = []; beams = []; parts = []; rings = []; floats = [];
   if (msg) notice = { text: msg, t: 5 };
 }
-// Zurück in die Lobby (nach einer Runde): beide gehen hin; der Gastgeber öffnet sie unter dem Spiel-Code, der Freund tritt dort bei
+// Zurück in die Lobby (nach einer Runde): alle gehen hin; der Gastgeber öffnet sie unter dem Spiel-Code, die anderen treten dort bei
 function toLobby(fromFriend = false) {
   if (!net || net.toLobby || !net.connected) return;
   net.toLobby = true;
-  if (!fromFriend) netSend({ t: 'lobby' });
-  notice = { text: fromFriend ? 'Dein Freund geht zurück in die Lobby…' : 'Zurück in die Lobby…', t: 5 };
-  const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
-  setTimeout(() => { location.href = href; }, fromFriend ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
+  const host = net.role === 'host';
+  if (host || !fromFriend) netSend({ t: 'lobby' }); // der Gastgeber gibt es an alle weiter
+  notice = { text: fromFriend ? 'Zurück in die Lobby…' : 'Zurück in die Lobby…', t: 5 };
+  const href = new URL('spiele.html?' + (host ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
+  setTimeout(() => { location.href = href; }, fromFriend && !host ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
 }
+const sendTo = (c, m) => { try { c.send(m); } catch (e) {} };
+// Gastgeber: an alle Mitspieler; Freund: an den Gastgeber
 function netSend(m) {
-  if (net && net.conn && net.connected) { try { net.conn.send(m); } catch (e) {} }
+  if (!net) return;
+  if (net.role === 'host') { if (net.guests) net.guests.forEach(c => sendTo(c, m)); }
+  else if (net.conn && net.connected) sendTo(net.conn, m);
 }
 function genCode() { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[Math.random() * CODE_CHARS.length | 0]; return s; }
+// Freund: Leitung zum Gastgeber (Daten hört er schon ab dem Aufbau mit, siehe joinGame)
 function wireConn(c) {
-  c.on('data', onNetData);
-  c.on('close', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Die Verbindung zu deinem Freund wurde getrennt'); });
+  c.on('close', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Die Verbindung zum Spiel wurde getrennt'); });
   c.on('error', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
 }
-// fixed: Code aus dem Startmenü (spiele.html), sonst ein neuer
-function hostGame(fixed) {
+// Gastgeber vor dem Start: wer ist da; bei mehr als zwei geht es auch früher los
+function hostWaiting() {
+  const n = net.n, have = net.guests.size + 1;
+  setStatus(n === 2 ? 'Warte auf deinen Freund…' : 'Warte auf deine Freunde… ' + have + ' von ' + n + ' da');
+  $('btnGoNow').hidden = !(n > 2 && have >= 2);
+}
+// alle da (oder früher gestartet): Plätze lückenlos durchnummerieren, dann los
+function startHosted() {
+  const me = net, list = [...me.guests.values()];
+  me.guests = new Map(); me.remoteIns = {};
+  list.forEach((c, i) => { c.slot = i + 1; me.guests.set(i + 1, c); me.remoteIns[i + 1] = { thr: 0, rot: 0, fire: 0 }; sendTo(c, { t: 'you', slot: i + 1 }); });
+  me.n = list.length + 1; me.started = true;
+  $('lobby').hidden = true; $('btnGoNow').hidden = true;
+  notice = null; newGame(); netSend({ t: 'm', w: walls });
+}
+// ein Mitspieler ist weg: vor dem Start wird der Platz frei, im Spiel übernimmt der Computer
+function guestGone(slot) {
+  const me = net;
+  if (!me || !me.guests.has(slot)) return;
+  me.guests.delete(slot); delete me.remoteIns[slot];
+  me.connected = me.guests.size > 0;
+  if (!me.started) { hostWaiting(); return; }
+  if (!me.guests.size) return leaveOnline('Dein Freund hat das Spiel verlassen');
+  if (players[slot]) aiCtl[slot] = aiNew(slot, aiLevel);
+  notice = { text: (players[slot] ? players[slot].def.name : 'Ein Spieler') + ' hat das Spiel verlassen – der Computer übernimmt', t: 6 };
+}
+// fixed: Code aus dem Startmenü (spiele.html), sonst ein neuer; n: so viele Spieler erwartet der Gastgeber (aus der Lobby), sonst zwei
+function hostGame(fixed, n) {
   if (!window.Peer) return setStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.');
   teardown();
   const code = typeof fixed === 'string' && fixed.length === 5 ? fixed : genCode();
   setStatus('Erstelle Spiel…');
   const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
-  const me = net = { role: 'host', peer, conn: null, connected: false, remoteIn: { thr: 0, rot: 0, fire: 0 }, ping: 0, code };
+  const me = net = { role: 'host', peer, guests: new Map(), remoteIns: {}, n: Number.isInteger(n) && n >= 2 && n <= 4 ? n : 2,
+    connected: false, started: false, ping: 0, code };
   peer.on('open', () => {
     if (net !== me) return;
     $('lobbyMain').hidden = true; $('lobbyWait').hidden = false; $('codeOut').textContent = code;
     $('btnLink').hidden = !/^https?:$/.test(location.protocol);
-    setStatus('Warte auf deinen Freund…');
+    hostWaiting();
   });
   peer.on('connection', c => {
-    if (net !== me || me.conn) { c.on('open', () => c.close()); return; }
-    me.conn = c;
+    if (net !== me) { c.on('open', () => c.close()); return; }
+    c.on('data', m => { if (net === me && c.slot) onNetData(m, c); });
     c.on('open', () => {
       if (net !== me) return;
-      me.connected = true; $('lobby').hidden = true; wireConn(c);
-      notice = null; newGame(); netSend({ t: 'm', w: walls });
+      if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); return; }
+      let slot = 1; while (me.guests.has(slot)) slot++;
+      c.slot = slot; me.guests.set(slot, c); me.remoteIns[slot] = { thr: 0, rot: 0, fire: 0 }; me.connected = true;
+      sendTo(c, { t: 'you', slot });
+      if (me.guests.size === me.n - 1) startHosted(); else hostWaiting();
     });
+    const gone = () => { if (net === me && c.slot && me.guests.get(c.slot) === c && !me.toLobby) guestGone(c.slot); };
+    c.on('close', gone); c.on('error', gone);
   });
   peer.on('error', e => {
     if (net !== me) return;
-    if (e.type === 'unavailable-id') { hostGame(); return; }
+    if (e.type === 'unavailable-id') { hostGame(undefined, me.n); return; }
     if (me.connected) return;
     setStatus('Fehler beim Erstellen (' + e.type + '). Bitte nochmal versuchen.');
     teardown(); $('lobbyMain').hidden = false; $('lobbyWait').hidden = true;
@@ -3112,7 +3158,7 @@ function joinGame(patient) {
   teardown();
   setStatus('Verbinde mit ' + code + '…');
   const peer = new Peer({ debug: 0 });
-  const me = net = { role: 'client', peer, conn: null, connected: false, ping: 0, gotSnap: false, code };
+  const me = net = { role: 'client', peer, conn: null, connected: false, ping: 0, gotSnap: false, code, me: 1 };
   const fail = msg => {
     if (net !== me || me.connected) return;
     teardown();
@@ -3125,6 +3171,8 @@ function joinGame(patient) {
     if (net !== me) return;
     const c = peer.connect(PEER_PREFIX + code, { reliable: true });
     me.conn = c;
+    // gleich mithören: der Gastgeber schickt den Platz, sobald die Leitung bei ihm offen ist – das kann vor unserem „open“ sein
+    c.on('data', m => { if (net === me) onNetData(m, c); });
     c.on('open', () => {
       if (net !== me) return;
       me.connected = true; $('lobby').hidden = true; wireConn(c);
@@ -3133,31 +3181,41 @@ function joinGame(patient) {
   });
   peer.on('error', e => fail(e.type === 'peer-unavailable' ? 'Kein Spiel mit dem Code ' + code + ' gefunden' : 'Verbindungsfehler (' + e.type + ')'));
 }
-function onNetData(m) {
+// c: die Leitung, über die die Nachricht kam (beim Gastgeber: welcher Mitspieler)
+function onNetData(m, c) {
   if (!net || !m || typeof m !== 'object') return;
+  const host = net.role === 'host';
   switch (m.t) {
-    case 'ping': netSend({ t: 'pong', ts: m.ts }); break;
+    case 'ping': if (c) sendTo(c, { t: 'pong', ts: m.ts }); break;
     case 'pong': net.ping = net.ping ? net.ping * 0.7 + (performance.now() - m.ts) * 0.3 : performance.now() - m.ts; break;
-    case 'bye': if (!net.toLobby) leaveOnline('Dein Freund hat das Spiel verlassen'); break;
-    case 'lobby': if (net.connected) toLobby(true); break; // immer folgen: der Freund ist schon auf dem Weg in die Lobby
+    case 'bye':
+      if (net.toLobby) break;
+      if (host) { if (c && c.slot) guestGone(c.slot); }
+      else leaveOnline('Dein Freund hat das Spiel verlassen');
+      break;
+    case 'lobby': if (net.connected) toLobby(true); break; // immer folgen: die anderen sind schon auf dem Weg in die Lobby
     // Host empfängt
-    case 'in':
-      if (net.role !== 'host') break;
-      net.remoteIn.thr = clamp(+m.thr || 0, -1, 1); net.remoteIn.rot = clamp(+m.rot || 0, -1, 1);
-      net.remoteIn.fire = Math.min(3, net.remoteIn.fire + (m.f ? 1 : 0));
+    case 'in': {
+      const r = host && c && net.remoteIns[c.slot];
+      if (!r) break;
+      r.thr = clamp(+m.thr || 0, -1, 1); r.rot = clamp(+m.rot || 0, -1, 1);
+      r.fire = Math.min(3, r.fire + (m.f ? 1 : 0));
       // Host-Tab im Hintergrund: requestAnimationFrame pausiert, also treiben die Client-Eingaben die Simulation
       if (document.hidden) step(performance.now(), false);
       break;
-    case 'pause': if (net.role === 'host' && state === 'play') { paused = !paused; SFX.click(); } break;
-    case 'rematch': if (net.role === 'host' && state === 'over') newGame(); break;
+    }
+    case 'pause': if (host && state === 'play') { paused = !paused; SFX.click(); } break;
+    case 'rematch': if (host && state === 'over') newGame(); break;
     // Client empfängt
+    case 'you': if (!host && Number.isInteger(m.slot) && m.slot >= 1 && m.slot < MAX_TANKS) net.me = m.slot; break;
+    case 'full': if (!host) leaveOnline('Das Spiel ist schon voll oder läuft schon'); break;
     case 'm':
-      if (net.role !== 'client' || !Array.isArray(m.w)) break;
+      if (host || !Array.isArray(m.w)) break;
       walls = m.w; renderWalls();
       // k = nur eine Wand wurde zerstört, sonst neue Runde
       if (!m.k) { bullets = []; mines = []; pups = []; beams = []; parts = []; rings = []; floats = []; }
       break;
-    case 's': if (net.role === 'client') applySnap(m); break;
+    case 's': if (!host) applySnap(m); break;
   }
 }
 function sendSnap() {
@@ -3249,7 +3307,8 @@ function netTick(dt, now) {
     netSend({ t: 'in', thr: inp.thr, rot: inp.rot, f: inp.fire ? 1 : 0 });
   }
 }
-$('btnHost').onclick = hostGame;
+$('btnHost').onclick = () => hostGame();
+$('btnGoNow').onclick = () => { if (net && net.role === 'host' && !net.started && net.guests.size) startHosted(); };
 $('btnJoin').onclick = joinGame;
 $('btnBack').onclick = closeLobby;
 $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') joinGame(); });
@@ -3269,7 +3328,7 @@ $('btnLink').onclick = () => copyText(inviteLink(), 'Link kopiert – schick ihn
   history.replaceState(null, '', location.pathname);
   const code = (j || h).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   openLobby();
-  const run = h ? () => hostGame(code) : () => { joinPatience = Date.now() + 300000; joinGame(true); };
+  const run = h ? () => hostGame(code, +q.get('n')) : () => { joinPatience = Date.now() + 300000; joinGame(true); };
   if (!h) { $('codeIn').value = code; if (code.length !== 5) return; }
   if (window.Peer) run();
   else addEventListener('load', () => { if (window.Peer) run(); else setStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.'); });
@@ -3310,6 +3369,7 @@ function step(now, draw) {
   if (draw) render();
   pressed.clear();
 }
+addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) netSend({ t: 'bye' }); });
 // Client-Tab geht in den Hintergrund: Eingabe beim Host nullen, sonst fährt sein Panzer mit der letzten Taste weiter
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && net && net.role === 'client') netSend({ t: 'in', thr: 0, rot: 0, f: 0 });

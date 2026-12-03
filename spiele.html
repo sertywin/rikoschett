@@ -588,9 +588,8 @@
     document.querySelectorAll('a.sheet').forEach(a => a.classList.remove('pick', 'winner'));
     document.querySelector('.desk').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
   }
-  // Freund: Nachrichten vom Gastgeber
+  // Freund: Leitung zum Gastgeber (Daten hört er schon ab dem Aufbau mit, siehe joinLobby)
   function wireLobby(c) {
-    c.on('data', onLobbyData);
     // nur eine bestätigte Verbindung zählt; nach dem Ergebnis ist der Gastgeber schon im Spiel
     const gone = () => { if (lobby && lobby.conn === c && lobby.connected && !lobby.going) leaveLobby('Die Lobby wurde geschlossen.'); };
     c.on('close', gone); c.on('error', gone);
@@ -599,7 +598,7 @@
     if (!lobby || lobby.role !== 'guest' || !m || typeof m !== 'object') return;
     const l = lobby;
     switch (m.t) {
-      case 'hello': if (!l.connected) send(l.conn, { t: 'hi' }); break;
+      case 'hello': if (!l.connected) { const c = l.conn, hi = () => send(c, { t: 'hi' }); c.open ? hi() : c.once('open', hi); } break; // Antwort erst, wenn unsere Seite offen ist
       // verbunden erst, wenn der Gastgeber einen Platz vergeben hat
       case 'welcome':
         if (l.connected || typeof m.id !== 'string' || !/^g\d{1,3}$/.test(m.id)) break;
@@ -686,10 +685,10 @@
     peer.on('connection', c => {
       if (lobby !== me) { c.on('open', () => c.close()); return; }
       // verbunden erst, wenn der Freund den Gruß beantwortet: eine halb offene Leitung belegt keinen Platz
+      c.on('data', m => { if (lobby === me) onHostData(c, m); });
       c.on('open', () => {
         if (lobby !== me) return;
         if (me.going || me.locked || me.players.length >= MAX_PLAYERS) { send(c, { t: 'full' }); setTimeout(() => c.close(), 1000); return; }
-        c.on('data', m => { if (lobby === me) onHostData(c, m); });
         send(c, { t: 'hello' });
       });
       const gone = () => { if (lobby === me && c.lobbyId) guestLeft(c.lobbyId); };
@@ -728,6 +727,8 @@
       if (lobby !== me) return;
       const c = peer.connect(LOBBY_PREFIX + code, { reliable: true });
       me.conn = c;
+      // gleich mithören: der Gruß des Gastgebers kann vor unserem „open“ ankommen
+      c.on('data', m => { if (lobby === me) onLobbyData(m); });
       c.on('open', () => { // verbunden erst mit dem Platz vom Gastgeber
         if (lobby !== me) return;
         me.opened = true; wireLobby(c);

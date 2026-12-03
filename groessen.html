@@ -874,9 +874,8 @@ function playerLeft(slot) {
   if (!$('end').hidden) $('endNote').textContent = net.note;
   if (cur && !$('play').hidden) render();
 }
-// Freund: Nachrichten vom Gastgeber
+// Freund: Leitung zum Gastgeber (Daten hört er schon ab dem Aufbau mit, siehe joinOnline)
 function wireNet(c) {
-  c.on('data', onNetData);
   const gone = () => { if (net && net.conn === c && net.connected) friendLeft(many() ? 'Der Gastgeber hat das Spiel verlassen.' : 'Dein Freund hat das Spiel verlassen.'); };
   c.on('close', gone); c.on('error', gone);
 }
@@ -884,7 +883,7 @@ const okQ = q => Number.isFinite(q) && q > 1 / 64 && q < 64;
 function onNetData(m) {
   if (!net || net.role !== 'guest' || !m || typeof m !== 'object') return;
   switch (m.t) {
-    case 'hello': if (!net.connected) { net.connected = true; $('btnStop').hidden = true; netSend({ t: 'hi' }); netStatus('Verbunden – gleich geht es los…'); } break;
+    case 'hello': if (!net.connected) { net.connected = true; $('btnStop').hidden = true; const c = net.conn, hi = () => sendTo(c, { t: 'hi' }); c.open ? hi() : c.once('open', hi); netStatus('Verbunden – gleich geht es los…'); } break; // Antwort erst, wenn unsere Seite offen ist
     case 'full': leaveOnline('Das Spiel ist schon voll oder läuft schon.'); break;
     case 'bye': if (net.connected) friendLeft(many() ? 'Der Gastgeber hat das Spiel verlassen.' : 'Dein Freund hat das Spiel verlassen.'); break;
     case 'start': if (net.connected) acceptStart(m); break;
@@ -1050,10 +1049,10 @@ function hostOnline(fixed, n) {
   peer.on('connection', c => {
     if (net !== me) { c.on('open', () => setTimeout(() => c.close(), 500)); return; }
     // verbunden erst, wenn der Mitspieler den Gruß beantwortet: eine halb offene Leitung belegt keinen Platz
+    c.on('data', m => { if (net === me) onHostData(c, m); });
     c.on('open', () => {
       if (net !== me) return;
       if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); return; }
-      c.on('data', m => { if (net === me) onHostData(c, m); });
       sendTo(c, { t: 'hello' });
     });
     const gone = () => { if (net === me && c.slot && me.guests.get(c.slot) === c) guestGone(c.slot); };
@@ -1088,6 +1087,8 @@ function joinOnline(code, patient) {
     if (net !== me) return;
     const c = peer.connect(PEER_PREFIX + code, { reliable: true });
     me.conn = c;
+    // gleich mithören: der Gruß des Gastgebers kann vor unserem „open“ ankommen
+    c.on('data', m => { if (net === me) onNetData(m); });
     c.on('open', () => {
       if (net !== me) return;
       me.opened = true; wireNet(c);
