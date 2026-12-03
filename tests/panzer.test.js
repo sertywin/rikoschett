@@ -809,18 +809,31 @@ test('Tintenfresser-Demo (?fresser): legt schnell Tintenfresser aus, ohne Demo b
     ok(G(`window.__fn < 40`), 'ohne Demo zu häufig: ' + G(`window.__fn`) + ' von 400');
   } finally { G(`fresserDemo = false`); }
 });
-// ---- Geist: unsichtbar bis zum Schuss ----
-test('Geist: hält 30 s, der erste Schuss beendet ihn', () => {
-  G(`modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=aiCtl.map(()=>null); freezeT=0; walls=walls.filter(w=>w.border); renderWalls();
-     Object.assign(players[0],{x:300,y:360}); Object.assign(players[1],{x:1000,y:360}); pups=[{x:300,y:360,type:'ghost',age:0,life:15}]`);
+// ---- Geist (Demo ?demo): unsichtbar bis zum Schuss ----
+const GHOST_SETUP = `modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=aiCtl.map(()=>null); freezeT=0; walls=walls.filter(w=>w.border); renderWalls();
+     Object.assign(players[0],{x:300,y:360}); Object.assign(players[1],{x:1000,y:360}); pups=[{x:300,y:360,type:'ghost',age:0,life:15}]`;
+test('Geist ohne Demo: wie bisher 8 s, Schießen beendet ihn nicht', () => {
+  G(`demo = false; ` + GHOST_SETUP);
   sim(0.1);
-  ok(G(`players[0].ghostT > 29`), 'Geist nicht 30 s: ' + G(`players[0].ghostT`));
+  ok(G(`players[0].ghostT > 7 && players[0].ghostT <= 8`), 'Geist nicht 8 s: ' + G(`players[0].ghostT`));
   G(`players[0].cd = 0; fire(players[0])`);
-  eq(G(`players[0].ghostT`), 0, 'Schuss beendet den Geist nicht');
+  ok(G(`players[0].ghostT > 7`), 'Schuss beendet den Geist ohne Demo');
+  ok(G(`ghostAlpha(players[0]) > 0`), 'ohne Demo ganz unsichtbar');
+  eq(G(`pupDesc('ghost')`), 'Fast unsichtbar');
 });
-test('Geist: für die anderen ganz unsichtbar, nur der eigene Bildschirm zeigt einen Hauch', () => {
+test('Demo-Geist: hält 30 s, der erste Schuss beendet ihn', () => {
   try {
-    G(`modeKey='hunt'; teamMode=false; tankCount=3; newGame(true); aiCtl=[null, aiNew(1,1), aiNew(2,1)]; players[0].ghostT=10; players[1].ghostT=10`);
+    G(`demo = true; ` + GHOST_SETUP);
+    sim(0.1);
+    ok(G(`players[0].ghostT > 29`), 'Geist nicht 30 s: ' + G(`players[0].ghostT`));
+    G(`players[0].cd = 0; fire(players[0])`);
+    eq(G(`players[0].ghostT`), 0, 'Schuss beendet den Geist nicht');
+    eq(G(`pupDesc('ghost')`), 'Unsichtbar bis zum Schuss');
+  } finally { G(`demo = false`); }
+});
+test('Demo-Geist: für die anderen ganz unsichtbar, nur der eigene Bildschirm zeigt einen Hauch', () => {
+  try {
+    G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=3; newGame(true); aiCtl=[null, aiNew(1,1), aiNew(2,1)]; players[0].ghostT=10; players[1].ghostT=10`);
     ok(G(`ghostAlpha(players[0]) > 0.1`), 'allein gegen Computer: sich selbst nicht sehen');
     eq(G(`ghostAlpha(players[1])`), 0, 'Computer-Geist sichtbar');
     G(`aiCtl=[null, null, aiNew(2,1)]`);
@@ -829,12 +842,28 @@ test('Geist: für die anderen ganz unsichtbar, nur der eigene Bildschirm zeigt e
     ok(G(`ghostAlpha(players[1]) > 0.1 && ghostAlpha(players[0]) === 0`), 'online: falscher Panzer zu sehen');
     G(`net = window.__n0; players[1].ghostT = 1; time = 0.05`);
     ok(G(`ghostAlpha(players[1]) > 0.5`), 'kurz vor Ablauf blinkt er nicht');
-  } finally { G(`net = window.__n0 === undefined ? net : window.__n0`); }
+  } finally { G(`demo = false; net = window.__n0 === undefined ? net : window.__n0`); }
 });
-test('Geist: Computer sehen ihn erst, wenn er fast anstößt', () => {
-  pickSetup([[300, 360], [420, 360], [1100, 100], [1100, 600]]);
-  G(`players[2].alive = false; players[3].alive = false; players[1].ghostT = 10; c.target = players[1]; aiSense(c, players[0], AI_LEVELS[1])`);
-  eq(G(`c.bb.vis`), false, 'sieht den Geist auf 120 px');
-  G(`players[1].x = 345; aiSense(c, players[0], AI_LEVELS[1])`);
-  eq(G(`c.bb.vis`), true, 'sieht ihn auch beim Anstoßen nicht');
+test('Demo-Geist: Computer sehen ihn erst, wenn er fast anstößt (ohne Demo schon aus 150 px)', () => {
+  try {
+    pickSetup([[300, 360], [420, 360], [1100, 100], [1100, 600]]);
+    G(`players[2].alive = false; players[3].alive = false; players[1].ghostT = 10; c.target = players[1]`);
+    G(`demo = false; aiSense(c, players[0], AI_LEVELS[1])`);
+    eq(G(`c.bb.vis`), true, 'ohne Demo: sieht den Geist auf 120 px nicht');
+    G(`demo = true; aiSense(c, players[0], AI_LEVELS[1])`);
+    eq(G(`c.bb.vis`), false, 'Demo: sieht den Geist auf 120 px');
+    G(`players[1].x = 345; aiSense(c, players[0], AI_LEVELS[1])`);
+    eq(G(`c.bb.vis`), true, 'Demo: sieht ihn auch beim Anstoßen nicht');
+  } finally { G(`demo = false`); }
+});
+test('Demo online: der Freund übernimmt die Demo-Einstellung des Gastgebers und verliert sie beim Verlassen', () => {
+  try {
+    G(`demo = true`);
+    G(SNAP_HOST(`modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0`));
+    G(`demo = false`);
+    G(SNAP_CLIENT(2));
+    eq(G(`demo`), true, 'Demo nicht übernommen');
+    G(`leaveOnline()`);
+    eq(G(`demo`), G(`DEMO_URL`), 'Demo bleibt nach dem Verlassen');
+  } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false`); }
 });
