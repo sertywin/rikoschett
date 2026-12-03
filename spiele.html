@@ -306,7 +306,7 @@
   <header>
     <div>
       <h1>Was spielt ihr?</h1>
-      <p>Alle Spiele gehen zu zweit an einem Gerät oder allein, fast alle auch online mit einem Freund.</p>
+      <p>Alle Spiele gehen zu zweit an einem Gerät, allein oder online mit einem Freund.</p>
     </div>
   </header>
 
@@ -537,7 +537,7 @@
     formklau:   { name: 'Formklau',        dir: '../formklau/', page: 'index.html',    key: 'f', online: true },
     rikoschett: { name: 'Rikoschett',      dir: './',           page: 'index.html',    key: 'r', online: true },
     groessen:   { name: 'Größen schätzen', dir: './',           page: 'groessen.html', key: 'g', online: true },
-    rauswurf:   { name: 'Rauswurf',        dir: './',           page: 'rauswurf.html', key: 'w', online: false },
+    rauswurf:   { name: 'Rauswurf',        dir: './',           page: 'rauswurf.html', key: 'w', online: true },
   };
   const $ = id => document.getElementById(id);
   const playUrl = (g, q) => new URL(GAMES[g].dir + GAMES[g].page + '?' + q, location.href).href;

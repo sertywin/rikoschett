@@ -35,9 +35,17 @@ Im Menü unter „Gegner“ (oder Taste `C`): Mensch, Leicht, Mittel, Schwer. De
 - Kommt nach Treffern zurück aufs Blatt (Doppelsprung am höchsten Punkt, unter Blöcken außen herum), weicht Kugeln aus, holt Waffenkarten.
 - Getestet Computer gegen Computer, je 6 Spiele: Schwer schlägt Mittel 5–6 von 6, Mittel schlägt Leicht 6 von 6; alle Spiele enden (Heft ~30–60 s, Doppelseite ~40–115 s); 5 von 192 Rausflügen ohne vorherigen Treffer.
 
+## Online
+Im Menü „Online mit einem Freund“ (Taste `O`): Spiel erstellen (Code + Einladungslink) oder Code eingeben. Auch über die Lobby im Startmenü (`?host=CODE` / `?join=CODE`), zurück mit „Zur Lobby“.
+- Wie Rikoschett: Der Gastgeber spielt Blau, rechnet alles und schickt ~60 Schnappschüsse pro Sekunde; der Freund spielt Rot und schickt nur seine Tasten (Sprung und Durchfallen als Zähler, damit kein kurzer Druck verloren geht). Beide steuern mit WASD oder den Pfeilen.
+- Effekte und Töne laufen über `emit()`: lokal sofort, online zusätzlich als Ereignis im Schnappschuss. Farben gehen als Spielernummer mit, damit sie zum Hell/Dunkel des Freundes passen.
+- Der Gastgeber wählt die Arena (auch zwischen den Runden); Pause, „Noch mal“, „Zur Lobby“ und „Spiel verlassen“ gehen von beiden aus.
+- Steht die Schleife des Gastgebers (Tab im Hintergrund oder verdeckt), treiben die Tasten des Freundes das Spiel weiter.
+- Ohne Vorhersage: Der Freund sieht sich selbst um die Verzögerung später laufen. Getestet mit zwei Tabs; über echtes Internet noch nicht.
+
 ## Look
 Gleiches System wie die anderen Spiele (Papier/Tinte, Tafel im Dunkelmodus, „‹ Alle Spiele“, Hell/Dunkel-Knopf).
 Eigener Charakter: liniertes Heftpapier mit rotem Rand, Plattformen als dicke Filzstiftstriche, wer rausfliegt, hinterlässt einen Tintenklecks am Blattrand.
 
 ## Bewusst noch nicht drin
-Online (im Startmenü steht in der Lobby deshalb „Online kommt bald“).
+Vorhersage für den Online-Freund (er sieht seine eigenen Bewegungen um die Verzögerung später), mehr als zwei Spieler.
