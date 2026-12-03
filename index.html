@@ -1238,6 +1238,8 @@ const AI_RAYS = 180, EV_DT = 0.025, BR = BK.n.r;
 let aiLevel = 1, vsAI = false, aiCtl = [null, null];
 const isAI = i => !!aiCtl[i];
 const aiDebug = new URLSearchParams(location.search).has('kidebug');
+// Demo zum Ausprobieren: ?fresser im Link legt fast nur Tintenfresser aus, und das schnell hintereinander
+let fresserDemo = new URLSearchParams(location.search).has('fresser');
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const cellOf = (x, y) => clamp((y - OY) / CS | 0, 0, ROWS - 1) * COLS + clamp((x - OX) / CS | 0, 0, COLS - 1);
 const cellX = k => OX + (k % COLS) * CS + CS / 2, cellY = k => OY + (k / COLS | 0) * CS + CS / 2;
@@ -1795,13 +1797,13 @@ function updPups(dt) {
   pupT -= dt;
   const chaos = modeKey === 'chaos';
   if (pupT <= 0 && pups.length < (chaos ? 9 : 4)) {
-    pupT = chaos ? rnd(1, 2.2) : rnd(5, 8);
+    pupT = fresserDemo ? rnd(2, 3) : chaos ? rnd(1, 2.2) : rnd(5, 8);
     for (let tries = 0; tries < 20; tries++) {
       const x = OX + (Math.random() * COLS | 0) * CS + CS / 2, y = OY + (Math.random() * ROWS | 0) * CS + CS / 2;
       if (players.some(p => Math.hypot(p.x - x, p.y - y) < 140) || pups.some(u => u.x === x && u.y === y)) continue;
       // Tintenfresser ist selten und nie doppelt (nicht, solange einer jagt oder schon einer herumliegt)
-      let type = PUP_KEYS[Math.random() * PUP_KEYS.length | 0];
-      if (type === 'fresser' && (monster || pups.some(u => u.type === 'fresser') || Math.random() < 0.6))
+      let type = fresserDemo ? 'fresser' : PUP_KEYS[Math.random() * PUP_KEYS.length | 0];
+      if (type === 'fresser' && (monster || pups.some(u => u.type === 'fresser') || (!fresserDemo && Math.random() < 0.6)))
         type = PUP_KEYS.filter(k => k !== 'fresser')[Math.random() * (PUP_KEYS.length - 1) | 0];
       pups.push({ x, y, type, age: 0, life: 15 });
       ring(x, y, 5, 0.5, INK2);

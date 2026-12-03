@@ -797,3 +797,15 @@ test('Tintenfresser: Dauerlauf mit 6 Computern in allen Modi', () => {
   }
   ok(fails.length === 0, fails.join(' | '));
 });
+test('Tintenfresser-Demo (?fresser): legt schnell Tintenfresser aus, ohne Demo bleibt er selten', () => {
+  try {
+    FRESS(2, `fresserDemo = true; pups = []; pupT = 0; Object.assign(players[0],{x:150,y:150}); Object.assign(players[1],{x:1100,y:600})`);
+    G(`updPups(0.01)`);
+    eq(G(`pups.map(u => u.type)`), ['fresser']);
+    ok(G(`pupT >= 2 && pupT <= 3`), 'Abstand zu lang: ' + G(`pupT`));
+    G(`pupT = 0; updPups(0.01)`);
+    ok(G(`pups.filter(u => u.type === 'fresser').length === 1`), 'zwei Tintenfresser auf dem Feld');
+    G(`fresserDemo = false; let n = 0; for (let i = 0; i < 400; i++) { pups = []; monster = null; pupT = 0; updPups(0.01); if (pups[0] && pups[0].type === 'fresser') n++; } window.__fn = n`);
+    ok(G(`window.__fn < 40`), 'ohne Demo zu häufig: ' + G(`window.__fn`) + ' von 400');
+  } finally { G(`fresserDemo = false`); }
+});
