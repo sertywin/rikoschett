@@ -196,7 +196,7 @@ const PUPS = {
   confuse: { label: 'Verwirrung', color: '#b0388a', ink: '#962f76', time: 5,  desc: 'Gegner steuert verkehrt' },
   fresser: { label: 'Tintenfresser', color: '#2f4858', ink: '#253a47', desc: 'Jagt 30 s die Gegner' },
   visier:  { label: 'Zielvisier', color: '#2a8a7a', ink: '#1f6e62', time: 20, desc: 'Zeigt 20 s die Schussbahn' },
-  klon:    { label: 'Klon',       color: '#b86a1d', ink: '#94550f', time: 15, desc: 'Fährt 15 s als Trupp mit' },
+  klon:    { label: 'Klon',       color: '#b86a1d', ink: '#94550f', time: 30, desc: 'Fährt 30 s als Trupp mit' },
 };
 const PUP_KEYS = Object.keys(PUPS);
 // Power-ups, die erst im Demo-Modus vorkommen (liegen nur dann auf dem Feld und stehen nur dann im Power-up-Fenster)
@@ -331,6 +331,7 @@ addEventListener('keydown', e => {
   if (!lobbyOpen()) firstGesture();
   if (lobbyOpen()) { if (e.code === 'Escape') closeLobby(); return; }
   if (GAME_KEYS.has(e.code)) e.preventDefault();
+  if (e.code === 'Tab' && demo && state === 'play') e.preventDefault();   // Demo: Tab öffnet die Power-up-Leiste statt den Fokus zu wandern
   audioInit();
   if (!e.repeat) pressed.add(e.code);
   keys.add(e.code);
@@ -689,9 +690,9 @@ const FRESS_T = 30, FRESS_R = 18, FRESS_SPEED = 195, FRESS_SAFE = 250;
 const FRESS_DEMO = { t: 20, full: 1, stun: 1.5, conf: 1.5 };   // conf: so lange verwirrt ihn das Verwirrungsfeld
 const fressT = () => demo ? FRESS_DEMO.t : FRESS_T;
 let monster = null;
-// Klon (Demo): ein zweiter Panzer in der Farbe seines Besitzers fährt 15 s als Trupp neben ihm her und schießt mit,
+// Klon (Demo): ein zweiter Panzer in der Farbe seines Besitzers fährt 30 s als Trupp neben ihm her und schießt mit,
 // wenn der Besitzer schießt. { owner, x, y, a, v, tread, cd, side, path, repath, alive }
-const KLON_T = 15, KLON_GAP = 46;
+const KLON_T = 30, KLON_GAP = 46;
 let clones = [];
 let state = 'title', round = 0, target = 5, endT = 0, freezeT = 0, goT = 0, shake = 0, pupT = 0, time = 0;
 let paused = false, winner = -1, lastRoundWinner = -1, fwT = 0, shotId = 0, wallsDirty = false, zoneOwner = -1;
@@ -2268,13 +2269,13 @@ function drawLaserAim() {
     const r = traceRay(p, 2, 700);
     ricochetLine(r.pts, r.bounces, 0.5, PUPS.laser.ink);
   }
-  // Zielvisier: die ganze Bahn einer normalen Kugel mit allen Abprallern, in der Farbe des Panzers;
-  // ein Geist verrät sich damit nicht (nur der eigene Bildschirm zeigt sie), kurz vor Ablauf blinkt sie
+  // Zielvisier: die Bahn einer normalen Kugel bis zur ersten Wand (dort ein Punkt, kein Weiterzeichnen der Abpraller),
+  // in der Farbe des Panzers; ein Geist verrät sich damit nicht (nur der eigene Bildschirm zeigt sie), kurz vor Ablauf blinkt sie
   for (const p of players) {
     if (!p.alive || !(p.visT > 0) || p.weapon === 'laser' || freezeT > 0) continue;
     if (p.ghostT > 0 && ghostAlpha(p) === 0) continue;
     if (p.visT < 2 && Math.sin(time * 20) < 0) continue;
-    const r = traceRay(p, MAX_BOUNCES + 1, BK.n.spd * BK.n.life);
+    const r = traceRay(p, 1, BK.n.spd * BK.n.life);
     ricochetLine(r.pts, r.bounces, 0.55, p.def.ink);
   }
 }
@@ -2506,6 +2507,54 @@ function drawControls(i, cx, top) {
   text('Fahren und drehen', kx, top + 150, 13, TEXT2);
   text('Schießen', fx, top + 150, 13, TEXT2);
 }
+// ================== Demo: Power-ups setzen ==================
+// Nur im Demo-Modus während einer Runde (nicht beim Online-Freund, der rechnet nicht selbst): Tab öffnet oben
+// eine Leiste mit allen Power-ups. Eins anklicken, dann ein Feld – dort liegt es, bis jemand es aufsammelt;
+// liegt schon eins dort, wird es ersetzt. Offline steht das Spiel, solange die Leiste offen ist. Tab oder Esc
+// schließt sie. Absichtlich nirgends erwähnt: kein Hinweis im Menü, in der Hilfe oder im Power-up-Fenster.
+const sb = { open: false, pick: null };
+let mouseXY = null, lastClick = null;
+const SB_LIFE = 9999;   // gesetzte Power-ups verfallen nicht
+const sbAllowed = () => demo && state === 'play' && !(net && net.role === 'client');
+function cellAt(x, y) {
+  const c = Math.floor((x - OX) / CS), r = Math.floor((y - OY) / CS);
+  return c < 0 || r < 0 || c >= COLS || r >= ROWS ? null : [OX + c * CS + CS / 2, OY + r * CS + CS / 2];
+}
+function sbPlace(x, y) {
+  const c = cellAt(x, y);
+  if (!c || !sb.pick || !PUPS[sb.pick] || hitsWall(c[0], c[1], 10)) return false;
+  pups = pups.filter(u => !(u.x === c[0] && u.y === c[1]));
+  // age 0.25: sofort ganz sichtbar (das Einblenden hängt am Alter, und offline steht das Spiel gerade)
+  pups.push({ x: c[0], y: c[1], type: sb.pick, age: 0.25, life: SB_LIFE });
+  ring(c[0], c[1], 5, 0.5, INK2); SFX.click();
+  return true;
+}
+function drawSandbox() {
+  if (!sb.open || !sbAllowed()) return;
+  // Vorschau: das gewählte Power-up halb durchsichtig auf dem Feld unter der Maus
+  if (sb.pick && mouseXY) {
+    const c = cellAt(mouseXY[0], mouseXY[1]);
+    if (c && !hitsWall(c[0], c[1], 10)) pupToken(sb.pick, c[0], c[1], 28, 0.45);
+  }
+  const ks = PUP_KEYS, step = 46, w = ks.length * step + 32, h = 86, L = W / 2 - w / 2, top = 6;
+  ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.roundRect(L, top + 4, w, h, 14); ctx.fill();
+  ctx.fillStyle = TH.paper; ctx.strokeStyle = LINE; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect(L + 0.5, top + 0.5, w - 1, h - 1, 14); ctx.fill(); ctx.stroke();
+  ks.forEach((k, j) => {
+    const x = L + 16 + step / 2 + j * step, y = top + 34, code = 'SbPick:' + k;
+    if (sb.pick === k || hoverCode === code) {
+      ctx.fillStyle = TH.hover; ctx.beginPath(); ctx.roundRect(x - 21, y - 21, 42, 42, 8); ctx.fill();
+      if (sb.pick === k) { ctx.strokeStyle = PUPS[k].color; ctx.lineWidth = 2; ctx.stroke(); }
+    }
+    pupToken(k, x, y, 28);
+    hot(x - 22, y - 22, 44, 44, code);
+  });
+  const shown = hoverCode && hoverCode.startsWith('SbPick:') ? hoverCode.slice(7) : sb.pick;
+  if (shown && PUPS[shown]) text(PUPS[shown].label, W / 2, top + 70, 13, PUPS[shown].ink, 600);
+  hot(L, top, w, h, 'Noop');                       // Klick in die Leiste neben ein Power-up: nichts setzen
+  hot(OX, OY, COLS * CS, ROWS * CS, 'SbField');
+}
+
 // ================== Klickflächen und Fenster ==================
 // Hotspots tragen Aktionscodes; ein Klick legt den Code in `pressed`, handleMeta wertet ihn aus.
 let hotspots = [], hoverCode = null, menu = null; // menu: null | 'controls' | 'pups'
@@ -2808,6 +2857,7 @@ function render() {
   ctx.setTransform(K * DPR, 0, 0, K * DPR, VX * DPR, VY * DPR);
   if (state === 'title') { drawTitle(); drawNotice(); return; }
   drawHud();
+  drawSandbox();
   if (state === 'play') {
     // Ansagen nur ohne Pause, sonst scheinen sie durch die Pause-Ebene
     if (!paused && freezeT > 0) {
@@ -2917,6 +2967,7 @@ function cycleMap(d) {
   SFX.click(); genMaze();
 }
 function handleMeta() {
+  if (sb.open && (!sbAllowed() || paused)) sb.open = false;   // Runde vorbei, Pause, Menü: Leiste zu
   if (pressed.has('KeyM')) { muted = !muted; if (!muted) SFX.click(); }
   if (pressed.has('ThemeToggle')) { toggleTheme(); SFX.click(); }
   // zurück zur Spieleauswahl (Titel, Pause, Spielende); online vorher sauber abmelden
@@ -2953,6 +3004,12 @@ function handleMeta() {
     for (let i = 0; i < n; i++) if (pressed.has('Opt' + i)) return runOpt(i);
     if (startPressed()) return runOpt(menuSel);
   } else if (state === 'play') {
+    if (pressed.has('Tab') && sbAllowed() && !paused) { sb.open = !sb.open; SFX.click(); }
+    if (sb.open) {
+      for (const c of pressed) if (c.startsWith('SbPick:')) { sb.pick = c.slice(7); SFX.click(); }
+      if (pressed.has('SbField') && lastClick) sbPlace(lastClick[0], lastClick[1]);
+      if (pressed.has('Escape')) { sb.open = false; SFX.click(); return; }   // Esc schließt nur die Leiste, keine Pause
+    }
     if (pressed.has('Escape') || pressed.has('KeyP') || pads.some(p => p.edge(9))) {
       if (client) netSend({ t: 'pause' }); else { paused = !paused; SFX.click(); }
     }
@@ -3245,7 +3302,7 @@ function step(now, draw) {
     if (state === 'play') {
       if (!paused) { if (freezeT <= 0) { for (const p of players) if (p.alive) exhaustFx(p, dt); trailFx(dt); } updFx(dt); }
     } else ambient(dt);
-  } else if (state === 'play') { if (!paused) update(dt); }
+  } else if (state === 'play') { if (!paused && !(sb.open && !net)) update(dt); }   // offline steht das Spiel bei offener Demo-Leiste
   else ambient(dt);
   if (notice) notice.t -= dt;
   netTick(dt, now);
@@ -3261,13 +3318,13 @@ if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change'
 // Titel-Kacheln mit der Maus: Klick löst dieselbe Taste aus wie die Tastatur
 function canvasPos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - VX) / K, (e.clientY - r.top - VY) / K]; }
 function hotspotAt(e) {
-  if (lobbyOpen() || !(state === 'title' || state === 'over' || (state === 'play' && paused))) return null;
+  if (lobbyOpen() || !(state === 'title' || state === 'over' || (state === 'play' && (paused || sb.open)))) return null;
   const [x, y] = canvasPos(e);
   return hotspots.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
 }
-cv.addEventListener('mousemove', e => { const h = hotspotAt(e), live = h && h.code !== 'Noop'; hoverCode = live ? h.code : null; cv.style.cursor = live ? 'pointer' : ''; });
-cv.addEventListener('mouseleave', () => { hoverCode = null; cv.style.cursor = ''; });
-cv.addEventListener('click', e => { const h = hotspotAt(e); if (h) { audioInit(); pressed.add(h.code); } });
+cv.addEventListener('mousemove', e => { mouseXY = canvasPos(e); const h = hotspotAt(e), live = h && h.code !== 'Noop'; hoverCode = live ? h.code : null; cv.style.cursor = live ? 'pointer' : ''; });
+cv.addEventListener('mouseleave', () => { mouseXY = null; hoverCode = null; cv.style.cursor = ''; });
+cv.addEventListener('click', e => { const h = hotspotAt(e); if (h) { audioInit(); lastClick = canvasPos(e); pressed.add(h.code); } });
 // Canvas lädt Webfonts nicht von selbst nach, also explizit anfordern
 if (document.fonts) Promise.all([`400 64px ${HAND}`, `400 16px ${UI}`, `500 16px ${UI}`, `600 16px ${UI}`, `500 16px ${MONO}`]
   .map(f => document.fonts.load(f).catch(() => {}))).then(() => renderWalls());

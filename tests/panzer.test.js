@@ -941,15 +941,18 @@ test('Zielvisier: nur im Demo-Modus auf dem Feld und im Power-up-Fenster', () =>
     ok(G(`window.__seen.has('visier') && pupKeys().includes('visier')`), 'Demo: nie ausgelegt');
   } finally { G(`demo = false`); }
 });
-test('Zielvisier: hält 20 s und zeigt die Schussbahn mit Abprallern; ein Demo-Geist verrät sich damit nicht', () => {
+test('Zielvisier: hält 20 s und zeigt die Schussbahn bis zur ersten Wand; ein Demo-Geist verrät sich damit nicht', () => {
   try {
     G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=[null, null]; freezeT=0; walls=walls.filter(w=>w.border); renderWalls();
        Object.assign(players[0],{x:300,y:360,a:0}); Object.assign(players[1],{x:1000,y:150}); pups=[{x:300,y:360,type:'visier',age:0,life:15}]`);
     sim(0.1);
     ok(G(`players[0].visT > 19.8 && players[0].visT <= 20`), 'nicht 20 s: ' + G(`players[0].visT`));
-    G(`window.__rl = []; window.__orl = ricochetLine; ricochetLine = (pts, b, a, c) => window.__rl.push(b.length); drawLaserAim()`);
+    G(`window.__rl = []; window.__orl = ricochetLine; ricochetLine = (pts, b, a, c) => window.__rl.push({ pts: pts.length, b: b.length, endX: pts[pts.length - 1][0] }); drawLaserAim()`);
     eq(G(`window.__rl.length`), 1, 'keine Bahn gezeichnet');
-    ok(G(`window.__rl[0] >= 1`), 'Bahn ohne Abpraller');
+    // Nach rechts gezielt: ein Stück Linie bis zur rechten Randwand, dort ein Punkt, kein Abpraller dahinter
+    eq(G(`window.__rl[0].pts`), 2, 'Bahn geht über die erste Wand hinaus');
+    eq(G(`window.__rl[0].b`), 1, 'kein Punkt an der Wand');
+    ok(G(`window.__rl[0].endX > 1100`), 'Bahn endet nicht an der rechten Wand: ' + G(`window.__rl[0].endX`));
     G(`aiCtl = [null, null]; players[0].ghostT = 10; window.__rl = []; drawLaserAim()`);
     eq(G(`window.__rl.length`), 0, 'Geist verrät sich mit dem Visier');
     G(`players[0].ghostT = 0; players[0].visT = 0; window.__rl = []; drawLaserAim()`);
@@ -966,13 +969,13 @@ test('Zielvisier online: der Schnappschuss überträgt die Restzeit', () => {
 // ---- Klon (Demo) ----
 const KLON = (extra = '') => G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=[null, null]; freezeT=0; pups=[]; pupT=999;
   walls=walls.filter(w=>w.border); renderWalls(); navSync(); Object.assign(players[0],{x:400,y:400,a:0}); Object.assign(players[1],{x:1100,y:150,a:Math.PI}); ${extra}`);
-test('Klon: nur im Demo-Modus, erscheint neben dem Besitzer und hält 15 s', () => {
+test('Klon: nur im Demo-Modus, erscheint neben dem Besitzer und hält 30 s', () => {
   try {
     G(`demo = false`); ok(G(`!pupKeys().includes('klon')`), 'ohne Demo im Fenster');
     KLON(`pups=[{x:400,y:400,type:'klon',age:0,life:15}]`);
     G(`time += 1/60; update(1/60)`);
     eq(G(`clones.length`), 1, 'kein Klon');
-    ok(G(`players[0].cloneT > 14.9`), 'nicht 15 s');
+    ok(G(`players[0].cloneT > 29.9 && players[0].cloneT <= 30`), 'nicht 30 s: ' + G(`players[0].cloneT`));
     const d = G(`Math.hypot(clones[0].x - players[0].x, clones[0].y - players[0].y)`);
     ok(d > 30 && d < 60, 'nicht neben dem Besitzer: ' + Math.round(d));
   } finally { G(`demo = false`); }
@@ -1075,4 +1078,55 @@ test('Demo: Verwirrung verwirrt auch den gegnerischen Tintenfresser 1,5 s, er l�
     G(`time += 1/60; update(1/60)`);
     ok(G(`!(monster.confT > 0)`), 'ohne Demo verwirrt');
   } finally { G(`demo = false`); }
+});
+
+// ---------- Demo: Power-ups per Tab setzen (versteckt) ----------
+const SB_SETUP = `modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=[null, null]; freezeT=0; paused=false; pups=[]; sb.open=false; sb.pick=null`;
+const KEY = code => G(`pressed.add('${code}'); handleMeta(); pressed.clear()`);
+test('Demo-Leiste: Tab öffnet sie nur im Demo-Modus während einer Runde', () => {
+  try {
+    G(`demo = false; ` + SB_SETUP); KEY('Tab');
+    ok(G(`!sb.open`), 'ohne Demo offen');
+    G(`demo = true; ` + SB_SETUP); KEY('Tab');
+    ok(G(`sb.open`), 'mit Demo nicht offen');
+    KEY('Tab'); ok(G(`!sb.open`), 'zweites Tab schließt nicht');
+    G(`state = 'title'`); KEY('Tab'); ok(G(`!sb.open`), 'im Titelmenü offen');
+  } finally { G(`demo = false; sb.open = false; state = 'title'`); }
+});
+test('Demo-Leiste: Power-up wählen und aufs Feld setzen; gleiches Feld ersetzt; außerhalb abgelehnt; verfällt nicht', () => {
+  try {
+    G(`demo = true; ` + SB_SETUP); KEY('Tab');
+    G(`lastClick = [OX + 3 * CS + 30, OY + 2 * CS + 70]`);
+    KEY('SbField'); eq(G(`pups.length`), 0, 'ohne Wahl gesetzt');
+    KEY('SbPick:laser'); eq(G(`sb.pick`), 'laser');
+    KEY('SbField');
+    eq(G(`pups.length`), 1, 'nicht gesetzt');
+    eq(G(`[pups[0].x, pups[0].y, pups[0].type]`), G(`[OX + 3 * CS + CS / 2, OY + 2 * CS + CS / 2, 'laser']`), 'nicht in der Zellmitte');
+    KEY('SbPick:rocket'); KEY('SbField');
+    eq(G(`pups.length`), 1, 'zweites auf demselben Feld');
+    eq(G(`pups[0].type`), 'rocket', 'nicht ersetzt');
+    ok(!G(`sbPlace(10, 10)`), 'außerhalb des Feldes gesetzt');
+    // gesetzte verfallen nicht wie zufällige (15 s)
+    KEY('Tab'); sim(20);
+    ok(G(`pups.some(u => u.type === 'rocket')`), 'gesetztes Power-up nach 20 s verschwunden');
+  } finally { G(`demo = false; sb.open = false; state = 'title'`); }
+});
+test('Demo-Leiste: offline steht das Spiel, Esc schließt nur die Leiste (keine Pause)', () => {
+  try {
+    G(`demo = true; ` + SB_SETUP); KEY('Tab');
+    G(`players[0].x = 300; players[0].y = 360; window.__ft = pupT`);
+    G(`step(performance.now() + 500, false); step(performance.now() + 1000, false)`);
+    eq(G(`pupT`), G(`window.__ft`), 'Spiel läuft bei offener Leiste weiter');
+    KEY('Escape');
+    ok(G(`!sb.open`), 'Esc schließt die Leiste nicht');
+    ok(G(`!paused`), 'Esc hat pausiert');
+    G(`paused = true`); KEY('Tab'); ok(G(`!sb.open`), 'in der Pause offen');
+  } finally { G(`demo = false; sb.open = false; paused = false; state = 'title'`); }
+});
+test('Demo-Leiste: nirgends erwähnt (Power-up-Fenster und Steuerung nennen Tab nicht)', () => {
+  try {
+    G(`window.__txt = []; window.__ot = text; text = (t, ...a) => { window.__txt.push(String(t)); return window.__ot(t, ...a); }; window.__kc = keycap; keycap = (l, ...a) => { window.__txt.push(String(l)); return window.__kc(l, ...a); }`);
+    G(`demo = true; state = 'title'; menu = 'pups'; drawMenu(); menu = 'controls'; drawMenu(); menu = null; drawTitle()`);
+    ok(!G(`window.__txt.some(t => /\bTab\b|setzen|platzier/i.test(t))`), 'Hinweis gefunden: ' + G(`window.__txt.filter(t => /\bTab\b|setzen|platzier/i.test(t)).join(' | ')`));
+  } finally { G(`text = window.__ot || text; keycap = window.__kc || keycap; demo = false; menu = null`); }
 });
