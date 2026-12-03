@@ -892,3 +892,28 @@ test('Demo-Geist: der Tintenfresser sieht ihn nicht und jagt einen anderen (ohne
     eq(G(`monster.target && monster.target.i`), 1, 'ohne Demo: jagt den nächsten (Geist) nicht');
   } finally { G(`demo = false`); }
 });
+test('Tintenfresser erscheint nie auf oder dicht neben einem Panzer', () => {
+  const bad = G(`(() => { const bad = []; for (let t = 0; t < 20; t++) { modeKey='hunt'; teamMode=false; mapKind=['maze','rooms','pillars'][t%3]; tankCount=[2,4,6][t%3]; newGame(true); freezeT=0; summonFresser(players[0]);
+    const d = Math.min(...players.slice(1).map(p => Math.hypot(p.x - monster.x, p.y - monster.y))); if (d < FRESS_SAFE) bad.push(Math.round(d)); } return bad; })()`);
+  eq(bad, [], 'zu nah an einem Panzer');
+});
+test('Demo-Tintenfresser: 20 s, ein Schuss lähmt 1,5 s, nach 3 Opfern satt (ohne Demo: 30 s, 0,6 s, frisst weiter)', () => {
+  try {
+    const three = `Object.assign(players[0],{x:150,y:150}); for (const i of [1,2,3]) Object.assign(players[i],{x:640,y:400,protT:0,shieldT:0,ghostT:0});
+      monster = { x: 640, y: 400, owner: players[0], t: 15, stun: 0 }`;
+    FRESS(4, `demo = true; summonFresser(players[0])`);
+    eq(G(`monster.t`), 20, 'Demo: nicht 20 s');
+    FRESS(4, `demo = true; summonFresser(players[0]); bullets = []`);
+    G(`spawnBullet(players[1], 0, 'n', monster.x - 10, monster.y); updBullets(1/60)`);
+    ok(G(`monster.stun > 1.4`), 'Demo: Schuss lähmt nicht 1,5 s: ' + G(`monster.stun`));
+    FRESS(4, `demo = true; ` + three);
+    sim(0.05);
+    eq(G(`monster`), null, 'Demo: nach 3 Opfern nicht satt');
+    eq(G(`players.filter(p => !p.alive).length`), 3);
+    FRESS(4, `demo = false; ` + three);
+    sim(0.05);
+    ok(G(`monster !== null && monster.eaten === 3`), 'ohne Demo: hört nach 3 auf');
+    FRESS(4, `demo = false; summonFresser(players[0])`);
+    eq(G(`monster.t`), 30, 'ohne Demo: nicht 30 s');
+  } finally { G(`demo = false`); }
+});

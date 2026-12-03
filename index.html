@@ -677,7 +677,10 @@ let players = [], bullets = [], mines = [], parts = [], rings = [], pups = [], b
 // König: crown = { holder: Spieler | null, x, y } (liegt frei, wenn holder null ist); sonst null
 let crown = null;
 // Tintenfresser: monster = { x, y, owner, t (Restzeit), stun (gelähmt), kx/ky (Rückstoß), target, path } oder null
-const FRESS_T = 30, FRESS_R = 18, FRESS_SPEED = 195;
+const FRESS_T = 30, FRESS_R = 18, FRESS_SPEED = 195, FRESS_SAFE = 250;
+// Demo-Balance: jagt 20 statt 30 s, ist nach 3 Opfern satt, ein Schuss lähmt ihn 1,5 statt 0,6 s
+const FRESS_DEMO = { t: 20, full: 3, stun: 1.5 };
+const fressT = () => demo ? FRESS_DEMO.t : FRESS_T;
 let monster = null;
 let state = 'title', round = 0, target = 5, endT = 0, freezeT = 0, goT = 0, shake = 0, pupT = 0, time = 0;
 let paused = false, winner = -1, lastRoundWinner = -1, fwT = 0, shotId = 0, wallsDirty = false, zoneOwner = -1;
@@ -849,16 +852,19 @@ function crownFalls(p, by) {
 }
 // ---- Tintenfresser ----
 // Rufen: erscheint auf der freien Zelle, die am weitesten vom Rufer weg ist
+// Erscheint möglichst weit weg vom Rufer, aber nie auf oder dicht neben einem anderen Panzer (sonst frisst er sofort);
+// gibt es keine Zelle mit genug Abstand zu allen, die mit dem größten Abstand zum nächsten Panzer
 function summonFresser(p) {
-  let best = null, bd = -1;
+  let best = null, bd = -Infinity;
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const x = OX + c * CS + CS / 2, y = OY + r * CS + CS / 2;
     if (hitsWall(x, y, FRESS_R + 4)) continue;
-    const d = Math.hypot(x - p.x, y - p.y);
+    const near = Math.min(Infinity, ...players.filter(q => q !== p && q.alive).map(q => Math.hypot(q.x - x, q.y - y)));
+    const d = near >= FRESS_SAFE ? 10000 + Math.hypot(x - p.x, y - p.y) : near;
     if (d > bd) { bd = d; best = { x, y }; }
   }
   if (!best) return;
-  monster = { x: best.x, y: best.y, owner: p, t: FRESS_T, stun: 0, kx: 0, ky: 0, target: null, path: null, retarget: 0 };
+  monster = { x: best.x, y: best.y, owner: p, t: fressT(), stun: 0, eaten: 0, kx: 0, ky: 0, target: null, path: null, retarget: 0 };
   floatText(p.x, p.y - 34, PUPS.fresser.label, PUPS.fresser.ink);
   burst(best.x, best.y, INK2, 40, 260, 0.8, 4); burst(best.x, best.y, PUPS.fresser.color, 12, 80, 1.6, 12);
   ring(best.x, best.y, 12, 0.6, INK2); shake = Math.max(shake, 6); sfx('fresser');
@@ -927,7 +933,14 @@ function updFresser(dt) {
       const shielded = p.shieldT > 0 || p.protT > 0;
       hit(p, m.owner);
       if (monster && shielded) { m.stun = Math.max(m.stun, 0.8); m.kx = (m.x - p.x) * 4; m.ky = (m.y - p.y) * 4; }
-      else if (!p.alive) { burst(p.x, p.y, INK2, 20, 120, 1, 6); m.retarget = 0; }
+      else if (!p.alive) {
+        burst(p.x, p.y, INK2, 20, 120, 1, 6); m.retarget = 0;
+        m.eaten = (m.eaten || 0) + 1;
+        if (demo && m.eaten >= FRESS_DEMO.full) {   // Demo: satt – zerläuft sofort
+          burst(m.x, m.y, INK2, 50, 300, 0.9, 4); burst(m.x, m.y, PUPS.fresser.color, 16, 60, 1.8, 14);
+          floatText(m.x, m.y - 30, 'satt', PUPS.fresser.ink); sfx('pop'); monster = null; return;
+        }
+      }
     }
   }
   if (Math.random() < dt * 12) parts.push({ x: m.x + rnd(-10, 10), y: m.y + rnd(-10, 10), vx: rnd(-15, 15), vy: rnd(-15, 15), life: 1.2, max: 1.2, color: INK2, size: rnd(3, 6) });
@@ -957,7 +970,7 @@ function drawFresser() {
   ctx.restore();
   // Restzeit
   ctx.save(); ctx.strokeStyle = m.owner.def.color; ctx.lineWidth = 2; ctx.globalAlpha = 0.7;
-  ctx.beginPath(); ctx.arc(m.x, m.y, FRESS_R + 7, -Math.PI / 2, -Math.PI / 2 + Math.max(0, m.t) / FRESS_T * 6.2832); ctx.stroke(); ctx.restore();
+  ctx.beginPath(); ctx.arc(m.x, m.y, FRESS_R + 7, -Math.PI / 2, -Math.PI / 2 + Math.min(1, Math.max(0, m.t) / fressT()) * 6.2832); ctx.stroke(); ctx.restore();
 }
 function returnFlag(f) {
   f.carrier = null; f.home = true; f.x = f.hx; f.y = f.hy; f.dropT = 0;
@@ -1764,7 +1777,7 @@ function updBullets(dt) {
         if (Math.hypot(m.x - b.x, m.y - b.y) < MINE_R + b.r) { b.dead = true; explodeMine(m); }
       }
       if (monster && !b.dead && Math.hypot(monster.x - b.x, monster.y - b.y) < FRESS_R + b.r) {
-        b.dead = true; stunFresser(b.vx, b.vy, 0.6);
+        b.dead = true; stunFresser(b.vx, b.vy, demo ? FRESS_DEMO.stun : 0.6);
       }
     }
     if (!b.dead && b.age > b.life) {
@@ -1930,7 +1943,7 @@ function viewerIdx() {
 // Geist: fast unsichtbar (wabernder Hauch, blinkt kurz vor Ablauf).
 // Demo-Geist: für die anderen ganz unsichtbar, nur der eigene Bildschirm zeigt einen Hauch; kurz vor Ablauf blinkt er für alle
 const GHOST_DEMO = { time: 30, desc: 'Unsichtbar bis zum Schuss' };
-const pupDesc = k => k === 'ghost' && demo ? GHOST_DEMO.desc : PUPS[k].desc;
+const pupDesc = k => !demo ? PUPS[k].desc : k === 'ghost' ? GHOST_DEMO.desc : k === 'fresser' ? 'Jagt 20 s, satt nach 3' : PUPS[k].desc;
 function ghostAlpha(p) {
   if (!demo) return p.ghostT < 1.5 && Math.sin(time * 25) > 0 ? 0.6 : 0.1 + Math.abs(Math.sin(time * 3)) * 0.07;
   if (p.ghostT < 1.5) return Math.sin(time * 25) > 0 ? 0.6 : 0;
