@@ -1135,6 +1135,7 @@ function aiFindShot(p, o, opt, prev, L) {
   const hits = [];
   for (let k = 0; k < N; k++) hits.push(aiTrace(p, k / N * full, o, opt));
   let best = null;
+  const runs = []; // robust: bester Strahl je Bahn (zusammenhängende Treffer mit gleich vielen Abprallern)
   for (let k = 0; k < N; k++) {
     const r = hits[k];
     if (r.hit !== 1) continue;
@@ -1142,7 +1143,18 @@ function aiFindShot(p, o, opt, prev, L) {
     const nb = (hits[(k + 1) % N].hit === 1) + (hits[(k + N - 1) % N].hit === 1);
     let s = r.len + r.bounces * 120 + Math.abs(angDiff(a, p.a)) * 90 - nb * 60;
     if (prev && Math.abs(angDiff(a, prev.a)) < 0.05) s -= 80;
-    if (!best || s < best.s) best = { a, s, r, tol: 0.02, opt };
+    const cand = { a, s, r, tol: 0.02, opt };
+    if (!best || s < best.s) best = cand;
+    const pr = k > 0 && hits[k - 1].hit === 1 && hits[k - 1].bounces === r.bounces;
+    if (!pr) runs.push(cand); else if (s < runs[runs.length - 1].s) runs[runs.length - 1] = cand;
+  }
+  // robust (Extrem): unter den 4 besten Bahnen die, der das Ziel am schwersten ausweicht; kurze Flugzeit zählt mit
+  if (best && L && L.robust && !opt.laser && runs.length > 1) {
+    let bv = -Infinity;
+    for (const c of runs.sort((x, y) => x.s - y.s).slice(0, 4)) {
+      const v = aiDodgeProof(p, o, c, opt) - 0.15 * Math.min(1.2, c.r.len / opt.spd);
+      if (v > bv + 1e-9) { bv = v; best = c; }
+    }
   }
   if (best && fine) {
     // nur dieselbe Bahn zählt (gleich viele Abpraller) – sonst verschmilzt das Fenster mit einem Nachbarfenster über Bande
@@ -1158,6 +1170,17 @@ function aiFindShot(p, o, opt, prev, L) {
     if (r.hit === 1) best.r = r;
   }
   return best;
+}
+// Anteil (0..1) der 9 Fahrmanöver des Ziels (vor/stehen/zurück × links/gerade/rechts), nach denen der Schuss
+// bei Ankunft (höchstens 1,2 s) noch trifft – gemessen mit der echten Fahrphysik und Wänden
+function aiDodgeProof(p, o, cand, opt) {
+  const t = Math.min(1.2, cand.r.len / opt.spd), steps = Math.max(1, Math.round(t / EV_DT));
+  let n = 0;
+  for (const thr of [1, 0, -1]) for (const rot of [-1, 0, 1]) {
+    const tr = aiSimTank(o, thr, rot, steps), q = tr[tr.length - 1];
+    if (aiTrace(p, cand.a, { x: q[0], y: q[1], a: 0, v: 0 }, { ...opt, lead: 0, hitR: TR + BR }).hit === 1) n++;
+  }
+  return n / 9;
 }
 function aiLeadAngle(p, o, spd, L) {
   const t = Math.hypot(o.x - p.x, o.y - p.y) / spd * L.lead;

@@ -65,3 +65,22 @@ test('Extrem: Geist außerhalb 150 px wird nicht anvisiert', () => {
   sense();
   eq(G(`aiCtl[1].bb.shot`), null);
 });
+
+// ---- Task 3: Schüsse, denen man schwer ausweicht ----
+const OPT_N = `{ segs: 4, len: 1500, spd: 360, lead: 1, hitR: 12 }`;
+const proofOf = (L = '{}') => G(`(() => { const s = aiFindShot(players[1], players[0], ${OPT_N}, null, ${L}); return s ? aiDodgeProof(players[1], players[0], s, ${OPT_N}) : -1; })()`);
+test('aiDodgeProof: kurzer Schuss auf ein Ziel längs der Schusslinie trifft fast immer', () => {
+  duelSetup(); emptyArena(); place(1, 400, 396, 0); place(0, 550, 396, Math.PI);
+  ok(proofOf() >= 7 / 9 - 1e-9, `Anteil ${proofOf()}`); // nur Vollgas mit Einlenken entkommt
+});
+test('aiDodgeProof: langer Schuss auf quer fahrendes Ziel trifft selten', () => {
+  duelSetup(); emptyArena(); place(1, 200, 396, 0); place(0, 1100, 396, Math.PI / 2); G(`players[0].v = 175`);
+  const v = proofOf();
+  ok(v >= 0 && v <= 0.4, `Anteil ${v}`);
+});
+test('Extrem robust: wählt einen Schuss, dem das Ziel schwerer ausweicht', () => {
+  // Ziel fährt senkrecht zur direkten Linie – der direkte Schuss ist leicht auszuweichen, ein Bandenschuss weniger
+  duelSetup(); emptyArena(); place(1, 800, 396, Math.PI); place(0, 400, 396, Math.PI / 2); G(`players[0].v = 175`);
+  const plain = proofOf('{}'), robust = proofOf('{ robust: true }');
+  ok(robust > plain, `robust ${robust} nicht besser als ohne ${plain}`);
+});
