@@ -2350,7 +2350,7 @@ function drawHudMid() {
   let sx = W / 2 + textW(mid, 12, 500) / 2 + 18;
   if (net && net.connected) {
     const me = net.role === 'host' ? 0 : net.me || 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
-    const t1 = 'Online · du bist ' + (players[me] ? players[me].def.name : PDEF[me].name);
+    const t1 = 'Online · du bist ' + (teamMode ? 'Nummer ' + (me + 1) : players[me] ? players[me].def.name : PDEF[me].name); // im Team teilen sich mehrere einen Namen
     text(t1, sx, 84, 12, players[me].def.ink, 500, 'left');
     text('· ' + Math.round(net.ping) + ' ms', sx + textW(t1, 12, 500) + 8, 84, 12, pc, 500, 'left');
   } else if (aiCtl.some(Boolean)) text('Computer · ' + AI_LEVELS[aiCtl.find(Boolean).lvl].name, sx, 84, 12, players[aiCtl.findIndex(Boolean)].def.ink, 500, 'left');
@@ -3056,6 +3056,7 @@ function leaveOnline(msg) {
   if (net && net.connected) netSend({ t: 'bye' });
   if (net && net.menuTeam !== undefined) teamMode = net.menuTeam;   // Teamwahl des Gastgebers verlässt das Menü des Freundes nicht
   if (net && net.menuDemo !== undefined) demo = net.menuDemo;   // ebenso die Demo-Einstellung
+  if (net && net.menu) ({ tankCount, teamMode } = net.menu);           // und umgekehrt: der Gastgeber findet sein Menü wieder, wie er es gewählt hat
   teardown();
   $('btnGoNow').hidden = true;
   state = 'title'; paused = false; mkPlayers(); genMaze();
@@ -3068,7 +3069,8 @@ function toLobby(fromFriend = false) {
   net.toLobby = true;
   const host = net.role === 'host';
   if (host || !fromFriend) netSend({ t: 'lobby' }); // der Gastgeber gibt es an alle weiter
-  notice = { text: fromFriend ? 'Zurück in die Lobby…' : 'Zurück in die Lobby…', t: 5 };
+  const many = host ? net.n > 2 : players.filter((_, i) => !isAI(i)).length > 2;
+  notice = { text: fromFriend && !many ? 'Dein Freund geht zurück in die Lobby…' : 'Zurück in die Lobby…', t: 5 };
   const href = new URL('spiele.html?' + (host ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
   setTimeout(() => { location.href = href; }, fromFriend && !host ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
 }
@@ -3082,7 +3084,7 @@ function netSend(m) {
 function genCode() { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[Math.random() * CODE_CHARS.length | 0]; return s; }
 // Freund: Leitung zum Gastgeber (Daten hört er schon ab dem Aufbau mit, siehe joinGame)
 function wireConn(c) {
-  c.on('close', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Die Verbindung zum Spiel wurde getrennt'); });
+  c.on('close', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Die Verbindung zu deinem Freund wurde getrennt'); });
   c.on('error', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
 }
 // Gastgeber vor dem Start: wer ist da; bei mehr als zwei geht es auch früher los
@@ -3097,6 +3099,7 @@ function startHosted() {
   me.guests = new Map(); me.remoteIns = {};
   list.forEach((c, i) => { c.slot = i + 1; me.guests.set(i + 1, c); me.remoteIns[i + 1] = { thr: 0, rot: 0, fire: 0 }; sendTo(c, { t: 'you', slot: i + 1 }); });
   me.n = list.length + 1; me.started = true;
+  if (!me.menu) me.menu = { tankCount, teamMode }; // eigene Menüwahl merken: online wird sie für mehr Spieler angepasst
   $('lobby').hidden = true; $('btnGoNow').hidden = true;
   notice = null; newGame(); netSend({ t: 'm', w: walls });
 }
@@ -3104,7 +3107,7 @@ function startHosted() {
 function guestGone(slot) {
   const me = net;
   if (!me || !me.guests.has(slot)) return;
-  me.guests.delete(slot); delete me.remoteIns[slot];
+  me.guests.delete(slot); delete me.remoteIns[slot]; if (me.pings) delete me.pings[slot];
   me.connected = me.guests.size > 0;
   if (!me.started) { hostWaiting(); return; }
   if (!me.guests.size) return leaveOnline('Dein Freund hat das Spiel verlassen');
@@ -3176,7 +3179,8 @@ function joinGame(patient) {
     c.on('open', () => {
       if (net !== me) return;
       me.connected = true; $('lobby').hidden = true; wireConn(c);
-      notice = null; mkPlayers(); state = 'title';
+      notice = null;
+      if (!me.gotSnap) { mkPlayers(); state = 'title'; } // erste Spielstände können schon vor „open“ da sein
     });
   });
   peer.on('error', e => fail(e.type === 'peer-unavailable' ? 'Kein Spiel mit dem Code ' + code + ' gefunden' : 'Verbindungsfehler (' + e.type + ')'));
@@ -3187,7 +3191,11 @@ function onNetData(m, c) {
   const host = net.role === 'host';
   switch (m.t) {
     case 'ping': if (c) sendTo(c, { t: 'pong', ts: m.ts }); break;
-    case 'pong': net.ping = net.ping ? net.ping * 0.7 + (performance.now() - m.ts) * 0.3 : performance.now() - m.ts; break;
+    case 'pong': { // je Mitspieler getrennt; der Gastgeber zeigt die langsamste Leitung
+      const d = performance.now() - m.ts, k = host && c && c.slot ? c.slot : 0, pings = net.pings = net.pings || {};
+      pings[k] = pings[k] ? pings[k] * 0.7 + d * 0.3 : d;
+      net.ping = Math.max(...Object.values(pings)); break;
+    }
     case 'bye':
       if (net.toLobby) break;
       if (host) { if (c && c.slot) guestGone(c.slot); }

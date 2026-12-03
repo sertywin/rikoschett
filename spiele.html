@@ -591,9 +591,10 @@
   // Freund: Leitung zum Gastgeber (Daten hört er schon ab dem Aufbau mit, siehe joinLobby)
   function wireLobby(c) {
     // nur eine bestätigte Verbindung zählt; nach dem Ergebnis ist der Gastgeber schon im Spiel
-    const gone = () => { if (lobby && lobby.conn === c && lobby.connected && !lobby.going) leaveLobby('Die Lobby wurde geschlossen.'); };
+    const gone = () => { if (lobby && lobby.conn === c && lobby.connected && !lobby.going) leaveLobby(hostLeftText()); };
     c.on('close', gone); c.on('error', gone);
   }
+  const hostLeftText = () => lobby && lobby.players.length > 2 ? 'Die Lobby wurde geschlossen.' : 'Dein Freund hat die Lobby verlassen.';
   function onLobbyData(m) {
     if (!lobby || lobby.role !== 'guest' || !m || typeof m !== 'object') return;
     const l = lobby;
@@ -603,18 +604,19 @@
       case 'welcome':
         if (l.connected || typeof m.id !== 'string' || !/^g\d{1,3}$/.test(m.id)) break;
         l.me = m.id; l.players = ['host', m.id]; l.connected = true; onLobbyConnected(); break;
-      case 'full': teardownLobby(); joinPatience = 0; setLobbyView('start'); lobbyStatus('Die Lobby ist voll – es sind schon ' + MAX_PLAYERS + ' Spieler drin.'); break;
-      case 'bye': if (l.connected && !l.navigating) leaveLobby('Die Lobby wurde geschlossen.'); break;
+      case 'full': teardownLobby(); joinPatience = 0; setLobbyView('start');
+        lobbyStatus(m.why === 'started' ? 'Hier wurde schon abgestimmt, das Spiel startet gerade. Frag nach einem neuen Code.' : 'Die Lobby ist voll – es sind schon ' + MAX_PLAYERS + ' Spieler drin.'); break;
+      case 'bye': if (l.connected && !l.navigating) leaveLobby(hostLeftText()); break;
       // Stand: wer da ist und WER abgestimmt hat (nicht wofür); dazu meine eigene Stimme, wie der Gastgeber sie gezählt hat
       case 'state': {
         if (!l.connected || l.going) break;
         const ids = a => Array.isArray(a) && a.length <= MAX_PLAYERS && a.every(x => typeof x === 'string' && /^(host|g\d{1,3})$/.test(x));
         if (!ids(m.players) || !ids(m.voted) || !m.players.includes(l.me)) break;
-        const dropped = l.votes[l.me] && m.mine === null && !m.locked;
         l.players = m.players; l.voted = m.voted; l.locked = !!m.locked;
         l.otherVoted = m.voted.some(id => id !== l.me);
-        if (m.mine === null || GAMES[m.mine]) l.votes[l.me] = m.mine;
-        if (dropped) lobbyStatus('Jetzt seid ihr mehr – stimm bitte nochmal ab.');
+        if (m.dropped === true) { l.votes[l.me] = null; l.sent = null; lobbyStatus(DROPPED); }
+        else if (l.sent && m.mine !== l.sent && !m.locked) { /* meine Stimme ist noch unterwegs: der Stand ist älter */ }
+        else { if (m.mine === null || GAMES[m.mine]) l.votes[l.me] = m.mine; l.sent = null; }
         renderVotes(); renderSeats(); break;
       }
       case 'result': // der Freund wechselt nach seiner eigenen Animation ins Spiel, unabhängig vom Gastgeber
@@ -631,7 +633,7 @@
     switch (m.t) {
       case 'hi': {
         if (c.lobbyId) break;
-        if (l.going || l.locked || l.players.length >= MAX_PLAYERS) { send(c, { t: 'full' }); setTimeout(() => c.close(), 1000); break; }
+        if (l.going || l.locked || l.players.length >= MAX_PLAYERS) { send(c, { t: 'full', why: l.going || l.locked ? 'started' : 'full' }); setTimeout(() => c.close(), 1000); break; }
         const id = 'g' + (++l.seq);
         c.lobbyId = id; l.guests.set(id, c); l.players.push(id);
         send(c, { t: 'welcome', id });
@@ -688,10 +690,11 @@
       c.on('data', m => { if (lobby === me) onHostData(c, m); });
       c.on('open', () => {
         if (lobby !== me) return;
-        if (me.going || me.locked || me.players.length >= MAX_PLAYERS) { send(c, { t: 'full' }); setTimeout(() => c.close(), 1000); return; }
+        if (me.going || me.locked || me.players.length >= MAX_PLAYERS) { send(c, { t: 'full', why: me.going || me.locked ? 'started' : 'full' }); setTimeout(() => c.close(), 1000); return; }
         send(c, { t: 'hello' });
       });
-      const gone = () => { if (lobby === me && c.lobbyId) guestLeft(c.lobbyId); };
+      // nach dem Auslosen schließt sich die Leitung, weil der Freund ins Spiel wechselt: das ist kein Abgang (nur ein „bye“ zählt)
+      const gone = () => { if (lobby === me && c.lobbyId && !me.going) guestLeft(c.lobbyId); };
       c.on('close', gone); c.on('error', gone);
     });
     peer.on('error', e => {
@@ -794,6 +797,7 @@
     a.addEventListener('click', e => { if (document.body.classList.contains('lobby-on')) { e.preventDefault(); castVote(g); } });
   });
 
+  const DROPPED = 'Jetzt seid ihr mehr – Formklau geht nur zu zweit. Stimm bitte nochmal ab.';
   function castVote(g) {
     const l = lobby;
     if (!l || !l.connected || l.locked || !GAMES[g]) return;
@@ -801,15 +805,17 @@
     if (!fits(g)) { lobbyStatus(GAMES[g].name + ' geht nur zu zweit. Stimm für ein anderes Spiel.'); return; }
     lobbyStatus('');
     l.votes[l.me] = g;
-    if (l.role === 'host') hostUpdate(); else { lobbySend({ t: 'vote', g }); renderVotes(); }
+    if (l.role === 'host') hostUpdate(); else { l.sent = g; lobbySend({ t: 'vote', g }); renderVotes(); }
   }
   // Gastgeber: Stand an jeden Freund (ohne fremde Stimmen); sobald alle abgestimmt haben, ist die Wahl fest
   function hostUpdate() {
     const l = lobby;
-    for (const id of Object.keys(l.votes)) if (!fits(l.votes[id])) delete l.votes[id]; // jetzt zu viele für dieses Spiel
+    const dropped = new Set();
+    for (const id of Object.keys(l.votes)) if (!fits(l.votes[id])) { delete l.votes[id]; dropped.add(id); } // jetzt zu viele für dieses Spiel
+    if (dropped.has(l.me)) lobbyStatus(DROPPED);
     const voted = l.players.filter(id => l.votes[id]), all = l.players.length >= 2 && voted.length === l.players.length;
     if (all) l.locked = true;
-    l.guests.forEach((c, id) => send(c, { t: 'state', players: l.players, voted, locked: l.locked, mine: l.votes[id] || null }));
+    l.guests.forEach((c, id) => send(c, { t: 'state', players: l.players, voted, locked: l.locked, mine: l.votes[id] || null, dropped: dropped.has(id) }));
     renderVotes(); renderSeats();
     if (all) onAllVoted();
   }

@@ -484,6 +484,17 @@ test('Stimme für Formklau fällt weg, wenn ein Dritter kommt', async () => {
   for (const t of [host, guest, third]) await t.close();
 });
 
+test('auch der Gastgeber erfährt, dass seine Formklau-Stimme weg ist', async () => {
+  const { host, guest, code } = await pair();
+  await host.ev(`castVote('formklau')`);
+  const third = await tab();
+  await third.go(url('lobby=' + code));
+  await until(third, CONNECTED, 30000, STATUS);
+  await host.call('Page.bringToFront');
+  await until(host, `!(${VOTE('host')}) && ${STATUS}.includes('nochmal ab')`, 5000, `[${VOTE('host')}, ${STATUS}]`);
+  for (const t of [host, guest, third]) await t.close();
+});
+
 test('Einer geht, die anderen bleiben', async () => {
   const { host, guest, third } = await trio();
   await third.close();
@@ -499,6 +510,51 @@ test('drei aus der Lobby zusammen in Größen schätzen', async () => {
   const IN = `location.pathname.endsWith('/groessen.html') && typeof mode !== 'undefined' && mode === 'online' && net && net.started && totals.length === 3`;
   for (const t of [host, guest, third]) { await t.call('Page.bringToFront'); await until(t, IN, 40000, `[location.pathname, typeof net !== 'undefined' && net && net.n]`); }
   for (const t of [host, guest, third]) await t.close();
+});
+
+// Fund 1: die Freunde wechseln schon ins Spiel (ihre Leitung geht zu) – der Gastgeber muss trotzdem nachkommen
+test('Gastgeber folgt, auch wenn die Freunde schon unterwegs sind', async () => {
+  const { host, guest } = await pair();
+  await host.ev(`lobbyRnd = () => 0.9; window.__went = null; navigateTo = h => { window.__went = h; }; 0`);
+  await host.ev(`castVote('formklau')`);
+  await until(guest, `lobby.otherVoted === true`, 5000, 'lobby.otherVoted');
+  // der Freund hat sein Gerät vorn, das des Gastgebers liegt im Hintergrund (Zeitgeber gebremst)
+  await guest.call('Page.bringToFront');
+  await guest.ev(`castVote('rikoschett')`);
+  await until(guest, `location.pathname.endsWith('/index.html')`, 15000, 'location.pathname'); // Freund ist schon im Spiel
+  await host.call('Page.bringToFront');
+  await until(host, `window.__went && window.__went.includes('host=')`, 10000, `[window.__went, document.querySelector('.invite').dataset.view, document.getElementById('lobbyStatus').textContent]`);
+  await host.close(); await guest.close();
+});
+
+test('eigene Stimme bleibt, während sie unterwegs ist', async () => {
+  const { host, guest } = await pair();
+  await guest.ev(`castVote('rikoschett'); onLobbyData({ t: 'state', players: lobby.players, voted: [], locked: false, mine: null }); 0`);
+  if (await guest.ev(VOTE('guest')) !== 'rikoschett') throw new Error('Stimme verschwunden: ' + await guest.ev(VOTE('guest')));
+  if ((await guest.ev(STATUS)).includes('nochmal')) throw new Error('fälschlich zum Neuwählen aufgefordert');
+  await host.close(); await guest.close();
+});
+
+// Fund 2: wer nach der Abstimmung kommt, bekommt keine falsche „voll“-Meldung
+test('Nachzügler nach der Abstimmung', async () => {
+  const { host, guest, code } = await pair();
+  for (const t of [host, guest]) await t.ev(`navigateTo = () => {}; lobbyRnd = () => 0.9; 0`);
+  await host.ev(`castVote('rikoschett')`); await guest.ev(`castVote('groessen')`);
+  await until(host, `lobby.locked`, 5000, 'lobby.locked');
+  const late = await tab();
+  await late.go(url('lobby=' + code));
+  await until(late, `lobby === null && ${STATUS}.length > 0`, 20000, STATUS);
+  const st = await late.ev(STATUS);
+  if (st.includes('voll') || !st.includes('abgestimmt')) throw new Error('Meldung: ' + st);
+  for (const t of [late, host, guest]) await t.close();
+});
+
+test('Rikoschett: Menü des Gastgebers bleibt wie gewählt', async () => {
+  const { host, a, b } = await rkTrio();
+  await host.ev(`leaveOnline(''); 0`);
+  const st = await host.ev('[tankCount, teamMode]');
+  if (JSON.stringify(st) !== '[2,false]') throw new Error('Menü verändert: ' + JSON.stringify(st));
+  for (const t of [host, a, b]) await t.close();
 });
 
 test('decideResult mit mehr Stimmen', async () => {

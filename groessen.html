@@ -942,7 +942,7 @@ function toLobby(fromFriend = false) {
   net.toLobby = true;
   if (net.role === 'host' || !fromFriend) netSend({ t: 'lobby' }); // der Gastgeber gibt es an alle weiter
   $('toLobby').disabled = true; $('again').disabled = true;
-  $('endNote').textContent = fromFriend ? 'Zurück in die Lobby…' : 'Zurück in die Lobby…';
+  $('endNote').textContent = fromFriend && !many() ? 'Dein Freund geht zurück in die Lobby…' : 'Zurück in die Lobby…';
   const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
   setTimeout(() => { location.href = href; }, fromFriend && net.role !== 'host' ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
 }
