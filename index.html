@@ -201,7 +201,9 @@ const PUPS = {
 const PUP_KEYS = Object.keys(PUPS);
 // Power-ups, die erst im Demo-Modus vorkommen (liegen nur dann auf dem Feld und stehen nur dann im Power-up-Fenster)
 const DEMO_PUPS = ['visier', 'klon'];
-const pupKeys = () => demo ? PUP_KEYS : PUP_KEYS.filter(k => !DEMO_PUPS.includes(k));
+// Im Demo-Modus herausgenommen (der Code bleibt, sie liegen nur nicht mehr aus und stehen nicht im Fenster)
+const DEMO_OFF = ['mine', 'triple'];
+const pupKeys = () => demo ? PUP_KEYS.filter(k => !DEMO_OFF.includes(k)) : PUP_KEYS.filter(k => !DEMO_PUPS.includes(k));
 THEMES.light.p = PDEF.map(d => [d.color, d.ink]);
 THEMES.light.pups = Object.fromEntries(PUP_KEYS.map(k => [k, [PUPS[k].color, PUPS[k].ink]]));
 // Jede Farbe beider Themes → ihr Platz im Theme, damit Farben vom Host (online) und
@@ -773,7 +775,10 @@ function newRound() {
   bullets = []; mines = []; pups = []; beams = []; floats = []; rings = []; parts = [];
   spawnCells(players.length).forEach(([c, r, a], i) => resetPlayer(players[i], c, r, a));
   flags = modeKey === 'ctf' ? (teamMode ? [0, 1].map(t => captain(t)) : players).map(p => ({ i: flagSlot(p), hx: p.x, hy: p.y, x: p.x, y: p.y, carrier: null, home: true, dropT: 0 })) : [];
-  if (modeKey === 'chaos') for (const p of players) { p.weapon = WEAPON_KEYS[Math.random() * WEAPON_KEYS.length | 0]; p.ammo = PUPS[p.weapon].ammo; }
+  if (modeKey === 'chaos') {   // Chaos: jeder startet mit einer zufälligen Waffe (nur aus denen, die gerade im Spiel sind)
+    const wk = WEAPON_KEYS.filter(k => pupKeys().includes(k));
+    for (const p of players) { p.weapon = wk[Math.random() * wk.length | 0]; p.ammo = PUPS[p.weapon].ammo; }
+  }
   crown = modeKey === 'king' ? { holder: null, ...crownHome() } : null;
   monster = null; clones = [];
   freezeT = 1.4; goT = 0; endT = 0; lastRoundWinner = -1; zoneOwner = -1;

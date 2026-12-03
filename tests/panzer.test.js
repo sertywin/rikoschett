@@ -1037,3 +1037,16 @@ test('Klon: Dauerlauf mit 6 Computern, alle mit Klon, in allen Modi', () => {
   } finally { G(`demo = false`); }
   ok(fails.length === 0, fails.join(' | '));
 });
+test('Demo: Minen und 3-fach sind herausgenommen (liegen nicht aus, nicht im Fenster, nicht im Chaos); ohne Demo wie bisher', () => {
+  try {
+    const roll = `window.__seen = new Set(); for (let i = 0; i < 600; i++) { pups = []; monster = null; pupT = 0; updPups(0.01); if (pups[0]) window.__seen.add(pups[0].type); }
+      modeKey='chaos'; newGame(true); for (let r = 0; r < 40; r++) { newRound(); players.forEach(p => window.__seen.add('chaos:' + p.weapon)); }`;
+    G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=6; newGame(true); freezeT=0; ` + roll);
+    ok(G(`!pupKeys().includes('mine') && !pupKeys().includes('triple')`), 'Demo: noch im Fenster');
+    ok(G(`!window.__seen.has('mine') && !window.__seen.has('triple')`), 'Demo: liegen noch aus');
+    ok(G(`!window.__seen.has('chaos:mine') && !window.__seen.has('chaos:triple')`), 'Demo: im Chaos noch dabei');
+    ok(G(`typeof PUPS.mine === 'object' && typeof PUPS.triple === 'object'`), 'gelöscht statt herausgenommen');
+    G(`demo = false; modeKey='hunt'; newGame(true); freezeT=0; ` + roll);
+    ok(G(`pupKeys().includes('mine') && pupKeys().includes('triple') && window.__seen.has('mine') && window.__seen.has('triple')`), 'ohne Demo fehlen sie');
+  } finally { G(`demo = false; modeKey = 'classic'`); }
+});
