@@ -7,6 +7,18 @@ Jeder gegen jeden auf Punktrasterpapier: allein gegen 1, 3 oder 5 Computergegner
 - Jemanden erwischen: +1. Selbst in den Rotstift fallen: −1, außer man wurde in den 3 Sekunden davor getroffen oder gezogen – dann bekommt der andere den Punkt.
 - 10 Leben, bis zu 10 Rüstung (schluckt Schaden zuerst). Nach 1,1 s geht es am Startplatz weiter, der am weitesten von allen anderen weg ist.
 
+## Flagge erobern
+Im Menü unter „Spielart“ (Taste `S`), online wählt sie der Gastgeber in der Lobby.
+- Zwei Teams: **Blau** startet links, **Rot** rechts. Die Plätze wechseln sich ab (du bist Blau, der erste Gegner Rot, der nächste wieder Blau …). Alle tragen ihre Teamfarbe.
+- Im eigenen Team tut nichts weh.
+- Die fremde Flagge berühren heißt mitnehmen. Mit ihr zum **eigenen Stand** laufen, solange die eigene Flagge dort steht: ein Punkt fürs Team (und 3 für dich in der Rangliste).
+- Wer die Flagge trägt und ausscheidet, lässt sie liegen. Das eigene Team bringt sie durch Berühren sofort zurück; sonst kehrt sie nach 20 Sekunden von selbst heim (auch, wenn sie in den Rotstift fällt).
+- Das Team, das zuerst **3 Flaggen** erobert, gewinnt – oder nach 5 Minuten das mit mehr Flaggen; bei Gleichstand unentschieden.
+- Liegt eine Flagge außerhalb des Bildes, zeigt ein Fähnchen am Rand die Richtung.
+- Computergegner: Wer die Flagge trägt, läuft heim; ist die eigene weg, jagen sie den Träger; liegt sie herum, holen sie sie zurück; sonst greifen sie an (bei drei im Team bleibt einer als Abwehr).
+
+Getestet Computer gegen Computer (Tempo 100 %, je drei Runden): alle Runden enden mit drei Flaggen – Notizblock zu viert 48–108 s, Tintenhöhle zu sechst 77–98 s, Kästchen zu zweit 54–88 s, Notizblock zu sechst auf Schwer 104–249 s.
+
 ## Üben und Tipps
 - **Üben** (Gegner: „Üben“): allein auf der Karte, ohne Zeit und ohne Ende. Zurück über Esc.
 - **Tipps**: In den ersten Runden steht unten im Bild ein Tipp nach dem anderen (Haken werfen, loslassen und nachspringen, Klebeband und Rotstift, Waffen wechseln, Gegner heranziehen). Jeder verschwindet, sobald man es einmal gemacht hat, spätestens nach 7–60 s. Der Stand bleibt gespeichert; die Taste `H` blendet sie aus, im Menü unter „Steuerung und Waffen“ lassen sie sich wieder einschalten. Der Tipp zum Heranziehen wartet auf eine Runde mit Gegnern.
@@ -65,15 +77,16 @@ Getestet Computer gegen Computer (Tempo 100 %): alle Runden enden vor der Zeit. 
 Im Menü „Online“ (Taste `O`): Namen eingeben, dann **Spiel erstellen** oder einen **Code** eingeben. Bis zu sechs Spieler, jeder an seinem Gerät.
 - Wer das Spiel erstellt, ist Gastgeber: sein Gerät rechnet alles, er wählt in der Lobby Karte, Auffüllen, Stärke und Tempo und startet die Runde. Die Freunde schicken nur ihre Eingaben und zeigen an, was rund 30-mal pro Sekunde ankommt (Spieler, Schüsse, Sachen, Effekte); gezeichnet wird geglättet zwischen zwei Ständen.
 - **Auffüllen**: Computergegner füllen freie Plätze bis zur gewählten Zahl auf.
-- Einladungslink `?join=CODE` tritt direkt bei. Wer mitten in der Runde dazukommt, ist ab der nächsten dabei.
+- Einladungslink `?join=CODE` tritt direkt bei. Wer mitten in der Runde dazukommt, spielt sofort mit: auf dem Platz eines Computergegners (mit 0 Punkten), sonst auf einem neuen.
 - Geht ein Freund, übernimmt ein Computergegner seinen Platz. Geht der Gastgeber, landen alle mit einem Hinweis im Menü.
 - Online gibt es keine Pause: Esc öffnet ein Blatt, die Runde läuft weiter.
 - Aus der Lobby des Startmenüs kommen beide mit `?host=CODE` bzw. `?join=CODE`; die Runde startet dann von selbst, sobald der Freund da ist.
-- Verbindung per WebRTC (PeerJS), direkt zwischen den Browsern. Die Eingaben eines Freundes kommen mit der Laufzeit der Verbindung an – es gibt keine Vorhersage am eigenen Gerät.
+- Verbindung per WebRTC (PeerJS), direkt zwischen den Browsern.
+- Die eigene Figur läuft beim Freund ohne Verzögerung: Laufen, Springen, Fallen und der Zug am Haken werden am eigenen Gerät sofort gerechnet und mit dem Gastgeber abgeglichen (verglichen wird mit dem eigenen Stand von vor einer Laufzeit; bei mehr als 140 Pixeln Abstand gilt sofort der Stand des Gastgebers). Schießen, Treffer und der Hakenwurf kommen weiter mit der Laufzeit der Verbindung an. Die Laufzeit steht beim Freund unten rechts.
 
 ## Tests
-`node tests/hakenschlag-e2e.mjs "file:///…/hakenschlag.html" [Filter]` – 23 Fälle in Edge headless: Karten, Waffen, Haken, Tempo, Üben, Tipps, Rangliste, Menü, Ton, Computer gegen Computer und sechs Online-Fälle mit echten Verbindungen (brauchen Internet).
+`node tests/hakenschlag-e2e.mjs "file:///…/hakenschlag.html" [Filter]` – 32 Fälle in Edge headless: Karten, Waffen, Haken, Tempo, Üben, Tipps, Rangliste, Menü, Ton, Flagge erobern, Computer gegen Computer und neun Online-Fälle mit echten Verbindungen (brauchen Internet).
 
 ## Noch nicht drin
-- Flagge erobern mit Teams
+- Teams frei wählen (bisher wechseln sie sich nach Platz ab)
 - Zurück in die Lobby des Startmenüs nach einer Runde (wie bei Rauswurf)

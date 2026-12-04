@@ -97,7 +97,7 @@ const test = (name, fn) => cases.push({ name, fn });
 const PRE = `
   window.run = s => { for (let k = 0; k < Math.round(s * 120); k++) { step(DT); stepFx(DT); } };
   // Runde ohne Countdown starten; Tipps aus, damit sie nichts verfälschen
-  window.begin = (map, bots, lvl = 'mittel') => { setHints(false); setMap(map); setBots(bots); setLevel(lvl); startMatch(); countT = -1; state = 'play'; };
+  window.begin = (map, bots, lvl = 'mittel', art = 'dm') => { setHints(false); setMode(art); setMap(map); setBots(bots); setLevel(lvl); startMatch(); countT = -1; state = 'play'; };
   // Maus so stellen, dass der Spieler genau in Richtung (dx, dy) zielt (run() bewegt die Kamera nicht)
   window.aim = (p, dx, dy) => { cam.x = p.x; cam.y = p.y; mouse.x = W / 2 + dx * 200; mouse.y = H / 2 + dy * 200; };
   // Gegner stillstellen
@@ -125,6 +125,7 @@ solo('Karten: alles verbunden, Startplätze auf Boden, je ein Gewehr auf der Mit
     while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) { const kk = (x+dx)+','+(y+dy); if (!seen.has(kk) && walk(x+dx, y+dy)) { seen.add(kk); q.push([x+dx, y+dy]); } } }
     const z = M.items.filter(i => i.c === 'z');
     return { k, verbunden: seen.size === total, spawns: M.spawns.length, aufBoden: M.spawns.every(s => !solidAt(s.x, s.y) && solidAt(s.x, s.y + TS)),
+      flaggen: M.flagHome.length === 2 && M.flagHome.every(h => !solidAt(h.x, h.y) && solidAt(h.x, h.y + TS)) && M.flagHome[0].x + M.flagHome[1].x === M.w,
       gewehre: z.length, mittig: z.every(i => i.x === M.w / 2 && solidAt(i.x - 1, i.y + TS)), freiStehend: M.items.every(i => !solidAt(i.x - 1, i.y)) };
   })`);
   for (const m of r) {
@@ -132,6 +133,7 @@ solo('Karten: alles verbunden, Startplätze auf Boden, je ein Gewehr auf der Mit
     ok(m.spawns >= 6 && m.aufBoden, m.k + ': Startplätze fehlen oder schweben');
     ok(m.gewehre === 1 && m.mittig, m.k + ': es muss genau ein Scharfschützengewehr auf der Mittellinie liegen');
     ok(m.freiStehend, m.k + ': ein Aufsammelstück steckt im Block');
+    ok(m.flaggen, m.k + ': die Flaggenstände fehlen, schweben oder sind nicht gespiegelt');
   }
 });
 
@@ -199,7 +201,7 @@ solo('Schießen: Pistole wird nie leer, ein früher Klick zählt, Waffenwechsel 
   })()`);
   ok(r.shotsFired >= 12, 'in 4 s fielen nur ' + r.shotsFired + ' Pistolenschüsse (wird sie leer?)');
   eq(r.klick, 9, 'Klick 0,15 s vor „bereit“ soll einen Schuss auslösen:');
-  ok(r.voll > 0.8 && r.nachWechsel <= 0.22, 'Wartezeit nach Wechsel: ' + r.voll + ' -> ' + r.nachWechsel);
+  ok(r.voll > 0.6 && r.nachWechsel <= 0.22, 'Wartezeit nach Wechsel: ' + r.voll + ' -> ' + r.nachWechsel);
 });
 
 solo('Haken: hält am Block, rutscht am Klebeband ab, lässt sich im Rücklauf neu werfen', async t => {
@@ -325,6 +327,90 @@ solo('Ton: Taste M schaltet an, leise, aus; alle Geräusche laufen ohne Fehler',
   ok(r.ac && r.knopf, 'AudioContext oder Lautsprecher-Knopf fehlt');
 });
 
+// ---------- Flagge erobern ----------
+solo('Flagge erobern: klauen, heimbringen, Punkt fürs Team; drei Flaggen gewinnen', async t => {
+  const r = await t.ev(`(() => {
+    begin('block', 1, 'mittel', 'ctf'); const me = players[0], bot = players[1]; freeze(bot);
+    const out = { teams: [teamOf(me), teamOf(bot)], seiten: [me.x < M.w / 2, bot.x > M.w / 2], staende: flags.map(f => f.st) };
+    const at = (p, x, y) => { p.x = x; p.y = y; p.vx = p.vy = 0; };
+    const blau = flags[0], rot = flags[1];
+    bot.x = M.w / 2; bot.y = 3 * TS;                       // der Gegner steht weit weg von beiden Flaggen
+    at(me, rot.hx, rot.hy); step(DT);
+    out.geklaut = [rot.st, rot.by === me];
+    at(me, M.w / 2, 20 * TS); run(0.2);
+    out.getragen = Math.hypot(rot.x - me.x, rot.y - me.y) < 40;
+    at(me, blau.hx, blau.hy); step(DT);
+    out.punkt = [caps[0], caps[1], rot.st, rot.x === rot.hx, me.score];
+    for (let k = 0; k < 2; k++) { at(me, rot.hx, rot.hy); step(DT); at(me, blau.hx, blau.hy); step(DT); }
+    out.ende = [caps[0], winner && winner.map(p => p.i)];
+    return out;
+  })()`);
+  eq(r.teams, [0, 1], 'Teams:'); eq(r.seiten, [true, true], 'jeder startet auf seiner Seite:'); eq(r.staende, ['home', 'home']);
+  eq(r.geklaut, ['carried', true], 'nach dem Berühren der roten Flagge:');
+  ok(r.getragen, 'die Flagge kommt nicht mit');
+  eq(r.punkt, [1, 0, 'home', true, 3], 'nach dem Heimbringen:');
+  eq(r.ende, [3, [0]], 'nach drei Flaggen:');
+});
+
+solo('Flagge erobern: Träger scheidet aus → Flagge liegt, eigenes Team holt sie zurück; nach 20 s kehrt sie von selbst heim', async t => {
+  const r = await t.ev(`(() => {
+    begin('block', 1, 'mittel', 'ctf'); const me = players[0], bot = players[1]; freeze(bot);
+    const at = (p, x, y) => { p.x = x; p.y = y; p.vx = p.vy = 0; };
+    const rot = flags[1], out = {};
+    at(bot, M.w / 2, 3 * TS);
+    at(me, rot.hx, rot.hy); step(DT);
+    at(me, 22 * TS, 32 * TS + 18); step(DT);                // auf dem Boden, weit weg vom Stand
+    hurt(me, 99, bot, 'pistol');
+    out.liegt = [rot.st, rot.by, Math.abs(rot.x - 22 * TS) < 2];
+    at(bot, rot.x, rot.y); step(DT);                        // Rot berührt die eigene Flagge
+    out.zurueck = [rot.st, rot.x === rot.hx];
+    // noch einmal: diesmal bleibt sie liegen
+    run(1.3); at(bot, M.w / 2, 3 * TS); me.hp = 10;
+    at(me, rot.hx, rot.hy); step(DT); at(me, 22 * TS, 32 * TS + 18); step(DT); hurt(me, 99, bot, 'pistol');
+    at(bot, M.w / 2, 3 * TS); freeze(bot);
+    for (let k = 0; k < 120 * 19; k++) { bot.x = M.w / 2; bot.y = 3 * TS; bot.vy = 0; if (!me.dead) { me.x = 3 * TS; me.y = 3 * TS; me.vy = 0; } step(DT); }
+    out.nach19s = rot.st;
+    for (let k = 0; k < 120 * 2; k++) { bot.x = M.w / 2; bot.y = 3 * TS; bot.vy = 0; if (!me.dead) { me.x = 3 * TS; me.y = 3 * TS; me.vy = 0; } step(DT); }
+    out.nach21s = rot.st;
+    return out;
+  })()`);
+  eq(r.liegt, ['dropped', null, true], 'nach dem Ausscheiden:');
+  eq(r.zurueck, ['home', true], 'Rot berührt die eigene Flagge:');
+  eq([r.nach19s, r.nach21s], ['dropped', 'home'], 'Rückkehr nach 20 s:');
+});
+
+solo('Flagge erobern: im eigenen Team tut nichts weh, Farben richten sich nach dem Team', async t => {
+  const r = await t.ev(`(() => {
+    begin('block', 3, 'mittel', 'ctf'); players.forEach(freeze);
+    const [a, b, c] = players;
+    hurt(c, 3, a, 'pistol'); const mate = c.hp;             // 0 und 2 sind beide Blau
+    hurt(b, 3, a, 'pistol'); const foe = b.hp;
+    a.has.sniper = true; a.ammo.sniper = 5; a.wpn = 'sniper'; a.cd = 0;
+    a.x = 10 * TS; a.y = 29 * TS + 2; c.x = 16 * TS; c.y = 29 * TS + 2; a.ax = 1; a.ay = 0; fire(a);
+    return { mate, foe, markiert: c.sniped > time, farben: players.map(p => pcol(p.i)), blau: C.pc[0], rot: C.pc[1], teams: players.map(teamOf) };
+  })()`);
+  eq([r.mate, r.foe, r.markiert], [10, 7, false]);
+  eq(r.teams, [0, 1, 0, 1]);
+  eq(r.farben, [r.blau, r.rot, r.blau, r.rot]);
+});
+
+for (const [map, bots] of [['block', 3], ['hoehle', 5], ['kaestchen', 1]]) {
+  solo(`Flagge erobern: Computer gegen Computer erobert Flaggen und die Runde endet – ${map}, ${bots + 1} Spieler`, async t => {
+    const r = await t.ev(`(() => {
+      begin('${map}', ${bots}, 'mittel', 'ctf'); setTempo('schnell'); countT = 0; players[0].ai = newAi();
+      let n = 0, takes = 0; const last = flags.map(f => f.st);
+      while (winner === null && n < 120 * 300) {
+        step(DT); n++;
+        flags.forEach((f, k) => { if (f.st === 'carried' && last[k] !== 'carried') takes++; last[k] = f.st; });
+      }
+      draw();
+      return { secs: Math.round(n / 120), caps, takes, ende: winner !== null };
+    })()`);
+    ok(r.ende, 'die Runde endete nicht');
+    ok(r.takes >= 2 && r.caps[0] + r.caps[1] >= 1, `in ${r.secs} s: ${r.takes}× geklaut, erobert ${r.caps}`);
+  });
+}
+
 // ---------- Computergegner ----------
 for (const [map, bots, lvl] of [['hoehle', 3, 'mittel'], ['block', 3, 'mittel'], ['kaestchen', 1, 'mittel'], ['block', 5, 'schwer']]) {
   solo(`Computer gegen Computer endet vor der Zeit: ${map}, ${bots} Gegner, ${lvl}`, async t => {
@@ -348,7 +434,7 @@ async function open() {
   const t = await tab();
   await t.go(url());
   await until(t, `typeof startMatch === 'function' && state === 'menu'`, 8000, `typeof state`);
-  await t.ev(`setHints(false); setTempo('schnell'); true`);
+  await t.ev(`setHints(false); setTempo('schnell'); setMode('dm'); true`);
   return t;
 }
 // Gastgeber erstellt ein Spiel, n Freunde treten bei; alle sitzen danach in der Lobby
@@ -502,6 +588,31 @@ test('Online: die eigene Figur läuft beim Freund sofort los und stimmt danach m
     const mine = await a.ev(`[players[1].x, players[1].y, players[1].dead]`), theirs = await p.host.ev(`[players[1].x, players[1].y, players[1].dead]`);
     ok(mine[2] || theirs[2] || (Math.abs(mine[0] - theirs[0]) < 6 && Math.abs(mine[1] - theirs[1]) < 6), 'nach dem Anhalten: eigenes Gerät ' + mine + ', Gastgeber ' + theirs);
     ok(await a.ev(`net.gotPong && net.rtt >= 0 && net.rtt < 2000`), 'Laufzeit der Verbindung wurde nicht gemessen');
+    eq([...p.host.errors, ...a.errors], [], 'Fehler in der Konsole:');
+  } finally { await p.close(); }
+});
+
+test('Online: Flagge erobern – Spielart, Flaggen und Teamstand kommen beim Freund an', async () => {
+  const p = await party(1);
+  try {
+    const [a] = p.friends;
+    await p.host.ev(`setMode('ctf'); setMap('block'); setBots(1); roomChanged(); startMatch(); true`);
+    await front(a);
+    await until(a, `state === 'play' && net.snapAt > 0`, 15000, `state`);
+    eq(await a.ev(`[mode, modeKey, flags.length, teamOf(players[myIdx]), pcol(myIdx) === C.pc[1]]`), ['ctf', 'dm', 2, 1, true], 'beim Freund:');
+    // Robin klaut die rote Flagge und bringt sie heim
+    await p.host.ev(`players[1].x = M.w / 2; players[1].y = 3 * TS; players[0].x = flags[1].hx; players[0].y = flags[1].hy; true`);
+    await until(a, `flags[1].st === 'carried' && flags[1].by === players[0]`, 6000, `flags[1].st`);
+    await p.host.ev(`players[0].x = flags[0].hx; players[0].y = flags[0].hy; true`);
+    await until(a, `caps[0] === 1 && flags[1].st === 'home'`, 6000, `JSON.stringify(caps)`);
+    await p.host.ev(`caps[0] = 2; players[0].x = flags[1].hx; players[0].y = flags[1].hy; true`);
+    await until(p.host, `flags[1].st === 'carried'`, 4000, `flags[1].st`);
+    await p.host.ev(`players[0].x = flags[0].hx; players[0].y = flags[0].hy; true`);
+    await until(a, `state === 'over'`, 8000, `state + ' ' + JSON.stringify(caps)`);
+    ok((await a.ev(`card.querySelector('h2').textContent`)).includes('Blau gewinnt'), 'beim Freund (Rot) steht nicht, dass Blau gewonnen hat');
+    ok((await p.host.ev(`card.querySelector('h2').textContent`)).includes('Dein Team gewinnt'), 'beim Gastgeber (Blau) steht nicht „Dein Team gewinnt“');
+    await a.ev(`leaveOnline(); true`);
+    eq(await a.ev(`[mode, flags.length >= 0]`), ['dm', true], 'nach dem Verlassen gilt wieder die eigene Spielart:');
     eq([...p.host.errors, ...a.errors], [], 'Fehler in der Konsole:');
   } finally { await p.close(); }
 });

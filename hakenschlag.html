@@ -199,7 +199,7 @@ const PICK = {
 // #  Block (Haken hält)      X  Block (Haken rutscht ab)      ^  Rotstift: tödlich
 // S  Startplatz   H  Herz   A  Rüstung   s  Schrotflinte   g  Granatwerfer   l  Laser
 const MAP_SRC = {
-  hoehle: { name: 'Tintenhöhle', desc: 'Höhlen, für 4–6', half: 36, rows: [
+  hoehle: { name: 'Tintenhöhle', desc: 'Höhlen, für 4–6', half: 36, flag: [7, 9], rows: [
     '####################################',
     '##################......###.........',
     '#########.#######.......###.........',
@@ -241,7 +241,7 @@ const MAP_SRC = {
     '####################################',
     '####################################',
   ] },
-  block: { name: 'Notizblock', desc: 'Groß, für 4–6', half: 32, rows: [
+  block: { name: 'Notizblock', desc: 'Groß, für 4–6', half: 32, flag: [1, 15], rows: [
     '################################',
     '#',
     '#',
@@ -279,7 +279,7 @@ const MAP_SRC = {
     '##########################^^^^^^',
     '################################',
   ] },
-  kaestchen: { name: 'Kästchen', desc: 'Klein, für 2–3', half: 24, rows: [
+  kaestchen: { name: 'Kästchen', desc: 'Klein, für 2–3', half: 24, flag: [1, 21], rows: [
     '########################',
     '#',
     '#',
@@ -332,7 +332,10 @@ function buildMap(key) {
     }
     else if (PICK[c]) { items.push({ c, x: x * TS + TS / 2, y: y * TS + TS / 2 }); grid[y][x] = '.'; }
   }
-  return { key, name: src.name, desc: src.desc, cols, rows: nrows, w: cols * TS, h: nrows * TS, grid, spawns, items };
+  // Flaggenstände für „Flagge erobern“: Blau links, Rot gespiegelt rechts (flag = [Spalte, Zeile] in der linken Hälfte)
+  const fy = src.flag[1] * TS + TS / 2 + 2, fx = src.flag[0] * TS + TS / 2;
+  const flagHome = [{ x: fx, y: fy }, { x: cols * TS - fx, y: fy }];
+  return { key, name: src.name, desc: src.desc, cols, rows: nrows, w: cols * TS, h: nrows * TS, grid, spawns, items, flagHome };
 }
 const MAP_KEYS = Object.keys(MAP_SRC);
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -393,6 +396,19 @@ const AI_LEVELS = {
 };
 let level = load('hakenschlag-staerke', v => AI_LEVELS[v], 'mittel');
 function setLevel(k) { level = k; store('hakenschlag-staerke', k); }
+// Spielart: jeder gegen jeden – oder zwei Teams, die sich gegenseitig die Flagge klauen (Blau startet links, Rot rechts).
+// Die Teams wechseln sich nach Platz ab: 0, 2, 4 sind Blau, 1, 3, 5 Rot. Im Team gibt es keinen Schaden untereinander.
+const MODES = { dm: { name: 'Jeder gegen jeden', desc: 'wer zuerst 10 Punkte hat' }, ctf: { name: 'Flagge erobern', desc: 'Blau gegen Rot, drei Flaggen gewinnen' } };
+const CAPS = 3, TEAMS = ['Blau', 'Rot'], FLAG_ST = ['home', 'carried', 'dropped'];
+let modeKey = load('hakenschlag-art', v => Object.prototype.hasOwnProperty.call(MODES, v), 'dm');
+let mode = modeKey;   // online beim Freund gilt die Spielart des Gastgebers
+function setMode(k) { modeKey = mode = k; store('hakenschlag-art', k); }
+const ctf = () => mode === 'ctf';
+const teamOf = p => p.i % 2;
+const mates = (a, b) => ctf() && a !== b && teamOf(a) === teamOf(b);
+const colNo = i => ctf() ? i % 2 + 1 : i + 1;   // Nummer der Farbe (--p1 … --p6): im Team die Teamfarbe
+let flags = [], caps = [0, 0];
+
 // Tempo: das ganze Spiel läuft gleichmäßig langsamer (Laufen, Haken, Schüsse, Gegner) – die Spielzeit oben zählt trotzdem echte Sekunden
 const TEMPOS = {
   gemuetlich: { name: 'Gemütlich', desc: 'viel Zeit zum Zielen', v: 0.7 },
@@ -547,6 +563,9 @@ const SFX = {
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.3, 'triangle', 0.1, 0, i * 0.13)),
   lose: () => [392, 330, 262].forEach((f, i) => tone(f, 0.3, 'triangle', 0.09, 0, i * 0.16)),
   click: () => tone(700, 0.05, 'triangle', 0.07),
+  take: () => { tone(587, 0.08, 'triangle', 0.1); tone(880, 0.14, 'triangle', 0.1, 0, 0.08); },
+  cap: () => [659, 784, 988, 1319].forEach((fq, i) => tone(fq, 0.18, 'triangle', 0.1, 0, i * 0.09)),
+  ret: () => { tone(784, 0.08, 'triangle', 0.08); tone(587, 0.14, 'triangle', 0.08, 0, 0.08); },
 };
 // Ton an einer Stelle der Welt: leiser, je weiter weg von dir. Läuft über emit(), damit ihn online alle hören.
 const sfxAt = (name, x, y) => emit('sfx', name, x, y);
@@ -583,6 +602,7 @@ addEventListener('keydown', e => {
     const d = /^Digit(\d)$/.exec(e.code);
     if (d && MAP_KEYS[+d[1] - 1]) { setMap(MAP_KEYS[+d[1] - 1]); SFX.click(); showCard('menu'); return; }
     if (e.target.closest && e.target.closest('summary')) return;   // Leertaste/Enter klappt hier nur auf und zu
+    if (e.code === 'KeyS') { setMode(modeKey === 'dm' ? 'ctf' : 'dm'); SFX.click(); showCard('menu'); return; }
     if (e.code === 'KeyG') { setBots(BOT_COUNTS[(BOT_COUNTS.indexOf(botCount) + 1) % BOT_COUNTS.length]); SFX.click(); showCard('menu'); return; }
     if (e.code === 'KeyT') { const ks = Object.keys(TEMPOS); setTempo(ks[(ks.indexOf(tempoKey) + 1) % ks.length]); SFX.click(); showCard('menu'); return; }
     if (e.code === 'KeyC') { const ks = Object.keys(AI_LEVELS); setLevel(ks[(ks.indexOf(level) + 1) % ks.length]); SFX.click(); showCard('menu'); return; }
@@ -666,6 +686,8 @@ function mkPlayer(i, ai, name) {
     flash: 0, land: 0, stretch: 0, kick: 0, kickRate: 8, blink: R() * 3, spawnT: 0, hurtT: -10, hitFrom: 0, hitFromT: 0 };
 }
 function resetRound() {
+  caps = [0, 0];
+  flags = ctf() ? M.flagHome.map((h, team) => ({ team, hx: h.x, hy: h.y, x: h.x, y: h.y, st: 'home', by: null, t: 0 })) : [];
   shots = []; parts = []; rings = []; beams = []; texts = []; feed = []; hitMark = killMark = 0;
   items = M.items.map(it => ({ ...it, kind: PICK[it.c].kind, t: 0, bob: R() * 6 }));
 }
@@ -674,7 +696,7 @@ function startMatch() {
   players = roster();
   resetRound();
   const order = M.spawns.map((s, k) => k).sort(() => R() - 0.5);
-  players.forEach((p, k) => spawn(p, M.spawns[order[k % order.length]]));
+  players.forEach((p, k) => spawn(p, ctf() ? null : M.spawns[order[k % order.length]]));
   shake = 0; winner = null; matchT = T.timeLimit; time = 0;
   state = 'count'; countT = 2.4; ov.hidden = true;
   if (net) { netStart(); roomChanged(); }
@@ -687,7 +709,9 @@ function backToMenu() { if (net) teardown(); state = 'menu'; showCard('menu'); }
 // Startplatz: möglichst weit weg von allen, die gerade leben (zufällig unter den drei besten)
 function pickSpawn(p) {
   const live = players.filter(q => q !== p && !q.dead);
-  const scored = M.spawns.map(s => ({ s, d: live.length ? Math.min(...live.map(q => Math.hypot(q.x - s.x, q.y - s.y))) : R() * 1000 }));
+  // Flagge erobern: nur auf der eigenen Seite der Karte
+  const mine = ctf() ? M.spawns.filter(s => teamOf(p) === 0 ? s.x < M.w / 2 : s.x > M.w / 2) : M.spawns;
+  const scored = mine.map(s => ({ s, d: live.length ? Math.min(...live.map(q => Math.hypot(q.x - s.x, q.y - s.y))) : R() * 1000 }));
   scored.sort((a, b) => b.d - a.d);
   return scored[Math.floor(R() * Math.min(3, scored.length))].s;
 }
@@ -952,7 +976,7 @@ function beamShot(p, x, y, kind) {
     if (best) {
       pts.push([x + dx * bt, y + dy * bt]);
       best.vx += dx * W_.kb; best.vy += dy * W_.kb;
-      if (kind === 'sniper' && best !== p) {
+      if (kind === 'sniper' && best !== p && !mates(p, best)) {
         // Zweiter Treffer in diesem Leben: sofort raus, Rüstung hilft nicht. Der erste zeichnet das Ziel.
         if (best.sniped > time) { emit('say', best.x, best.y - best.r - 46, 'Zweiter Treffer!'); best.armor = 0; hurt(best, best.hp, p, 'sniper'); }
         else { best.sniped = time + W_.mark; hurt(best, W_.dmg, p, 'sniper'); if (!best.dead) emit('say', best.x, best.y - best.r - 46, 'angeschossen'); }
@@ -1027,6 +1051,7 @@ function stepShots(dt) {
 // ================== Schaden ==================
 function hurt(q, dmg, by, w) {
   if (q.dead || winner !== null) return;
+  if (by && mates(by, q)) return;   // im eigenen Team tut nichts weh
   q.flash = 0.12; q.hurtT = time;
   if (by && by !== q) q.lastHit = { by: by.i, t: time, w };
   const fromArmor = Math.min(q.armor, dmg);
@@ -1047,12 +1072,52 @@ function die(q, by, w) {
   emit('feed', by ? by.i : null, q.i, w || 'death');
   emit('splat', q.x, q.y, q.i);
   sfxAt('die', q.x, q.y);
-  if (by && by.score >= T.frags && winner === null) endMatch();
+  // Wer die Flagge trägt und ausscheidet, lässt sie liegen
+  for (const fl of flags) if (fl.by === q) { fl.st = 'dropped'; fl.by = null; fl.x = q.x; fl.y = q.y; fl.t = 20; }
+  if (!ctf() && by && by.score >= T.frags && winner === null) endMatch();
 }
 function endMatch() {
+  if (ctf()) {   // das Team mit mehr eroberten Flaggen; bei Gleichstand gewinnen alle (Unentschieden)
+    const lead = caps[0] === caps[1] ? -1 : caps[0] > caps[1] ? 0 : 1;
+    winner = lead < 0 ? [...players] : players.filter(p => teamOf(p) === lead);
+    overT = 1.4; return;
+  }
   const best = Math.max(...players.map(p => p.score));
   winner = players.filter(p => p.score === best);
   overT = 1.4;
+}
+
+// ================== Flaggen ==================
+// Fremde Flagge berühren: mitnehmen. Mit ihr zum eigenen Stand, solange die eigene dort steht: Punkt fürs Team.
+// Wer ausscheidet, lässt sie liegen; das eigene Team bringt sie durch Berühren zurück, sonst kehrt sie nach 20 s heim.
+function homeFlag(fl, why) {
+  fl.st = 'home'; fl.by = null; fl.x = fl.hx; fl.y = fl.hy;
+  if (why) { emit('say', fl.hx, fl.hy - 52, why); emit('snd', 'ret'); }
+}
+function stepFlags(dt) {
+  for (const fl of flags) {
+    if (fl.st === 'carried') {
+      const c = fl.by, own = flags[teamOf(c)];
+      fl.x = c.x; fl.y = c.y;
+      if (own.st === 'home' && Math.hypot(c.x - own.hx, c.y - own.hy) < 36) {
+        caps[teamOf(c)]++; c.score += 3;
+        emit('say', own.hx, own.hy - 52, 'Flagge erobert!'); emit('snd', 'cap');
+        homeFlag(fl);
+        if (caps[teamOf(c)] >= CAPS && winner === null && !practice()) endMatch();
+      }
+      continue;
+    }
+    if (fl.st === 'dropped') {
+      if (!solidAt(fl.x, fl.y + 18)) fl.y += 520 * dt;   // fällt bis zum Boden
+      fl.t -= dt;
+      if (fl.t <= 0 || cell(Math.floor(fl.x / TS), Math.floor((fl.y + 12) / TS)) === '^' || fl.y > M.h) { homeFlag(fl, 'Flagge ist zurück'); continue; }
+    }
+    for (const p of players) {
+      if (p.dead || Math.hypot(p.x - fl.x, p.y - fl.y) > 30) continue;
+      if (teamOf(p) !== fl.team) { fl.st = 'carried'; fl.by = p; emit('snd', 'take'); emit('say', p.x, p.y - 46, 'Flagge geklaut!'); break; }
+      if (fl.st === 'dropped') { homeFlag(fl, 'Flagge ist zurück'); break; }
+    }
+  }
 }
 
 // ================== Aufsammeln ==================
@@ -1118,6 +1183,7 @@ function step(dt) {
   }
   stepShots(dt);
   stepItems(dt);
+  if (flags.length && winner === null) stepFlags(dt);
 }
 
 function stepFx(dt) {
@@ -1221,7 +1287,7 @@ function aiThink(p) {
   // Ziel: der nächste, sichtbare bevorzugt, das alte Ziel ein bisschen auch
   let best = null, bd = Infinity;
   for (const q of players) {
-    if (q === p || q.dead) continue;
+    if (q === p || q.dead || mates(p, q)) continue;
     let d = Math.hypot(q.x - p.x, q.y - p.y);
     if (!los(p.x, p.y, q.x, q.y)) d += 450;
     if (q === a.tgt) d -= 150;
@@ -1249,6 +1315,17 @@ function aiThink(p) {
     if (d < reach && d / want < gs) { gs = d / want; gi = it; }
   }
   if (gi) goal = { x: gi.x, y: gi.y };
+  // Flagge erobern: die Flagge geht vor – außer er ist fast raus und holt sich gerade ein Herz
+  let rush = false;
+  if (ctf() && flags.length && !(gi && p.hp <= 4)) {
+    const own = flags[teamOf(p)], theirs = flags[1 - teamOf(p)];
+    let fg = null;
+    if (theirs.by === p) fg = own.st === 'carried' && own.by && !own.by.dead ? own.by : { x: own.hx, y: own.hy };   // ich trage sie: heim – oder dem hinterher, der unsere hat
+    else if (own.st === 'carried' && own.by && !own.by.dead) fg = own.by;                                         // unsere ist weg: dem Träger hinterher
+    else if (own.st === 'dropped') fg = own;                                                                      // unsere liegt herum: zurückholen
+    else if (theirs.st !== 'carried' && (p.i >> 1) % 3 !== 2) fg = theirs;                                        // angreifen (der Dritte im Team bleibt als Abwehr)
+    if (fg) { goal = { x: fg.x, y: fg.y }; gi = null; rush = true; }
+  }
   a.goal = goal;
   const wp = a.wp = waypoint(p, goal.x, goal.y);
   const far = waypoint(p, goal.x, goal.y, 9);   // weiter voraus: dahin soll der Haken
@@ -1266,7 +1343,7 @@ function aiThink(p) {
 
   // Laufen: zum Wegpunkt; im Kampf auf Abstand halten und hin und her
   a.dir = Math.abs(dx) > 8 ? Math.sign(dx) : 0;
-  if (!gi && vis && dT < prefRange(p.wpn) + 60) {
+  if (!gi && !rush && vis && dT < prefRange(p.wpn) + 60) {
     if (time > a.strafeT) { a.strafe = R() < 0.5 ? -1 : 1; a.strafeT = time + 0.8 + R() * 0.9; }
     a.dir = p.wpn === 'hammer' || p.wpn === 'shotgun' ? Math.sign(best.x - p.x) || a.strafe : a.strafe;
   }
@@ -1368,7 +1445,7 @@ function aiStep(p, dt) {
 
 // ================== Effekte ==================
 function puff(x, y, vx, vy, life, r, col, grav = 600) { parts.push({ x, y, vx, vy, life, max: life, r, col, g: grav }); }
-const pcol = i => C.pc[i] || C.ink;
+const pcol = i => C.pc[ctf() ? i % 2 : i] || C.ink;
 const FX = {
   muzzle: (x, y, dx, dy, n) => { for (let k = 0; k < 3 + Math.min(n, 6); k++) puff(x, y, dx * (120 + R() * 200) + (R() - 0.5) * 90, dy * (120 + R() * 200) + (R() - 0.5) * 90, 0.14, 2.5, C.ink, 0); },
   spark: (x, y) => { for (let k = 0; k < 5; k++) puff(x, y, (R() - 0.5) * 260, (R() - 0.5) * 260, 0.18, 2, C.ink, 300); },
@@ -1388,7 +1465,7 @@ const FX = {
   dmg: (x, y, n, i) => texts.push({ x: x + (R() - 0.5) * 16, y, txt: '−' + n, i, t: 0, max: 0.9 }),
   say: (x, y, txt) => texts.push({ x, y, txt, t: 0, max: 1.6, ink: true }),
   sfx: (name, x, y) => playAt(name, x, y),
-  snd: name => { if (name === 'count' || name === 'go') SFX[name](); },
+  snd: name => { if (['count', 'go', 'take', 'cap', 'ret'].includes(name)) SFX[name](); },
   feed: (k, v, w) => { if (!players[v]) return; feed.push({ k: players[k] ? k : null, v, w: String(w), t: 0 }); if (feed.length > 5) feed.shift(); },
   pick: (x, y) => { for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; puff(x, y, Math.cos(a) * 140, Math.sin(a) * 140, 0.25, 2.2, C.ink, 0); } },
 };
@@ -1502,6 +1579,40 @@ function drawItems() {
   }
 }
 
+// Flaggen: Stand (gestrichelter Halbkreis in Teamfarbe), Stange und Tuch. Getragen weht sie hinter dem Träger.
+function drawFlags() {
+  for (const fl of flags) {
+    const col = C.pc[fl.team];
+    g.save(); g.strokeStyle = col; g.lineWidth = 2.5; g.setLineDash([5, 5]); g.globalAlpha = fl.st === 'home' ? 1 : 0.6;
+    g.beginPath(); g.arc(fl.hx, fl.hy + 14, 24, Math.PI, 0); g.stroke(); g.restore();
+    const c = fl.st === 'carried' ? fl.by : null;
+    const x = c ? c.x - c.ax * 6 : fl.x, y = c ? c.y - 6 : fl.y, wave = Math.sin(time * 6 + fl.team * 2) * 3;
+    g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = C.ink; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y + 14); g.lineTo(x, y - 30); g.stroke();
+    const dir = c ? (c.ax >= 0 ? -1 : 1) : (fl.team === 0 ? 1 : -1);
+    g.fillStyle = col; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x, y - 30); g.quadraticCurveTo(x + dir * 12, y - 30 + wave, x + dir * 24, y - 22); g.lineTo(x, y - 14); g.closePath(); g.fill(); g.stroke();
+    if (fl.st === 'dropped') {   // wie lange sie noch liegen bleibt
+      g.strokeStyle = C.ink; g.globalAlpha = 0.5; g.lineWidth = 2;
+      g.beginPath(); g.arc(x, y - 40, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(fl.t / 20, 0, 1)); g.stroke();
+    }
+    g.restore();
+  }
+}
+// Liegt eine Flagge oder ihr Stand außerhalb des Bildes, zeigt ein Fähnchen am Rand die Richtung
+function drawFlagArrows() {
+  for (const fl of flags) {
+    const [sx, sy] = toScreen(fl.st === 'carried' && fl.by ? fl.by.x : fl.x, fl.st === 'carried' && fl.by ? fl.by.y : fl.y), m = 26;
+    if (sx > 0 && sx < W && sy > 0 && sy < H) continue;
+    const x = clamp(sx, m, W - m), y = clamp(sy, m + 60, H - m), a = Math.atan2(sy - y, sx - x);
+    g.save(); g.translate(x, y);
+    g.fillStyle = C.sheet; g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, 15, 0, 7); g.fill(); g.stroke();
+    g.strokeStyle = C.ink; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(-4, 8); g.lineTo(-4, -8); g.stroke();
+    g.fillStyle = C.pc[fl.team]; g.beginPath(); g.moveTo(-4, -8); g.lineTo(8, -4); g.lineTo(-4, 0); g.closePath(); g.fill(); g.stroke();
+    g.rotate(a); g.fillStyle = C.ink; g.beginPath(); g.moveTo(22, 0); g.lineTo(16, -4); g.lineTo(16, 4); g.closePath(); g.fill();
+    g.restore();
+  }
+}
 // Waffe in der Hand: Form je nach Art, zeigt dahin, wo man zielt
 const GUN = { hammer: [18, 5], pistol: [24, 8], shotgun: [30, 9], grenade: [28, 12], laser: [32, 6], sniper: [42, 5] };
 function drawPlayer(p) {
@@ -1716,7 +1827,11 @@ function drawHud() {
   const sorted = [...players].sort((a, b) => b.score - a.score || a.deaths - b.deaths);   // wie die Rangliste unten links
   const lead = sorted[0], rank = sorted.indexOf(me) + 1;
   const leadTxt = lead === me ? (sorted[1] && sorted[1].score === me.score ? 'gleichauf vorne' : 'du führst') : 'vorne: ' + nameOf(lead) + ' ' + lead.score;
+  const myFlag = flags.length ? flags[teamOf(me)] : null, theirFlag = flags.length ? flags[1 - teamOf(me)] : null;
+  const flagTxt = !myFlag ? '' : theirFlag.by === me ? 'du trägst die Flagge – bring sie heim!' : myFlag.st === 'carried' ? 'eure Flagge ist weg!'
+    : theirFlag.st === 'carried' ? 'dein Team trägt die Flagge' : 'du bist ' + TEAMS[teamOf(me)];
   const standTxt = practice() ? 'ohne Gegner, ohne Zeit · Esc: Pause und zurück'
+    : ctf() ? 'Blau ' + caps[0] + ' : ' + caps[1] + ' Rot · bis ' + CAPS + ' · ' + flagTxt
     : 'Du: ' + me.score + ' von ' + T.frags + ' · Platz ' + rank + ' · ' + leadTxt;
   g.textAlign = 'center'; g.textBaseline = 'top';
   g.font = '500 14px Mali, system-ui, sans-serif';
@@ -1855,12 +1970,14 @@ function draw() {
   drawParts();
   drawShots();
   players.forEach(drawPlayer);
+  drawFlags();
   drawBeams();
   drawRings();
   drawTexts();
   g.restore();
   if (state !== 'menu') {
     players.forEach(drawOffscreen);
+    drawFlagArrows();
     drawHud();
     drawCount();
     drawCrosshair();
@@ -1924,7 +2041,7 @@ function teardown() {
   try { for (const c of n.clients || []) c.conn.close(); } catch (e) {}
   try { n.conn && n.conn.close(); } catch (e) {}
   try { n.peer && n.peer.destroy(); } catch (e) {}
-  tempo = TEMPOS[tempoKey].v; M = buildMap(mapKey); mapCv = null;   // als Freund galten Karte und Tempo des Gastgebers
+  tempo = TEMPOS[tempoKey].v; mode = modeKey; M = buildMap(mapKey); mapCv = null;   // als Freund galten Karte, Tempo und Spielart des Gastgebers
 }
 function leaveOnline(msg = '') {
   if (net) { netAll({ t: 'bye' }); if (net.conn) send(net.conn, { t: 'bye' }); }
@@ -1994,7 +2111,7 @@ function dropClient(cl) {
 function roomChanged() {
   if (!net || net.role !== 'host') return;
   const info = { t: 'room', names: [myName || 'Gastgeber', ...net.clients.map(seatName)], map: mapKey, total: rosterSize(),
-    level, tempo: tempoKey, playing: state === 'play' || state === 'count', lobby: state === 'lobby' };
+    level, tempo: tempoKey, mode, playing: state === 'play' || state === 'count', lobby: state === 'lobby' };
   net.clients.forEach((c, k) => send(c.conn, { ...info, you: k + 1 }));
   if (state === 'lobby') showCard('wait');
 }
@@ -2016,13 +2133,13 @@ function joinRunning(cl) {
   for (const o of players) if (o.hook.tgt === p) { o.hook.st = 'back'; o.hook.tgt = null; }
   spawn(p);
   const pl = players.map(q => ({ name: q.name, ai: !!q.ai }));
-  for (const o of net.clients) send(o.conn, o === cl ? { t: 'start', map: mapKey, tempo, you: cl.idx, pl } : { t: 'roster', pl });
+  for (const o of net.clients) send(o.conn, o === cl ? { t: 'start', map: mapKey, tempo, mode, you: cl.idx, pl } : { t: 'roster', pl });
   roomChanged();
 }
 function netStart() {
   netEvents = [];
   const pl = players.map(p => ({ name: p.name, ai: !!p.ai }));
-  for (const cl of net.clients) send(cl.conn, { t: 'start', map: mapKey, tempo, you: cl.idx, pl });
+  for (const cl of net.clients) send(cl.conn, { t: 'start', map: mapKey, tempo, mode, you: cl.idx, pl });
 }
 function onHostData(cl, d) {
   if (!d || typeof d !== 'object') return;
@@ -2060,7 +2177,8 @@ function makeSnap() {
       p.flash > 0 ? 1 : 0, r2(p.kick), r2(p.land), r2(p.stretch), r2(p.spawnT),
       rnd(Math.max(0, p.sniped - time)), rnd(Math.min(9, time - p.hurtT)), p.airJumps, Math.round(p.vx), Math.round(p.vy)]),
     s: shots.map(s => [ORDER.indexOf(s.w), s.owner, rnd(s.x), rnd(s.y), Math.round(s.vx), Math.round(s.vy)]),
-    it: items.map(it => it.t > 0 ? Math.ceil(it.t * 10) / 10 : 0), e: ev };
+    it: items.map(it => it.t > 0 ? Math.ceil(it.t * 10) / 10 : 0), e: ev,
+    fl: flags.map(fl => [FLAG_ST.indexOf(fl.st), rnd(fl.x), rnd(fl.y), fl.by ? fl.by.i : -1, rnd(fl.t)]), cp: caps };
 }
 
 // ---------- Freund ----------
@@ -2100,7 +2218,7 @@ function onClientData(d) {
   if (d.t === 's') { if (state === 'count' || state === 'play') applySnap(d); }
   else if (d.t === 'room') {
     net.room = { names: (Array.isArray(d.names) ? d.names : []).slice(0, MAX_PLAYERS).map(cleanName), you: num(d.you, -1), map: own(MAP_SRC, d.map) ? d.map : '',
-      total: clamp(num(d.total, 2), 1, MAX_PLAYERS), level: own(AI_LEVELS, d.level) ? d.level : '', tempo: own(TEMPOS, d.tempo) ? d.tempo : '', playing: !!d.playing };
+      total: clamp(num(d.total, 2), 1, MAX_PLAYERS), level: own(AI_LEVELS, d.level) ? d.level : '', tempo: own(TEMPOS, d.tempo) ? d.tempo : '', mode: own(MODES, d.mode) ? d.mode : 'dm', playing: !!d.playing };
     if (state === 'lobby' || (state === 'over' && d.lobby)) { state = 'lobby'; showCard('joined'); }
   }
   else if (d.t === 'start') beginClient(d);
@@ -2109,6 +2227,7 @@ function onClientData(d) {
     winner = (Array.isArray(d.win) ? d.win : []).map(i => players[i]).filter(Boolean);
     if (!winner.length) winner = null;
     matchT = num(d.mt, 1); state = 'over';
+    if (Array.isArray(d.cp)) caps = [num(d.cp[0]), num(d.cp[1])];
     (winner && winner.includes(players[myIdx]) ? SFX.win : SFX.lose)();
     showCard('over');
   }
@@ -2128,7 +2247,7 @@ function onClientData(d) {
 }
 function beginClient(d) {
   if (!own(MAP_SRC, d.map) || !Array.isArray(d.pl) || !d.pl.length) return;
-  M = buildMap(d.map); mapCv = null; tempo = clamp(num(d.tempo, 1), 0.5, 1);
+  M = buildMap(d.map); mapCv = null; tempo = clamp(num(d.tempo, 1), 0.5, 1); mode = own(MODES, d.mode) ? d.mode : 'dm';
   const pl = d.pl.slice(0, MAX_PLAYERS);
   myIdx = clamp(num(d.you) | 0, 0, pl.length - 1);
   players = pl.map((q, i) => {
@@ -2170,6 +2289,13 @@ function applySnap(d) {
     return { w, owner: num(a[1]), x: num(a[2]), y: num(a[3]), vx: num(a[4]), vy: num(a[5]), life: 1, r: WPN[w].r };
   });
   if (Array.isArray(d.it)) d.it.forEach((t, k) => { if (items[k]) items[k].t = num(t); });
+  if (Array.isArray(d.fl)) d.fl.forEach((a, k) => {
+    const fl = flags[k];
+    if (!fl || !Array.isArray(a)) return;
+    fl.st = FLAG_ST[a[0]] || 'home'; fl.x = num(a[1], fl.hx); fl.y = num(a[2], fl.hy); fl.by = players[a[3]] || null; fl.t = num(a[4]);
+    if (fl.st === 'carried' && !fl.by) fl.st = 'dropped';
+  });
+  if (Array.isArray(d.cp)) caps = [num(d.cp[0]), num(d.cp[1])];
   for (const e of Array.isArray(d.e) ? d.e : []) {
     if (!Array.isArray(e)) continue;
     try {
@@ -2295,6 +2421,7 @@ function showOnlineCard(kind) {
     <p class="label">Dabei <small>(${list.length} von ${MAX_PLAYERS}${bots > 0 ? ', dazu ' + bots + (bots === 1 ? ' Computergegner' : ' Computergegner') : ''})</small></p>
     ${rosterList(list)}
     ${optGroup('Karte', '', MAP_KEYS.map(k => [k, MAP_SRC[k].name, MAP_SRC[k].desc, '']), mapKey, 'map')}
+    ${optGroup('Spielart', '', Object.entries(MODES).map(([k, m]) => [k, m.name, m.desc]), modeKey, 'mode', true)}
     ${optGroup('Auffüllen', '', BOT_COUNTS.map(n => [n, n === 0 ? 'nein' : 'auf ' + (n + 1), 'Computergegner füllen freie Plätze']), botCount, 'bots', true)}
     ${optGroup('Stärke', '', Object.entries(AI_LEVELS).map(([k, l]) => [k, l.name, l.desc]), level, 'level', true)}
     ${optGroup('Tempo', '', Object.entries(TEMPOS).map(([k, t]) => [k, t.name, t.desc]), tempoKey, 'tempo', true)}
@@ -2307,7 +2434,7 @@ function showOnlineCard(kind) {
     <h2>Verbunden</h2>
     <p>${r && r.playing ? 'Gerade läuft eine Runde – du steigst gleich ein.' : 'Der Gastgeber startet gleich die Runde.'}</p>
     ${r ? `<p class="label">Dabei</p>${rosterList(r.names.map((n, k) => (n || 'Spieler ' + (k + 1)) + (k === r.you ? ' (du)' : '')))}
-      <p class="hint">${[r.map && 'Karte: ' + MAP_SRC[r.map].name, r.total + ' Spieler', r.tempo && 'Tempo: ' + TEMPOS[r.tempo].name].filter(Boolean).join(' · ')}</p>` : ''}
+      <p class="hint">${[MODES[r.mode].name, r.map && 'Karte: ' + MAP_SRC[r.map].name, r.total + ' Spieler', r.tempo && 'Tempo: ' + TEMPOS[r.tempo].name].filter(Boolean).join(' · ')}</p>` : ''}
     <p class="status" id="status" aria-live="polite">${r ? '' : 'Verbinde…'}</p>`;
   } else card.innerHTML = `
     <a class="home" href="spiele.html">‹ Alle Spiele</a>
@@ -2340,7 +2467,7 @@ function showOnlineCard(kind) {
     const opt = (attr, set) => card.querySelectorAll(`[data-${attr}]`).forEach(b => b.addEventListener('click', () => {
       set(b.dataset[attr]); SFX.click(); roomChanged(); const again = card.querySelector(`[data-${attr}="${b.dataset[attr]}"]`); if (again) again.focus();
     }));
-    opt('map', setMap); opt('bots', v => setBots(+v)); opt('level', setLevel); opt('tempo', setTempo);
+    opt('map', setMap); opt('bots', v => setBots(+v)); opt('level', setLevel); opt('tempo', setTempo); opt('mode', setMode);
   }
 }
 
@@ -2373,7 +2500,8 @@ function showCard(kind) {
     <a class="home" href="spiele.html">‹ Alle Spiele</a>
     <h2><span class="hook">Hakenschlag</span></h2>
     ${notice ? `<p class="notice" role="status">${esc(notice)}</p>` : ''}
-    <p class="menu-intro">Jeder gegen jeden mit Enterhaken. Wer zuerst ${T.frags} Punkte hat, gewinnt – oder nach ${T.timeLimit / 60} Minuten die meisten.</p>
+    <p class="menu-intro">Enterhaken, sechs Waffen und Höhlen – allein gegen den Computer oder online mit Freunden.</p>
+    ${optGroup('Spielart', 'S', Object.entries(MODES).map(([k, m]) => [k, m.name, m.desc]), modeKey, 'mode', true)}
     ${optGroup('Karte', '', MAP_KEYS.map((k, i) => [k, MAP_SRC[k].name, MAP_SRC[k].desc, i + 1]), mapKey, 'map')}
     ${optGroup('Gegner', 'G', BOT_COUNTS.map(n => [n, n === 0 ? 'Üben' : n, n === 0 ? 'allein, ohne Zeit' : n === 1 ? 'Duell' : n + ' Computergegner']), botCount, 'bots', true)}
     ${optGroup('Stärke', 'C', Object.entries(AI_LEVELS).map(([k, l]) => [k, l.name, l.desc]), level, 'level', true)}
@@ -2395,13 +2523,15 @@ function showCard(kind) {
   else {
     const rows = [...players].sort((a, b) => b.score - a.score || a.deaths - b.deaths);
     const top = winner || [rows[0]], me = players[myIdx], won = top.includes(me);
-    const title = top.length > 1 ? 'Unentschieden!' : won ? `<span class="pc" style="--pc:var(--p${me.i + 1})">Du</span> gewinnst!` : `<span class="pc" style="--pc:var(--p${top[0].i + 1})">${esc(top[0].name)}</span> gewinnt!`;
+    const dmTitle = top.length > 1 ? 'Unentschieden!' : won ? `<span class="pc" style="--pc:var(--p${colNo(me.i)})">Du</span> gewinnst!` : `<span class="pc" style="--pc:var(--p${colNo(top[0].i)})">${esc(top[0].name)}</span> gewinnt!`;
+    const lead = caps[0] === caps[1] ? -1 : caps[0] > caps[1] ? 0 : 1;
+    const title = !ctf() ? dmTitle : lead < 0 ? 'Unentschieden!' : `<span class="pc" style="--pc:var(--p${lead + 1})">${lead === teamOf(me) ? 'Dein Team' : TEAMS[lead]}</span> gewinnt!`;
     card.innerHTML = `
     <a class="home" href="spiele.html">‹ Alle Spiele</a>
     <h2>${title}</h2>
-    <p>${matchT <= 0 ? 'Die Zeit ist um.' : (top[0] === me ? 'Du hast' : esc(top[0].name) + ' hat') + ' als Erstes ' + T.frags + ' Punkte.'}</p>
+    <p>${ctf() ? 'Blau ' + caps[0] + ' : ' + caps[1] + ' Rot' + (matchT <= 0 ? ' – die Zeit ist um.' : '') : matchT <= 0 ? 'Die Zeit ist um.' : (top[0] === me ? 'Du hast' : esc(top[0].name) + ' hat') + ' als Erstes ' + T.frags + ' Punkte.'}</p>
     <table class="board"><tbody>
-      ${rows.map(p => `<tr class="${p === me ? 'me' : ''}"><td><span class="dot" style="--pc:var(--p${p.i + 1})"></span>${esc(nameOf(p))}</td>
+      ${rows.map(p => `<tr class="${p === me ? 'me' : ''}"><td><span class="dot" style="--pc:var(--p${colNo(p.i)})"></span>${esc(nameOf(p))}</td>
         <td class="n">${p.kills} erwischt · ${p.deaths} mal raus</td><td class="n"><b>${p.score}</b></td></tr>`).join('')}
     </tbody></table>
     ${client ? '<p class="status">Der Gastgeber startet die nächste Runde.</p>' : `<button id="go">${go}</button>`}
@@ -2420,7 +2550,7 @@ function showCard(kind) {
   const opt = (attr, set) => card.querySelectorAll(`[data-${attr}]`).forEach(b => b.addEventListener('click', () => {
     set(b.dataset[attr]); SFX.click(); showCard('menu'); card.querySelector(`[data-${attr}="${b.dataset[attr]}"]`).focus();
   }));
-  opt('map', setMap); opt('bots', v => setBots(+v)); opt('level', setLevel); opt('tempo', setTempo);
+  opt('map', setMap); opt('bots', v => setBots(+v)); opt('level', setLevel); opt('tempo', setTempo); opt('mode', setMode);
   const more = card.querySelector('.more');
   if (more) more.addEventListener('toggle', () => { moreOpen = more.open; });
   link('tipsoff', () => { setHints(false); showCard('menu'); });
@@ -2452,7 +2582,7 @@ function tick(now, drawIt = true) {
       if (winner !== null && (overT -= dt) <= 0) {
         state = 'over';
         (winner.includes(players[myIdx]) ? SFX.win : SFX.lose)();
-        if (net) { netAll({ t: 'over', win: winner.map(p => p.i), mt: matchT }); roomChanged(); }
+        if (net) { netAll({ t: 'over', win: winner.map(p => p.i), mt: matchT, cp: caps }); roomChanged(); }
         showCard('over');
       }
     } else {
