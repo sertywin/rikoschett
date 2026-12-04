@@ -175,7 +175,8 @@ let M = MAPS[mapKey];
 function setMap(k) { mapKey = k; M = MAPS[k]; try { localStorage.setItem('rauswurf-map', k); } catch (e) {} }
 
 const KEYS = [
-  { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', fire: ['Space'] },
+  // Blau: Leertaste (oder W) springt, die rechte Maustaste schießt ('Mouse2' steht in held, solange sie gedrückt ist)
+  { left: 'KeyA', right: 'KeyD', up: ['KeyW', 'Space'], down: 'KeyS', fire: ['Mouse2'] },
   { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', fire: ['Enter', 'NumpadEnter'] },
 ];
 const NAMES = ['Blau', 'Rot'];
@@ -303,6 +304,8 @@ const SFX = {
 // ================== Eingabe ==================
 const held = new Set();
 const isHeld = k => Array.isArray(k) ? k.some(c => held.has(c)) : held.has(k);
+const isKey = (k, code) => Array.isArray(k) ? k.includes(code) : k === code;
+let overAt = 0;   // wann die Siegkarte kam: kurz danach startet Leertaste (= Springen) noch keine neue Runde
 const GAME_KEYS = new Set(['Space', 'Enter', 'NumpadEnter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD']);
 addEventListener('keydown', e => {
   audioInit();
@@ -320,6 +323,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (state === 'over') {
+    if (startKey && performance.now() - overAt < 900) return;   // wer gerade noch gesprungen ist, startet nicht aus Versehen neu
     if (startKey) { e.preventDefault(); client ? netSend({ t: 'rematch' }) : startMatch(); }
     else if (e.code === 'KeyL' && net && net.connected) toLobby();
     else if (e.code === 'Escape') net ? leaveOnline() : backToMenu();
@@ -332,17 +336,22 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && (state === 'play' || state === 'count')) { client ? netSend({ t: 'pause' }) : pause(); return; }
   if (state !== 'play' && state !== 'count') return;
   // Online-Freund: Sprung und Durchfallen als Zähler mitschicken, damit kein kurzer Tastendruck verloren geht
-  if (client) { for (const K of KEYS) { if (e.code === K.up) net.jc++; if (e.code === K.down) net.dc++; } return; }
+  if (client) { for (const K of KEYS) { if (isKey(K.up, e.code)) net.jc++; if (isKey(K.down, e.code)) net.dc++; } return; }
   players.forEach((p, i) => {
     if (p.ai || (net && i === 1)) return;
     for (const K of keySets(i)) {
-      if (e.code === K.up) p.buf = T.buffer;
-      if (e.code === K.down) p.dropReq = true;
+      if (isKey(K.up, e.code)) p.buf = T.buffer;
+      if (isKey(K.down, e.code)) p.dropReq = true;
     }
   });
 });
 addEventListener('keyup', e => held.delete(e.code));
 addEventListener('blur', () => held.clear());
+// Rechte Maustaste = Schießen (gedrückt halten schießt weiter); das Kontextmenü bleibt dafür zu,
+// außer über Links und dem Code-Feld (dort will man vielleicht kopieren und einfügen)
+addEventListener('mousedown', e => { if (e.button === 2) { audioInit(); held.add('Mouse2'); } });
+addEventListener('mouseup', e => { if (e.button === 2) held.delete('Mouse2'); });
+addEventListener('contextmenu', e => { if (!(e.target.closest && e.target.closest('input,a'))) e.preventDefault(); });
 
 // ================== Spielzustand ==================
 let state = 'menu', players = [], bullets = [], parts = [], splats = [], pickups = [], texts = [];
@@ -1187,9 +1196,9 @@ const keyTable = () => {
   <div class="keys">
     <span></span><span class="h p${solo ? me + 1 : 1}">${solo ? 'Du' + (net ? ' (' + NAMES[me] + ')' : '') : 'Blau'}</span><span class="h p2">${solo ? '' : 'Rot'}</span>
     <span>Laufen</span><span><kbd>A</kbd> <kbd>D</kbd></span><span>${or}<kbd>←</kbd> <kbd>→</kbd></span>
-    <span>Springen (2×)</span><span><kbd>W</kbd></span><span>${or}<kbd>↑</kbd></span>
+    <span>Springen (2×)</span><span><kbd>Leertaste</kbd> <kbd>W</kbd></span><span>${or}<kbd>↑</kbd></span>
     <span>Durchfallen</span><span><kbd>S</kbd></span><span>${or}<kbd>↓</kbd></span>
-    <span>Schießen</span><span><kbd>Leertaste</kbd></span><span>${or}<kbd>Enter</kbd></span>
+    <span>Schießen</span><span><kbd>rechte Maustaste</kbd></span><span>${or}<kbd>Enter</kbd></span>
   </div>
   <div class="weapons">Mit <b>runter + Schießen</b> geht der Schuss schräg nach unten. Ab und zu fällt eine Waffe aufs Blatt – drüberlaufen:<br>
     <b>Abprall-Gewehr</b> prallt bis zu dreimal ab, danach trifft es auch dich.
@@ -1244,6 +1253,7 @@ function showOnlineCard(kind) {
 }
 function showCard(kind) {
   if (kind === 'online' || kind === 'wait' || kind === 'joined') return showOnlineCard(kind);
+  if (kind === 'over') overAt = performance.now();
   const client = net && net.role === 'client';
   const go = kind === 'pause' ? 'Weiter <kbd>Esc</kbd>' : kind === 'menu' ? 'Los geht\'s <kbd>Leertaste</kbd>' : 'Noch mal <kbd>Leertaste</kbd>';
   if (kind === 'menu') card.innerHTML = `

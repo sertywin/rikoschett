@@ -13,9 +13,11 @@
 | | Blau | Rot |
 |---|---|---|
 | Laufen | A / D | ← / → |
-| Springen (2×) | W | ↑ |
+| Springen (2×) | Leertaste oder W | ↑ |
 | Durchfallen / schnell fallen | S | ↓ |
-| Schießen | Leertaste | Enter |
+| Schießen | rechte Maustaste (gedrückt halten) | Enter |
+
+Gegen den Computer und online gehen beide Tastensätze für den einen Menschen. Auf der Siegkarte startet die Leertaste erst nach knapp einer Sekunde eine neue Runde, damit ein letzter Sprung nicht aus Versehen neu startet.
 
 ## Waffen
 Der **Schubser** ist immer dabei. Alle 6–9 s fällt eine Waffenkarte auf eine zufällige Fläche (höchstens 2 gleichzeitig); drüberlaufen hebt sie auf, leer geht's zurück zum Schubser.
