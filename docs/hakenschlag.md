@@ -34,7 +34,7 @@ Fliegt bis 430 px. Hängt er an einem schwarzen Block, zieht er dich hin (und du
 - **Pistole** (immer): 2 Schaden alle 0,28 s, wird nie leer – fünf Treffer bis zum Rauswurf.
 - **Schrotflinte**: 6 Kugeln auf kurze Strecke, je 1 Schaden.
 - **Granatwerfer**: Bogenflug, Explosion bis 6 Schaden. Die eigene Granate macht halben Schaden, schubst aber voll – damit springt man hoch.
-- **Laser**: sofort, 5 Schaden, prallt einmal von der Wand ab (und kann dann auch dich treffen).
+- **Laser**: trifft sofort, 5 Schaden alle 0,65 s, prallt einmal von der Wand ab (und kann dann auch dich treffen).
 - **Scharfschützengewehr** (Taste 6): trifft sofort und sehr weit (1800 px), prallt nicht ab, 1,2 s Nachladen, nur 5 Schuss. Der erste Treffer macht 5 Schaden und zeichnet das Ziel (gestrichelter roter Ring); ein **zweiter Treffer innerhalb von 20 Sekunden ist sofort tödlich**, egal wie viel Leben und Rüstung noch da sind (in den letzten 4 Sekunden blinkt der Ring). Liegt nur einmal pro Karte, genau in der Mitte, und wächst nach 25 s nach. Mit dem Gewehr in der Hand schaut die Kamera viel weiter in Zielrichtung.
 
 Herzen, Rüstung und Waffen liegen an festen Stellen und wachsen nach 12–18 s nach.

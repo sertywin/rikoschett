@@ -5,7 +5,7 @@
 //   live:   node tests/hakenschlag-e2e.mjs "https://sertywin.github.io/rikoschett/hakenschlag.html"
 // Die Fälle mit „Online“ im Namen brauchen Internet (PeerJS-Server). Endet mit Code 1, wenn ein Fall scheitert.
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -19,7 +19,11 @@ const proc = spawn(EDGE, ['--headless=new', '--disable-gpu', '--hide-scrollbars'
   `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
 // Edge samt Unterprozessen beenden und das Profil wieder löschen: bei Erfolg, Fehlschlag, Absturz, Zeitlimit und Strg+C
 function stopEdge() {
-  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
+    // Helferprozesse, die sich vom Hauptprozess gelöst haben, halten das Profil sonst noch gesperrt: alles beenden, was dieses Profil benutzt
+    spawnSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -like '*" + profile.split(/[\\/]/).pop() + "*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"], { stdio: 'ignore' });
+  }
   proc.kill();
 }
 let cleaned = false;
@@ -27,8 +31,17 @@ function cleanup() {
   if (cleaned) return;
   cleaned = true;
   stopEdge();
-  try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
-  catch (e) { console.error(`Profil nicht gelöscht: ${profile} (${e.code || e.message})`); }
+  // Windows gibt die Dateien erst frei, wenn die Prozesse wirklich weg sind: bis zu 15 s lang immer wieder versuchen.
+  // Atomics.wait wartet ohne await – das geht auch im exit-Handler.
+  const wait = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  let err = null;
+  for (let k = 0; k < 50; k++) { try { rmSync(profile, { recursive: true, force: true }); err = null; break; } catch (e) { err = e; wait(300); } }
+  if (err) console.error(`Profil nicht gelöscht: ${profile} (${err.code || err.message})`);
+}
+// Reste früherer Läufe wegräumen (älter als 10 Minuten, damit ein gerade laufender zweiter Test nichts verliert)
+for (const d of readdirSync(tmpdir())) {
+  if (!/^(hakenschlag|lobby|groessen)-e2e-/.test(d) || join(tmpdir(), d) === profile) continue;
+  try { if (Date.now() - statSync(join(tmpdir(), d)).mtimeMs > 600000) rmSync(join(tmpdir(), d), { recursive: true, force: true }); } catch (e) {}
 }
 process.on('exit', cleanup);
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) process.on(sig, () => process.exit(130));
