@@ -1,5 +1,7 @@
 # Rauswurf – Prototyp-Brief
 
+> Seit dem 4.12.2026 steht Rauswurf nicht mehr im Startmenü (`spiele.html`) und ist dort in der Lobby nicht mehr wählbar. Das Spiel selbst ist unverändert und über `rauswurf.html` direkt spielbar, auch online über den eigenen Code oder Einladungslink.
+
 **Frage, die der Prototyp beantworten soll:** Macht es Spaß, wenn Schüsse nicht verletzen, sondern schubsen – und man nur verliert, wenn man aus der Arena fliegt?
 
 ## Kern
