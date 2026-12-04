@@ -9,7 +9,7 @@ Jeder gegen jeden auf Punktrasterpapier, gegen 1, 3 oder 5 Computergegner – od
 
 ## Üben und Tipps
 - **Üben** (Gegner: „Üben“): allein auf der Karte, ohne Zeit und ohne Ende. Zurück über Esc.
-- **Tipps**: In den ersten Runden steht unten im Bild ein Tipp nach dem anderen (Haken werfen, loslassen und nachspringen, Klebeband und Rotstift, Waffen wechseln, Gegner heranziehen). Jeder verschwindet, sobald man es einmal gemacht hat, spätestens nach 7–60 s. Der Stand bleibt gespeichert;  blendet sie aus, im Menü unter „Steuerung und Waffen“ lassen sie sich wieder einschalten. Der Tipp zum Heranziehen wartet auf eine Runde mit Gegnern.
+- **Tipps**: In den ersten Runden steht unten im Bild ein Tipp nach dem anderen (Haken werfen, loslassen und nachspringen, Klebeband und Rotstift, Waffen wechseln, Gegner heranziehen). Jeder verschwindet, sobald man es einmal gemacht hat, spätestens nach 7–60 s. Der Stand bleibt gespeichert; die Taste `H` blendet sie aus, im Menü unter „Steuerung und Waffen“ lassen sie sich wieder einschalten. Der Tipp zum Heranziehen wartet auf eine Runde mit Gegnern.
 
 ## Tempo
 Im Menü (oder Taste `T`): **Gemütlich** (70 %), **Ruhig** (85 %, voreingestellt), **Schnell** (100 %). Das ganze Spiel läuft gleichmäßig langsamer – Laufen, Haken, Schüsse, Gegner. Die Spielzeit zählt trotzdem echte Sekunden.
