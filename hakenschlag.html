@@ -116,6 +116,7 @@
   .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
   .theme-toggle svg{width:18px;height:18px;display:block}
   .theme-toggle.away{opacity:0;pointer-events:none;transition:opacity .2s var(--ease)}
+  .sound-toggle{right:52px}
 </style>
 </head>
 <body>
@@ -416,8 +417,26 @@ readColors();
   b.addEventListener('click', () => { toggleTheme(); b.blur(); });
   new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   document.body.appendChild(b); sync();
+  // Lautsprecher: an → leise → aus (auch mit M)
+  const SOUND = {
+    an: svg('<path d="M4 9.5h3l4.5-4v13l-4.5-4H4z"/><path d="M15 9a4 4 0 0 1 0 6M17.8 6.5a7.5 7.5 0 0 1 0 11"/>'),
+    leise: svg('<path d="M4 9.5h3l4.5-4v13l-4.5-4H4z"/><path d="M15 9a4 4 0 0 1 0 6"/>'),
+    aus: svg('<path d="M4 9.5h3l4.5-4v13l-4.5-4H4z"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>'),
+  };
+  const sb = document.createElement('button');
+  sb.type = 'button'; sb.className = 'theme-toggle sound-toggle';
+  let shown = '';
+  const syncSound = () => {
+    if (shown === volKey) return;
+    shown = volKey;
+    const label = { an: 'Ton an – klicken für leise', leise: 'Ton leise – klicken für aus', aus: 'Ton aus – klicken für an' }[volKey];
+    sb.innerHTML = SOUND[volKey]; sb.setAttribute('aria-label', label); sb.title = label + ' (M)';
+  };
+  sb.addEventListener('click', () => { cycleVol(); sb.blur(); });
+  document.body.appendChild(sb);   // das Symbol setzt watch() im ersten Bild (die Lautstärke wird erst weiter unten geladen)
   const watch = () => {
     const playing = state === 'play' || state === 'count';
+    syncSound(); sb.classList.toggle('away', playing);
     b.classList.toggle('away', playing); document.body.classList.toggle('playing', playing);
     requestAnimationFrame(watch);
   };
@@ -436,13 +455,23 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 // ================== Audio ==================
+// Lautstärke: an / leise / aus – Taste M oder der Lautsprecher-Knopf oben rechts; gilt nur für dieses Spiel
+const VOLS = { an: 0.5, leise: 0.2, aus: 0 }, VOL_KEYS = Object.keys(VOLS);
+let volKey = load('hakenschlag-ton', v => Object.prototype.hasOwnProperty.call(VOLS, v), 'an');
 let AC = null, master = null;
 function audioInit() {
   if (!AC) {
-    try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.45; master.connect(AC.destination); }
-    catch (e) { AC = null; }
+    try {
+      AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = VOLS[volKey];
+      // Begrenzer: viele Geräusche auf einmal (Schrot und Explosion) sollen nicht verzerren
+      const comp = AC.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.15;
+      master.connect(comp).connect(AC.destination);
+    } catch (e) { AC = null; }
   } else if (AC.state === 'suspended') AC.resume();
 }
+function setVol(k) { volKey = k; store('hakenschlag-ton', k); if (master) master.gain.setTargetAtTime(VOLS[k], AC.currentTime, 0.02); }
+function cycleVol() { audioInit(); setVol(VOL_KEYS[(VOL_KEYS.indexOf(volKey) + 1) % VOL_KEYS.length]); if (volKey !== 'aus') SFX.click(); }
 function tone(f, dur, type = 'square', vol = 0.08, slide = 0, delay = 0) {
   if (!AC) return;
   const t = AC.currentTime + delay, o = AC.createOscillator(), gn = AC.createGain();
@@ -451,41 +480,45 @@ function tone(f, dur, type = 'square', vol = 0.08, slide = 0, delay = 0) {
   gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(gn).connect(master); o.start(t); o.stop(t + dur + 0.03);
 }
-function noise(dur, vol = 0.3, freq = 900) {
+// Rauschen durch einen Filter. sweep = Frequenz, zu der der Filter über die Dauer wandert (so klingt es dumpf aus)
+function noise(dur, vol = 0.3, freq = 900, sweep = 0, type = 'lowpass') {
   if (!AC) return;
-  const len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+  const t = AC.currentTime, len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
-  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), gn = AC.createGain();
-  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; gn.gain.value = vol;
-  s.connect(f).connect(gn).connect(master); s.start();
+  const src = AC.createBufferSource(), flt = AC.createBiquadFilter(), gn = AC.createGain();
+  src.buffer = buf; flt.type = type; flt.frequency.setValueAtTime(freq, t); gn.gain.value = vol;
+  if (sweep) flt.frequency.exponentialRampToValueAtTime(sweep, t + dur);
+  src.connect(flt).connect(gn).connect(master); src.start();
 }
-// Töne von Gegnern weit weg sind leiser; vol = 0 heißt außer Hörweite
+// Dumpfer Schlag: tiefer Sinus, der schnell absackt – gibt Schüssen und Explosionen Gewicht
+const thump = (f, dur, vol) => tone(f, dur, 'sine', vol, -f * 0.6);
+// Töne von Gegnern weit weg sind leiser; sfxVol = 0 heißt außer Hörweite
 let sfxVol = 1;
 const SFX = {
-  hammer: () => { noise(0.08, 0.25 * sfxVol, 1200); tone(200, 0.08, 'square', 0.05 * sfxVol, -80); },
-  pistol: () => { tone(760, 0.06, 'square', 0.035 * sfxVol, -420); noise(0.04, 0.1 * sfxVol, 3500); },
-  shotgun: () => { noise(0.22, 0.45 * sfxVol, 2400); tone(150, 0.16, 'square', 0.07 * sfxVol, -90); },
-  grenade: () => { tone(260, 0.12, 'triangle', 0.08 * sfxVol, 140); noise(0.08, 0.15 * sfxVol, 900); },
-  laser: () => { tone(1500, 0.22, 'sawtooth', 0.04 * sfxVol, -1100); tone(2200, 0.12, 'square', 0.02 * sfxVol, -1500); },
-  sniper: () => { noise(0.14, 0.6 * sfxVol, 6000); tone(320, 0.3, 'sawtooth', 0.07 * sfxVol, -230); noise(0.5, 0.12 * sfxVol, 500); },
-  boom: () => { noise(0.5, 0.6 * sfxVol, 600); tone(110, 0.4, 'sawtooth', 0.1 * sfxVol, -70); },
-  hookOut: () => tone(900, 0.05, 'triangle', 0.04 * sfxVol, 400),
-  hookHit: () => { tone(1300, 0.04, 'square', 0.04 * sfxVol); noise(0.03, 0.1 * sfxVol, 5000); },
-  hookPlayer: () => { tone(500, 0.12, 'square', 0.06 * sfxVol, -200); },
-  jump: () => tone(380, 0.08, 'triangle', 0.05 * sfxVol, 240),
-  jump2: () => tone(520, 0.09, 'triangle', 0.05 * sfxVol, 360),
-  hit: () => { tone(300, 0.1, 'square', 0.06 * sfxVol, -140); noise(0.08, 0.2 * sfxVol, 1600); },
-  hurt: () => { tone(180, 0.16, 'square', 0.09, -90); noise(0.1, 0.3, 1200); },
-  die: () => { noise(0.5, 0.45 * sfxVol, 800); tone(220, 0.4, 'sawtooth', 0.08 * sfxVol, -170); },
-  pickup: () => { tone(660, 0.07, 'square', 0.05 * sfxVol); tone(990, 0.1, 'square', 0.05 * sfxVol, 0, 0.06); },
-  heart: () => { tone(520, 0.08, 'triangle', 0.07 * sfxVol); tone(780, 0.12, 'triangle', 0.07 * sfxVol, 0, 0.07); },
-  empty: () => tone(240, 0.05, 'square', 0.03),
-  frag: () => { tone(880, 0.08, 'square', 0.05); tone(1320, 0.14, 'square', 0.05, 0, 0.08); },
-  count: () => tone(523, 0.12, 'square', 0.06),
-  go: () => { tone(523, 0.12, 'square', 0.07); tone(784, 0.25, 'square', 0.07, 0, 0.12); },
-  win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.3, 'square', 0.07, 0, i * 0.13)),
-  lose: () => [392, 330, 262].forEach((f, i) => tone(f, 0.3, 'triangle', 0.07, 0, i * 0.16)),
-  click: () => tone(700, 0.05, 'square', 0.05),
+  hammer: () => { thump(160, 0.12, 0.22 * sfxVol); noise(0.07, 0.3 * sfxVol, 1800, 400); },
+  pistol: () => { noise(0.05, 0.28 * sfxVol, 5000, 1200); thump(210, 0.08, 0.14 * sfxVol); tone(900, 0.03, 'square', 0.03 * sfxVol, -500); },
+  shotgun: () => { noise(0.3, 0.6 * sfxVol, 3200, 300); thump(110, 0.22, 0.3 * sfxVol); noise(0.06, 0.35 * sfxVol, 7000, 0, 'highpass'); },
+  grenade: () => { thump(240, 0.14, 0.22 * sfxVol); noise(0.1, 0.18 * sfxVol, 900, 300); },
+  laser: () => { tone(1700, 0.25, 'sawtooth', 0.04 * sfxVol, -1300); tone(1712, 0.25, 'sawtooth', 0.03 * sfxVol, -1300); noise(0.08, 0.12 * sfxVol, 6000, 2000, 'highpass'); },
+  sniper: () => { noise(0.1, 0.75 * sfxVol, 8000, 1500); thump(150, 0.3, 0.3 * sfxVol); noise(0.7, 0.16 * sfxVol, 700, 150); },
+  boom: () => { noise(0.7, 0.8 * sfxVol, 1400, 90); thump(75, 0.55, 0.5 * sfxVol); noise(0.15, 0.3 * sfxVol, 5000, 800); },
+  hookOut: () => { noise(0.09, 0.12 * sfxVol, 1500, 5000, 'bandpass'); tone(700, 0.06, 'triangle', 0.03 * sfxVol, 500); },
+  hookHit: () => { tone(1900, 0.05, 'triangle', 0.06 * sfxVol); tone(2850, 0.08, 'triangle', 0.035 * sfxVol); noise(0.03, 0.12 * sfxVol, 6000); },
+  hookPlayer: () => { tone(420, 0.14, 'triangle', 0.08 * sfxVol, -180); noise(0.06, 0.1 * sfxVol, 1200); },
+  jump: () => tone(360, 0.09, 'sine', 0.07 * sfxVol, 260),
+  jump2: () => tone(500, 0.1, 'sine', 0.07 * sfxVol, 380),
+  hit: () => { tone(1500, 0.045, 'triangle', 0.09); noise(0.05, 0.16, 4000, 1500); thump(260, 0.06, 0.08); },
+  hurt: () => { thump(140, 0.2, 0.3); noise(0.12, 0.3, 1400, 300); },
+  die: () => { noise(0.5, 0.4 * sfxVol, 1200, 150); tone(300, 0.45, 'sawtooth', 0.06 * sfxVol, -240); thump(100, 0.3, 0.2 * sfxVol); },
+  pickup: () => { tone(660, 0.07, 'triangle', 0.07 * sfxVol); tone(990, 0.1, 'triangle', 0.07 * sfxVol, 0, 0.06); },
+  heart: () => { tone(520, 0.09, 'sine', 0.09 * sfxVol); tone(780, 0.14, 'sine', 0.09 * sfxVol, 0, 0.07); },
+  empty: () => { tone(1200, 0.02, 'square', 0.03); noise(0.02, 0.06, 3000); },
+  frag: () => [784, 1175, 1568].forEach((f, i) => tone(f, 0.12, 'triangle', 0.07, 0, i * 0.06)),
+  count: () => tone(523, 0.12, 'triangle', 0.09),
+  go: () => { tone(523, 0.12, 'triangle', 0.1); tone(784, 0.25, 'triangle', 0.1, 0, 0.12); },
+  win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.3, 'triangle', 0.1, 0, i * 0.13)),
+  lose: () => [392, 330, 262].forEach((f, i) => tone(f, 0.3, 'triangle', 0.09, 0, i * 0.16)),
+  click: () => tone(700, 0.05, 'triangle', 0.07),
 };
 // Ton an einer Stelle der Welt: leiser, je weiter weg von dir
 function sfxAt(name, x, y) {
@@ -503,6 +536,8 @@ let overAt = 0, showBoard = false;
 const GAME_KEYS = new Set(['Space', 'Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 addEventListener('keydown', e => {
   audioInit();
+  if (e.target.closest && e.target.closest('input')) return;   // Namens- und Code-Feld: die Tasten gehören dem Feld
+  if (e.code === 'KeyM' && !e.repeat) { cycleVol(); return; }
   if (GAME_KEYS.has(e.code) && !(e.target.closest && e.target.closest('a,button,summary'))) e.preventDefault();
   if (e.code === 'Tab') { e.preventDefault(); showBoard = true; }
   if (e.repeat) return;
@@ -1782,6 +1817,7 @@ const keyTable = () => `
     <span>Haken</span><span><kbd>rechte Maustaste</kbd> oder <kbd>E</kbd> halten</span>
     <span>Waffe</span><span><kbd>1</kbd>–<kbd>6</kbd>, Mausrad, <kbd>Q</kbd> = letzte</span>
     <span>Punktestand</span><span><kbd>Tab</kbd> halten</span>
+    <span>Ton</span><span><kbd>M</kbd> an / leise / aus</span>
   </div>`;
 // slim: einzeilige Knöpfe; die Unterzeile steht dann nur als Tooltip dran
 const optGroup = (label, key, list, cur, attr, slim) => `${slim ? '<div class="optrow">' : ''}<p class="label">${label}${key ? ` <kbd>${key}</kbd>` : ''}</p>

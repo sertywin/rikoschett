@@ -275,6 +275,18 @@ solo('Menü: passt auf einen Laptop, Auswahl und Tasten funktionieren', async t 
   eq(r, ['kaestchen', 5, 'schwer', 'gemuetlich', 'count', 6, 'kaestchen']);
 });
 
+solo('Ton: Taste M schaltet an, leise, aus; alle Geräusche laufen ohne Fehler', async t => {
+  const r = await t.ev(`(() => {
+    audioInit(); setVol('an');
+    const out = [volKey];
+    for (let k = 0; k < 3; k++) { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyM' })); out.push(volKey + ':' + VOLS[volKey]); }
+    for (const k of Object.keys(SFX)) SFX[k]();
+    return { out, ac: !!AC, knopf: !!document.querySelector('.sound-toggle svg') };
+  })()`);
+  eq(r.out, ['an', 'leise:0.2', 'aus:0', 'an:0.5']);
+  ok(r.ac && r.knopf, 'AudioContext oder Lautsprecher-Knopf fehlt');
+});
+
 // ---------- Computergegner ----------
 for (const [map, bots, lvl] of [['hoehle', 3, 'mittel'], ['block', 3, 'mittel'], ['kaestchen', 1, 'mittel'], ['block', 5, 'schwer']]) {
   solo(`Computer gegen Computer endet vor der Zeit: ${map}, ${bots} Gegner, ${lvl}`, async t => {
