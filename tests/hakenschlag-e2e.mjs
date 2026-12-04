@@ -457,6 +457,55 @@ test('Online: geht ein Freund, übernimmt ein Computergegner; geht der Gastgeber
   } finally { await p.close(); }
 });
 
+test('Online: wer mitten in der Runde kommt, spielt sofort mit – auf dem Platz eines Computergegners oder einem neuen', async () => {
+  const host = await open(), code = randomCode(), friends = [];
+  try {
+    await host.ev(`myName = 'Robin'; openOnline(); hostGame('${code}'); true`);
+    await until(host, `net && net.connected && state === 'lobby'`, 20000, `state`);
+    await host.ev(`setMap('block'); setBots(1); startMatch(); countT = -1; state = 'play'; players[1].score = 4; true`);   // Robin gegen einen Computergegner
+    for (const [name, idx, total] of [['Mia', 1, 2], ['Tom', 2, 3]]) {
+      const f = await open(); friends.push(f);
+      await f.ev(`myName = '${name}'; openOnline(); joinGame('${code}'); true`);
+      await front(f);
+      await until(f, `state === 'play' && net.snapAt > 0 && players.length === ${total} && myIdx === ${idx}`, 20000, `state + ' ' + players.length + ' ' + myIdx`);
+      eq(await host.ev(`[players.length, players[${idx}].name, !!players[${idx}].ai, !!players[${idx}].remote, players[${idx}].score, players[${idx}].dead]`), [total, name, false, true, 0, false], name + ' beim Gastgeber:');
+    }
+    // Mia (schon drin) sieht Tom als dritten Spieler
+    await front(friends[0]);
+    await until(friends[0], `players.length === 3 && players[2].name === 'Tom' && !players[2].ai`, 8000, `JSON.stringify(players.map(q => q.name))`);
+    eq([...host.errors, ...friends[0].errors, ...friends[1].errors], [], 'Fehler in der Konsole:');
+  } finally { await host.close(); for (const f of friends) await f.close(); }
+});
+
+test('Online: die eigene Figur läuft beim Freund sofort los und stimmt danach mit dem Gastgeber überein', async () => {
+  const p = await party(1);
+  try {
+    const [a] = p.friends;
+    await p.host.ev(`setMap('block'); setBots(0); roomChanged(); startMatch(); true`);
+    await front(a);
+    await until(a, `state === 'play' && net.snapAt > 0 && !players[1].dead && onGround(players[1])`, 15000, `state`);
+    await sleep(600);
+    // Die Eingaben kommen 400 ms lang nicht beim Gastgeber an: die Figur muss sich am eigenen Gerät trotzdem bewegen
+    const before = await a.ev(`(() => { window.realSend = net.conn.send.bind(net.conn); net.conn.send = () => {}; held.add('KeyD'); return players[1].x; })()`);
+    const hostBefore = await p.host.ev(`players[1].x`);
+    await sleep(400);
+    const during = await a.ev(`players[1].x`), hostDuring = await p.host.ev(`players[1].x`);
+    ok(during - before > 40, 'die eigene Figur hat sich am eigenen Gerät kaum bewegt: ' + (during - before).toFixed(1) + ' px');
+    ok(Math.abs(hostDuring - hostBefore) < 2, 'beim Gastgeber hätte sie noch stehen müssen');
+    // Leitung wieder frei: weiterlaufen, springen, anhalten – danach müssen beide Seiten übereinstimmen
+    await a.ev(`net.conn.send = window.realSend; true`);
+    await sleep(500);
+    await a.ev(`act('jump'); true`);
+    await sleep(500);
+    await a.ev(`held.delete('KeyD'); true`);
+    await sleep(1500);
+    const mine = await a.ev(`[players[1].x, players[1].y, players[1].dead]`), theirs = await p.host.ev(`[players[1].x, players[1].y, players[1].dead]`);
+    ok(mine[2] || theirs[2] || (Math.abs(mine[0] - theirs[0]) < 6 && Math.abs(mine[1] - theirs[1]) < 6), 'nach dem Anhalten: eigenes Gerät ' + mine + ', Gastgeber ' + theirs);
+    ok(await a.ev(`net.gotPong && net.rtt >= 0 && net.rtt < 2000`), 'Laufzeit der Verbindung wurde nicht gemessen');
+    eq([...p.host.errors, ...a.errors], [], 'Fehler in der Konsole:');
+  } finally { await p.close(); }
+});
+
 test('Online: falscher Code gibt eine klare Meldung; Einladungslink tritt direkt bei', async () => {
   const lone = await open();
   try {

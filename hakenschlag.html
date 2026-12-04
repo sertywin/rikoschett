@@ -1394,7 +1394,9 @@ const FX = {
 };
 // Alle Effekte und Töne der Spielrechnung laufen über emit(): hier sofort, und beim Online-Gastgeber zusätzlich
 // als Ereignis im nächsten Schnappschuss, damit die Freunde (die nichts selbst rechnen) sie genauso sehen und hören.
+let quiet = false;   // true, während die eigene Figur beim Freund vorgerechnet wird
 function emit(name, ...a) {
+  if (quiet) return;
   if (net && net.role === 'host' && net.clients.length) netEvents.push([name, ...a.map(rnd)]);
   FX[name](...a);
 }
@@ -1724,6 +1726,14 @@ function drawHud() {
   g.font = '500 18px "JetBrains Mono", monospace'; g.fillStyle = matchT < 30 ? C.hot : C.ink;
   g.fillText(practice() ? 'Üben' : m + ':' + String(s).padStart(2, '0'), W / 2, 12);
 
+  // Unten rechts beim Freund: wie lange die Verbindung zum Gastgeber braucht
+  if (net && net.role === 'client' && net.gotPong) {
+    g.font = '500 12px "JetBrains Mono", monospace'; g.textAlign = 'right'; g.textBaseline = 'bottom';
+    const ptxt = Math.round(net.rtt) + ' ms', pw = g.measureText(ptxt).width + 16;
+    note(W - 8 - pw, H - 30, pw, 22);
+    g.fillStyle = net.rtt > 150 ? C.hot : C.muted; g.fillText(ptxt, W - 16, H - 12);
+  }
+
   // Unten Mitte: der aktuelle Tipp
   if (hintsOn && hint && !hint.wait && HINTS[hint.i] && !me.ai) {
     const ok = hint.okT > 0, txt = HINTS[hint.i].txt, maxW = 560;
@@ -1900,7 +1910,7 @@ function act(kind, val) {
   const me = players[myIdx];
   if (!me || me.ai) return;
   if (net && net.role === 'client') {
-    if (kind === 'jump') net.jc++; else if (kind === 'hook') net.hc++; else if (kind === 'fire') net.fc++;
+    if (kind === 'jump') { net.jc++; me.buf = T.buffer; } else if (kind === 'hook') net.hc++; else if (kind === 'fire') net.fc++;
     else if (kind === 'want' && val) { net.w = val; net.wc++; }
     return;
   }
@@ -1993,6 +2003,22 @@ function toLobby() {
   state = 'lobby'; players = []; shots = []; winner = null;
   showCard('wait'); roomChanged();
 }
+// Mitten in der Runde dazugekommen: gleich mitspielen – auf dem Platz eines Computergegners (mit 0 Punkten), sonst auf einem neuen
+function joinRunning(cl) {
+  if (winner !== null) return;
+  const name = seatName(cl, net.clients.indexOf(cl));
+  let p = players.find(q => q.ai && !q.remote);
+  if (p) { p.ai = null; p.name = name; p.score = p.kills = p.deaths = 0; }
+  else if (players.length < MAX_PLAYERS) { p = mkPlayer(players.length, false, name); players.push(p); }
+  else return;
+  p.remote = cl; cl.idx = p.i;
+  cl.jc = num(cl.rin.jc); cl.hc = num(cl.rin.hc); cl.fc = num(cl.rin.fc); cl.wc = num(cl.rin.wc);
+  for (const o of players) if (o.hook.tgt === p) { o.hook.st = 'back'; o.hook.tgt = null; }
+  spawn(p);
+  const pl = players.map(q => ({ name: q.name, ai: !!q.ai }));
+  for (const o of net.clients) send(o.conn, o === cl ? { t: 'start', map: mapKey, tempo, you: cl.idx, pl } : { t: 'roster', pl });
+  roomChanged();
+}
 function netStart() {
   netEvents = [];
   const pl = players.map(p => ({ name: p.name, ai: !!p.ai }));
@@ -2003,12 +2029,14 @@ function onHostData(cl, d) {
   if (d.t === 'hi') {
     cl.name = cleanName(d.name).slice(0, 12); roomChanged();
     if (net.autoStart && state === 'lobby') { net.autoStart = false; startMatch(); }   // aus der Lobby des Startmenüs: gleich los
+    else if ((state === 'play' || state === 'count') && !players.some(p => p.remote === cl)) joinRunning(cl);
   }
   else if (d.t === 'in') {
     cl.rin = { l: !!d.l, r: !!d.r, f: !!d.f, h: !!d.h, a: num(d.a, NaN), jc: num(d.jc), hc: num(d.hc), fc: num(d.fc), wc: num(d.wc), w: typeof d.w === 'string' ? d.w : '' };
     // Liegt der Tab des Gastgebers im Hintergrund, zeichnet der Browser nicht mehr – dann treiben die Eingaben der Freunde das Spiel weiter
     if (document.hidden && performance.now() - last > 14) tick(performance.now(), false);
   }
+  else if (d.t === 'ping') send(cl.conn, { t: 'pong', ts: num(d.ts) });
   else if (d.t === 'bye') dropClient(cl);
 }
 // Eingaben eines Freundes auf seine Figur legen (wie readHuman für die eigene)
@@ -2030,7 +2058,7 @@ function makeSnap() {
       r2(Math.max(0, p.cd)), p.dead ? 1 : 0, p.score, p.kills, p.deaths,
       HOOK_ST.indexOf(p.hook.st), rnd(p.hook.x), rnd(p.hook.y), p.hook.tgt ? 1 : 0,
       p.flash > 0 ? 1 : 0, r2(p.kick), r2(p.land), r2(p.stretch), r2(p.spawnT),
-      rnd(Math.max(0, p.sniped - time)), rnd(Math.min(9, time - p.hurtT)), p.airJumps]),
+      rnd(Math.max(0, p.sniped - time)), rnd(Math.min(9, time - p.hurtT)), p.airJumps, Math.round(p.vx), Math.round(p.vy)]),
     s: shots.map(s => [ORDER.indexOf(s.w), s.owner, rnd(s.x), rnd(s.y), Math.round(s.vx), Math.round(s.vy)]),
     it: items.map(it => it.t > 0 ? Math.ceil(it.t * 10) / 10 : 0), e: ev };
 }
@@ -2045,7 +2073,7 @@ function joinGame(raw, patient = 0) {
   lobbyStatus('Verbinde…');
   const peer = new Peer({ debug: 0 });
   const me = net = { role: 'client', peer, conn: null, code, connected: false, room: null, snapAt: 0, gap: SNAP_MS, alpha: 1,
-    jc: 0, hc: 0, fc: 0, wc: 0, w: '', lastIn: 0 };
+    jc: 0, hc: 0, fc: 0, wc: 0, w: '', lastIn: 0, hist: [], rtt: 60, lastPing: 0 };   // rtt = Laufzeit hin und zurück in ms
   // Klappt es nicht: Meldung zeigen – oder, solange die Wartezeit läuft, in 2,5 s noch einmal versuchen
   const fail = msg => {
     if (net !== me || me.connected) return;
@@ -2084,6 +2112,16 @@ function onClientData(d) {
     (winner && winner.includes(players[myIdx]) ? SFX.win : SFX.lose)();
     showCard('over');
   }
+  else if (d.t === 'pong') { const r = performance.now() - num(d.ts); if (r >= 0 && r < 5000) net.rtt = net.gotPong ? net.rtt * 0.7 + r * 0.3 : r; net.gotPong = true; }
+  else if (d.t === 'roster') {
+    // Jemand ist mitten in der Runde dazugekommen: Namen anpassen, neue Figur anhängen
+    if ((state !== 'play' && state !== 'count') || !Array.isArray(d.pl)) return;
+    d.pl.slice(0, MAX_PLAYERS).forEach((q, i) => {
+      const name = cleanName(q && q.name) || 'Spieler ' + (i + 1), ai = q && q.ai ? {} : null;
+      if (players[i]) { players[i].name = name; players[i].ai = ai; }
+      else if (i === players.length) { const p = mkPlayer(i, false, name); p.ai = ai; players.push(p); }
+    });
+  }
   else if (d.t === 'gone') { const p = players[d.i]; if (p) { p.name = cleanName(d.name) || p.name; p.ai = {}; } }
   else if (d.t === 'full') leaveOnline('Das Spiel ist voll (sechs Spieler).');
   else if (d.t === 'bye') leaveOnline('Der Gastgeber hat das Spiel beendet.');
@@ -2111,7 +2149,7 @@ function applySnap(d) {
   d.p.forEach((a, i) => {
     const p = players[i];
     if (!Array.isArray(a)) return;
-    const wasDead = p.dead;
+    const wasDead = p.dead, mine = i === myIdx, px = p.x, py = p.y;
     p.ox = p.x; p.oy = p.y; p.hook.ox = p.hook.x; p.hook.oy = p.hook.y;   // gezeichnet wird zwischen altem und neuem Stand
     p.x = num(a[0]); p.y = num(a[1]);
     if (i !== myIdx) { p.ax = Math.cos(num(a[2])); p.ay = Math.sin(num(a[2])); }   // die eigene Waffe folgt der Maus sofort (clientTick)
@@ -2122,8 +2160,10 @@ function applySnap(d) {
     p.cd = num(a[9]); p.dead = !!a[10]; p.score = num(a[11]); p.kills = num(a[12]); p.deaths = num(a[13]);
     p.hook.st = HOOK_ST[a[14]] || 'idle'; p.hook.x = num(a[15]); p.hook.y = num(a[16]); p.hook.tgt = a[17] ? p : null;
     p.flash = a[18] ? 0.1 : 0; p.kick = num(a[19]); p.land = num(a[20]); p.stretch = num(a[21]); p.spawnT = num(a[22]);
-    p.sniped = time + num(a[23]); p.hurtT = time - num(a[24], 9); p.airJumps = num(a[25]);
+    p.sniped = time + num(a[23]); p.hurtT = time - num(a[24], 9);
+    if (!mine) p.airJumps = num(a[25]);   // die eigenen Sprünge zählt das eigene Gerät (predictMe)
     if (wasDead && !p.dead) { p.ox = p.x; p.oy = p.y; }
+    if (mine) reconcile(p, px, py, num(a[26]), num(a[27]), wasDead);
   });
   shots = (Array.isArray(d.s) ? d.s : []).filter(Array.isArray).map(a => {
     const w = ORDER[a[0]] && WPN[ORDER[a[0]]].r ? ORDER[a[0]] : 'pistol';
@@ -2138,6 +2178,56 @@ function applySnap(d) {
     } catch (err) {}
   }
 }
+// Die eigene Figur beim Freund: Laufen, Springen, Fallen und der Zug am Haken werden am eigenen Gerät sofort gerechnet,
+// statt auf die Antwort des Gastgebers zu warten. Geschossen, getroffen und der Haken geworfen wird weiter nur beim Gastgeber.
+function predictMe(gd) {
+  const p = players[myIdx];
+  if (!p || p.dead) return;
+  const free = ov.hidden;
+  p.left = free && (held.has('KeyA') || held.has('ArrowLeft')); p.right = free && (held.has('KeyD') || held.has('ArrowRight'));
+  for (let rest = gd; rest > 1e-6; rest -= DT) {
+    const dt = Math.min(rest, DT);
+    const grounded = onGround(p);
+    if (grounded) { p.coyote = T.coyote; p.airJumps = 1; } else p.coyote -= dt;
+    const dir = (p.right ? 1 : 0) - (p.left ? 1 : 0);
+    if (dir && Math.sign(p.vx) === dir && Math.abs(p.vx) > T.run) p.vx = approach(p.vx, dir * T.run, (grounded ? T.overDrag : T.airDrag) * dt);
+    else if (dir) p.vx = approach(p.vx, dir * T.run, (grounded ? T.accG : T.accA) * dt);
+    else p.vx = approach(p.vx, 0, (grounded ? T.fric : T.airDrag) * dt);
+    if (p.buf > 0) {
+      if (p.coyote > 0) { p.vy = -T.jump; p.coyote = 0; p.buf = 0; }
+      else if (p.airJumps > 0) { p.vy = -T.airJump; p.airJumps--; p.buf = 0; }
+    }
+    p.buf = Math.max(0, p.buf - dt);
+    if (p.vy < T.maxFall) p.vy = Math.min(p.vy + T.grav * dt, T.maxFall);
+    // Haken: ob und wo er hält, sagt der Gastgeber – der Zug daran wirkt sofort
+    const h = p.hook;
+    if (h.st === 'grab') { if (h.tgt) pullTo(p, h.x, h.y, T.hookPullSelf, T.hookDragSelf, dt); else pullTo(p, h.x, h.y, T.hookAcc, T.hookDrag, dt); }
+    quiet = true; moveBox(p, dt); quiet = false;   // Staub und Töne kommen vom Gastgeber, sonst gäbe es sie doppelt
+  }
+  p.ox = p.x; p.oy = p.y;
+  const H = net.hist;
+  H.push({ t: performance.now(), x: p.x, y: p.y, vx: p.vx, vy: p.vy });
+  while (H.length > 120) H.shift();
+}
+// Abgleich mit dem Gastgeber. Sein Schnappschuss ist eine Laufzeit alt – verglichen wird deshalb mit dem eigenen Stand von damals
+// (net.hist), nicht mit „jetzt“. Stimmen beide überein, ändert sich nichts; weicht der Gastgeber ab (Treffer, Explosion, Gegner
+// zieht am Haken), wird ein Teil des Fehlers pro Schnappschuss ausgeglichen. Bei großem Abstand gilt sofort sein Stand.
+function reconcile(p, px, py, svx, svy, wasDead) {
+  const H = net.hist, sx = p.x, sy = p.y;   // p.x/p.y tragen gerade den Stand des Gastgebers
+  const adopt = () => { p.vx = svx; p.vy = svy; H.length = 0; p.ox = p.x; p.oy = p.y; };
+  if (p.dead || wasDead || !H.length || state !== 'play') return adopt();
+  const at = performance.now() - (net.rtt + 25);
+  let h = H[0];
+  for (const e of H) { if (e.t <= at) h = e; else break; }
+  const ex = sx - h.x, ey = sy - h.y;
+  if (Math.hypot(ex, ey) > 140) return adopt();
+  const K = 0.25, KV = 0.3, cx = ex * K, cy = ey * K, cvx = (svx - h.vx) * KV, cvy = (svy - h.vy) * KV;
+  p.x = px + cx; p.y = py + cy;
+  if (boxHits(p.x, p.y, p.r)) { p.x = px; p.y = py; }
+  p.vx += cvx; p.vy += cvy;
+  for (const e of H) { e.x += cx; e.y += cy; e.vx += cvx; e.vy += cvy; }   // schon ausgeglichenen Fehler nicht noch einmal sehen
+  p.ox = p.x; p.oy = p.y;
+}
 // Zwischen zwei Schnappschüssen: Uhr, Schüsse und die eigene Zielrichtung laufen am eigenen Gerät weiter
 function clientTick(dt, now) {
   if (state !== 'count' && state !== 'play') return;
@@ -2149,11 +2239,13 @@ function clientTick(dt, now) {
     me.hitFromT = Math.max(0, me.hitFromT - dt);
     if (!me.dead) { const [wx, wy] = toWorld(mouse.x, mouse.y), dx = wx - me.x, dy = wy - me.y, d = Math.hypot(dx, dy); if (d > 4) { me.ax = dx / d; me.ay = dy / d; } }
   }
+  if (state === 'play') predictMe(gd);
   stepHints(gd);
   net.alpha = net.snapAt ? clamp((now - net.snapAt) / net.gap, 0, 1) : 1;
 }
 function netTick(now) {
   if (!net) return;
+  if (net.role === 'client' && net.connected && now - net.lastPing > 1000) { net.lastPing = now; send(net.conn, { t: 'ping', ts: performance.now() }); }
   const live = state === 'play' || state === 'count';
   if (net.role === 'host') {
     if (!net.clients.length) { netEvents.length = 0; return; }
@@ -2213,7 +2305,7 @@ function showOnlineCard(kind) {
     card.innerHTML = `
     <a class="home" href="#" id="back">‹ Verlassen</a>
     <h2>Verbunden</h2>
-    <p>${r && r.playing ? 'Gerade läuft eine Runde – in der nächsten bist du dabei.' : 'Der Gastgeber startet gleich die Runde.'}</p>
+    <p>${r && r.playing ? 'Gerade läuft eine Runde – du steigst gleich ein.' : 'Der Gastgeber startet gleich die Runde.'}</p>
     ${r ? `<p class="label">Dabei</p>${rosterList(r.names.map((n, k) => (n || 'Spieler ' + (k + 1)) + (k === r.you ? ' (du)' : '')))}
       <p class="hint">${[r.map && 'Karte: ' + MAP_SRC[r.map].name, r.total + ' Spieler', r.tempo && 'Tempo: ' + TEMPOS[r.tempo].name].filter(Boolean).join(' · ')}</p>` : ''}
     <p class="status" id="status" aria-live="polite">${r ? '' : 'Verbinde…'}</p>`;
