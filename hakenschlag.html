@@ -154,7 +154,7 @@ const WPN = {
   laser:   { name: 'Laser', cd: 0.85, len: 960, bounces: 1, dmg: 5, kb: 200 },
   // Scharfschützengewehr: trifft sofort und sehr weit, prallt nicht ab. Der erste Treffer zeichnet das Ziel
   // (und macht 5 Schaden), der zweite ist sofort tödlich – egal wie viel Leben und Rüstung noch da sind.
-  sniper:  { name: 'Scharfschützengewehr', cd: 1.2, len: 1800, bounces: 0, dmg: 5, kb: 320, ammo: 5 },
+  sniper:  { name: 'Scharfschützengewehr', cd: 1.2, len: 1800, bounces: 0, dmg: 5, kb: 320, ammo: 5, mark: 20 },   // mark = so lange (s) gilt der erste Treffer
 };
 const ORDER = ['hammer', 'pistol', 'shotgun', 'grenade', 'laser', 'sniper'];
 const AMMO_MAX = 10;
@@ -582,7 +582,7 @@ function mkPlayer(i, ai) {
     x: 0, y: 0, vx: 0, vy: 0, r: T.r, ax: 1, ay: 0,
     hp: T.hp, armor: 0, wpn: 'pistol', lastWpn: 'hammer', want: null,
     has: { hammer: true, pistol: true, shotgun: false, grenade: false, laser: false, sniper: false },
-    ammo: { pistol: AMMO_MAX, shotgun: 0, grenade: 0, laser: 0, sniper: 0 }, cd: 0, fireBuf: 0, sniped: false,
+    ammo: { pistol: AMMO_MAX, shotgun: 0, grenade: 0, laser: 0, sniper: 0 }, cd: 0, fireBuf: 0, sniped: 0,
     ground: false, coyote: 0, buf: 0, airJumps: 1, hookReq: false,
     hook: { st: 'idle', x: 0, y: 0, dx: 0, dy: 0, tgt: null, t: 0 },
     dead: true, respawnT: 0, score: 0, kills: 0, deaths: 0, lastHit: null,
@@ -615,7 +615,7 @@ function spawn(p, at) {
   const s = at || pickSpawn(p);
   Object.assign(p, { x: s.x, y: s.y, vx: 0, vy: 0, dead: false, hp: T.hp, armor: 0, wpn: 'pistol', lastWpn: 'hammer', want: null,
     has: { hammer: true, pistol: true, shotgun: false, grenade: false, laser: false, sniper: false },
-    ammo: { pistol: AMMO_MAX, shotgun: 0, grenade: 0, laser: 0, sniper: 0 }, sniped: false, cd: 0.3, buf: 0, airJumps: 1, hookReq: false, lastHit: null, spawnT: 0.5,
+    ammo: { pistol: AMMO_MAX, shotgun: 0, grenade: 0, laser: 0, sniper: 0 }, sniped: 0, cd: 0.3, buf: 0, airJumps: 1, hookReq: false, lastHit: null, spawnT: 0.5,
     fireBuf: 0, kick: 0, hurtT: -10, hitFromT: 0, ox: s.x, oy: s.y });
   p.hook.st = 'idle'; p.hook.tgt = null;
   if (p.ai) p.ai = newAi();
@@ -873,8 +873,8 @@ function beamShot(p, x, y, kind) {
       best.vx += dx * W_.kb; best.vy += dy * W_.kb;
       if (kind === 'sniper' && best !== p) {
         // Zweiter Treffer in diesem Leben: sofort raus, Rüstung hilft nicht. Der erste zeichnet das Ziel.
-        if (best.sniped) { emit('say', best.x, best.y - best.r - 46, 'Zweiter Treffer!'); best.armor = 0; hurt(best, best.hp, p, 'sniper'); }
-        else { best.sniped = true; hurt(best, W_.dmg, p, 'sniper'); if (!best.dead) emit('say', best.x, best.y - best.r - 46, 'angeschossen'); }
+        if (best.sniped > time) { emit('say', best.x, best.y - best.r - 46, 'Zweiter Treffer!'); best.armor = 0; hurt(best, best.hp, p, 'sniper'); }
+        else { best.sniped = time + W_.mark; hurt(best, W_.dmg, p, 'sniper'); if (!best.dead) emit('say', best.x, best.y - best.r - 46, 'angeschossen'); }
       } else hurt(best, W_.dmg, p, kind);
       break;
     }
@@ -1130,11 +1130,12 @@ function hookDirToward(p, gx, gy) {
   return best;
 }
 function prefRange(w) { return { hammer: 0, pistol: 260, shotgun: 110, grenade: 280, laser: 340, sniper: 520 }[w]; }
-function chooseWeapon(p, d) {
+function chooseWeapon(p, d, tgt) {
   const has = w => p.has[w] && p.ammo[w] > 0;
   if (d < 70 && !has('shotgun')) return 'hammer';
   if (d < 300 && has('shotgun')) return 'shotgun';
-  if (d > 380 && has('sniper')) return 'sniper';   // auf Abstand das Scharfschützengewehr
+  // Scharfschützengewehr: auf Abstand – und auch näher, wenn das Ziel schon angeschossen ist (dann ist der Treffer tödlich)
+  if (has('sniper') && (d > 300 || (tgt && tgt.sniped > time && d > 110))) return 'sniper';
   if (d < 900 && has('laser')) return 'laser';
   if (d > 120 && d < 650 && has('grenade')) return 'grenade';
   if (d < 70) return 'hammer';
@@ -1167,7 +1168,7 @@ function aiThink(p) {
     let want = 0;
     if (it.kind === 'heart' && p.hp < T.hp) want = p.hp <= 4 ? 3 : p.hp <= 7 ? 1 : 0.4;
     else if (it.kind === 'armor' && p.armor < T.armor) want = p.hp + p.armor <= 6 ? 1.5 : 0.4;
-    else if (WPN[it.kind] && (!p.has[it.kind] || p.ammo[it.kind] < 3)) want = armed ? 0.6 : 2;
+    else if (WPN[it.kind] && (!p.has[it.kind] || p.ammo[it.kind] < 3)) want = it.kind === 'sniper' ? 1.6 : armed ? 0.6 : 2;   // das Gewehr lohnt den Weg immer
     if (!want) continue;
     const d = Math.hypot(it.x - p.x, it.y - p.y), reach = (vis ? 220 : 380) * want;
     if (d < reach && d / want < gs) { gs = d / want; gi = it; }
@@ -1222,7 +1223,7 @@ function aiThink(p) {
   if (a.grabbing && p.hook.st === 'grab' && p.hook.tgt && p.hook.t > 0.7) { a.hookHold = false; a.grabbing = false; }
 
   // Waffe und Schuss
-  if (best) p.want = chooseWeapon(p, dT);
+  if (best) p.want = chooseWeapon(p, dT, best);
   a.fire = vis && time - a.seenAt >= L.react && dT < (p.wpn === 'hammer' ? 75 : p.wpn === 'shotgun' ? 380 : p.wpn === 'sniper' ? 1700 : 1000);
   // Zielfehler wandert langsam, statt bei jeder Entscheidung neu zu springen
   if (time > a.errT) { a.errGoal = (R() - 0.5) * 2 * L.err; a.errT = time + 0.5 + R() * 0.5; }
@@ -1466,8 +1467,10 @@ function drawPlayer(p) {
   }
   g.restore();
   // Angeschossen (ein Treffer vom Scharfschützengewehr): gestrichelter roter Ring – der nächste Scharfschuss ist tödlich
-  if (p.sniped) {
-    g.save(); g.strokeStyle = C.hot; g.lineWidth = 2; g.setLineDash([4, 4]); g.lineDashOffset = -time * 14;
+  if (p.sniped > time) {
+    // in den letzten 4 Sekunden blinkt der Ring: gleich ist man wieder sicher
+    const left = p.sniped - time;
+    g.save(); g.globalAlpha = left < 4 ? 0.35 + 0.65 * Math.abs(Math.sin(time * 6)) : 1; g.strokeStyle = C.hot; g.lineWidth = 2; g.setLineDash([4, 4]); g.lineDashOffset = -time * 14;
     g.beginPath(); g.arc(p.x, p.y, p.r + 6, 0, Math.PI * 2); g.stroke(); g.restore();
   }
   // Name über den Computergegnern; nach einem Treffer kurz darunter, wie viel Leben und Rüstung noch da ist
