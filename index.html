@@ -1714,7 +1714,8 @@ function aiEvade(p, base, L, margin) {
 function aiNew(i, lvl) { return { i, lvl, round: -1 }; }
 function aiReset(c) {
   Object.assign(c, {
-    round, state: 'warten', stateT: 0, sense: 0, evT: 0, fireT: 0.4, shotSince: 0, shotSeen: -9, aimA: 0, noise: 0,
+    // sense versetzt je Platz: sonst denken alle Computer im selben Bild nach (alle 0,1 s eine Rechenspitze)
+    round, state: 'warten', stateT: 0, sense: (c.i % MAX_TANKS) / MAX_TANKS * 0.1, evT: 0, fireT: 0.4, shotSince: 0, shotSeen: -9, aimA: 0, noise: 0,
     evade: null, evadeUntil: 0, unstuckT: 0, unstuckRot: 1, stuckClock: 0, sx: 0, sy: 0, confAt: -1,
     weaponT: 0, lastWeapon: null, wander: -1, trans: 0, moveT: 0, aimClock: 0, volley: 0, target: null,
     bb: { ex: 0, ey: 0, ea: 0, ev: 0, seen: -9, vis: false, shot: null, drop: false, goal: null, path: null },

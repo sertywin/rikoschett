@@ -1130,3 +1130,11 @@ test('Demo-Leiste: nirgends erwähnt (Power-up-Fenster und Steuerung nennen Tab 
     ok(!G(`window.__txt.some(t => /\bTab\b|setzen|platzier/i.test(t))`), 'Hinweis gefunden: ' + G(`window.__txt.filter(t => /\bTab\b|setzen|platzier/i.test(t)).join(' | ')`));
   } finally { G(`text = window.__ot || text; keycap = window.__kc || keycap; demo = false; menu = null`); }
 });
+test('KI: 6 Computer denken nicht alle im selben Bild nach (verteilt die Rechenlast)', () => {
+  try {
+    G(`modeKey='hunt'; teamMode=false; mapKind='maze'; target=999; tankCount=6; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,2)); freezeT=0;
+       window.__os = aiSense; window.__mx = 0; window.__cnt = 0; aiSense = (c, p, L) => { window.__cnt++; return window.__os(c, p, L); };
+       for (let f = 0; f < 240; f++) { window.__cnt = 0; time += 1/60; update(1/60); window.__mx = Math.max(window.__mx, window.__cnt); }`);
+    ok(G(`window.__mx`) <= 2, 'so viele Computer denken im selben Bild: ' + G(`window.__mx`));
+  } finally { G(`aiSense = window.__os || aiSense`); }
+});
