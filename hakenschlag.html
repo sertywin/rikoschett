@@ -74,6 +74,24 @@
   .opt .top{display:flex;width:100%;justify-content:space-between;align-items:center;font-weight:600}
   .opt small{font:400 13px/18px var(--ui);color:var(--text-2)}
   .card button.opt kbd{color:var(--ink);border-color:var(--line-strong)}
+  /* Schlanke Auswahl: Beschriftung links, Knöpfe rechts, alles in einer Zeile und ohne Unterzeile */
+  .optrow{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:8px;margin:0 0 10px}
+  .optrow .label,.optrow .opts{margin:0}
+  .card p.menu-intro{margin-bottom:16px}
+  .card button.opt.slim{padding:8px 10px;align-items:center}
+  .card button.opt.slim[aria-pressed="true"]{padding:7px 9px}
+  .opt.slim .top{justify-content:center}
+  /* Steuerung und Waffen: zugeklappt, damit „Los geht's“ ohne Scrollen zu sehen ist */
+  .more{margin:4px 0 20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .more summary{cursor:pointer;padding:10px 2px;font:600 14px/22px var(--ui);color:var(--ink);list-style:none;
+    display:flex;justify-content:space-between;align-items:center;border-radius:6px}
+  .more summary::-webkit-details-marker{display:none}
+  .more summary::after{content:'+';font:500 18px/1 var(--mono);color:var(--text-2)}
+  .more[open] summary::after{content:'–'}
+  .more summary:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .more .weapons{margin-bottom:12px}
+  .more p.tips{margin:0 0 14px;font-size:14px;line-height:22px}
+  .more p.tips a{color:inherit}
   .keys{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;align-items:center;margin:4px 0 20px;font-size:15px;color:var(--text-2)}
   .weapons{margin:0 0 24px;padding:12px 0 0;border-top:1px solid var(--line);font-size:14px;line-height:22px;color:var(--text-2)}
   .weapons b{color:var(--ink);font-weight:600}
@@ -254,7 +272,7 @@ const MAP_SRC = {
     '#.................l',
     '#...............######',
     '#.......H',
-    '#####################^^^',
+    '#############^^#########',   // Rotstift liegt unter der Platte darüber – man fällt nicht von oben hinein
     '########################',
   ] },
 };
@@ -285,9 +303,47 @@ let M = buildMap(mapKey);
 function setMap(k) { mapKey = k; M = buildMap(k); store('hakenschlag-map', k); mapCv = null; }
 
 // Gegner: Anzahl und Stärke
-const BOT_COUNTS = [1, 3, 5];
-let botCount = +load('hakenschlag-gegner', v => BOT_COUNTS.includes(+v), '3');
+const BOT_COUNTS = [0, 1, 3, 5];   // 0 = Üben: allein auf der Karte, ohne Zeit und ohne Ende
+let botCount = +load('hakenschlag-gegner', v => v !== null && v !== '' && BOT_COUNTS.includes(+v), '3');
 function setBots(n) { botCount = n; store('hakenschlag-gegner', n); }
+const practice = () => players.length === 1;
+
+// Tipps in den ersten Runden: einer nach dem anderen unten im Bild, bis man es einmal gemacht hat (oder nach `max` Sekunden).
+// Sind alle durch, bleiben sie aus; im Menü unter „Steuerung und Waffen“ kann man sie wieder einschalten. H blendet sie aus.
+const HINTS = [
+  { txt: 'Halte die rechte Maustaste (oder E) und ziele auf einen schwarzen Block: Der Haken zieht dich hin.', max: 60,
+    done: (me, h, dt) => { if (me.hook.st === 'grab' && !me.hook.tgt) h.acc += dt; return h.acc > 0.35; } },
+  { txt: 'Lass los, solange du Schwung hast. In der Luft kannst du einmal nachspringen (Leertaste).', max: 30,
+    done: me => me.airJumps === 0 && !onGround(me) },
+  { txt: 'Am grauen Klebeband rutscht der Haken ab. Rotstift ist tödlich.', max: 7, done: () => false },
+  { txt: 'Waffen liegen auf der Karte: drüberlaufen, dann mit 1–5 oder dem Mausrad wechseln.', max: 30,
+    done: me => me.wpn !== 'pistol' && me.wpn !== 'hammer' },
+  { txt: 'Triffst du mit dem Haken einen Gegner, ziehst du ihn zu dir heran.', max: 20, needsEnemy: true,
+    done: me => me.hook.st === 'grab' && !!me.hook.tgt },
+];
+let hintsOn = load('hakenschlag-tipps', v => v === 'aus', 'an') !== 'aus';
+let hintNr = +load('hakenschlag-tipp-nr', v => /^\d$/.test(v || ''), '0');   // bis hierhin schon gesehen (bleibt über Runden und Neuladen)
+let hint = null;   // { i, t, acc, okT, wait }
+function setHints(on) { hintsOn = on; store('hakenschlag-tipps', on ? 'an' : 'aus'); hint = null; if (on) nextHint(0); }
+function nextHint(i) { hintNr = i; store('hakenschlag-tipp-nr', i); hint = { i, t: 0, acc: 0, okT: 0, wait: false }; }
+function stepHints(dt) {
+  if (!hintsOn) return;
+  const me = players[0];
+  if (!me || me.ai) return;
+  if (!hint) hint = { i: hintNr, t: 0, acc: 0, okT: 0, wait: false };
+  const H = HINTS[hint.i];
+  if (!H) { hintsOn = false; store('hakenschlag-tipps', 'aus'); hint = null; return; }
+  hint.wait = !!H.needsEnemy && practice();   // dieser Tipp wartet auf eine Runde mit Gegnern
+  if (hint.wait) return;
+  if (hint.okT > 0) {                       // geschafft: kurz das Häkchen zeigen, dann der nächste
+    if ((hint.okT -= dt) <= 0) nextHint(hint.i + 1);
+    return;
+  }
+  if (me.dead) return;
+  hint.t += dt;
+  if (H.done(me, hint, dt)) { hint.okT = 0.9; SFX.pickup(); }
+  else if (hint.t > H.max) nextHint(hint.i + 1);
+}
 // think = wie oft er neu entscheidet (s), err = Zielfehler (Bogenmaß), react = so lange muss er dich sehen, bevor er schießt,
 // hook = wie gern er sich mit dem Haken hochzieht, grab = wie gern er dich mit dem Haken packt, lead = zielt vor
 const AI_LEVELS = {
@@ -436,7 +492,7 @@ let overAt = 0, showBoard = false;
 const GAME_KEYS = new Set(['Space', 'Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 addEventListener('keydown', e => {
   audioInit();
-  if (GAME_KEYS.has(e.code) && !(e.target.closest && e.target.closest('a,button'))) e.preventDefault();
+  if (GAME_KEYS.has(e.code) && !(e.target.closest && e.target.closest('a,button,summary'))) e.preventDefault();
   if (e.code === 'Tab') { e.preventDefault(); showBoard = true; }
   if (e.repeat) return;
   held.add(e.code);
@@ -444,6 +500,7 @@ addEventListener('keydown', e => {
   if (state === 'menu') {
     const d = /^Digit(\d)$/.exec(e.code);
     if (d && MAP_KEYS[+d[1] - 1]) { setMap(MAP_KEYS[+d[1] - 1]); SFX.click(); showCard('menu'); return; }
+    if (e.target.closest && e.target.closest('summary')) return;   // Leertaste/Enter klappt hier nur auf und zu
     if (e.code === 'KeyG') { setBots(BOT_COUNTS[(BOT_COUNTS.indexOf(botCount) + 1) % BOT_COUNTS.length]); SFX.click(); showCard('menu'); return; }
     if (e.code === 'KeyT') { const ks = Object.keys(TEMPOS); setTempo(ks[(ks.indexOf(tempoKey) + 1) % ks.length]); SFX.click(); showCard('menu'); return; }
     if (e.code === 'KeyC') { const ks = Object.keys(AI_LEVELS); setLevel(ks[(ks.indexOf(level) + 1) % ks.length]); SFX.click(); showCard('menu'); return; }
@@ -469,6 +526,7 @@ addEventListener('keydown', e => {
   const d = /^Digit([1-5])$/.exec(e.code);
   if (d) me.want = ORDER[+d[1] - 1];
   if (e.code === 'KeyQ') me.want = me.lastWpn;
+  if (e.code === 'KeyH' && hintsOn) setHints(false);
 });
 addEventListener('keyup', e => { held.delete(e.code); if (e.code === 'Tab') showBoard = false; });
 addEventListener('blur', () => { held.clear(); showBoard = false; });
@@ -948,10 +1006,11 @@ function viewEnd() {
 function step(dt) {
   remember();
   time += dt;
-  if (winner === null) {
+  if (winner === null && !practice()) {
     matchT -= dt / tempo;   // die Uhr zählt echte Sekunden, auch wenn das Spiel langsamer läuft
     if (matchT <= 0) { matchT = 0; endMatch(); }
   }
+  stepHints(dt);
   for (const p of players) stepPlayer(p, dt);
   for (const p of players) {
     if (p.dead) continue;
@@ -1079,14 +1138,17 @@ function aiThink(p) {
   // Wohin? Zum Gegner, außer es liegt etwas Nützliches in der Nähe
   let goal = best ? { x: best.x, y: best.y } : { x: M.w / 2, y: M.h / 2 };
   let gi = null, gs = Infinity;
+  const armed = ['shotgun', 'grenade', 'laser'].some(w => p.has[w] && p.ammo[w] >= 3);
   for (const it of items) {
     if (it.t > 0) continue;
+    // Wie dringend? Weit laufen lohnt nur, wenn er ohne Sonderwaffe dasteht oder fast raus ist –
+    // sonst nimmt er Sachen bloß im Vorbeigehen mit und sucht lieber den Gegner (sonst wird nur gesammelt statt gekämpft)
     let want = 0;
-    if (it.kind === 'heart' && p.hp < T.hp) want = p.hp < 5 ? 3 : 1;
-    else if (it.kind === 'armor' && p.armor < T.armor) want = p.armor < 4 ? 2 : 0.6;
-    else if (WPN[it.kind] && (!p.has[it.kind] || p.ammo[it.kind] < 3)) want = 2;
+    if (it.kind === 'heart' && p.hp < T.hp) want = p.hp <= 4 ? 3 : p.hp <= 7 ? 1 : 0.4;
+    else if (it.kind === 'armor' && p.armor < T.armor) want = p.hp + p.armor <= 6 ? 1.5 : 0.4;
+    else if (WPN[it.kind] && (!p.has[it.kind] || p.ammo[it.kind] < 3)) want = armed ? 0.6 : 2;
     if (!want) continue;
-    const d = Math.hypot(it.x - p.x, it.y - p.y), reach = (vis ? 280 : 700) * want;
+    const d = Math.hypot(it.x - p.x, it.y - p.y), reach = (vis ? 220 : 380) * want;
     if (d < reach && d / want < gs) { gs = d / want; gi = it; }
   }
   if (gi) goal = { x: gi.x, y: gi.y };
@@ -1535,14 +1597,39 @@ function drawHud() {
   const sorted = [...players].sort((a, b) => b.score - a.score);
   const lead = sorted[0], rank = sorted.indexOf(me) + 1;
   const leadTxt = lead === me ? (sorted[1] && sorted[1].score === me.score ? 'gleichauf vorne' : 'du führst') : 'vorne: ' + lead.name + ' ' + lead.score;
-  const standTxt = 'Du: ' + me.score + ' von ' + T.frags + ' · Platz ' + rank + ' · ' + leadTxt;
+  const standTxt = practice() ? 'ohne Gegner, ohne Zeit · Esc: Pause und zurück'
+    : 'Du: ' + me.score + ' von ' + T.frags + ' · Platz ' + rank + ' · ' + leadTxt;
   g.textAlign = 'center'; g.textBaseline = 'top';
   g.font = '500 14px Mali, system-ui, sans-serif';
   const sw = g.measureText(standTxt).width + 32;
   note(W / 2 - sw / 2, 6, sw, 54);
   g.fillStyle = C.text2; g.fillText(standTxt, W / 2, 36);
   g.font = '500 18px "JetBrains Mono", monospace'; g.fillStyle = matchT < 30 ? C.hot : C.ink;
-  g.fillText(m + ':' + String(s).padStart(2, '0'), W / 2, 12);
+  g.fillText(practice() ? 'Üben' : m + ':' + String(s).padStart(2, '0'), W / 2, 12);
+
+  // Unten Mitte: der aktuelle Tipp
+  if (hintsOn && hint && !hint.wait && HINTS[hint.i] && !me.ai) {
+    const ok = hint.okT > 0, txt = HINTS[hint.i].txt, maxW = 560;
+    g.font = '500 16px Mali, system-ui, sans-serif';
+    const lines = []; let line = '';
+    for (const word of txt.split(' ')) {
+      if (line && g.measureText(line + ' ' + word).width > maxW) { lines.push(line); line = word; } else line = line ? line + ' ' + word : word;
+    }
+    lines.push(line);
+    const bw = Math.max(...lines.map(l => g.measureText(l).width)) + 56, bh = lines.length * 22 + 40, bx = W / 2 - bw / 2, by = H - 26 - bh;
+    g.save(); g.globalAlpha = Math.min(1, hint.t * 3 + (ok ? 1 : 0));
+    note(bx, by, bw, bh);
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    g.font = '500 12px Mali, system-ui, sans-serif'; g.fillStyle = C.muted;
+    g.fillText('Tipp ' + (hint.i + 1) + ' von ' + HINTS.length + ' · H blendet die Tipps aus', W / 2, by + 9);
+    g.font = '500 16px Mali, system-ui, sans-serif'; g.fillStyle = ok ? C.pc[2] : C.ink;
+    lines.forEach((l, k) => g.fillText(l, W / 2, by + 28 + k * 22));
+    if (ok) {   // geschafft: Häkchen
+      g.strokeStyle = C.pc[2]; g.lineWidth = 3.5; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(bx + 14, by + bh / 2 + 2); g.lineTo(bx + 20, by + bh / 2 + 9); g.lineTo(bx + 31, by + bh / 2 - 6); g.stroke();
+    }
+    g.restore();
+  }
 
   // Oben rechts: wer wen erwischt hat
   g.textBaseline = 'middle';
@@ -1563,8 +1650,10 @@ function drawHud() {
   g.globalAlpha = 1;
 
   if (me.dead && winner === null) {
-    g.font = '400 30px "Caveat Brush", Mali, cursive'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = C.ink;
-    g.fillText('Erwischt – gleich geht’s weiter', W / 2, H / 2 + 80);
+    g.font = '400 30px "Caveat Brush", Mali, cursive'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const dtxt = 'Erwischt – gleich geht’s weiter', dw = g.measureText(dtxt).width + 48;
+    note(W / 2 - dw / 2, H / 2 + 56, dw, 48);
+    g.fillStyle = C.ink; g.fillText(dtxt, W / 2, H / 2 + 80);
   }
   if (showBoard || (winner !== null && state === 'play')) drawBoard();
 }
@@ -1639,25 +1728,32 @@ const keyTable = () => `
     <span>Waffe</span><span><kbd>1</kbd>–<kbd>5</kbd>, Mausrad, <kbd>Q</kbd> = letzte</span>
     <span>Punktestand</span><span><kbd>Tab</kbd> halten</span>
   </div>`;
-const optGroup = (label, key, list, cur, attr, n) => `<p class="label">${label}${key ? ` <kbd>${key}</kbd>` : ''}</p>
-    <div class="opts" style="--n:${n || list.length}" role="group" aria-label="${label}">
-      ${list.map(([k, top, small, kb]) => `<button class="opt" data-${attr}="${k}" aria-pressed="${String(k) === String(cur)}">
-        <span class="top">${top}${kb ? `<kbd>${kb}</kbd>` : ''}</span><small>${small}</small></button>`).join('')}
-    </div>`;
+// slim: einzeilige Knöpfe; die Unterzeile steht dann nur als Tooltip dran
+const optGroup = (label, key, list, cur, attr, slim) => `${slim ? '<div class="optrow">' : ''}<p class="label">${label}${key ? ` <kbd>${key}</kbd>` : ''}</p>
+    <div class="opts${slim ? ' slim' : ''}" style="--n:${list.length}" role="group" aria-label="${label}">
+      ${list.map(([k, top, small, kb]) => `<button class="opt${slim ? ' slim' : ''}" data-${attr}="${k}" aria-pressed="${String(k) === String(cur)}"${slim && small ? ` title="${small}"` : ''}>
+        <span class="top">${top}${kb ? `<kbd>${kb}</kbd>` : ''}</span>${slim ? '' : `<small>${small}</small>`}</button>`).join('')}
+    </div>${slim ? '</div>' : ''}`;
+let moreOpen = false;   // „Steuerung und Waffen“ bleibt beim Umschalten der Auswahl so, wie man es gelassen hat
 function showCard(kind) {
   if (kind === 'over') overAt = performance.now();
   const go = kind === 'pause' ? 'Weiter <kbd>Esc</kbd>' : kind === 'menu' ? 'Los geht\'s <kbd>Leertaste</kbd>' : 'Noch mal <kbd>Leertaste</kbd>';
   if (kind === 'menu') card.innerHTML = `
     <a class="home" href="spiele.html">‹ Alle Spiele</a>
     <h2><span class="hook">Hakenschlag</span></h2>
-    <p>Jeder gegen jeden. Häng dich mit dem Haken an die Blöcke, schwing dich hoch und erwisch die anderen. Wer zuerst ${T.frags} Punkte hat, gewinnt – oder nach ${T.timeLimit / 60} Minuten die meisten.</p>
+    <p class="menu-intro">Jeder gegen jeden mit Enterhaken. Wer zuerst ${T.frags} Punkte hat, gewinnt – oder nach ${T.timeLimit / 60} Minuten die meisten.</p>
     ${optGroup('Karte', '', MAP_KEYS.map((k, i) => [k, MAP_SRC[k].name, MAP_SRC[k].desc, i + 1]), mapKey, 'map')}
-    ${optGroup('Gegner', 'G', BOT_COUNTS.map(n => [n, n, n === 1 ? 'Duell' : 'Computer']), botCount, 'bots')}
-    ${optGroup('Stärke', 'C', Object.entries(AI_LEVELS).map(([k, l]) => [k, l.name, l.desc]), level, 'level')}
-    ${optGroup('Tempo', 'T', Object.entries(TEMPOS).map(([k, t]) => [k, t.name, t.desc]), tempoKey, 'tempo')}
-    ${keyTable()}
-    <div class="weapons">Hammer und Pistole hast du immer. <b>Schrotflinte</b>, <b>Granatwerfer</b> und <b>Laser</b> liegen auf der Karte, dazu <b>Herzen</b> und <b>Rüstung</b>. Die eigene Granate schubst dich hoch – damit kommst du überall hin. Am grauen Klebeband rutscht der Haken ab, Rotstift ist tödlich.</div>
-    <div class="stack"><button id="go">${go}</button></div>`;
+    ${optGroup('Gegner', 'G', BOT_COUNTS.map(n => [n, n === 0 ? 'Üben' : n, n === 0 ? 'allein, ohne Zeit' : n === 1 ? 'Duell' : n + ' Computergegner']), botCount, 'bots', true)}
+    ${optGroup('Stärke', 'C', Object.entries(AI_LEVELS).map(([k, l]) => [k, l.name, l.desc]), level, 'level', true)}
+    ${optGroup('Tempo', 'T', Object.entries(TEMPOS).map(([k, t]) => [k, t.name, t.desc]), tempoKey, 'tempo', true)}
+    <details class="more"${moreOpen ? ' open' : ''}>
+      <summary>Steuerung und Waffen</summary>
+      ${keyTable()}
+      <div class="weapons">Hammer und Pistole hast du immer. <b>Schrotflinte</b>, <b>Granatwerfer</b> und <b>Laser</b> liegen auf der Karte, dazu <b>Herzen</b> und <b>Rüstung</b>. Die eigene Granate schubst dich hoch – damit kommst du überall hin. Am grauen Klebeband rutscht der Haken ab, Rotstift ist tödlich.</div>
+      <p class="tips">${hintsOn ? 'Im Spiel zeigen dir Tipps den Haken. <a href="#" id="tipsoff">Tipps ausschalten</a>' : 'Die Tipps im Spiel sind aus. <a href="#" id="tipson">Wieder einschalten</a>'}</p>
+    </details>
+    <div class="stack"><button id="go">${go}</button></div>
+    ${hintsOn ? '<p class="hint">Neu hier? Probier den Haken erst unter „Üben“ aus.</p>' : ''}`;
   else if (kind === 'pause') card.innerHTML = `
     <a class="home" href="spiele.html">‹ Alle Spiele</a>
     <h2>Pause</h2>
@@ -1689,6 +1785,10 @@ function showCard(kind) {
     set(b.dataset[attr]); SFX.click(); showCard('menu'); card.querySelector(`[data-${attr}="${b.dataset[attr]}"]`).focus();
   }));
   opt('map', setMap); opt('bots', v => setBots(+v)); opt('level', setLevel); opt('tempo', setTempo);
+  const more = card.querySelector('.more');
+  if (more) more.addEventListener('toggle', () => { moreOpen = more.open; });
+  link('tipsoff', () => { setHints(false); showCard('menu'); });
+  link('tipson', () => { setHints(true); showCard('menu'); });
   if (kind === 'menu') {
     // Im Hintergrund: die Karte, ruhig von oben
     players = []; shots = []; items = M.items.map(it => ({ ...it, kind: PICK[it.c].kind, t: 0, bob: R() * 6 }));

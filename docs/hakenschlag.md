@@ -1,11 +1,15 @@
 # Hakenschlag – Brief
 
-Jeder gegen jeden auf Punktrasterpapier, gegen 1, 3 oder 5 Computergegner. Eigene Karten, eigene Figuren (die Kreise mit Augen aus Rauswurf), eigener Papier-Look; gespielt wird wie in einem schnellen 2D-Arena-Shooter mit Enterhaken.
+Jeder gegen jeden auf Punktrasterpapier, gegen 1, 3 oder 5 Computergegner – oder allein zum Üben. Eigene Karten, eigene Figuren (die Kreise mit Augen aus Rauswurf), eigener Papier-Look; gespielt wird wie in einem schnellen 2D-Arena-Shooter mit Enterhaken.
 
 ## Regeln
 - Wer zuerst **10 Punkte** hat, gewinnt – oder nach **5 Minuten** die meisten.
 - Jemanden erwischen: +1. Selbst in den Rotstift fallen: −1, außer man wurde in den 3 Sekunden davor getroffen oder gezogen – dann bekommt der andere den Punkt.
 - 10 Leben, bis zu 10 Rüstung (schluckt Schaden zuerst). Nach 1,1 s geht es am Startplatz weiter, der am weitesten von allen anderen weg ist.
+
+## Üben und Tipps
+- **Üben** (Gegner: „Üben“): allein auf der Karte, ohne Zeit und ohne Ende. Zurück über Esc.
+- **Tipps**: In den ersten Runden steht unten im Bild ein Tipp nach dem anderen (Haken werfen, loslassen und nachspringen, Klebeband und Rotstift, Waffen wechseln, Gegner heranziehen). Jeder verschwindet, sobald man es einmal gemacht hat, spätestens nach 7–60 s. Der Stand bleibt gespeichert;  blendet sie aus, im Menü unter „Steuerung und Waffen“ lassen sie sich wieder einschalten. Der Tipp zum Heranziehen wartet auf eine Runde mit Gegnern.
 
 ## Tempo
 Im Menü (oder Taste `T`): **Gemütlich** (70 %), **Ruhig** (85 %, voreingestellt), **Schnell** (100 %). Das ganze Spiel läuft gleichmäßig langsamer – Laufen, Haken, Schüsse, Gegner. Die Spielzeit zählt trotzdem echte Sekunden.
@@ -47,12 +51,12 @@ Die Waffe wechselt nie von selbst: Aufsammeln zeigt nur einen Hinweis, leer gesc
 Gespiegelt, nur die linke Hälfte steht im Code (`MAP_SRC`). Die Kamera ist nah dran (zeigt rund 1070 × 600 Pixel der Karte).
 - **Tintenhöhle** (72 × 40 Kästchen): zusammenhängendes Gelände mit drei Ebenen – oben eine offene Mulde mit Hügel (Laser) und eine Höhle, in der Mitte Räume und Gänge, unten eine große Halle mit Rotstift-Grube. Links und rechts je ein Schacht über alle Ebenen. Für 4–6. Nur der Rand zur Luft ist mit Tinte ausgemalt, das Innere der Erde ist schraffiert.
 - **Notizblock** (64 × 36 Kästchen): groß, für 4–6.
-- **Kästchen** (48 × 28): klein, für 2–3.
+- **Kästchen** (48 × 28): klein, für 2–3. Der Rotstift liegt in zwei kleinen Gruben unter einer Platte – von oben fällt man nicht hinein.
 
 ## Computergegner
-Leicht, Mittel, Schwer. Finden den Weg über eine Wegekarte (Breitensuche über die Kästchen), springen und ziehen sich mit dem Haken hoch, holen Herzen und Waffen, wählen die Waffe nach Abstand, zielen vor (ab Mittel) und packen dich mit dem Haken (ab Mittel). Kommen sie 1,4 s nicht voran, lassen sie los und versuchen es anders.
+Leicht, Mittel, Schwer. Finden den Weg über eine Wegekarte (Breitensuche über die Kästchen), springen und ziehen sich mit dem Haken hoch, holen Herzen und Waffen, wählen die Waffe nach Abstand, zielen vor (ab Mittel) und packen dich mit dem Haken (ab Mittel). Kommen sie 1,4 s nicht voran, lassen sie los und versuchen es anders. Weit laufen sie nur für Herzen (ab 4 Leben oder weniger) oder wenn sie ohne Sonderwaffe dastehen; sonst nehmen sie Sachen bloß im Vorbeigehen mit und suchen den Gegner.
 
-Getestet Computer gegen Computer: alle Runden enden; Notizblock ~50–100 s, Kästchen-Duell ~150–220 s (eins von drei lief bis zur Zeit); Selbst-Rausfälle 0–8 pro Runde.
+Getestet Computer gegen Computer (Tempo 100 %): alle Runden enden vor der Zeit. Notizblock mit 3 auf Mittel ~80–100 s, Tintenhöhle mit 3 auf Mittel ~120 s, Kästchen-Duell auf Mittel ~130–180 s (vorher bis zur Zeit: die Gegner haben 91 % der Zeit gesammelt statt gekämpft), auf Leicht ~210–255 s. Selbst-Rausfälle 0–4 pro Runde.
 
 ## Noch nicht drin
 - Online-Spiel
