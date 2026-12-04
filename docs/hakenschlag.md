@@ -1,0 +1,59 @@
+# Hakenschlag – Brief
+
+Jeder gegen jeden auf Punktrasterpapier, gegen 1, 3 oder 5 Computergegner. Eigene Karten, eigene Figuren (die Kreise mit Augen aus Rauswurf), eigener Papier-Look; gespielt wird wie in einem schnellen 2D-Arena-Shooter mit Enterhaken.
+
+## Regeln
+- Wer zuerst **10 Punkte** hat, gewinnt – oder nach **5 Minuten** die meisten.
+- Jemanden erwischen: +1. Selbst in den Rotstift fallen: −1, außer man wurde in den 3 Sekunden davor getroffen oder gezogen – dann bekommt der andere den Punkt.
+- 10 Leben, bis zu 10 Rüstung (schluckt Schaden zuerst). Nach 1,1 s geht es am Startplatz weiter, der am weitesten von allen anderen weg ist.
+
+## Tempo
+Im Menü (oder Taste `T`): **Gemütlich** (70 %), **Ruhig** (85 %, voreingestellt), **Schnell** (100 %). Das ganze Spiel läuft gleichmäßig langsamer – Laufen, Haken, Schüsse, Gegner. Die Spielzeit zählt trotzdem echte Sekunden.
+
+## Steuerung
+| | |
+|---|---|
+| Laufen | A / D |
+| Springen (2×) | Leertaste oder W |
+| Zielen | Maus |
+| Schießen | linke Maustaste |
+| Haken | rechte Maustaste oder E halten |
+| Waffe | 1–5, Mausrad, Q = letzte |
+| Punktestand | Tab halten |
+
+## Haken
+Fliegt bis 430 px. Hängt er an einem schwarzen Block, zieht er dich hin (und du kannst schwingen); am grauen Klebeband rutscht er ab. Trifft er einen Gegner, ziehst du ihn 1,25 s lang zu dir heran.
+
+## Waffen
+- **Hammer** (immer): nah, 3 Schaden, schleudert hoch.
+- **Pistole** (immer): 1 Schaden, wird nie leer.
+- **Schrotflinte**: 6 Kugeln auf kurze Strecke, je 1 Schaden.
+- **Granatwerfer**: Bogenflug, Explosion bis 6 Schaden. Die eigene Granate macht halben Schaden, schubst aber voll – damit springt man hoch.
+- **Laser**: sofort, 5 Schaden, prallt einmal von der Wand ab (und kann dann auch dich treffen).
+
+Herzen, Rüstung und Waffen liegen an festen Stellen und wachsen nach 12–18 s nach.
+
+Die Waffe wechselt nie von selbst: Aufsammeln zeigt nur einen Hinweis, leer geschossen klickt es und am Fadenkreuz steht „leer“.
+
+## Kampfgefühl
+- Ein Klick bis 0,2 s vor Ende der Nachladezeit zählt und löst aus, sobald die Waffe bereit ist.
+- Nach dem Waffenwechsel wartet man höchstens 0,22 s, auch wenn die alte Waffe noch nachlädt (Laser, dann Schrot).
+- Der Haken lässt sich neu werfen, während er noch zurückkommt.
+- Am Fadenkreuz: Trefferzeichen (größer, wenn man jemanden erwischt), Ring für die Nachladezeit langsamer Waffen.
+- Getroffene Gegner zeigen 2,5 s lang Leben und Rüstung; ein roter Bogen an der eigenen Figur zeigt, woher ein Treffer kam.
+- Gezeichnet wird zwischen zwei Rechenschritten (120 pro Sekunde), damit die Bewegung nicht ruckelt.
+
+## Karten
+Gespiegelt, nur die linke Hälfte steht im Code (`MAP_SRC`). Die Kamera ist nah dran (zeigt rund 1070 × 600 Pixel der Karte).
+- **Tintenhöhle** (72 × 40 Kästchen): zusammenhängendes Gelände mit drei Ebenen – oben eine offene Mulde mit Hügel (Laser) und eine Höhle, in der Mitte Räume und Gänge, unten eine große Halle mit Rotstift-Grube. Links und rechts je ein Schacht über alle Ebenen. Für 4–6. Nur der Rand zur Luft ist mit Tinte ausgemalt, das Innere der Erde ist schraffiert.
+- **Notizblock** (64 × 36 Kästchen): groß, für 4–6.
+- **Kästchen** (48 × 28): klein, für 2–3.
+
+## Computergegner
+Leicht, Mittel, Schwer. Finden den Weg über eine Wegekarte (Breitensuche über die Kästchen), springen und ziehen sich mit dem Haken hoch, holen Herzen und Waffen, wählen die Waffe nach Abstand, zielen vor (ab Mittel) und packen dich mit dem Haken (ab Mittel). Kommen sie 1,4 s nicht voran, lassen sie los und versuchen es anders.
+
+Getestet Computer gegen Computer: alle Runden enden; Notizblock ~50–100 s, Kästchen-Duell ~150–220 s (eins von drei lief bis zur Zeit); Selbst-Rausfälle 0–8 pro Runde.
+
+## Noch nicht drin
+- Online-Spiel
+- Karte im Startmenü (`spiele.html`)
