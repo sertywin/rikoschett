@@ -44,6 +44,7 @@ Die Waffe wechselt nie von selbst: Aufsammeln zeigt nur einen Hinweis, leer gesc
 - Ein Klick bis 0,2 s vor Ende der Nachladezeit zählt und löst aus, sobald die Waffe bereit ist.
 - Nach dem Waffenwechsel wartet man höchstens 0,22 s, auch wenn die alte Waffe noch nachlädt (Laser, dann Schrot).
 - Der Haken lässt sich neu werfen, während er noch zurückkommt.
+- Unten links stehen die drei Besten der Runde mit Punkten (bei Gleichstand vorn, wer seltener raus war). Ist man selbst nicht dabei, steht der eigene Platz als vierte Zeile darunter.
 - Am Fadenkreuz: Trefferzeichen (größer, wenn man jemanden erwischt), Ring für die Nachladezeit langsamer Waffen.
 - Getroffene Gegner zeigen 2,5 s lang Leben und Rüstung; ein roter Bogen an der eigenen Figur zeigt, woher ein Treffer kam.
 - Gezeichnet wird zwischen zwei Rechenschritten (120 pro Sekunde), damit die Bewegung nicht ruckelt.

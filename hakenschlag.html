@@ -1622,7 +1622,7 @@ function drawHud() {
 
   // Oben Mitte: Zeit und Stand
   const m = Math.floor(Math.ceil(matchT) / 60), s = Math.ceil(matchT) % 60;
-  const sorted = [...players].sort((a, b) => b.score - a.score);
+  const sorted = [...players].sort((a, b) => b.score - a.score || a.deaths - b.deaths);   // wie die Rangliste unten links
   const lead = sorted[0], rank = sorted.indexOf(me) + 1;
   const leadTxt = lead === me ? (sorted[1] && sorted[1].score === me.score ? 'gleichauf vorne' : 'du führst') : 'vorne: ' + lead.name + ' ' + lead.score;
   const standTxt = practice() ? 'ohne Gegner, ohne Zeit · Esc: Pause und zurück'
@@ -1676,6 +1676,30 @@ function drawHud() {
     if (kName) { g.fillStyle = pcol(f.k); g.fillText(kName, x, y); }
   });
   g.globalAlpha = 1;
+
+  // Unten links: die drei Besten der Runde (bei Gleichstand vorn, wer seltener raus war).
+  // Bist du nicht dabei, steht dein Platz als vierte Zeile darunter.
+  if (!practice()) {
+    const ranked = [...players].sort((a, b) => b.score - a.score || a.deaths - b.deaths);
+    const rows = ranked.slice(0, 3).map((p, k) => [k + 1, p]);
+    const mine = ranked.indexOf(me);
+    if (mine > 2) rows.push([mine + 1, me]);
+    const rh = 24, pw = 196, ph = rows.length * rh + 12, px = 8, py = H - 8 - ph;
+    note(px, py, pw, ph);
+    g.textBaseline = 'middle';
+    rows.forEach(([rank, p], k) => {
+      const y = py + 6 + rh / 2 + k * rh, isMe = p === me;
+      if (k === 3) { g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(px + 10, y - rh / 2); g.lineTo(px + pw - 10, y - rh / 2); g.stroke(); }
+      g.font = '500 12px "JetBrains Mono", monospace'; g.textAlign = 'left'; g.fillStyle = C.muted;
+      g.fillText(rank + '.', px + 10, y);
+      g.fillStyle = pcol(p.i); g.strokeStyle = C.ink; g.lineWidth = 1.5; g.globalAlpha = p.dead ? 0.4 : 1;
+      g.beginPath(); g.arc(px + 38, y, 6, 0, 7); g.fill(); g.stroke(); g.globalAlpha = 1;
+      g.font = (isMe ? '700' : '500') + ' 14px Mali, system-ui, sans-serif'; g.fillStyle = C.ink;
+      g.fillText(p.name, px + 52, y);
+      g.font = '500 14px "JetBrains Mono", monospace'; g.textAlign = 'right';
+      g.fillText(p.score, px + pw - 12, y);
+    });
+  }
 
   if (me.dead && winner === null) {
     g.font = '400 30px "Caveat Brush", Mali, cursive'; g.textAlign = 'center'; g.textBaseline = 'middle';
