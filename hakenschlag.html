@@ -152,12 +152,17 @@ const WPN = {
   shotgun: { name: 'Schrotflinte', cd: 0.55, spd: 1750, life: 0.26, grav: 0, r: 3.5, dmg: 1, kb: 210, pellets: 6, spread: 0.085 },
   grenade: { name: 'Granatwerfer', cd: 0.6, spd: 1150, life: 1.8, grav: 1500, r: 7, dmg: 6, kb: 1250, blast: 130 },
   laser:   { name: 'Laser', cd: 0.85, len: 960, bounces: 1, dmg: 5, kb: 200 },
+  // Scharfschützengewehr: trifft sofort und sehr weit, prallt nicht ab. Der erste Treffer zeichnet das Ziel
+  // (und macht 5 Schaden), der zweite ist sofort tödlich – egal wie viel Leben und Rüstung noch da sind.
+  sniper:  { name: 'Scharfschützengewehr', cd: 1.2, len: 1800, bounces: 0, dmg: 5, kb: 320, ammo: 5 },
 };
-const ORDER = ['hammer', 'pistol', 'shotgun', 'grenade', 'laser'];
+const ORDER = ['hammer', 'pistol', 'shotgun', 'grenade', 'laser', 'sniper'];
 const AMMO_MAX = 10;
+const maxAmmo = w => WPN[w].ammo || AMMO_MAX;
 const PICK = {
   H: { kind: 'heart', back: 12 }, A: { kind: 'armor', back: 12 },
   s: { kind: 'shotgun', back: 15 }, g: { kind: 'grenade', back: 15 }, l: { kind: 'laser', back: 18 },
+  z: { kind: 'sniper', back: 25 },   // liegt nur einmal auf der Karte, genau in der Mitte (siehe buildMap)
 };
 
 // ================== Karten ==================
@@ -196,7 +201,7 @@ const MAP_SRC = {
     '###...##..............XX............',
     '###.................................',
     '###........................H........',
-    '###......................XXXXX......',
+    '###......................XXXXX.....z',
     '###.A...........s...............####',
     '######........######................',
     '######..............................',
@@ -211,7 +216,7 @@ const MAP_SRC = {
     '################################',
     '#',
     '#',
-    '#',
+    '#..............................z',
     '#.......########...........#####',
     '#.......########...........#####',
     '#',
@@ -259,7 +264,7 @@ const MAP_SRC = {
     '#.......S',
     '#.....#######',
     '#..........X',
-    '#..........X......A',
+    '#..........X......A....z',
     '#..........X..##########',
     '#...g',
     '######',
@@ -291,6 +296,11 @@ function buildMap(key) {
   for (let y = 0; y < nrows; y++) for (let x = 0; x < cols; x++) {
     const c = grid[y][x];
     if (c === 'S') { spawns.push({ x: x * TS + TS / 2, y: y * TS + TS / 2 + 2 }); grid[y][x] = '.'; }
+    else if (c === 'z') {
+      // In der letzten Spalte der linken Hälfte notiert: ein einziges Stück auf der Mittellinie, die Spiegelkopie entfällt
+      if (x === hw - 1) items.push({ c, x: hw * TS, y: y * TS + TS / 2 });
+      grid[y][x] = '.';
+    }
     else if (PICK[c]) { items.push({ c, x: x * TS + TS / 2, y: y * TS + TS / 2 }); grid[y][x] = '.'; }
   }
   return { key, name: src.name, desc: src.desc, cols, rows: nrows, w: cols * TS, h: nrows * TS, grid, spawns, items };
@@ -316,7 +326,7 @@ const HINTS = [
   { txt: 'Lass los, solange du Schwung hast. In der Luft kannst du einmal nachspringen (Leertaste).', max: 30,
     done: me => me.airJumps === 0 && !onGround(me) },
   { txt: 'Am grauen Klebeband rutscht der Haken ab. Rotstift ist tödlich.', max: 7, done: () => false },
-  { txt: 'Waffen liegen auf der Karte: drüberlaufen, dann mit 1–5 oder dem Mausrad wechseln.', max: 30,
+  { txt: 'Waffen liegen auf der Karte: drüberlaufen, dann mit 1–6 oder dem Mausrad wechseln.', max: 30,
     done: me => me.wpn !== 'pistol' && me.wpn !== 'hammer' },
   { txt: 'Triffst du mit dem Haken einen Gegner, ziehst du ihn zu dir heran.', max: 20, needsEnemy: true,
     done: me => me.hook.st === 'grab' && !!me.hook.tgt },
@@ -457,6 +467,7 @@ const SFX = {
   shotgun: () => { noise(0.22, 0.45 * sfxVol, 2400); tone(150, 0.16, 'square', 0.07 * sfxVol, -90); },
   grenade: () => { tone(260, 0.12, 'triangle', 0.08 * sfxVol, 140); noise(0.08, 0.15 * sfxVol, 900); },
   laser: () => { tone(1500, 0.22, 'sawtooth', 0.04 * sfxVol, -1100); tone(2200, 0.12, 'square', 0.02 * sfxVol, -1500); },
+  sniper: () => { noise(0.14, 0.6 * sfxVol, 6000); tone(320, 0.3, 'sawtooth', 0.07 * sfxVol, -230); noise(0.5, 0.12 * sfxVol, 500); },
   boom: () => { noise(0.5, 0.6 * sfxVol, 600); tone(110, 0.4, 'sawtooth', 0.1 * sfxVol, -70); },
   hookOut: () => tone(900, 0.05, 'triangle', 0.04 * sfxVol, 400),
   hookHit: () => { tone(1300, 0.04, 'square', 0.04 * sfxVol); noise(0.03, 0.1 * sfxVol, 5000); },
@@ -523,7 +534,7 @@ addEventListener('keydown', e => {
   if (!me || me.ai) return;
   if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') me.buf = T.buffer;
   if (e.code === 'KeyE') me.hookReq = true;
-  const d = /^Digit([1-5])$/.exec(e.code);
+  const d = /^Digit([1-6])$/.exec(e.code);
   if (d) me.want = ORDER[+d[1] - 1];
   if (e.code === 'KeyQ') me.want = me.lastWpn;
   if (e.code === 'KeyH' && hintsOn) setHints(false);
@@ -570,8 +581,8 @@ function mkPlayer(i, ai) {
   return { i, name: i === 0 && !ai ? 'Du' : BOT_NAMES[(i - 1 + BOT_NAMES.length) % BOT_NAMES.length],
     x: 0, y: 0, vx: 0, vy: 0, r: T.r, ax: 1, ay: 0,
     hp: T.hp, armor: 0, wpn: 'pistol', lastWpn: 'hammer', want: null,
-    has: { hammer: true, pistol: true, shotgun: false, grenade: false, laser: false },
-    ammo: { pistol: AMMO_MAX, shotgun: 0, grenade: 0, laser: 0 }, cd: 0, fireBuf: 0,
+    has: { hammer: true, pistol: true, shotgun: false, grenade: false, laser: false, sniper: false },
+    ammo: { pistol: AMMO_MAX, shotgun: 0, grenade: 0, laser: 0, sniper: 0 }, cd: 0, fireBuf: 0, sniped: false,
     ground: false, coyote: 0, buf: 0, airJumps: 1, hookReq: false,
     hook: { st: 'idle', x: 0, y: 0, dx: 0, dy: 0, tgt: null, t: 0 },
     dead: true, respawnT: 0, score: 0, kills: 0, deaths: 0, lastHit: null,
@@ -603,8 +614,8 @@ function pickSpawn(p) {
 function spawn(p, at) {
   const s = at || pickSpawn(p);
   Object.assign(p, { x: s.x, y: s.y, vx: 0, vy: 0, dead: false, hp: T.hp, armor: 0, wpn: 'pistol', lastWpn: 'hammer', want: null,
-    has: { hammer: true, pistol: true, shotgun: false, grenade: false, laser: false },
-    ammo: { pistol: AMMO_MAX, shotgun: 0, grenade: 0, laser: 0 }, cd: 0.3, buf: 0, airJumps: 1, hookReq: false, lastHit: null, spawnT: 0.5,
+    has: { hammer: true, pistol: true, shotgun: false, grenade: false, laser: false, sniper: false },
+    ammo: { pistol: AMMO_MAX, shotgun: 0, grenade: 0, laser: 0, sniper: 0 }, sniped: false, cd: 0.3, buf: 0, airJumps: 1, hookReq: false, lastHit: null, spawnT: 0.5,
     fireBuf: 0, kick: 0, hurtT: -10, hitFromT: 0, ox: s.x, oy: s.y });
   p.hook.st = 'idle'; p.hook.tgt = null;
   if (p.ai) p.ai = newAi();
@@ -646,7 +657,9 @@ function updateCam(dt, snap = false) {
   const me = players[0];
   let tx = M.w / 2, ty = M.h / 2;
   if (me) {
-    tx = me.x + (mouse.x - W / 2) / ZOOM * 0.18; ty = me.y + (mouse.y - H / 2) / ZOOM * 0.18;
+    // Mit dem Scharfschützengewehr schaut die Kamera viel weiter in Zielrichtung (Zielfernrohr)
+    const look = me.wpn === 'sniper' && !me.dead ? 0.6 : 0.18;
+    tx = me.x + (mouse.x - W / 2) / ZOOM * look; ty = me.y + (mouse.y - H / 2) / ZOOM * look;
     if (me.ai) { tx = me.x; ty = me.y; }
   }
   tx = VW >= M.w ? M.w / 2 : clamp(tx, VW / 2 - 40, M.w - VW / 2 + 40);
@@ -818,8 +831,8 @@ function fire(p) {
       q.vx += dx / n * w.kb; q.vy = Math.min(q.vy, 0) + dy / n * w.kb;
       hurt(q, w.dmg, p, 'hammer');
     }
-  } else if (p.wpn === 'laser') {
-    laser(p, mx, my);
+  } else if (p.wpn === 'laser' || p.wpn === 'sniper') {
+    beamShot(p, mx, my, p.wpn);
   } else {
     const n = w.pellets || 1, base = Math.atan2(p.ay, p.ax);
     for (let k = 0; k < n; k++) {
@@ -831,8 +844,10 @@ function fire(p) {
   }
 }
 
-function laser(p, x, y) {
-  let dx = p.ax, dy = p.ay, left = WPN.laser.len, bounces = WPN.laser.bounces;
+// Schuss, der sofort trifft: Laser (prallt einmal ab) und Scharfschützengewehr (gerade durch, sehr weit)
+function beamShot(p, x, y, kind) {
+  const W_ = WPN[kind];
+  let dx = p.ax, dy = p.ay, left = W_.len, bounces = W_.bounces;
   const pts = [[p.x, p.y]];
   const hitSet = new Set();
   // Startpunkt in einer Wand? Dann geht der Strahl gar nicht erst los.
@@ -855,12 +870,17 @@ function laser(p, x, y) {
     }
     if (best) {
       pts.push([x + dx * bt, y + dy * bt]);
-      best.vx += dx * WPN.laser.kb; best.vy += dy * WPN.laser.kb;
-      hurt(best, WPN.laser.dmg, p, 'laser');
+      best.vx += dx * W_.kb; best.vy += dy * W_.kb;
+      if (kind === 'sniper' && best !== p) {
+        // Zweiter Treffer in diesem Leben: sofort raus, Rüstung hilft nicht. Der erste zeichnet das Ziel.
+        if (best.sniped) { emit('say', best.x, best.y - best.r - 46, 'Zweiter Treffer!'); best.armor = 0; hurt(best, best.hp, p, 'sniper'); }
+        else { best.sniped = true; hurt(best, W_.dmg, p, 'sniper'); if (!best.dead) emit('say', best.x, best.y - best.r - 46, 'angeschossen'); }
+      } else hurt(best, W_.dmg, p, kind);
       break;
     }
     pts.push([ex, ey]);
     left -= travelled;
+    if (hitWall && bounces <= 0) emit('spark', ex, ey);
     if (!hitWall || bounces-- <= 0) break;
     // Abprallen: welche Achse hat die Wand getroffen?
     const cx = Math.floor(ex / TS), cy = Math.floor(ey / TS);
@@ -871,7 +891,7 @@ function laser(p, x, y) {
     x = ex; y = ey;
     emit('spark', ex, ey);
   }
-  emit('beam', pts, p.i);
+  emit('beam', pts, p.i, kind === 'sniper');
 }
 
 function explode(x, y, owner) {
@@ -969,10 +989,10 @@ function stepItems(dt) {
       let took = false;
       if (it.kind === 'heart' && p.hp < T.hp) { p.hp++; took = true; sfxAt('heart', it.x, it.y); }
       else if (it.kind === 'armor' && p.armor < T.armor) { p.armor++; took = true; sfxAt('heart', it.x, it.y); }
-      else if (WPN[it.kind] && (!p.has[it.kind] || p.ammo[it.kind] < AMMO_MAX)) {
+      else if (WPN[it.kind] && (!p.has[it.kind] || p.ammo[it.kind] < maxAmmo(it.kind))) {
         const fresh = !p.has[it.kind];
-        p.has[it.kind] = true; p.ammo[it.kind] = AMMO_MAX; took = true; sfxAt('pickup', it.x, it.y);
-        // Der Computer nimmt sie gleich in die Hand; du wechselst selbst (1–5), sonst wechselt es mitten im Zielen
+        p.has[it.kind] = true; p.ammo[it.kind] = maxAmmo(it.kind); took = true; sfxAt('pickup', it.x, it.y);
+        // Der Computer nimmt sie gleich in die Hand; du wechselst selbst (1–6), sonst wechselt es mitten im Zielen
         if (fresh && p.ai) p.want = it.kind;
         if (fresh && !p.ai) emit('say', it.x, it.y - 26, WPN[it.kind].name + ' · ' + (ORDER.indexOf(it.kind) + 1));
       }
@@ -1109,11 +1129,12 @@ function hookDirToward(p, gx, gy) {
   }
   return best;
 }
-function prefRange(w) { return { hammer: 0, pistol: 260, shotgun: 110, grenade: 280, laser: 340 }[w]; }
+function prefRange(w) { return { hammer: 0, pistol: 260, shotgun: 110, grenade: 280, laser: 340, sniper: 520 }[w]; }
 function chooseWeapon(p, d) {
   const has = w => p.has[w] && p.ammo[w] > 0;
   if (d < 70 && !has('shotgun')) return 'hammer';
   if (d < 300 && has('shotgun')) return 'shotgun';
+  if (d > 380 && has('sniper')) return 'sniper';   // auf Abstand das Scharfschützengewehr
   if (d < 900 && has('laser')) return 'laser';
   if (d > 120 && d < 650 && has('grenade')) return 'grenade';
   if (d < 70) return 'hammer';
@@ -1138,7 +1159,7 @@ function aiThink(p) {
   // Wohin? Zum Gegner, außer es liegt etwas Nützliches in der Nähe
   let goal = best ? { x: best.x, y: best.y } : { x: M.w / 2, y: M.h / 2 };
   let gi = null, gs = Infinity;
-  const armed = ['shotgun', 'grenade', 'laser'].some(w => p.has[w] && p.ammo[w] >= 3);
+  const armed = ['shotgun', 'grenade', 'laser', 'sniper'].some(w => p.has[w] && p.ammo[w] >= 3);
   for (const it of items) {
     if (it.t > 0) continue;
     // Wie dringend? Weit laufen lohnt nur, wenn er ohne Sonderwaffe dasteht oder fast raus ist –
@@ -1202,7 +1223,7 @@ function aiThink(p) {
 
   // Waffe und Schuss
   if (best) p.want = chooseWeapon(p, dT);
-  a.fire = vis && time - a.seenAt >= L.react && dT < (p.wpn === 'hammer' ? 75 : p.wpn === 'shotgun' ? 380 : 1000);
+  a.fire = vis && time - a.seenAt >= L.react && dT < (p.wpn === 'hammer' ? 75 : p.wpn === 'shotgun' ? 380 : p.wpn === 'sniper' ? 1700 : 1000);
   // Zielfehler wandert langsam, statt bei jeder Entscheidung neu zu springen
   if (time > a.errT) { a.errGoal = (R() - 0.5) * 2 * L.err; a.errT = time + 0.5 + R() * 0.5; }
 }
@@ -1284,7 +1305,7 @@ const FX = {
     for (let k = 0; k < 26; k++) { const a = R() * Math.PI * 2, s = 150 + R() * 500; puff(x, y, Math.cos(a) * s, Math.sin(a) * s, 0.45, 3 + R() * 4, k % 3 ? C.ink : pcol(i), 400); }
   },
   splat: (x, y, i) => { for (let k = 0; k < 24; k++) { const a = R() * Math.PI * 2, s = 120 + R() * 520; puff(x, y, Math.cos(a) * s, Math.sin(a) * s, 0.6, 3 + R() * 5, pcol(i), 700); } },
-  beam: (pts, i) => beams.push({ pts, i, t: 0 }),
+  beam: (pts, i, thin) => beams.push({ pts, i, t: 0, thin }),
   dmg: (x, y, n, i) => texts.push({ x: x + (R() - 0.5) * 16, y, txt: '−' + n, i, t: 0, max: 0.9 }),
   say: (x, y, txt) => texts.push({ x, y, txt, t: 0, max: 1.6, ink: true }),
   pick: (x, y) => { for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; puff(x, y, Math.cos(a) * 140, Math.sin(a) * 140, 0.25, 2.2, C.ink, 0); } },
@@ -1356,6 +1377,7 @@ function wpnGlyph(w, x, y, s, col) {
   else if (w === 'shotgun') { g.moveTo(-8, 0); g.lineTo(8, -7); g.moveTo(-8, 0); g.lineTo(9, 0); g.moveTo(-8, 0); g.lineTo(8, 7); }
   else if (w === 'grenade') { g.arc(1, 2, 6, 0, 7); g.moveTo(-3, -3); g.quadraticCurveTo(-6, -9, -9, -7); }
   else if (w === 'laser') { g.moveTo(-9, 5); g.lineTo(-4, -6); g.lineTo(1, 5); g.lineTo(6, -6); g.lineTo(9, -1); }
+  else if (w === 'sniper') { g.moveTo(-10, 3); g.lineTo(10, 3); g.moveTo(-10, 3); g.lineTo(-10, 7); g.moveTo(3, -3); g.arc(0, -3, 3, 0, 7); }   // langer Lauf mit Zielfernrohr
   g.stroke(); g.restore();
 }
 function heartPath(x, y, s) {
@@ -1392,7 +1414,7 @@ function drawItems() {
 }
 
 // Waffe in der Hand: Form je nach Art, zeigt dahin, wo man zielt
-const GUN = { hammer: [18, 5], pistol: [22, 7], shotgun: [30, 9], grenade: [28, 12], laser: [32, 6] };
+const GUN = { hammer: [18, 5], pistol: [22, 7], shotgun: [30, 9], grenade: [28, 12], laser: [32, 6], sniper: [42, 5] };
 function drawPlayer(p) {
   if (p.dead) return;
   const col = p.flash > 0 ? C.ink : pcol(p.i);
@@ -1422,7 +1444,7 @@ function drawPlayer(p) {
     g.beginPath(); g.roundRect(p.r - 8 + rec, -gw / 2, gl, gw, 2); g.fill();
     g.fillStyle = pcol(p.i); g.fillRect(p.r - 2 + rec, -gw / 2 + 1.5, 6, gw - 3);
     // Mündungsblitz: kurzer Stern an der Spitze
-    if (k > 0.55 && p.wpn !== 'laser') {
+    if (k > 0.55 && p.wpn !== 'laser' && p.wpn !== 'sniper') {
       const tip = p.r - 8 + gl + 4, s = (k - 0.55) / 0.45 * (p.wpn === 'shotgun' ? 13 : 9);
       g.fillStyle = C.sheet; g.strokeStyle = C.ink; g.lineWidth = 1.5; g.lineJoin = 'round';
       g.beginPath();
@@ -1443,6 +1465,11 @@ function drawPlayer(p) {
     if (!blink) { g.fillStyle = '#1f1b16'; g.beginPath(); g.arc(ex + o + p.ax * 1.6, ey + p.ay * 1.8, 2.1, 0, 7); g.fill(); }
   }
   g.restore();
+  // Angeschossen (ein Treffer vom Scharfschützengewehr): gestrichelter roter Ring – der nächste Scharfschuss ist tödlich
+  if (p.sniped) {
+    g.save(); g.strokeStyle = C.hot; g.lineWidth = 2; g.setLineDash([4, 4]); g.lineDashOffset = -time * 14;
+    g.beginPath(); g.arc(p.x, p.y, p.r + 6, 0, Math.PI * 2); g.stroke(); g.restore();
+  }
   // Name über den Computergegnern; nach einem Treffer kurz darunter, wie viel Leben und Rüstung noch da ist
   if (p.ai || p.i !== 0) {
     const since = time - p.hurtT, bar = since < 2.5;
@@ -1484,9 +1511,10 @@ function drawBeams() {
   for (const b of beams) {
     const a = 1 - b.t / 0.35;
     g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
-    g.globalAlpha = a; g.strokeStyle = pcol(b.i); g.lineWidth = 7 * a + 1;
+    // Scharfschuss: dünner, harter Strich in Tinte; Laser: breiter in Spielerfarbe
+    g.globalAlpha = a; g.strokeStyle = b.thin ? C.ink : pcol(b.i); g.lineWidth = b.thin ? 3.5 * a + 0.5 : 7 * a + 1;
     g.beginPath(); b.pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
-    g.strokeStyle = C.sheet; g.lineWidth = 2 * a; g.stroke();
+    g.strokeStyle = b.thin ? pcol(b.i) : C.sheet; g.lineWidth = (b.thin ? 1.2 : 2) * a; g.stroke();
     g.restore();
   }
 }
@@ -1547,7 +1575,7 @@ function drawCrosshair() {
   // Leer geschossen: kleiner Hinweis am Fadenkreuz statt automatischem Wechsel
   if (!me.dead && me.wpn !== 'hammer' && me.ammo[me.wpn] <= 0) {
     g.font = '500 13px Mali, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = C.hot;
-    g.fillText('leer – Waffe mit 1–5', 0, 16);
+    g.fillText('leer – Waffe mit 1–6', 0, 16);
   }
   g.restore();
 }
@@ -1562,7 +1590,7 @@ function drawHud() {
   };
   // Leben und Rüstung oben links
   g.save();
-  note(8, 8, 226, 120);
+  note(8, 8, 244, 120);
   for (let k = 0; k < T.hp; k++) {
     heartPath(26 + k * 22, 26, 1.05);
     if (k < me.hp) { g.fillStyle = C.hot; g.fill(); }
@@ -1575,7 +1603,7 @@ function drawHud() {
   }
   // Waffen: Ziffer, Symbol, Munition für die aktuelle
   ORDER.forEach((w, k) => {
-    const x = 30 + k * 44, y = 88, has = me.has[w], cur = me.wpn === w;
+    const x = 30 + k * 40, y = 88, has = me.has[w], cur = me.wpn === w;
     g.globalAlpha = has ? 1 : 0.25;
     if (cur) { g.fillStyle = C.sheet; g.strokeStyle = C.ink; g.lineWidth = 2; g.beginPath(); g.roundRect(x - 18, y - 16, 36, 32, 6); g.fill(); g.stroke(); }
     wpnGlyph(w, x, y, 0.95, cur ? pcol(0) : C.ink);
@@ -1585,7 +1613,7 @@ function drawHud() {
   g.globalAlpha = 1;
   if (me.wpn !== 'hammer' && me.wpn !== 'pistol') {   // Hammer und Pistole werden nie leer
     const n = me.ammo[me.wpn];
-    for (let k = 0; k < AMMO_MAX; k++) {
+    for (let k = 0; k < maxAmmo(me.wpn); k++) {
       g.beginPath(); g.arc(16 + k * 9, 116, 3, 0, 7);
       if (k < n) { g.fillStyle = C.ink; g.fill(); } else { g.strokeStyle = C.line; g.lineWidth = 1; g.stroke(); }
     }
@@ -1725,7 +1753,7 @@ const keyTable = () => `
     <span>Zielen</span><span>Maus</span>
     <span>Schießen</span><span><kbd>linke Maustaste</kbd></span>
     <span>Haken</span><span><kbd>rechte Maustaste</kbd> oder <kbd>E</kbd> halten</span>
-    <span>Waffe</span><span><kbd>1</kbd>–<kbd>5</kbd>, Mausrad, <kbd>Q</kbd> = letzte</span>
+    <span>Waffe</span><span><kbd>1</kbd>–<kbd>6</kbd>, Mausrad, <kbd>Q</kbd> = letzte</span>
     <span>Punktestand</span><span><kbd>Tab</kbd> halten</span>
   </div>`;
 // slim: einzeilige Knöpfe; die Unterzeile steht dann nur als Tooltip dran
@@ -1749,7 +1777,7 @@ function showCard(kind) {
     <details class="more"${moreOpen ? ' open' : ''}>
       <summary>Steuerung und Waffen</summary>
       ${keyTable()}
-      <div class="weapons">Hammer und Pistole hast du immer. <b>Schrotflinte</b>, <b>Granatwerfer</b> und <b>Laser</b> liegen auf der Karte, dazu <b>Herzen</b> und <b>Rüstung</b>. Die eigene Granate schubst dich hoch – damit kommst du überall hin. Am grauen Klebeband rutscht der Haken ab, Rotstift ist tödlich.</div>
+      <div class="weapons">Hammer und Pistole hast du immer. <b>Schrotflinte</b>, <b>Granatwerfer</b> und <b>Laser</b> liegen auf der Karte, dazu <b>Herzen</b> und <b>Rüstung</b>. In der Mitte jeder Karte liegt ein <b>Scharfschützengewehr</b> mit 5 Schuss: Der erste Treffer zeichnet den Gegner (roter Ring), der zweite ist sofort tödlich. Die eigene Granate schubst dich hoch – damit kommst du überall hin. Am grauen Klebeband rutscht der Haken ab, Rotstift ist tödlich.</div>
       <p class="tips">${hintsOn ? 'Im Spiel zeigen dir Tipps den Haken. <a href="#" id="tipsoff">Tipps ausschalten</a>' : 'Die Tipps im Spiel sind aus. <a href="#" id="tipson">Wieder einschalten</a>'}</p>
     </details>
     <div class="stack"><button id="go">${go}</button></div>
