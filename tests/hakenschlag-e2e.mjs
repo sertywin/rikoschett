@@ -184,7 +184,7 @@ solo('Schießen: Pistole wird nie leer, ein früher Klick zählt, Waffenwechsel 
     me.has.shotgun = true; me.ammo.shotgun = 10; me.want = 'shotgun'; step(DT);
     return { shotsFired, klick, voll: +voll.toFixed(2), nachWechsel: +me.cd.toFixed(2) };
   })()`);
-  ok(r.shotsFired >= 20, 'in 4 s fielen nur ' + r.shotsFired + ' Pistolenschüsse (wird sie leer?)');
+  ok(r.shotsFired >= 12, 'in 4 s fielen nur ' + r.shotsFired + ' Pistolenschüsse (wird sie leer?)');
   eq(r.klick, 9, 'Klick 0,15 s vor „bereit“ soll einen Schuss auslösen:');
   ok(r.voll > 0.8 && r.nachWechsel <= 0.22, 'Wartezeit nach Wechsel: ' + r.voll + ' -> ' + r.nachWechsel);
 });
@@ -206,6 +206,22 @@ solo('Haken: hält am Block, rutscht am Klebeband ab, lässt sich im Rücklauf n
     return { amBlock, gezogen, los, neu, amBand };
   })()`);
   eq(r, { amBlock: 'grab', gezogen: true, los: 'back', neu: 'fly', amBand: 'rutscht ab' });
+});
+
+solo('Pistole: zwei Schaden pro Treffer, fünf Treffer bis zum Rauswurf', async t => {
+  const r = await t.ev(`(() => {
+    begin('block', 1); const me = players[0], bot = players[1]; freeze(bot);
+    me.wpn = 'pistol'; bot.hp = 10; bot.armor = 0;
+    const hps = [];
+    for (let k = 0; k < 5; k++) {
+      me.x = 10 * TS; me.y = 29 * TS + 2; bot.x = 14 * TS; bot.y = 29 * TS + 2; me.vx = me.vy = bot.vx = bot.vy = 0; me.ax = 1; me.ay = 0; me.cd = 0;
+      fire(me);
+      for (let n = 0; n < 30 && shots.length; n++) stepShots(DT);
+      hps.push(bot.dead ? 'raus' : bot.hp);
+    }
+    return hps;
+  })()`);
+  eq(r, [8, 6, 4, 2, 'raus']);
 });
 
 // ---------- Regeln und Anzeige ----------

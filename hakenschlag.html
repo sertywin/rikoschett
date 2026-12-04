@@ -175,7 +175,9 @@ const T = {
 // Waffen. Hammer und Pistole hat man immer; die anderen liegen an festen Stellen und wachsen nach.
 const WPN = {
   hammer:  { name: 'Hammer', cd: 0.32, dmg: 3, kb: 760, reach: 58 },
-  pistol:  { name: 'Pistole', cd: 0.17, spd: 1900, life: 0.75, grav: 250, r: 4, dmg: 1, kb: 170 },   // wird nie leer
+  // Pistole: wird nie leer. Jeder Schuss zählt doppelt (5 Treffer statt 10 bis zum Rauswurf), dafür feuert sie langsamer –
+  // unterm Strich rund ein Fünftel mehr Schaden pro Sekunde als vorher (1 Schaden alle 0,17 s), und sie fühlt sich nicht mehr schwach an.
+  pistol:  { name: 'Pistole', cd: 0.28, spd: 2200, life: 0.65, grav: 200, r: 5, dmg: 2, kb: 260 },
   shotgun: { name: 'Schrotflinte', cd: 0.55, spd: 1750, life: 0.26, grav: 0, r: 3.5, dmg: 1, kb: 210, pellets: 6, spread: 0.085 },
   grenade: { name: 'Granatwerfer', cd: 0.6, spd: 1150, life: 1.8, grav: 1500, r: 7, dmg: 6, kb: 1250, blast: 130 },
   laser:   { name: 'Laser', cd: 0.85, len: 960, bounces: 1, dmg: 5, kb: 200 },
@@ -522,7 +524,7 @@ const thump = (f, dur, vol) => tone(f, dur, 'sine', vol, -f * 0.6);
 let sfxVol = 1;
 const SFX = {
   hammer: () => { thump(160, 0.12, 0.22 * sfxVol); noise(0.07, 0.3 * sfxVol, 1800, 400); },
-  pistol: () => { noise(0.05, 0.28 * sfxVol, 5000, 1200); thump(210, 0.08, 0.14 * sfxVol); tone(900, 0.03, 'square', 0.03 * sfxVol, -500); },
+  pistol: () => { noise(0.07, 0.38 * sfxVol, 5000, 900); thump(180, 0.11, 0.24 * sfxVol); tone(900, 0.03, 'square', 0.03 * sfxVol, -500); },
   shotgun: () => { noise(0.3, 0.6 * sfxVol, 3200, 300); thump(110, 0.22, 0.3 * sfxVol); noise(0.06, 0.35 * sfxVol, 7000, 0, 'highpass'); },
   grenade: () => { thump(240, 0.14, 0.22 * sfxVol); noise(0.1, 0.18 * sfxVol, 900, 300); },
   laser: () => { tone(1700, 0.25, 'sawtooth', 0.04 * sfxVol, -1300); tone(1712, 0.25, 'sawtooth', 0.03 * sfxVol, -1300); noise(0.08, 0.12 * sfxVol, 6000, 2000, 'highpass'); },
@@ -1499,7 +1501,7 @@ function drawItems() {
 }
 
 // Waffe in der Hand: Form je nach Art, zeigt dahin, wo man zielt
-const GUN = { hammer: [18, 5], pistol: [22, 7], shotgun: [30, 9], grenade: [28, 12], laser: [32, 6], sniper: [42, 5] };
+const GUN = { hammer: [18, 5], pistol: [24, 8], shotgun: [30, 9], grenade: [28, 12], laser: [32, 6], sniper: [42, 5] };
 function drawPlayer(p) {
   if (p.dead) return;
   const col = p.flash > 0 ? C.ink : pcol(p.i);

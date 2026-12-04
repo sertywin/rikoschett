@@ -31,7 +31,7 @@ Fliegt bis 430 px. Hängt er an einem schwarzen Block, zieht er dich hin (und du
 
 ## Waffen
 - **Hammer** (immer): nah, 3 Schaden, schleudert hoch.
-- **Pistole** (immer): 1 Schaden, wird nie leer.
+- **Pistole** (immer): 2 Schaden alle 0,28 s, wird nie leer – fünf Treffer bis zum Rauswurf.
 - **Schrotflinte**: 6 Kugeln auf kurze Strecke, je 1 Schaden.
 - **Granatwerfer**: Bogenflug, Explosion bis 6 Schaden. Die eigene Granate macht halben Schaden, schubst aber voll – damit springt man hoch.
 - **Laser**: sofort, 5 Schaden, prallt einmal von der Wand ab (und kann dann auch dich treffen).
@@ -72,7 +72,7 @@ Im Menü „Online“ (Taste `O`): Namen eingeben, dann **Spiel erstellen** oder
 - Verbindung per WebRTC (PeerJS), direkt zwischen den Browsern. Die Eingaben eines Freundes kommen mit der Laufzeit der Verbindung an – es gibt keine Vorhersage am eigenen Gerät.
 
 ## Tests
-`node tests/hakenschlag-e2e.mjs "file:///…/hakenschlag.html" [Filter]` – 22 Fälle in Edge headless: Karten, Waffen, Haken, Tempo, Üben, Tipps, Rangliste, Menü, Ton, Computer gegen Computer und sechs Online-Fälle mit echten Verbindungen (brauchen Internet).
+`node tests/hakenschlag-e2e.mjs "file:///…/hakenschlag.html" [Filter]` – 23 Fälle in Edge headless: Karten, Waffen, Haken, Tempo, Üben, Tipps, Rangliste, Menü, Ton, Computer gegen Computer und sechs Online-Fälle mit echten Verbindungen (brauchen Internet).
 
 ## Noch nicht drin
 - Flagge erobern mit Teams
