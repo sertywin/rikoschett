@@ -37,10 +37,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const url = (q = '') => q ? BASE + (BASE.includes('?') ? '&' : '?') + q : BASE;
 
 // ---------- Tabs ----------
+let allErrors = [];   // Konsolenfehler aller Tabs des laufenden Falls
+// Tab, der während des Wartens im Vordergrund bleiben soll: nur der vordere Tab wird gezeichnet. Schließt ein
+// anderer Tab, holt der Browser sonst irgendeinen nach vorn – dann stünden der Freund und mit ihm der Gastgeber still.
+let keepFront = null;
 async function tab() {
   let t;
   for (let i = 0; i < 60 && !t; i++) { try { t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json(); } catch { await sleep(250); } }
   const ws = new WebSocket(t.webSocketDebuggerUrl); let id = 0; const pend = new Map(); const errors = [];
+  allErrors.push(errors);
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.method === 'Runtime.exceptionThrown') errors.push((m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).split('\n')[0]);
@@ -63,6 +68,7 @@ async function tab() {
 async function until(t, expr, ms, show = expr) {
   const end = Date.now() + ms; let last;
   while (Date.now() < end) {
+    if (keepFront) await keepFront.call('Page.bringToFront');
     try { if (await t.ev(`!!(${expr})`)) return; } catch (e) { last = e.message; }
     await sleep(200);
   }
@@ -173,6 +179,7 @@ solo('Schießen: Pistole wird nie leer, ein früher Klick zählt, Waffenwechsel 
     held.delete('Mouse0'); run(1);
     me.has.laser = true; me.ammo.laser = 10; me.wpn = 'laser'; me.cd = 0.15; me.fireBuf = T.fireBuffer; run(0.25);
     const klick = me.ammo.laser;
+    me.hp = 10;   // der Laser kann von der Wand auf einen selbst zurückprallen – das soll diesen Fall nicht stören
     me.cd = 0; me.fireBuf = 0.2; step(DT); const voll = me.cd;
     me.has.shotgun = true; me.ammo.shotgun = 10; me.want = 'shotgun'; step(DT);
     return { shotsFired, klick, voll: +voll.toFixed(2), nachWechsel: +me.cd.toFixed(2) };
@@ -304,13 +311,145 @@ for (const [map, bots, lvl] of [['hoehle', 3, 'mittel'], ['block', 3, 'mittel'],
   });
 }
 
+// ---------- Online (zwei bis drei Tabs, braucht Internet) ----------
+const randomCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+async function open() {
+  const t = await tab();
+  await t.go(url());
+  await until(t, `typeof startMatch === 'function' && state === 'menu'`, 8000, `typeof state`);
+  await t.ev(`setHints(false); setTempo('schnell'); true`);
+  return t;
+}
+// Gastgeber erstellt ein Spiel, n Freunde treten bei; alle sitzen danach in der Lobby
+async function party(n, names = ['Mia', 'Tom', 'Lea']) {
+  const host = await open(), code = randomCode(), friends = [];
+  try {
+    await t_ok(host, `myName = 'Robin'; openOnline(); hostGame('${code}'); true`);
+    await until(host, `net && net.connected && state === 'lobby'`, 20000, `card.textContent.slice(0, 120)`);
+    for (let k = 0; k < n; k++) {
+      const f = await open(); friends.push(f);
+      await f.ev(`myName = '${names[k]}'; openOnline(); joinGame('${code}'); true`);
+      await until(f, `net && net.connected && net.room && card.querySelector('h2').textContent === 'Verbunden'`, 20000, `card.textContent.slice(0, 160)`);
+    }
+    await until(host, `net.clients.length === ${n} && net.clients.every(c => c.name)`, 10000, `JSON.stringify(net.clients.map(c => c.name))`);
+  } catch (e) { await host.close(); for (const f of friends) await f.close(); throw e; }
+  return { host, friends, code, close: async () => { await host.close(); for (const f of friends) await f.close(); } };
+}
+const t_ok = (t, x) => t.ev(x);
+// Der Tab im Vordergrund wird gezeichnet; der Gastgeber läuft im Hintergrund über die Eingaben der Freunde weiter
+const front = t => { keepFront = t; return t.call('Page.bringToFront'); };
+
+test('Online: Lobby zeigt alle Namen, die Einstellung des Gastgebers kommt bei den Freunden an', async () => {
+  const p = await party(2);
+  try {
+    const [a, b] = p.friends;
+    eq(await p.host.ev(`[...card.querySelectorAll('.roster li')].map(li => li.textContent)`), ['Robin (du)', 'Mia', 'Tom'], 'Gastgeber sieht:');
+    await until(b, `net.room.names.length === 3`, 8000, `JSON.stringify(net.room)`);
+    eq(await b.ev(`[...card.querySelectorAll('.roster li')].map(li => li.textContent)`), ['Robin', 'Mia', 'Tom (du)'], 'Tom sieht:');
+    await p.host.ev(`card.querySelector('[data-map="kaestchen"]').click(); card.querySelector('[data-bots="3"]').click(); true`);
+    await until(a, `net.room.map === 'kaestchen' && net.room.total === 4`, 8000, `JSON.stringify(net.room)`);
+    ok((await a.ev(`card.textContent`)).includes('Kästchen'), 'die Karte steht nicht auf dem Blatt der Freundin');
+    eq([...p.host.errors, ...a.errors, ...b.errors], [], 'Fehler in der Konsole:');
+  } finally { await p.close(); }
+});
+
+test('Online: Runde startet bei allen, Freunde steuern ihre Figur, Computergegner füllen auf', async () => {
+  const p = await party(2);
+  try {
+    const [a, b] = p.friends;
+    await p.host.ev(`setMap('block'); setBots(3); roomChanged(); startMatch(); true`);
+    await front(a);
+    await until(a, `(state === 'count' || state === 'play') && players.length === 4 && myIdx === 1`, 10000, `state + ' ' + players.length + ' ' + myIdx`);
+    await until(b, `(state === 'count' || state === 'play') && players.length === 4 && myIdx === 2`, 10000, `state + ' ' + players.length + ' ' + myIdx`);
+    eq(await a.ev(`[M.key, players.map(q => nameOf(q)), players.map(q => !!q.ai)]`), ['block', ['Robin', 'Du', 'Tom', 'Tintenklecks'], [false, false, false, true]], 'Mia sieht:');
+    await until(a, `state === 'play' && net.snapAt > 0 && !players[1].dead`, 12000, `state + ' ' + countT`);
+    // Mia läuft nach rechts und springt: der Gastgeber rechnet es, alle sehen es
+    const x0 = await p.host.ev(`players[1].x`);
+    await a.ev(`held.add('KeyD'); act('jump'); true`);
+    await until(p.host, `players[1].x > ${x0} + 40 || players[1].dead`, 8000, `players[1].x + ' von ${x0}'`);
+    await a.ev(`held.delete('KeyD'); true`);
+    await until(b, `Math.abs(players[1].x - ${x0}) > 30 || players[1].dead`, 8000, `players[1].x`);
+    // Waffenwunsch und Schuss kommen an
+    await p.host.ev(`players[1].has.shotgun = true; players[1].ammo.shotgun = 10; true`);
+    await until(a, `players[1].has.shotgun`, 5000);
+    await a.ev(`act('want', 'shotgun'); true`);
+    await until(p.host, `players[1].wpn === 'shotgun' || players[1].dead`, 5000, `players[1].wpn`);
+    await a.ev(`act('fire'); true`);
+    await until(p.host, `players[1].ammo.shotgun < 10 || players[1].dead`, 5000, `players[1].ammo.shotgun`);
+    eq([...p.host.errors, ...a.errors, ...b.errors], [], 'Fehler in der Konsole:');
+  } finally { await p.close(); }
+});
+
+test('Online: Treffer, Punkte und das Ende kommen bei allen an; „Noch mal“ startet für alle neu', async () => {
+  const p = await party(1);
+  try {
+    const [a] = p.friends;
+    await p.host.ev(`setMap('block'); setBots(1); roomChanged(); startMatch(); true`);
+    await front(a);
+    await until(a, `state === 'play' && net.snapAt > 0`, 12000, `state`);
+    // Die Zeichen am Fadenkreuz sind nur Sekundenbruchteile zu sehen – deshalb zählen, wie oft sie ausgelöst wurden
+    await a.ev(`window.seen = { hit: 0, kill: 0 }; for (const k of ['hit', 'kill']) { const o = PFX[k]; PFX[k] = (...x) => { seen[k]++; o(...x); }; } true`);
+    // Mia (Platz 1) trifft Robin (Platz 0): sie bekommt das Trefferzeichen, er den Bogen – jeder an seinem Gerät
+    await p.host.ev(`hurt(players[0], 3, players[1], 'pistol'); [players[0].hp, hitMark]`);
+    await until(a, `players[0].hp === 7 && seen.hit === 1`, 5000, `players[0].hp + ' ' + JSON.stringify(seen)`);
+    eq(await p.host.ev(`[hitMark, players[0].hitFromT > 0]`), [0, true], 'beim Gastgeber:');
+    // Robin scheidet aus: Punkt für Mia, Eintrag in der Liste bei beiden
+    await p.host.ev(`hurt(players[0], 99, players[1], 'pistol'); true`);
+    await until(a, `players[1].score === 1 && feed.length > 0 && seen.kill === 1`, 5000, `players[1].score + ' ' + feed.length + ' ' + JSON.stringify(seen)`);
+    // Ende: Mia hat 10 Punkte
+    await p.host.ev(`players[1].score = 9; players[0].dead = false; players[0].hp = 1; hurt(players[0], 5, players[1], 'pistol'); true`);
+    await until(p.host, `state === 'over'`, 8000, `JSON.stringify([state, winner && winner.map(q => q.i), overT, players.map(q => q.score), document.hidden])`);
+    await until(a, `state === 'over'`, 8000, `state`);
+    ok((await a.ev(`card.querySelector('h2').textContent`)).includes('Du gewinnst'), 'Mia sieht nicht, dass sie gewonnen hat');
+    ok((await p.host.ev(`card.querySelector('h2').textContent`)).includes('Mia gewinnt'), 'Robin sieht nicht, dass Mia gewonnen hat');
+    ok(await a.ev(`!card.querySelector('#go')`), 'die Freundin darf keinen „Noch mal“-Knopf haben');
+    await p.host.ev(`card.querySelector('#go').click(); true`);
+    await until(a, `(state === 'count' || state === 'play') && players[1].score === 0`, 10000, `state`);
+    eq([...p.host.errors, ...a.errors], [], 'Fehler in der Konsole:');
+  } finally { await p.close(); }
+});
+
+test('Online: geht ein Freund, übernimmt ein Computergegner; geht der Gastgeber, landet der Freund im Menü', async () => {
+  const p = await party(2);
+  try {
+    const [a, b] = p.friends;
+    await p.host.ev(`setMap('block'); setBots(1); roomChanged(); startMatch(); true`);
+    await front(a);
+    await until(a, `state === 'play' && net.snapAt > 0`, 12000, `state`);
+    await b.ev(`leaveOnline(); true`);
+    await until(p.host, `net.clients.length === 1 && !!players[2].ai && players[2].name.includes('weg')`, 8000, `net.clients.length + ' ' + players[2].name`);
+    await until(a, `!!players[2].ai`, 5000, `players[2].name`);
+    eq(await b.ev(`[state, net]`), ['menu', null], 'Tom nach dem Verlassen:');
+    await p.host.ev(`leaveOnline(); true`);
+    await until(a, `state === 'menu' && net === null`, 8000, `state`);
+    ok((await a.ev(`card.textContent`)).includes('beendet'), 'Hinweis fehlt, dass der Gastgeber das Spiel beendet hat');
+  } finally { await p.close(); }
+});
+
+test('Online: falscher Code gibt eine klare Meldung; Einladungslink tritt direkt bei', async () => {
+  const lone = await open();
+  try {
+    await lone.ev(`openOnline(); joinGame('ZZZZ9'); true`);
+    await until(lone, `(card.querySelector('#status') || {}).textContent && card.querySelector('#status').textContent.includes('Kein Spiel')`, 20000, `card.textContent.slice(-120)`);
+  } finally { await lone.close(); }
+  const host = await open(), code = randomCode(), f = await tab();
+  try {
+    await host.ev(`openOnline(); hostGame('${code}'); true`);
+    await until(host, `net && net.connected && state === 'lobby'`, 20000, `state`);
+    await f.go(url('join=' + code));
+    await until(f, `typeof net !== 'undefined' && net && net.connected && net.room`, 20000, `typeof card !== 'undefined' && card.textContent.slice(0, 120)`);
+    await until(host, `net.clients.length === 1`, 8000, `net.clients.length`);
+    ok(!(await f.ev(`location.search`)), 'der Code steht noch in der Adresse');
+  } finally { await host.close(); await f.close(); }
+});
+
 // ---------- Lauf ----------
 const todo = cases.filter(c => c.name.toLowerCase().includes(FILTER.toLowerCase()));
 let failed = 0;
 for (const c of todo) {
-  const t0 = Date.now();
+  const t0 = Date.now(); allErrors = []; keepFront = null;
   try { await c.fn(); console.log(`ok   ${c.name} (${((Date.now() - t0) / 1000).toFixed(1)} s)`); }
-  catch (e) { failed++; console.log(`FAIL ${c.name}: ${e.message}`); }
+  catch (e) { failed++; const errs = [...new Set(allErrors.flat())]; console.log(`FAIL ${c.name}: ${e.message}`); for (const x of errs) console.log('     Konsole: ' + x); }
 }
 console.log(failed ? `\n${failed} von ${todo.length} FEHLGESCHLAGEN` : `\nALLE ${todo.length} FÄLLE GRÜN`);
 process.exit(failed ? 1 : 0);

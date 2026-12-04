@@ -104,7 +104,7 @@
   .board td{padding:6px 4px;border-top:1px solid var(--line)}
   .board td.n{text-align:right;font:500 14px var(--mono);color:var(--text-2)}
   .board td.n b{color:var(--ink)}
-  .board .dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--pc);border:1.5px solid var(--ink);margin-right:8px;vertical-align:-1px}
+  .board .dot,.roster .dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--pc);border:1.5px solid var(--ink);margin-right:8px;vertical-align:-1px}
   .board tr.me td{font-weight:600}
 
   .theme-toggle{position:fixed;top:8px;right:8px;z-index:20;width:36px;height:36px;padding:0;border-radius:50%;
@@ -117,7 +117,33 @@
   .theme-toggle svg{width:18px;height:18px;display:block}
   .theme-toggle.away{opacity:0;pointer-events:none;transition:opacity .2s var(--ease)}
   .sound-toggle{right:52px}
+  /* Online-Blätter: Spiel erstellen, Code eingeben, Lobby (wie in Rauswurf und Rikoschett) */
+  .card .row{display:flex;gap:8px;margin:0 0 12px}
+  .card .row button{width:auto}
+  .card .row.two button{flex:1}
+  .stack.two{display:grid;grid-template-columns:1.25fr 1fr}
+  .card button.secondary{background:transparent;color:var(--ink);border-color:var(--line-strong)}
+  .card button.secondary:hover{background:var(--hover)}
+  .card button.secondary kbd{color:var(--ink);border-color:var(--line-strong)}
+  .card input{flex:1;min-width:0;height:44px;box-sizing:border-box;font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;
+    text-align:center;text-transform:uppercase;color:var(--ink);background:var(--paper);border:1px solid var(--line-strong);
+    border-radius:8px;padding:0 12px;outline:none;transition:border-color .15s var(--ease)}
+  .card input.name{font:500 17px var(--ui);letter-spacing:0;text-indent:0;text-align:left;text-transform:none}
+  .card input::placeholder{color:var(--muted)}
+  .card input:focus{border-color:var(--ink)}
+  .card input:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .or{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--muted);font-size:14px}
+  .or::before,.or::after{content:'';flex:1;border-top:1.5px dashed var(--line-strong)}
+  #codeOut{font:500 40px/48px var(--mono);letter-spacing:.2em;text-indent:.2em;text-align:center;color:var(--ink);
+    margin:0 0 12px;padding:10px 0;background:var(--paper);border-radius:8px}
+  .card p.status{min-height:22px;margin:14px 0 0;font-size:14px;line-height:22px;color:var(--text-2)}
+  .card p.status:empty{margin:0;min-height:0}
+  .card p.notice{margin:0 0 16px;padding:8px 12px;border-radius:8px;background:var(--paper);color:var(--ink);font-size:15px}
+  .label small{font-weight:400;color:var(--text-2)}
+  .roster{list-style:none;margin:0 0 16px;padding:0;font-size:15px;line-height:28px;columns:2}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
+  integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -339,7 +365,7 @@ function setHints(on) { hintsOn = on; store('hakenschlag-tipps', on ? 'an' : 'au
 function nextHint(i) { hintNr = i; store('hakenschlag-tipp-nr', i); hint = { i, t: 0, acc: 0, okT: 0, wait: false }; }
 function stepHints(dt) {
   if (!hintsOn) return;
-  const me = players[0];
+  const me = players[myIdx];
   if (!me || me.ai) return;
   if (!hint) hint = { i: hintNr, t: 0, acc: 0, okT: 0, wait: false };
   const H = HINTS[hint.i];
@@ -520,9 +546,11 @@ const SFX = {
   lose: () => [392, 330, 262].forEach((f, i) => tone(f, 0.3, 'triangle', 0.09, 0, i * 0.16)),
   click: () => tone(700, 0.05, 'triangle', 0.07),
 };
-// Ton an einer Stelle der Welt: leiser, je weiter weg von dir
-function sfxAt(name, x, y) {
-  const me = players[0];
+// Ton an einer Stelle der Welt: leiser, je weiter weg von dir. Läuft über emit(), damit ihn online alle hören.
+const sfxAt = (name, x, y) => emit('sfx', name, x, y);
+function playAt(name, x, y) {
+  if (!Object.prototype.hasOwnProperty.call(SFX, name)) return;
+  const me = players[myIdx];
   const d = me ? Math.hypot(x - me.x, y - me.y) : 0;
   sfxVol = d < 500 ? 1 : Math.max(0, 1 - (d - 500) / 900);
   if (sfxVol > 0.03) SFX[name]();
@@ -543,6 +571,12 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   held.add(e.code);
   const startKey = e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter';
+  if (state === 'lobby') {
+    // Lobby: Esc verlässt; beim Gastgeber startet die Leertaste die Runde
+    if (e.code === 'Escape') leaveOnline();
+    else if (startKey && net && net.role === 'host' && net.connected && !(e.target.closest && e.target.closest('a,button,summary'))) { e.preventDefault(); startMatch(); }
+    return;
+  }
   if (state === 'menu') {
     const d = /^Digit(\d)$/.exec(e.code);
     if (d && MAP_KEYS[+d[1] - 1]) { setMap(MAP_KEYS[+d[1] - 1]); SFX.click(); showCard('menu'); return; }
@@ -550,28 +584,32 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyG') { setBots(BOT_COUNTS[(BOT_COUNTS.indexOf(botCount) + 1) % BOT_COUNTS.length]); SFX.click(); showCard('menu'); return; }
     if (e.code === 'KeyT') { const ks = Object.keys(TEMPOS); setTempo(ks[(ks.indexOf(tempoKey) + 1) % ks.length]); SFX.click(); showCard('menu'); return; }
     if (e.code === 'KeyC') { const ks = Object.keys(AI_LEVELS); setLevel(ks[(ks.indexOf(level) + 1) % ks.length]); SFX.click(); showCard('menu'); return; }
+    if (e.code === 'KeyO') { openOnline(); return; }
     if (startKey) { e.preventDefault(); startMatch(); }
     return;
   }
   if (state === 'over') {
     if (startKey && performance.now() - overAt < 900) return;
-    if (startKey) { e.preventDefault(); startMatch(); }
-    else if (e.code === 'Escape') backToMenu();
+    if (startKey) { e.preventDefault(); if (!(net && net.role === 'client')) startMatch(); }   // online startet nur der Gastgeber neu
+    else if (e.code === 'KeyL' && net && net.role === 'host') toLobby();
+    else if (e.code === 'Escape') net ? leaveOnline() : backToMenu();
     return;
   }
   if (state === 'pause') {
     if (e.code === 'Escape' || e.code === 'Space') { e.preventDefault(); resume(); }
     return;
   }
-  if (e.code === 'Escape' && (state === 'play' || state === 'count')) { pause(); return; }
+  // Online gibt es keine Pause: Esc öffnet nur ein Blatt, die Runde läuft weiter
+  if (e.code === 'Escape' && (state === 'play' || state === 'count')) { if (!net) pause(); else if (ov.hidden) showCard('netmenu'); else ov.hidden = true; return; }
   if (state !== 'play' && state !== 'count') return;
-  const me = players[0];
+  if (net && !ov.hidden) return;
+  const me = players[myIdx];
   if (!me || me.ai) return;
-  if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') me.buf = T.buffer;
-  if (e.code === 'KeyE') me.hookReq = true;
+  if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') act('jump');
+  if (e.code === 'KeyE') act('hook');
   const d = /^Digit([1-6])$/.exec(e.code);
-  if (d) me.want = ORDER[+d[1] - 1];
-  if (e.code === 'KeyQ') me.want = me.lastWpn;
+  if (d) act('want', ORDER[+d[1] - 1]);
+  if (e.code === 'KeyQ') act('want', me.lastWpn);
   if (e.code === 'KeyH' && hintsOn) setHints(false);
 });
 addEventListener('keyup', e => { held.delete(e.code); if (e.code === 'Tab') showBoard = false; });
@@ -583,8 +621,8 @@ addEventListener('mousemove', e => {
 addEventListener('mousedown', e => {
   if (!ov.hidden) return;
   audioInit();
-  if (e.button === 0) { held.add('Mouse0'); if (players[0] && !players[0].ai && state === 'play') players[0].fireBuf = T.fireBuffer; }
-  if (e.button === 2) { held.add('Mouse2'); if (players[0] && !players[0].ai) players[0].hookReq = true; }
+  if (e.button === 0) { held.add('Mouse0'); if (state === 'play') act('fire'); }
+  if (e.button === 2) { held.add('Mouse2'); if (state === 'play' || state === 'count') act('hook'); }
 });
 addEventListener('mouseup', e => { if (e.button === 0) held.delete('Mouse0'); if (e.button === 2) held.delete('Mouse2'); });
 addEventListener('contextmenu', e => { if (!(e.target.closest && e.target.closest('input,a'))) e.preventDefault(); });
@@ -594,16 +632,17 @@ let wheelSum = 0, wheelBlock = 0;
 addEventListener('wheel', e => {
   if (state !== 'play' && state !== 'count') return;
   e.preventDefault();
-  const me = players[0], now = performance.now();
+  const me = players[myIdx], now = performance.now();
   if (!me || me.dead || me.ai) return;
   if (now < wheelBlock) { wheelSum = 0; return; }
   wheelSum += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
   if (Math.abs(wheelSum) < 60) return;
-  me.want = cycleWeapon(me, wheelSum > 0 ? 1 : -1);
+  act('want', cycleWeapon(me, wheelSum > 0 ? 1 : -1));
   wheelSum = 0; wheelBlock = now + 180;
 }, { passive: false });
 
 // ================== Spielzustand ==================
+let net = null, myIdx = 0;   // online: Verbindung und der eigene Platz in players (allein immer 0)
 let state = 'menu', players = [], shots = [], parts = [], rings = [], beams = [], texts = [], feed = [], items = [];
 let shake = 0, time = 0, countT = 0, overT = 0, matchT = 0, winner = null;
 let hitMark = 0, killMark = 0;   // Trefferzeichen am Fadenkreuz (Sekunden, die es noch zu sehen ist)
@@ -612,8 +651,8 @@ const R = () => Math.random();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const approach = (v, target, d) => v < target ? Math.min(v + d, target) : Math.max(v - d, target);
 
-function mkPlayer(i, ai) {
-  return { i, name: i === 0 && !ai ? 'Du' : BOT_NAMES[(i - 1 + BOT_NAMES.length) % BOT_NAMES.length],
+function mkPlayer(i, ai, name) {
+  return { i, name: name || (i === 0 && !ai ? 'Du' : BOT_NAMES[(i - 1 + BOT_NAMES.length) % BOT_NAMES.length]), remote: null,
     x: 0, y: 0, vx: 0, vy: 0, r: T.r, ax: 1, ay: 0,
     hp: T.hp, armor: 0, wpn: 'pistol', lastWpn: 'hammer', want: null,
     has: { hammer: true, pistol: true, shotgun: false, grenade: false, laser: false, sniper: false },
@@ -624,20 +663,24 @@ function mkPlayer(i, ai) {
     ai: ai ? newAi() : null, fire: false, hookHeld: false, left: false, right: false,
     flash: 0, land: 0, stretch: 0, kick: 0, kickRate: 8, blink: R() * 3, spawnT: 0, hurtT: -10, hitFrom: 0, hitFromT: 0 };
 }
-function startMatch() {
-  players = [mkPlayer(0, false)];
-  for (let k = 1; k <= botCount; k++) players.push(mkPlayer(k, true));
-  shots = []; parts = []; rings = []; beams = []; texts = []; feed = [];
+function resetRound() {
+  shots = []; parts = []; rings = []; beams = []; texts = []; feed = []; hitMark = killMark = 0;
   items = M.items.map(it => ({ ...it, kind: PICK[it.c].kind, t: 0, bob: R() * 6 }));
+}
+function startMatch() {
+  if (net && net.role === 'client') return;   // beim Freund startet der Gastgeber
+  players = roster();
+  resetRound();
   const order = M.spawns.map((s, k) => k).sort(() => R() - 0.5);
   players.forEach((p, k) => spawn(p, M.spawns[order[k % order.length]]));
   shake = 0; winner = null; matchT = T.timeLimit; time = 0;
   state = 'count'; countT = 2.4; ov.hidden = true;
+  if (net) { netStart(); roomChanged(); }
   updateCam(1, true);
 }
 function pause() { state = 'pause'; showCard('pause'); held.delete('Mouse0'); held.delete('Mouse2'); }
 function resume() { state = countT > 0 ? 'count' : 'play'; ov.hidden = true; }
-function backToMenu() { state = 'menu'; showCard('menu'); }
+function backToMenu() { if (net) teardown(); state = 'menu'; showCard('menu'); }
 
 // Startplatz: möglichst weit weg von allen, die gerade leben (zufällig unter den drei besten)
 function pickSpawn(p) {
@@ -689,7 +732,7 @@ function los(x1, y1, x2, y2) {
 // Folgt dir und schaut ein Stück in die Richtung, in die du zielst
 const VW = W / ZOOM, VH = H / ZOOM;
 function updateCam(dt, snap = false) {
-  const me = players[0];
+  const me = players[myIdx];
   let tx = M.w / 2, ty = M.h / 2;
   if (me) {
     // Mit dem Scharfschützengewehr schaut die Kamera viel weiter in Zielrichtung (Zielfernrohr)
@@ -793,6 +836,7 @@ function stepPlayer(p, dt) {
     return;
   }
   if (p.ai) aiStep(p, dt);
+  else if (p.remote) readRemote(p);
   else readHuman(p);
 
   // Waffe wechseln
@@ -846,7 +890,7 @@ function fire(p) {
   if (p.wpn !== 'hammer' && p.ammo[p.wpn] <= 0) {
     // Leer: der Computer greift zur nächsten Waffe, du hörst nur ein Klicken und wechselst selbst
     if (p.ai) p.want = cycleWeapon(p, -1);
-    else SFX.empty();
+    else personal(p.i, 'empty');
     p.cd = 0.25; return;
   }
   p.cd = w.cd; p.kick = 1; p.kickRate = p.wpn === 'hammer' ? 5 : 8;
@@ -932,9 +976,6 @@ function beamShot(p, x, y, kind) {
 function explode(x, y, owner) {
   const w = WPN.grenade;
   emit('boom', x, y, owner);
-  // Wackeln nur, wenn es in deiner Nähe knallt
-  const me = players[0], dMe = me && !me.dead ? Math.hypot(me.x - x, me.y - y) : Infinity;
-  if (dMe < 400) shake = Math.max(shake, 5 * (1 - dMe / 400));
   for (const q of players) {
     if (q.dead) continue;
     const dx = q.x - x, dy = q.y - y, d = Math.hypot(dx, dy);
@@ -989,10 +1030,8 @@ function hurt(q, dmg, by, w) {
   const fromArmor = Math.min(q.armor, dmg);
   q.armor -= fromArmor; q.hp -= dmg - fromArmor;
   emit('dmg', q.x, q.y - q.r - 10, dmg, q.i);
-  if (q.i === 0 && !q.ai) {
-    SFX.hurt(); shake = Math.max(shake, 2.5);
-    if (by && by !== q) { q.hitFrom = Math.atan2(by.y - q.y, by.x - q.x); q.hitFromT = 0.7; }
-  } else if (by && by.i === 0 && !by.ai) { SFX.hit(); hitMark = 0.18; }
+  if (!q.ai) personal(q.i, 'hurt', by && by !== q ? Math.atan2(by.y - q.y, by.x - q.x) : null);
+  if (by && by !== q && !by.ai) personal(by.i, 'hit');
   if (q.hp <= 0) die(q, by && by !== q ? by : null, w);
 }
 function die(q, by, w) {
@@ -1001,10 +1040,9 @@ function die(q, by, w) {
   q.dead = true; q.respawnT = T.respawn; q.hp = 0; q.deaths++;
   q.hook.st = 'idle'; q.hook.tgt = null;
   for (const o of players) if (o.hook.tgt === q) { o.hook.st = 'back'; o.hook.tgt = null; }
-  if (by && by !== q) { by.score++; by.kills++; if (by.i === 0 && !by.ai) { SFX.frag(); killMark = 0.45; } }
+  if (by && by !== q) { by.score++; by.kills++; if (!by.ai) personal(by.i, 'kill'); }
   else q.score--;
-  feed.push({ k: by ? by.i : null, v: q.i, w: w || 'death', t: 0 });
-  if (feed.length > 5) feed.shift();
+  emit('feed', by ? by.i : null, q.i, w || 'death');
   emit('splat', q.x, q.y, q.i);
   sfxAt('die', q.x, q.y);
   if (by && by.score >= T.frags && winner === null) endMatch();
@@ -1029,7 +1067,7 @@ function stepItems(dt) {
         p.has[it.kind] = true; p.ammo[it.kind] = maxAmmo(it.kind); took = true; sfxAt('pickup', it.x, it.y);
         // Der Computer nimmt sie gleich in die Hand; du wechselst selbst (1–6), sonst wechselt es mitten im Zielen
         if (fresh && p.ai) p.want = it.kind;
-        if (fresh && !p.ai) emit('say', it.x, it.y - 26, WPN[it.kind].name + ' · ' + (ORDER.indexOf(it.kind) + 1));
+        if (fresh && !p.ai) personal(p.i, 'say', it.x, it.y - 26, WPN[it.kind].name + ' · ' + (ORDER.indexOf(it.kind) + 1));
       }
       if (took) { it.t = PICK[it.c].back; emit('pick', it.x, it.y); break; }
     }
@@ -1336,7 +1374,10 @@ const FX = {
   ring: (x, y, i) => { for (let k = 0; k < 10; k++) { const a = Math.PI * (0.15 + 0.7 * k / 9); puff(x, y, Math.cos(a) * 200, Math.sin(a) * 60, 0.25, 2.5, pcol(i), 0); } },
   swing: (x, y, i) => rings.push({ x, y, t: 0, max: 0.16, R: 26, i, thin: true }),
   boom: (x, y, i) => {
-    sfxAt('boom', x, y);
+    playAt('boom', x, y);
+    // Wackeln nur, wenn es in deiner Nähe knallt
+    const me = players[myIdx], dMe = me && !me.dead ? Math.hypot(me.x - x, me.y - y) : Infinity;
+    if (dMe < 400) shake = Math.max(shake, 5 * (1 - dMe / 400));
     rings.push({ x, y, t: 0, max: 0.35, R: WPN.grenade.blast, i });
     for (let k = 0; k < 26; k++) { const a = R() * Math.PI * 2, s = 150 + R() * 500; puff(x, y, Math.cos(a) * s, Math.sin(a) * s, 0.45, 3 + R() * 4, k % 3 ? C.ink : pcol(i), 400); }
   },
@@ -1344,9 +1385,17 @@ const FX = {
   beam: (pts, i, thin) => beams.push({ pts, i, t: 0, thin }),
   dmg: (x, y, n, i) => texts.push({ x: x + (R() - 0.5) * 16, y, txt: '−' + n, i, t: 0, max: 0.9 }),
   say: (x, y, txt) => texts.push({ x, y, txt, t: 0, max: 1.6, ink: true }),
+  sfx: (name, x, y) => playAt(name, x, y),
+  snd: name => { if (name === 'count' || name === 'go') SFX[name](); },
+  feed: (k, v, w) => { if (!players[v]) return; feed.push({ k: players[k] ? k : null, v, w: String(w), t: 0 }); if (feed.length > 5) feed.shift(); },
   pick: (x, y) => { for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; puff(x, y, Math.cos(a) * 140, Math.sin(a) * 140, 0.25, 2.2, C.ink, 0); } },
 };
-function emit(name, ...a) { FX[name](...a); }
+// Alle Effekte und Töne der Spielrechnung laufen über emit(): hier sofort, und beim Online-Gastgeber zusätzlich
+// als Ereignis im nächsten Schnappschuss, damit die Freunde (die nichts selbst rechnen) sie genauso sehen und hören.
+function emit(name, ...a) {
+  if (net && net.role === 'host' && net.clients.length) netEvents.push([name, ...a.map(rnd)]);
+  FX[name](...a);
+}
 
 // ================== Zeichnen ==================
 // Die Karte wird einmal auf ein eigenes Blatt gemalt (neu bei Größe, Thema oder Karte)
@@ -1509,10 +1558,10 @@ function drawPlayer(p) {
     g.beginPath(); g.arc(p.x, p.y, p.r + 6, 0, Math.PI * 2); g.stroke(); g.restore();
   }
   // Name über den Computergegnern; nach einem Treffer kurz darunter, wie viel Leben und Rüstung noch da ist
-  if (p.ai || p.i !== 0) {
+  if (p.ai || p.i !== myIdx) {
     const since = time - p.hurtT, bar = since < 2.5;
     g.font = '500 12px Mali, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
-    g.fillStyle = C.text2; g.globalAlpha = 0.85; g.fillText(p.name, p.x, p.y - p.r - (bar ? 15 : 8)); g.globalAlpha = 1;
+    g.fillStyle = C.text2; g.globalAlpha = 0.85; g.fillText(nameOf(p), p.x, p.y - p.r - (bar ? 15 : 8)); g.globalAlpha = 1;
     if (bar) {
       const w = 34, x = p.x - w / 2, y = p.y - p.r - 12;
       g.globalAlpha = Math.min(1, (2.5 - since) * 3);
@@ -1578,7 +1627,7 @@ function drawTexts() {
 
 // Wer außerhalb des Bildes ist, bleibt als kleiner Pfeil am Rand sichtbar
 function drawOffscreen(p) {
-  if (p.dead || p === players[0]) return;
+  if (p.dead || p === players[myIdx]) return;
   const [sx, sy] = toScreen(p.x, p.y), m = 18;
   if (sx > -p.r && sx < W + p.r && sy > -p.r && sy < H + p.r) return;
   const x = clamp(sx, m, W - m), y = clamp(sy, m + 50, H - m), a = Math.atan2(sy - y, sx - x);
@@ -1590,12 +1639,12 @@ function drawOffscreen(p) {
 
 function drawCrosshair() {
   if (state !== 'play' && state !== 'count') return;
-  const me = players[0];
+  const me = players[myIdx];
   if (!me || me.ai) return;
   g.save(); g.translate(mouse.x, mouse.y);
   g.strokeStyle = C.ink; g.lineWidth = 2; g.lineCap = 'round';
   g.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(dx * 5, dy * 5); g.lineTo(dx * 12, dy * 12); } g.stroke();
-  g.fillStyle = pcol(0); g.beginPath(); g.arc(0, 0, 2.2, 0, 7); g.fill();
+  g.fillStyle = pcol(myIdx); g.beginPath(); g.arc(0, 0, 2.2, 0, 7); g.fill();
   // Getroffen: vier schräge Striche; erwischt: größer und länger zu sehen
   if (hitMark > 0 || killMark > 0) {
     const kill = killMark > 0, a = kill ? Math.min(1, killMark / 0.2) : hitMark / 0.18, r0 = kill ? 9 : 7, r1 = kill ? 19 : 13;
@@ -1619,7 +1668,7 @@ function drawCrosshair() {
 }
 
 function drawHud() {
-  const me = players[0];
+  const me = players[myIdx];
   if (!me) return;
   // Zettel hinter den Anzeigen, damit sie auch über dunklem Gelände lesbar sind
   const note = (x, y, w, h) => {
@@ -1644,7 +1693,7 @@ function drawHud() {
     const x = 30 + k * 40, y = 88, has = me.has[w], cur = me.wpn === w;
     g.globalAlpha = has ? 1 : 0.25;
     if (cur) { g.fillStyle = C.sheet; g.strokeStyle = C.ink; g.lineWidth = 2; g.beginPath(); g.roundRect(x - 18, y - 16, 36, 32, 6); g.fill(); g.stroke(); }
-    wpnGlyph(w, x, y, 0.95, cur ? pcol(0) : C.ink);
+    wpnGlyph(w, x, y, 0.95, cur ? pcol(myIdx) : C.ink);
     g.font = '500 10px "JetBrains Mono", monospace'; g.fillStyle = C.muted; g.textAlign = 'left'; g.textBaseline = 'top';
     g.fillText(k + 1, x - 16, y - 14);
   });
@@ -1662,7 +1711,7 @@ function drawHud() {
   const m = Math.floor(Math.ceil(matchT) / 60), s = Math.ceil(matchT) % 60;
   const sorted = [...players].sort((a, b) => b.score - a.score || a.deaths - b.deaths);   // wie die Rangliste unten links
   const lead = sorted[0], rank = sorted.indexOf(me) + 1;
-  const leadTxt = lead === me ? (sorted[1] && sorted[1].score === me.score ? 'gleichauf vorne' : 'du führst') : 'vorne: ' + lead.name + ' ' + lead.score;
+  const leadTxt = lead === me ? (sorted[1] && sorted[1].score === me.score ? 'gleichauf vorne' : 'du führst') : 'vorne: ' + nameOf(lead) + ' ' + lead.score;
   const standTxt = practice() ? 'ohne Gegner, ohne Zeit · Esc: Pause und zurück'
     : 'Du: ' + me.score + ' von ' + T.frags + ' · Platz ' + rank + ' · ' + leadTxt;
   g.textAlign = 'center'; g.textBaseline = 'top';
@@ -1702,7 +1751,7 @@ function drawHud() {
   feed.forEach((f, k) => {
     const y = 66 + k * 26, a = Math.min(1, (7 - f.t) * 2);
     g.globalAlpha = a; g.font = '600 14px Mali, system-ui, sans-serif'; g.textAlign = 'right';
-    const vName = players[f.v].name, kName = f.k !== null ? players[f.k].name : null;
+    const vName = nameOf(players[f.v]), kName = f.k !== null ? nameOf(players[f.k]) : null;
     let x = W - 20;
     const fw = g.measureText(vName).width + 38 + (kName ? g.measureText(kName).width : 0) + 20;
     note(W - 10 - fw, y - 12, fw, 24);
@@ -1733,7 +1782,7 @@ function drawHud() {
       g.fillStyle = pcol(p.i); g.strokeStyle = C.ink; g.lineWidth = 1.5; g.globalAlpha = p.dead ? 0.4 : 1;
       g.beginPath(); g.arc(px + 38, y, 6, 0, 7); g.fill(); g.stroke(); g.globalAlpha = 1;
       g.font = (isMe ? '700' : '500') + ' 14px Mali, system-ui, sans-serif'; g.fillStyle = C.ink;
-      g.fillText(p.name, px + 52, y);
+      g.fillText(nameOf(p), px + 52, y);
       g.font = '500 14px "JetBrains Mono", monospace'; g.textAlign = 'right';
       g.fillText(p.score, px + pw - 12, y);
     });
@@ -1761,8 +1810,8 @@ function drawBoard() {
     const ry = y + 76 + k * 34;
     g.strokeStyle = C.line; g.beginPath(); g.moveTo(x + 20, ry - 17); g.lineTo(x + w - 20, ry - 17); g.stroke();
     g.fillStyle = pcol(p.i); g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.arc(x + 32, ry, 7, 0, 7); g.fill(); g.stroke();
-    g.textAlign = 'left'; g.font = (p === players[0] ? '600' : '500') + ' 15px Mali, system-ui, sans-serif'; g.fillStyle = C.ink;
-    g.fillText(p.name, x + 50, ry);
+    g.textAlign = 'left'; g.font = (p === players[myIdx] ? '600' : '500') + ' 15px Mali, system-ui, sans-serif'; g.fillStyle = C.ink;
+    g.fillText(nameOf(p), x + 50, ry);
     g.textAlign = 'right'; g.font = '500 14px "JetBrains Mono", monospace'; g.fillStyle = C.text2;
     g.fillText(p.kills, x + w - 100, ry);
     g.fillStyle = C.ink; g.fillText(p.score, x + w - 24, ry);
@@ -1806,6 +1855,392 @@ function draw() {
   }
 }
 
+// ================== Online (PeerJS / WebRTC) ==================
+// Einer erstellt das Spiel und rechnet alles (Gastgeber). Bis zu fünf Freunde treten mit dem Code bei, schicken nur ihre
+// Eingaben und zeigen an, was der Gastgeber rund 30-mal pro Sekunde schickt: Spieler, Schüsse, Sachen und Effekte.
+// Freie Plätze füllen Computergegner auf. Wer mitten in der Runde dazukommt, ist ab der nächsten dabei.
+const PEER_PREFIX = 'hakenschlag-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', MAX_PLAYERS = 6, SNAP_MS = 33;
+const HOOK_ST = ['idle', 'fly', 'grab', 'back'];
+let netEvents = [], notice = '';
+let myName = load('hakenschlag-name', v => typeof v === 'string' && v.length > 0, '');
+const cleanName = v => String(v == null ? '' : v).replace(/[^\p{L}\p{N} _.()\-]/gu, '').trim().slice(0, 18);
+const nameOf = p => p.i === myIdx && !p.ai ? 'Du' : p.name;
+const num = (v, d = 0) => Number.isFinite(v) ? v : d;
+const rnd = v => typeof v === 'number' ? Math.round(v * 10) / 10 : Array.isArray(v) ? v.map(rnd) : v;
+const r2 = v => Math.round(v * 100) / 100;
+const genCode = () => Array.from({ length: 5 }, () => CODE_CHARS[Math.random() * CODE_CHARS.length | 0]).join('');
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+function lobbyStatus(t) { const s = card.querySelector('#status'); if (s) s.textContent = t; }
+function send(conn, m) { try { if (conn && conn.open) conn.send(m); } catch (e) {} }
+function netAll(m) { if (net && net.role === 'host') for (const c of net.clients) send(c.conn, m); }
+
+// Rückmeldung nur für einen bestimmten Menschen (Trefferzeichen, „getroffen“-Bogen, leeres Klicken):
+// sitzt er an diesem Gerät, sofort – sonst geht sie als Ereignis mit dem nächsten Schnappschuss zu ihm.
+const PFX = {
+  hurt: ang => {
+    SFX.hurt(); shake = Math.max(shake, 2.5);
+    const me = players[myIdx];
+    if (me && Number.isFinite(ang)) { me.hitFrom = ang; me.hitFromT = 0.7; }
+  },
+  hit: () => { SFX.hit(); hitMark = 0.18; },
+  kill: () => { SFX.frag(); killMark = 0.45; },
+  empty: () => SFX.empty(),
+  say: (x, y, txt) => FX.say(num(x), num(y), String(txt).slice(0, 40)),
+};
+function personal(idx, name, ...a) {
+  if (idx === myIdx) PFX[name](...a);
+  else if (net && net.role === 'host' && players[idx] && players[idx].remote) netEvents.push(['@', idx, name, ...a.map(rnd)]);
+}
+
+// Eine eigene Eingabe mit „Druckpunkt“ (Sprung, Hakenwurf, Schussklick, Waffenwahl): am eigenen Gerät sofort,
+// als Freund online nur hochzählen – der Zähler geht mit den Eingaben zum Gastgeber, so geht kein kurzer Druck verloren.
+function act(kind, val) {
+  const me = players[myIdx];
+  if (!me || me.ai) return;
+  if (net && net.role === 'client') {
+    if (kind === 'jump') net.jc++; else if (kind === 'hook') net.hc++; else if (kind === 'fire') net.fc++;
+    else if (kind === 'want' && val) { net.w = val; net.wc++; }
+    return;
+  }
+  if (kind === 'jump') me.buf = T.buffer; else if (kind === 'hook') me.hookReq = true; else if (kind === 'fire') me.fireBuf = T.fireBuffer;
+  else if (kind === 'want' && val) me.want = val;
+}
+
+function teardown() {
+  if (!net) return;
+  const n = net; net = null; myIdx = 0; netEvents = [];
+  try { for (const c of n.clients || []) c.conn.close(); } catch (e) {}
+  try { n.conn && n.conn.close(); } catch (e) {}
+  try { n.peer && n.peer.destroy(); } catch (e) {}
+  tempo = TEMPOS[tempoKey].v; M = buildMap(mapKey); mapCv = null;   // als Freund galten Karte und Tempo des Gastgebers
+}
+function leaveOnline(msg = '') {
+  if (net) { netAll({ t: 'bye' }); if (net.conn) send(net.conn, { t: 'bye' }); }
+  teardown(); notice = msg; players = []; shots = [];
+  state = 'menu'; showCard('menu');
+}
+function openOnline() {
+  audioInit(); SFX.click(); state = 'lobby'; showCard('online');
+  if (!window.Peer) lobbyStatus('Online-Bibliothek konnte nicht geladen werden – bist du mit dem Internet verbunden?');
+}
+
+// ---------- Gastgeber ----------
+const seatName = (cl, k) => cl.name || 'Spieler ' + (k + 2);
+function rosterSize() { const humans = 1 + (net && net.role === 'host' ? net.clients.length : 0); return Math.min(MAX_PLAYERS, Math.max(humans, botCount + 1)); }
+// Wer spielt die Runde: allein du und die Computergegner, online erst alle Menschen, dann Computergegner bis zur gewählten Zahl
+function roster() {
+  if (!net || net.role !== 'host') { const ps = [mkPlayer(0, false)]; for (let k = 1; k <= botCount; k++) ps.push(mkPlayer(k, true)); return ps; }
+  const ps = [mkPlayer(0, false, myName || 'Gastgeber')];
+  net.clients.forEach((cl, k) => {
+    const p = mkPlayer(ps.length, false, seatName(cl, k));
+    p.remote = cl; cl.idx = p.i;
+    cl.jc = num(cl.rin.jc); cl.hc = num(cl.rin.hc); cl.fc = num(cl.rin.fc); cl.wc = num(cl.rin.wc);   // Drücke von vor dem Start zählen nicht
+    ps.push(p);
+  });
+  const total = rosterSize();
+  while (ps.length < total) ps.push(mkPlayer(ps.length, true));
+  return ps;
+}
+function hostGame(fixed) {
+  if (!window.Peer) return lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.');
+  teardown();
+  const code = typeof fixed === 'string' && fixed.length === 5 ? fixed : genCode();
+  lobbyStatus('Erstelle Spiel…');
+  const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
+  const me = net = { role: 'host', peer, code, clients: [], connected: false, lastSnap: 0 };
+  peer.on('open', () => { if (net !== me) return; me.connected = true; state = 'lobby'; showCard('wait'); });
+  peer.on('connection', c => {
+    if (net !== me) return;
+    const cl = { conn: c, name: '', idx: -1, rin: {}, jc: 0, hc: 0, fc: 0, wc: 0 };
+    c.on('open', () => {
+      if (net !== me) return;
+      if (me.clients.length >= MAX_PLAYERS - 1) { send(c, { t: 'full' }); setTimeout(() => { try { c.close(); } catch (e) {} }, 400); return; }
+      me.clients.push(cl); roomChanged();
+    });
+    c.on('data', d => { if (net === me && me.clients.includes(cl)) onHostData(cl, d); });
+    c.on('close', () => dropClient(cl)); c.on('error', () => dropClient(cl));
+  });
+  peer.on('error', e => {
+    if (net !== me || me.connected) return;
+    teardown();
+    if (e && e.type === 'unavailable-id') return hostGame();   // Code schon vergeben: neuer
+    state = 'lobby'; showCard('online'); lobbyStatus('Spiel konnte nicht erstellt werden – bist du mit dem Internet verbunden?');
+  });
+  peer.on('disconnected', () => { try { if (net === me && !peer.destroyed) peer.reconnect(); } catch (e) {} });
+}
+function dropClient(cl) {
+  if (!net || net.role !== 'host') return;
+  const k = net.clients.indexOf(cl);
+  if (k < 0) return;
+  net.clients.splice(k, 1);
+  // Mitten in der Runde übernimmt ein Computergegner seinen Platz
+  const p = players.find(q => q.remote === cl);
+  if (p) { p.remote = null; p.ai = newAi(); p.name = cleanName(p.name + ' (weg)'); netAll({ t: 'gone', i: p.i, name: p.name }); }
+  roomChanged();
+}
+function roomChanged() {
+  if (!net || net.role !== 'host') return;
+  const info = { t: 'room', names: [myName || 'Gastgeber', ...net.clients.map(seatName)], map: mapKey, total: rosterSize(),
+    level, tempo: tempoKey, playing: state === 'play' || state === 'count', lobby: state === 'lobby' };
+  net.clients.forEach((c, k) => send(c.conn, { ...info, you: k + 1 }));
+  if (state === 'lobby') showCard('wait');
+}
+function toLobby() {
+  if (!net || net.role !== 'host') return;
+  state = 'lobby'; players = []; shots = []; winner = null;
+  showCard('wait'); roomChanged();
+}
+function netStart() {
+  netEvents = [];
+  const pl = players.map(p => ({ name: p.name, ai: !!p.ai }));
+  for (const cl of net.clients) send(cl.conn, { t: 'start', map: mapKey, tempo, you: cl.idx, pl });
+}
+function onHostData(cl, d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'hi') { cl.name = cleanName(d.name).slice(0, 12); roomChanged(); }
+  else if (d.t === 'in') {
+    cl.rin = { l: !!d.l, r: !!d.r, f: !!d.f, h: !!d.h, a: num(d.a, NaN), jc: num(d.jc), hc: num(d.hc), fc: num(d.fc), wc: num(d.wc), w: typeof d.w === 'string' ? d.w : '' };
+    // Liegt der Tab des Gastgebers im Hintergrund, zeichnet der Browser nicht mehr – dann treiben die Eingaben der Freunde das Spiel weiter
+    if (document.hidden && performance.now() - last > 14) tick(performance.now(), false);
+  }
+  else if (d.t === 'bye') dropClient(cl);
+}
+// Eingaben eines Freundes auf seine Figur legen (wie readHuman für die eigene)
+function readRemote(p) {
+  const cl = p.remote, I = cl.rin;
+  p.left = !!I.l; p.right = !!I.r; p.fire = !!I.f; p.hookHeld = !!I.h;
+  if (Number.isFinite(I.a)) { p.ax = Math.cos(I.a); p.ay = Math.sin(I.a); }
+  if (I.jc !== undefined && I.jc !== cl.jc) { cl.jc = I.jc; p.buf = T.buffer; }
+  if (I.hc !== undefined && I.hc !== cl.hc) { cl.hc = I.hc; p.hookReq = true; }
+  if (I.fc !== undefined && I.fc !== cl.fc) { cl.fc = I.fc; p.fireBuf = T.fireBuffer; }
+  if (I.wc !== undefined && I.wc !== cl.wc) { cl.wc = I.wc; if (ORDER.includes(I.w)) p.want = I.w; }
+}
+// Schnappschuss: alles, was die Freunde zum Anzeigen brauchen, als kurze Zahlenlisten
+function makeSnap() {
+  const ev = netEvents; netEvents = [];
+  return { t: 's', st: state === 'count' ? 0 : 1, ct: r2(countT), mt: rnd(matchT), tm: r2(time),
+    p: players.map(p => [rnd(p.x), rnd(p.y), r2(Math.atan2(p.ay, p.ax)), p.hp, p.armor, ORDER.indexOf(p.wpn), ORDER.indexOf(p.lastWpn),
+      ORDER.reduce((m, w, k) => m | (p.has[w] ? 1 << k : 0), 0), [p.ammo.shotgun, p.ammo.grenade, p.ammo.laser, p.ammo.sniper],
+      r2(Math.max(0, p.cd)), p.dead ? 1 : 0, p.score, p.kills, p.deaths,
+      HOOK_ST.indexOf(p.hook.st), rnd(p.hook.x), rnd(p.hook.y), p.hook.tgt ? 1 : 0,
+      p.flash > 0 ? 1 : 0, r2(p.kick), r2(p.land), r2(p.stretch), r2(p.spawnT),
+      rnd(Math.max(0, p.sniped - time)), rnd(Math.min(9, time - p.hurtT)), p.airJumps]),
+    s: shots.map(s => [ORDER.indexOf(s.w), s.owner, rnd(s.x), rnd(s.y), Math.round(s.vx), Math.round(s.vy)]),
+    it: items.map(it => it.t > 0 ? Math.ceil(it.t * 10) / 10 : 0), e: ev };
+}
+
+// ---------- Freund ----------
+function joinGame(raw) {
+  const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  if (code.length !== 5) return lobbyStatus('Der Code hat 5 Zeichen.');
+  if (!window.Peer) return lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.');
+  teardown();
+  lobbyStatus('Verbinde…');
+  const peer = new Peer({ debug: 0 });
+  const me = net = { role: 'client', peer, conn: null, code, connected: false, room: null, snapAt: 0, gap: SNAP_MS, alpha: 1,
+    jc: 0, hc: 0, fc: 0, wc: 0, w: '', lastIn: 0 };
+  const fail = msg => {
+    if (net !== me) return;
+    teardown(); state = 'lobby'; showCard('online');
+    const i = card.querySelector('#codeIn'); if (i) i.value = code;
+    lobbyStatus(msg);
+  };
+  peer.on('open', () => {
+    if (net !== me) return;
+    const c = me.conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+    c.on('open', () => { if (net !== me) return; me.connected = true; send(c, { t: 'hi', name: myName }); });
+    c.on('data', d => { if (net === me) onClientData(d); });
+    c.on('close', () => { if (net === me) leaveOnline(me.connected ? 'Die Verbindung zum Gastgeber wurde getrennt.' : 'Verbindung fehlgeschlagen.'); });
+    c.on('error', () => { if (net === me) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
+  });
+  peer.on('error', e => { if (!me.connected) fail(e && e.type === 'peer-unavailable' ? 'Kein Spiel mit diesem Code gefunden.' : 'Verbindung fehlgeschlagen – bist du mit dem Internet verbunden?'); });
+  setTimeout(() => { if (net === me && !me.connected) fail('Keine Antwort – stimmt der Code?'); }, 15000);
+}
+function onClientData(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 's') { if (state === 'count' || state === 'play') applySnap(d); }
+  else if (d.t === 'room') {
+    net.room = { names: (Array.isArray(d.names) ? d.names : []).slice(0, MAX_PLAYERS).map(cleanName), you: num(d.you, -1), map: own(MAP_SRC, d.map) ? d.map : '',
+      total: clamp(num(d.total, 2), 1, MAX_PLAYERS), level: own(AI_LEVELS, d.level) ? d.level : '', tempo: own(TEMPOS, d.tempo) ? d.tempo : '', playing: !!d.playing };
+    if (state === 'lobby' || (state === 'over' && d.lobby)) { state = 'lobby'; showCard('joined'); }
+  }
+  else if (d.t === 'start') beginClient(d);
+  else if (d.t === 'over') {
+    if (state !== 'play' && state !== 'count') return;
+    winner = (Array.isArray(d.win) ? d.win : []).map(i => players[i]).filter(Boolean);
+    if (!winner.length) winner = null;
+    matchT = num(d.mt, 1); state = 'over';
+    (winner && winner.includes(players[myIdx]) ? SFX.win : SFX.lose)();
+    showCard('over');
+  }
+  else if (d.t === 'gone') { const p = players[d.i]; if (p) { p.name = cleanName(d.name) || p.name; p.ai = {}; } }
+  else if (d.t === 'full') leaveOnline('Das Spiel ist voll (sechs Spieler).');
+  else if (d.t === 'bye') leaveOnline('Der Gastgeber hat das Spiel beendet.');
+}
+function beginClient(d) {
+  if (!own(MAP_SRC, d.map) || !Array.isArray(d.pl) || !d.pl.length) return;
+  M = buildMap(d.map); mapCv = null; tempo = clamp(num(d.tempo, 1), 0.5, 1);
+  const pl = d.pl.slice(0, MAX_PLAYERS);
+  myIdx = clamp(num(d.you) | 0, 0, pl.length - 1);
+  players = pl.map((q, i) => {
+    const p = mkPlayer(i, false, cleanName(q && q.name) || 'Spieler ' + (i + 1));
+    p.ai = q && q.ai ? {} : null;   // nur als Kennzeichen „Computergegner“ – gerechnet wird beim Gastgeber
+    return p;
+  });
+  resetRound();
+  shake = 0; winner = null; matchT = T.timeLimit; time = 0; net.snapAt = 0;
+  state = 'count'; countT = 2.4; ov.hidden = true;
+}
+function applySnap(d) {
+  if (!Array.isArray(d.p) || d.p.length !== players.length) return;
+  const now = performance.now();
+  net.gap = net.snapAt ? clamp(net.gap * 0.8 + (now - net.snapAt) * 0.2, 16, 120) : SNAP_MS; net.snapAt = now; net.alpha = 0;
+  state = d.st ? 'play' : 'count';
+  countT = num(d.ct); matchT = num(d.mt); time = num(d.tm);
+  d.p.forEach((a, i) => {
+    const p = players[i];
+    if (!Array.isArray(a)) return;
+    const wasDead = p.dead;
+    p.ox = p.x; p.oy = p.y; p.hook.ox = p.hook.x; p.hook.oy = p.hook.y;   // gezeichnet wird zwischen altem und neuem Stand
+    p.x = num(a[0]); p.y = num(a[1]);
+    if (i !== myIdx) { p.ax = Math.cos(num(a[2])); p.ay = Math.sin(num(a[2])); }   // die eigene Waffe folgt der Maus sofort (clientTick)
+    p.hp = num(a[3]); p.armor = num(a[4]); p.wpn = ORDER[a[5]] || 'pistol'; p.lastWpn = ORDER[a[6]] || 'hammer';
+    ORDER.forEach((w, k) => { p.has[w] = !!(num(a[7]) & (1 << k)); });
+    const am = Array.isArray(a[8]) ? a[8] : [];
+    p.ammo.shotgun = num(am[0]); p.ammo.grenade = num(am[1]); p.ammo.laser = num(am[2]); p.ammo.sniper = num(am[3]);
+    p.cd = num(a[9]); p.dead = !!a[10]; p.score = num(a[11]); p.kills = num(a[12]); p.deaths = num(a[13]);
+    p.hook.st = HOOK_ST[a[14]] || 'idle'; p.hook.x = num(a[15]); p.hook.y = num(a[16]); p.hook.tgt = a[17] ? p : null;
+    p.flash = a[18] ? 0.1 : 0; p.kick = num(a[19]); p.land = num(a[20]); p.stretch = num(a[21]); p.spawnT = num(a[22]);
+    p.sniped = time + num(a[23]); p.hurtT = time - num(a[24], 9); p.airJumps = num(a[25]);
+    if (wasDead && !p.dead) { p.ox = p.x; p.oy = p.y; }
+  });
+  shots = (Array.isArray(d.s) ? d.s : []).filter(Array.isArray).map(a => {
+    const w = ORDER[a[0]] && WPN[ORDER[a[0]]].r ? ORDER[a[0]] : 'pistol';
+    return { w, owner: num(a[1]), x: num(a[2]), y: num(a[3]), vx: num(a[4]), vy: num(a[5]), life: 1, r: WPN[w].r };
+  });
+  if (Array.isArray(d.it)) d.it.forEach((t, k) => { if (items[k]) items[k].t = num(t); });
+  for (const e of Array.isArray(d.e) ? d.e : []) {
+    if (!Array.isArray(e)) continue;
+    try {
+      if (e[0] === '@') { if (e[1] === myIdx && own(PFX, e[2])) PFX[e[2]](...e.slice(3)); }
+      else if (own(FX, e[0])) FX[e[0]](...e.slice(1));
+    } catch (err) {}
+  }
+}
+// Zwischen zwei Schnappschüssen: Uhr, Schüsse und die eigene Zielrichtung laufen am eigenen Gerät weiter
+function clientTick(dt, now) {
+  if (state !== 'count' && state !== 'play') return;
+  const gd = dt * tempo;   // Spielzeit
+  time += gd;
+  for (const s of shots) { s.vy += (WPN[s.w].grav || 0) * gd; s.x += s.vx * gd; s.y += s.vy * gd; }
+  const me = players[myIdx];
+  if (me) {
+    me.hitFromT = Math.max(0, me.hitFromT - dt);
+    if (!me.dead) { const [wx, wy] = toWorld(mouse.x, mouse.y), dx = wx - me.x, dy = wy - me.y, d = Math.hypot(dx, dy); if (d > 4) { me.ax = dx / d; me.ay = dy / d; } }
+  }
+  stepHints(gd);
+  net.alpha = net.snapAt ? clamp((now - net.snapAt) / net.gap, 0, 1) : 1;
+}
+function netTick(now) {
+  if (!net) return;
+  const live = state === 'play' || state === 'count';
+  if (net.role === 'host') {
+    if (!net.clients.length) { netEvents.length = 0; return; }
+    if (live && now - net.lastSnap >= SNAP_MS) {
+      net.lastSnap = now;
+      const s = makeSnap();
+      for (const cl of net.clients) if (cl.idx >= 0 && players[cl.idx] && players[cl.idx].remote === cl) send(cl.conn, s);
+    }
+  } else if (net.connected && live && now - net.lastIn >= 16) {
+    net.lastIn = now;
+    const me = players[myIdx], free = ov.hidden;   // bei offenem „Pause?“-Blatt steht die eigene Figur still
+    let a = null;
+    if (me) { const [wx, wy] = toWorld(mouse.x, mouse.y); a = Math.round(Math.atan2(wy - me.y, wx - me.x) * 1000) / 1000; }
+    send(net.conn, { t: 'in', l: free && (held.has('KeyA') || held.has('ArrowLeft')), r: free && (held.has('KeyD') || held.has('ArrowRight')),
+      f: free && held.has('Mouse0'), h: free && (held.has('Mouse2') || held.has('KeyE')), a, jc: net.jc, hc: net.hc, fc: net.fc, wc: net.wc, w: net.w });
+  }
+}
+function copyText(t, okMsg) {
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
+    .then(() => lobbyStatus(okMsg), () => lobbyStatus('Kopieren nicht möglich – bitte abschreiben: ' + t));
+}
+
+// ---------- Blätter: Online, Lobby, verbunden, „Pause?“ ----------
+const ONLINE_CARDS = ['online', 'wait', 'joined', 'netmenu'];
+function showOnlineCard(kind) {
+  const rosterList = list => `<ol class="roster">${list.map((n, k) => `<li><span class="dot" style="--pc:var(--p${k + 1})"></span>${esc(n)}</li>`).join('')}</ol>`;
+  if (kind === 'online') card.innerHTML = `
+    <a class="home" href="#" id="back">‹ Zurück</a>
+    <h2>Online</h2>
+    <p>Bis zu sechs Spieler, jeder an seinem eigenen Gerät. Wer das Spiel erstellt, wählt Karte und Tempo; freie Plätze füllen Computergegner auf.</p>
+    <p class="label">Dein Name</p>
+    <div class="row"><input id="nameIn" class="name" maxlength="12" placeholder="Name" aria-label="Dein Name" autocomplete="off" spellcheck="false" value="${esc(myName)}"></div>
+    <button id="host">Spiel erstellen</button>
+    <div class="or">oder Code eingeben</div>
+    <div class="row">
+      <input id="codeIn" maxlength="5" placeholder="Code" aria-label="Code des Spiels" autocomplete="off" spellcheck="false">
+      <button id="join" class="secondary">Beitreten</button>
+    </div>
+    <p class="status" id="status" aria-live="polite"></p>`;
+  else if (kind === 'wait') {
+    const list = [(myName || 'Gastgeber') + ' (du)', ...net.clients.map(seatName)], total = rosterSize(), bots = total - list.length;
+    card.innerHTML = `
+    <a class="home" href="#" id="back">‹ Spiel schließen</a>
+    <h2>Lobby</h2>
+    <div id="codeOut">${esc(net.code)}</div>
+    <div class="row two">${/^https?:$/.test(location.protocol) ? '<button id="link" class="secondary">Link kopieren</button>' : ''}<button id="copy" class="secondary">Code kopieren</button></div>
+    <p class="label">Dabei <small>(${list.length} von ${MAX_PLAYERS}${bots > 0 ? ', dazu ' + bots + (bots === 1 ? ' Computergegner' : ' Computergegner') : ''})</small></p>
+    ${rosterList(list)}
+    ${optGroup('Karte', '', MAP_KEYS.map(k => [k, MAP_SRC[k].name, MAP_SRC[k].desc, '']), mapKey, 'map')}
+    ${optGroup('Auffüllen', '', BOT_COUNTS.map(n => [n, n === 0 ? 'nein' : 'auf ' + (n + 1), 'Computergegner füllen freie Plätze']), botCount, 'bots', true)}
+    ${optGroup('Stärke', '', Object.entries(AI_LEVELS).map(([k, l]) => [k, l.name, l.desc]), level, 'level', true)}
+    ${optGroup('Tempo', '', Object.entries(TEMPOS).map(([k, t]) => [k, t.name, t.desc]), tempoKey, 'tempo', true)}
+    <button id="start">Runde starten <kbd>Leertaste</kbd></button>
+    <p class="status" id="status" aria-live="polite">${list.length === 1 ? 'Schick deinen Freunden den Code. Du kannst auch schon allein starten.' : ''}</p>`;
+  } else if (kind === 'joined') {
+    const r = net.room;
+    card.innerHTML = `
+    <a class="home" href="#" id="back">‹ Verlassen</a>
+    <h2>Verbunden</h2>
+    <p>${r && r.playing ? 'Gerade läuft eine Runde – in der nächsten bist du dabei.' : 'Der Gastgeber startet gleich die Runde.'}</p>
+    ${r ? `<p class="label">Dabei</p>${rosterList(r.names.map((n, k) => (n || 'Spieler ' + (k + 1)) + (k === r.you ? ' (du)' : '')))}
+      <p class="hint">${[r.map && 'Karte: ' + MAP_SRC[r.map].name, r.total + ' Spieler', r.tempo && 'Tempo: ' + TEMPOS[r.tempo].name].filter(Boolean).join(' · ')}</p>` : ''}
+    <p class="status" id="status" aria-live="polite">${r ? '' : 'Verbinde…'}</p>`;
+  } else card.innerHTML = `
+    <a class="home" href="spiele.html">‹ Alle Spiele</a>
+    <h2>Kurz raus?</h2>
+    <p>Online läuft die Runde weiter, solange dieses Blatt offen ist. Deine Figur steht still.</p>
+    <button id="resume">Weiter <kbd>Esc</kbd></button>
+    <p class="hint">${net.role === 'host' ? '<a href="#" id="tolobby">Runde abbrechen, zur Lobby</a> · ' : ''}<a href="#" id="leave">Spiel verlassen</a></p>`;
+  ov.hidden = false;
+  card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
+  const on = (id, f) => { const b = card.querySelector('#' + id); if (b) b.addEventListener('click', e => { e.preventDefault(); f(); }); };
+  const keepName = () => { const i = card.querySelector('#nameIn'); if (i) { myName = cleanName(i.value).slice(0, 12); store('hakenschlag-name', myName); } };
+  on('back', () => leaveOnline());
+  on('leave', () => leaveOnline());
+  on('host', () => { keepName(); hostGame(); });
+  on('resume', () => { ov.hidden = true; });
+  on('tolobby', () => toLobby());
+  on('start', () => { audioInit(); startMatch(); });
+  const codeIn = card.querySelector('#codeIn');
+  if (codeIn) {
+    codeIn.addEventListener('input', () => { codeIn.value = codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
+    codeIn.addEventListener('keydown', e => { if (e.key === 'Enter') { keepName(); joinGame(codeIn.value); } else if (e.key === 'Escape') leaveOnline(); });
+    on('join', () => { keepName(); joinGame(codeIn.value); });
+  }
+  const nameIn = card.querySelector('#nameIn');
+  if (nameIn) nameIn.addEventListener('keydown', e => { if (e.key === 'Escape') leaveOnline(); });
+  on('copy', () => copyText(net.code, 'Code kopiert.'));
+  on('link', () => copyText(location.origin + location.pathname + '?join=' + net.code, 'Link kopiert – wer ihn öffnet, landet direkt in deinem Spiel.'));
+  // Lobby des Gastgebers: Karte, Auffüllen, Stärke und Tempo lassen sich hier ändern; die Freunde sehen es sofort
+  if (kind === 'wait') {
+    const opt = (attr, set) => card.querySelectorAll(`[data-${attr}]`).forEach(b => b.addEventListener('click', () => {
+      set(b.dataset[attr]); SFX.click(); roomChanged(); const again = card.querySelector(`[data-${attr}="${b.dataset[attr]}"]`); if (again) again.focus();
+    }));
+    opt('map', setMap); opt('bots', v => setBots(+v)); opt('level', setLevel); opt('tempo', setTempo);
+  }
+}
+
 // ================== Karten (Menü, Pause, Ende) ==================
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const keyTable = () => `
@@ -1827,11 +2262,14 @@ const optGroup = (label, key, list, cur, attr, slim) => `${slim ? '<div class="o
     </div>${slim ? '</div>' : ''}`;
 let moreOpen = false;   // „Steuerung und Waffen“ bleibt beim Umschalten der Auswahl so, wie man es gelassen hat
 function showCard(kind) {
+  if (ONLINE_CARDS.includes(kind)) return showOnlineCard(kind);
   if (kind === 'over') overAt = performance.now();
+  const client = !!net && net.role === 'client';
   const go = kind === 'pause' ? 'Weiter <kbd>Esc</kbd>' : kind === 'menu' ? 'Los geht\'s <kbd>Leertaste</kbd>' : 'Noch mal <kbd>Leertaste</kbd>';
   if (kind === 'menu') card.innerHTML = `
     <a class="home" href="spiele.html">‹ Alle Spiele</a>
     <h2><span class="hook">Hakenschlag</span></h2>
+    ${notice ? `<p class="notice" role="status">${esc(notice)}</p>` : ''}
     <p class="menu-intro">Jeder gegen jeden mit Enterhaken. Wer zuerst ${T.frags} Punkte hat, gewinnt – oder nach ${T.timeLimit / 60} Minuten die meisten.</p>
     ${optGroup('Karte', '', MAP_KEYS.map((k, i) => [k, MAP_SRC[k].name, MAP_SRC[k].desc, i + 1]), mapKey, 'map')}
     ${optGroup('Gegner', 'G', BOT_COUNTS.map(n => [n, n === 0 ? 'Üben' : n, n === 0 ? 'allein, ohne Zeit' : n === 1 ? 'Duell' : n + ' Computergegner']), botCount, 'bots', true)}
@@ -1843,7 +2281,7 @@ function showCard(kind) {
       <div class="weapons">Hammer und Pistole hast du immer. <b>Schrotflinte</b>, <b>Granatwerfer</b> und <b>Laser</b> liegen auf der Karte, dazu <b>Herzen</b> und <b>Rüstung</b>. In der Mitte jeder Karte liegt ein <b>Scharfschützengewehr</b> mit 5 Schuss: Der erste Treffer zeichnet den Gegner (roter Ring), der zweite ist sofort tödlich. Die eigene Granate schubst dich hoch – damit kommst du überall hin. Am grauen Klebeband rutscht der Haken ab, Rotstift ist tödlich.</div>
       <p class="tips">${hintsOn ? 'Im Spiel zeigen dir Tipps den Haken. <a href="#" id="tipsoff">Tipps ausschalten</a>' : 'Die Tipps im Spiel sind aus. <a href="#" id="tipson">Wieder einschalten</a>'}</p>
     </details>
-    <div class="stack"><button id="go">${go}</button></div>
+    <div class="stack two"><button id="go">${go}</button><button id="online" class="secondary">Online <kbd>O</kbd></button></div>
     ${hintsOn ? '<p class="hint">Neu hier? Probier den Haken erst unter „Üben“ aus.</p>' : ''}`;
   else if (kind === 'pause') card.innerHTML = `
     <a class="home" href="spiele.html">‹ Alle Spiele</a>
@@ -1853,25 +2291,29 @@ function showCard(kind) {
     <p class="hint"><a href="#" id="restart">Neu starten</a> · <a href="#" id="tomenu">Karte oder Gegner wechseln</a></p>`;
   else {
     const rows = [...players].sort((a, b) => b.score - a.score || a.deaths - b.deaths);
-    const top = winner || [rows[0]], me = players[0], won = top.includes(me);
-    const title = top.length > 1 ? 'Unentschieden!' : won ? '<span class="pc" style="--pc:var(--p1)">Du</span> gewinnst!' : `<span class="pc" style="--pc:var(--p${top[0].i + 1})">${esc(top[0].name)}</span> gewinnt!`;
+    const top = winner || [rows[0]], me = players[myIdx], won = top.includes(me);
+    const title = top.length > 1 ? 'Unentschieden!' : won ? `<span class="pc" style="--pc:var(--p${me.i + 1})">Du</span> gewinnst!` : `<span class="pc" style="--pc:var(--p${top[0].i + 1})">${esc(top[0].name)}</span> gewinnt!`;
     card.innerHTML = `
     <a class="home" href="spiele.html">‹ Alle Spiele</a>
     <h2>${title}</h2>
     <p>${matchT <= 0 ? 'Die Zeit ist um.' : (top[0] === me ? 'Du hast' : esc(top[0].name) + ' hat') + ' als Erstes ' + T.frags + ' Punkte.'}</p>
     <table class="board"><tbody>
-      ${rows.map(p => `<tr class="${p === me ? 'me' : ''}"><td><span class="dot" style="--pc:var(--p${p.i + 1})"></span>${esc(p.name)}</td>
+      ${rows.map(p => `<tr class="${p === me ? 'me' : ''}"><td><span class="dot" style="--pc:var(--p${p.i + 1})"></span>${esc(nameOf(p))}</td>
         <td class="n">${p.kills} erwischt · ${p.deaths} mal raus</td><td class="n"><b>${p.score}</b></td></tr>`).join('')}
     </tbody></table>
-    <button id="go">${go}</button>
-    <p class="hint"><a href="#" id="tomenu">Karte oder Gegner wechseln</a></p>`;
+    ${client ? '<p class="status">Der Gastgeber startet die nächste Runde.</p>' : `<button id="go">${go}</button>`}
+    <p class="hint">${net ? (client ? '' : '<a href="#" id="tolobby">Zur Lobby <kbd>L</kbd></a> · ') + '<a href="#" id="leave">Spiel verlassen</a>' : '<a href="#" id="tomenu">Karte oder Gegner wechseln</a>'}</p>`;
   }
   ov.hidden = false;
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
-  card.querySelector('#go').addEventListener('click', e => { e.currentTarget.blur(); audioInit(); kind === 'pause' ? resume() : startMatch(); });
+  const goBtn = card.querySelector('#go');
+  if (goBtn) goBtn.addEventListener('click', e => { e.currentTarget.blur(); audioInit(); kind === 'pause' ? resume() : startMatch(); });
   const link = (id, f) => { const a = card.querySelector('#' + id); if (a) a.addEventListener('click', e => { e.preventDefault(); f(); }); };
   link('restart', startMatch);
   link('tomenu', backToMenu);
+  link('online', openOnline);
+  link('tolobby', toLobby);
+  link('leave', () => leaveOnline());
   const opt = (attr, set) => card.querySelectorAll(`[data-${attr}]`).forEach(b => b.addEventListener('click', () => {
     set(b.dataset[attr]); SFX.click(); showCard('menu'); card.querySelector(`[data-${attr}="${b.dataset[attr]}"]`).focus();
   }));
@@ -1881,6 +2323,7 @@ function showCard(kind) {
   link('tipsoff', () => { setHints(false); showCard('menu'); });
   link('tipson', () => { setHints(true); showCard('menu'); });
   if (kind === 'menu') {
+    notice = '';
     // Im Hintergrund: die Karte, ruhig von oben
     players = []; shots = []; items = M.items.map(it => ({ ...it, kind: PICK[it.c].kind, t: 0, bob: R() * 6 }));
     cam.x = M.w / 2; cam.y = M.h / 2;
@@ -1890,38 +2333,55 @@ function showCard(kind) {
 // ================== Schleife ==================
 const DT = 1 / 120;
 let last = performance.now(), acc = 0;
-function tick(now) {
-  const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
-  if (state === 'count' || state === 'play') {
+// drawIt = false: Gastgeber-Tab im Hintergrund – die Eingaben der Freunde treiben das Spiel ohne Zeichnen weiter
+function tick(now, drawIt = true) {
+  const dt = clamp((now - last) / 1000, 0, 0.05); last = Math.max(last, now);
+  if (net && net.role === 'client') clientTick(dt, now);   // der Freund rechnet nichts selbst
+  else if (state === 'count' || state === 'play') {
     if (countT > -0.6) {
       const before = countT; countT -= dt;
-      if (Math.ceil(before / 0.8) !== Math.ceil(countT / 0.8) && countT > 0) SFX.count();
-      if (before > 0 && countT <= 0) { state = 'play'; SFX.go(); }
+      if (Math.ceil(before / 0.8) !== Math.ceil(countT / 0.8) && countT > 0) emit('snd', 'count');
+      if (before > 0 && countT <= 0) { state = 'play'; emit('snd', 'go'); }
     }
     if (state === 'play') {
       acc += dt * tempo;
       while (acc >= DT) { step(DT); acc -= DT; }
       if (winner !== null && (overT -= dt) <= 0) {
         state = 'over';
-        (winner.includes(players[0]) ? SFX.win : SFX.lose)();
+        (winner.includes(players[myIdx]) ? SFX.win : SFX.lose)();
+        if (net) { netAll({ t: 'over', win: winner.map(p => p.i), mt: matchT }); roomChanged(); }
         showCard('over');
       }
     } else {
       // Countdown: zielen und umschauen geht schon
-      for (const p of players) if (!p.ai && !p.dead) readHuman(p);
+      for (const p of players) if (!p.ai && !p.remote && !p.dead) readHuman(p);
     }
   }
   if (state !== 'pause') stepFx(dt * tempo);
   shake = Math.max(0, shake - dt * 40);
-  // Zeichnen zwischen letztem und aktuellem Rechenschritt; die Kamera folgt der geglätteten Position
+  netTick(now);
+  if (!drawIt) return;
+  // Zeichnen zwischen letztem und aktuellem Rechenschritt (online: zwischen zwei Schnappschüssen); die Kamera folgt der geglätteten Position
   const live = state === 'play' || state === 'count';
-  viewBegin(state === 'play' ? acc / DT : 1);
+  viewBegin(net && net.role === 'client' ? net.alpha : state === 'play' ? acc / DT : 1);
   if (live) updateCam(dt);
   draw();
   viewEnd();
 }
 function frame(now) { tick(now); requestAnimationFrame(frame); }
 showCard('menu');
+// Einladungslink: ?join=CODE tritt direkt bei (mit dem zuletzt benutzten Namen)
+(() => {
+  const j = new URLSearchParams(location.search).get('join');
+  if (!j) return;
+  history.replaceState(null, '', location.pathname);
+  const code = j.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  state = 'lobby'; showCard('online');
+  card.querySelector('#codeIn').value = code;
+  if (code.length !== 5) return lobbyStatus('Der Code im Link ist unvollständig.');
+  if (window.Peer) joinGame(code);
+  else addEventListener('load', () => { if (window.Peer) joinGame(code); else lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.'); });
+})();
 requestAnimationFrame(frame);
 </script>
 </body>
