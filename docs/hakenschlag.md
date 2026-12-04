@@ -1,6 +1,6 @@
 # Hakenschlag – Brief
 
-Jeder gegen jeden auf Punktrasterpapier, gegen 1, 3 oder 5 Computergegner – oder allein zum Üben. Eigene Karten, eigene Figuren (die Kreise mit Augen aus Rauswurf), eigener Papier-Look; gespielt wird wie in einem schnellen 2D-Arena-Shooter mit Enterhaken.
+Jeder gegen jeden auf Punktrasterpapier: allein gegen 1, 3 oder 5 Computergegner, allein zum Üben oder online mit bis zu sechs Spielern. Eigene Karten, eigene Figuren (die Kreise mit Augen aus Rauswurf), eigener Papier-Look; gespielt wird wie in einem schnellen 2D-Arena-Shooter mit Enterhaken.
 
 ## Regeln
 - Wer zuerst **10 Punkte** hat, gewinnt – oder nach **5 Minuten** die meisten.
@@ -24,6 +24,7 @@ Im Menü (oder Taste `T`): **Gemütlich** (70 %), **Ruhig** (85 %, voreingestell
 | Haken | rechte Maustaste oder E halten |
 | Waffe | 1–6, Mausrad, Q = letzte |
 | Punktestand | Tab halten |
+| Ton an / leise / aus | M (oder der Lautsprecher-Knopf oben rechts) |
 
 ## Haken
 Fliegt bis 430 px. Hängt er an einem schwarzen Block, zieht er dich hin (und du kannst schwingen); am grauen Klebeband rutscht er ab. Trifft er einen Gegner, ziehst du ihn 1,25 s lang zu dir heran.
@@ -34,7 +35,7 @@ Fliegt bis 430 px. Hängt er an einem schwarzen Block, zieht er dich hin (und du
 - **Schrotflinte**: 6 Kugeln auf kurze Strecke, je 1 Schaden.
 - **Granatwerfer**: Bogenflug, Explosion bis 6 Schaden. Die eigene Granate macht halben Schaden, schubst aber voll – damit springt man hoch.
 - **Laser**: sofort, 5 Schaden, prallt einmal von der Wand ab (und kann dann auch dich treffen).
-- **Scharfschützengewehr** (Taste 6): trifft sofort und sehr weit (1800 px), prallt nicht ab, 1,2 s Nachladen, nur 5 Schuss. Der erste Treffer macht 5 Schaden und zeichnet das Ziel (gestrichelter roter Ring, bis es raus ist); der **zweite Treffer ist sofort tödlich**, egal wie viel Leben und Rüstung noch da sind. Liegt nur einmal pro Karte, genau in der Mitte, und wächst nach 25 s nach. Mit dem Gewehr in der Hand schaut die Kamera viel weiter in Zielrichtung.
+- **Scharfschützengewehr** (Taste 6): trifft sofort und sehr weit (1800 px), prallt nicht ab, 1,2 s Nachladen, nur 5 Schuss. Der erste Treffer macht 5 Schaden und zeichnet das Ziel (gestrichelter roter Ring); ein **zweiter Treffer innerhalb von 20 Sekunden ist sofort tödlich**, egal wie viel Leben und Rüstung noch da sind (in den letzten 4 Sekunden blinkt der Ring). Liegt nur einmal pro Karte, genau in der Mitte, und wächst nach 25 s nach. Mit dem Gewehr in der Hand schaut die Kamera viel weiter in Zielrichtung.
 
 Herzen, Rüstung und Waffen liegen an festen Stellen und wachsen nach 12–18 s nach.
 
@@ -60,6 +61,19 @@ Leicht, Mittel, Schwer. Finden den Weg über eine Wegekarte (Breitensuche über 
 
 Getestet Computer gegen Computer (Tempo 100 %): alle Runden enden vor der Zeit. Notizblock mit 3 auf Mittel ~80–100 s, Tintenhöhle mit 3 auf Mittel ~120 s, Kästchen-Duell auf Mittel ~130–180 s (vorher bis zur Zeit: die Gegner haben 91 % der Zeit gesammelt statt gekämpft), auf Leicht ~210–255 s. Selbst-Rausfälle 0–4 pro Runde.
 
+## Online
+Im Menü „Online“ (Taste `O`): Namen eingeben, dann **Spiel erstellen** oder einen **Code** eingeben. Bis zu sechs Spieler, jeder an seinem Gerät.
+- Wer das Spiel erstellt, ist Gastgeber: sein Gerät rechnet alles, er wählt in der Lobby Karte, Auffüllen, Stärke und Tempo und startet die Runde. Die Freunde schicken nur ihre Eingaben und zeigen an, was rund 30-mal pro Sekunde ankommt (Spieler, Schüsse, Sachen, Effekte); gezeichnet wird geglättet zwischen zwei Ständen.
+- **Auffüllen**: Computergegner füllen freie Plätze bis zur gewählten Zahl auf.
+- Einladungslink `?join=CODE` tritt direkt bei. Wer mitten in der Runde dazukommt, ist ab der nächsten dabei.
+- Geht ein Freund, übernimmt ein Computergegner seinen Platz. Geht der Gastgeber, landen alle mit einem Hinweis im Menü.
+- Online gibt es keine Pause: Esc öffnet ein Blatt, die Runde läuft weiter.
+- Aus der Lobby des Startmenüs kommen beide mit `?host=CODE` bzw. `?join=CODE`; die Runde startet dann von selbst, sobald der Freund da ist.
+- Verbindung per WebRTC (PeerJS), direkt zwischen den Browsern. Die Eingaben eines Freundes kommen mit der Laufzeit der Verbindung an – es gibt keine Vorhersage am eigenen Gerät.
+
+## Tests
+`node tests/hakenschlag-e2e.mjs "file:///…/hakenschlag.html" [Filter]` – 22 Fälle in Edge headless: Karten, Waffen, Haken, Tempo, Üben, Tipps, Rangliste, Menü, Ton, Computer gegen Computer und sechs Online-Fälle mit echten Verbindungen (brauchen Internet).
+
 ## Noch nicht drin
-- Online-Spiel
-- Karte im Startmenü (`spiele.html`)
+- Flagge erobern mit Teams
+- Zurück in die Lobby des Startmenüs nach einer Runde (wie bei Rauswurf)

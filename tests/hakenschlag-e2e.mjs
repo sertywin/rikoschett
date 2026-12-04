@@ -235,7 +235,9 @@ solo('Tipps: gehen der Reihe nach weiter; der Gegner-Tipp wartet beim Üben', as
   const r = await t.ev(`(() => {
     setMap('hoehle'); setBots(0); setHints(true); startMatch(); countT = -1; state = 'play';
     const me = players[0], out = [];
-    run(1); aim(me, 0, -1); me.hookReq = true; held.add('Mouse2'); run(1.2); held.delete('Mouse2'); run(1.2);
+    // fester Platz in der Höhle oben links: darüber ist schwarze Decke (an einem zufälligen Startplatz könnte Klebeband sein)
+    run(1); me.x = 8.5 * TS; me.y = 9 * TS + 18; me.vx = me.vy = 0;
+    aim(me, 0, -1); me.hookReq = true; held.add('Mouse2'); run(1.2); held.delete('Mouse2'); run(1.2);
     out.push(hint.i);                                   // Haken geschafft -> Tipp 2
     me.buf = T.buffer; run(0.15); me.buf = T.buffer; run(1.3);
     out.push(hint.i);                                   // nachgesprungen -> Tipp 3 (nur Text)
@@ -440,6 +442,22 @@ test('Online: falscher Code gibt eine klare Meldung; Einladungslink tritt direkt
     await until(f, `typeof net !== 'undefined' && net && net.connected && net.room`, 20000, `typeof card !== 'undefined' && card.textContent.slice(0, 120)`);
     await until(host, `net.clients.length === 1`, 8000, `net.clients.length`);
     ok(!(await f.ev(`location.search`)), 'der Code steht noch in der Adresse');
+  } finally { await host.close(); await f.close(); }
+});
+
+test('Online: aus der Lobby des Startmenüs (?host / ?join) startet die Runde von selbst, auch wenn der Freund zuerst da ist', async () => {
+  const code = randomCode(), f = await tab(), host = await tab();
+  try {
+    await f.go(url('join=' + code));                       // der Freund ist schneller als der Gastgeber
+    await until(f, `typeof state !== 'undefined' && state === 'lobby'`, 8000, `typeof state`);
+    await sleep(2500);
+    await host.go(url('host=' + code));
+    await front(f);
+    await until(host, `typeof net !== 'undefined' && net && net.clients.length === 1`, 25000, `typeof card !== 'undefined' && card.textContent.slice(0, 100)`);
+    await until(f, `(state === 'count' || state === 'play') && myIdx === 1`, 15000, `state`);
+    await until(host, `state === 'count' || state === 'play'`, 5000, `state`);
+    ok(!(await host.ev(`location.search`)) && !(await f.ev(`location.search`)), 'der Code steht noch in der Adresse');
+    eq([...host.errors, ...f.errors], [], 'Fehler in der Konsole:');
   } finally { await host.close(); await f.close(); }
 });
 

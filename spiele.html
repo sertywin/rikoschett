@@ -51,7 +51,10 @@
   h1{margin:0 0 8px;font:600 28px/36px var(--ui);letter-spacing:-.01em}
   header p{margin:0;max-width:52ch;color:var(--text-2);font-size:17px;line-height:26px}
 
-  .desk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px;list-style:none;margin:0;padding:0}
+  /* Fünf Blätter: auf 6 Spalten ausgelegt, jedes Blatt nimmt zwei – so stehen oben drei und unten zwei mittig */
+  .desk{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:36px;list-style:none;margin:0;padding:0}
+  .desk li{grid-column:span 2}
+  .desk li:nth-child(4){grid-column:2/span 2}
 
   /* Ein Blatt pro Spiel: das ganze Blatt ist der Startknopf */
   .sheet{display:flex;flex-direction:column;height:100%;padding:24px 24px 20px;border-radius:4px;
@@ -63,6 +66,7 @@
   .desk li:nth-child(2) .sheet{--tilt:.9deg}
   .desk li:nth-child(3) .sheet{--tilt:-.6deg}
   .desk li:nth-child(4) .sheet{--tilt:1.2deg}
+  .desk li:nth-child(5) .sheet{--tilt:-.8deg}
   .sheet:hover,.sheet:focus-visible{transform:rotate(0) translateY(-4px);
     box-shadow:0 2px 4px var(--shadow-1),0 20px 44px var(--shadow-3)}
   .sheet:focus-visible{outline:2px solid var(--p1);outline-offset:6px}
@@ -80,6 +84,8 @@
       linear-gradient(var(--mm) 1px,transparent 1px),
       linear-gradient(90deg,var(--mm) 1px,transparent 1px);
     background-size:20px 20px,20px 20px,4px 4px,4px 4px;background-position:-1px -1px}
+  /* Hakenschlag liegt auf Punktrasterpapier */
+  .sheet.hakenschlag{background-image:radial-gradient(var(--line-strong) 1.2px,transparent 1.6px);background-size:18px 18px;background-position:-9px -9px}
   /* Rauswurf liegt auf liniertem Heftpapier mit rotem Rand */
   .sheet.rauswurf{background-image:
       linear-gradient(90deg,transparent 12px,var(--margin) 12px,var(--margin) 13.5px,transparent 13.5px),
@@ -92,6 +98,8 @@
   .formklau h2{font:400 34px/40px var(--marker)}
   .rikoschett h2{font:400 42px/40px var(--brush)}
   .groessen h2{font:600 28px/40px var(--ui);letter-spacing:-.01em}
+  .sheet.hakenschlag h2{font:400 40px/40px var(--brush);margin-bottom:16px}
+  .hakenschlag h2 span{border-bottom:3px dashed var(--p1);padding-bottom:1px}
   .rauswurf h2{font:400 34px/40px var(--marker);transform:rotate(-2.5deg);transform-origin:left center;
     text-transform:uppercase;letter-spacing:.02em}
   .sheet p{margin:0 0 24px;color:var(--text-2);font-size:16px;line-height:25px;max-width:42ch}
@@ -191,6 +199,21 @@
   .sheet:hover .rw .trail circle:nth-child(1),.sheet:focus-visible .rw .trail circle:nth-child(1){transition-delay:.2s}
   .sheet:hover .rw .splat,.sheet:focus-visible .rw .splat{transform:scale(1);transition:transform .35s cubic-bezier(.3,1.6,.5,1) .7s}
 
+  /* ---------- Hakenschlag-Szene: Blau hängt am Haken und schwingt über den Rotstift auf Rot zu ---------- */
+  .hk .earth{fill:var(--ink)}
+  .hk .spikes{fill:var(--hot)}
+  .hk .rope{stroke:var(--ink);stroke-width:2;stroke-dasharray:5 4;stroke-linecap:round}
+  .hk .claw{fill:none;stroke:var(--p1);stroke-width:3;stroke-linecap:round}
+  .hk .b1 .body{fill:var(--p1)} .hk .b2 .body{fill:var(--p2)}
+  .hk .body{stroke:var(--ink);stroke-width:2}
+  .hk .gun{fill:var(--ink)}
+  .hk .eye{fill:#fff} .hk .pupil{fill:#1f1b16}
+  .hk .heart{fill:var(--hot);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+  .hk .swing{transform-box:view-box;transform-origin:214px 44px;transition:transform .8s var(--ease)}
+  .hk .upright{transform-box:fill-box;transform-origin:center;transition:transform .8s var(--ease)}
+  .sheet:hover .hk .swing,.sheet:focus-visible .hk .swing{transform:rotate(-38deg)}
+  .sheet:hover .hk .upright,.sheet:focus-visible .hk .upright{transform:rotate(38deg)}
+
   /* ---------- Online: ein Zettel unter den Blättern ---------- */
   .invite{margin-top:48px;padding:28px;border-radius:4px;background:var(--sheet);border:1px solid var(--line);
     box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2);
@@ -268,20 +291,28 @@
   @media (prefers-reduced-motion:reduce){
     .stamp.on{animation:none}
     .sheet,.fk .grab,.fk .grab .free,.go span,.gs .grow,.gs .knob,
-    .rw .shot,.rw .fly,.rw .eyes,.rw .x,.rw .trail circle,.rw .splat{transition:none!important}
+    .rw .shot,.rw .fly,.rw .eyes,.rw .x,.rw .trail circle,.rw .splat,.hk .swing,.hk .upright{transition:none!important}
     .sheet:hover,.sheet:focus-visible{transform:rotate(0)}
   }
 
-  /* Vier Blätter nebeneinander nur auf breiten Bildschirmen, sonst zwei mal zwei */
-  @media (max-width:1240px){
-    main{width:min(1000px,100%)}
-    .desk{grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* Fünf Blätter nebeneinander nur auf sehr breiten Bildschirmen */
+  @media (min-width:1560px){
+    main{width:min(1640px,100%)}
+    .desk{grid-template-columns:repeat(5,minmax(0,1fr))}
+    .desk li,.desk li:nth-child(4){grid-column:auto}
+  }
+  /* schmaler: zwei nebeneinander, das fünfte mittig darunter */
+  @media (max-width:1000px){
+    .desk{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .desk li:nth-child(4){grid-column:span 2}
+    .desk li:nth-child(5){grid-column:2/span 2}
   }
   @media (max-width:720px){
     body{align-items:flex-start;padding:32px 16px 48px}
     header{margin-bottom:28px;padding:0}
     h1{font-size:24px;line-height:32px}
     .desk{grid-template-columns:minmax(0,1fr);gap:28px}
+    .desk li,.desk li:nth-child(4),.desk li:nth-child(5){grid-column:auto}
     .sheet{padding:20px 20px 16px}
     .scene{max-width:400px}
     .go kbd{display:none}
@@ -306,7 +337,7 @@
   <header>
     <div>
       <h1>Was spielt ihr?</h1>
-      <p>Alle Spiele gehen zu zweit an einem Gerät, allein oder online mit einem Freund.</p>
+      <p>Die Spiele gehen zu zweit an einem Gerät, allein oder online mit einem Freund – Hakenschlag allein oder online mit bis zu sechs.</p>
     </div>
   </header>
 
@@ -440,6 +471,40 @@
         <div class="go"><span>Rauswurf starten</span><kbd>W</kbd></div>
       </a>
     </li>
+    <li>
+      <a class="sheet hakenschlag" href="hakenschlag.html" data-key="h">
+        <svg class="scene hk" viewBox="0 0 320 200" role="img" aria-label="Ein blauer Kreis hängt mit dem Haken an der Höhlendecke und schwingt über Rotstift auf einen roten Kreis zu">
+          <!-- Höhle: Decke mit zwei Zapfen, links Boden, rechts eine Kante, dazwischen Rotstift -->
+          <path class="earth" d="M0 0H320V26H232V44H196V26H120V38H84V26H0Z"/>
+          <path class="earth" d="M0 200V168H96V182H150V200Z"/>
+          <path class="earth" d="M214 200V150H320V200Z"/>
+          <path class="spikes" d="M150 200l5.3-13 5.4 13 5.3-13 5.4 13 5.3-13 5.4 13 5.3-13 5.4 13 5.3-13 5.4 13 5.3-13 5.2 13z"/>
+          <!-- Herz zum Aufsammeln links unten -->
+          <path class="heart" d="M40 160c-9-7-6-15 0-10 6-5 9 3 0 10z"/>
+          <!-- Rot steht rechts auf der Kante und schaut nach links -->
+          <g class="b2" transform="translate(266 135)">
+            <rect class="gun" x="-29" y="-1" width="19" height="7" rx="2"/>
+            <circle class="body" r="15"/>
+            <ellipse class="eye" cx="-2" cy="-4" rx="3.2" ry="4.2"/><ellipse class="eye" cx="-10" cy="-4" rx="3.2" ry="4.2"/>
+            <circle class="pupil" cx="-3.4" cy="-3.3" r="1.9"/><circle class="pupil" cx="-11.4" cy="-3.3" r="1.9"/>
+          </g>
+          <!-- Blau hängt am Seil unter dem rechten Zapfen; beim Zeigen schwingt er über den Rotstift -->
+          <g class="swing">
+            <line class="rope" x1="214" y1="46" x2="128" y2="118"/>
+            <g class="upright"><g class="b1" transform="translate(128 118)">
+              <rect class="gun" x="10" y="-1" width="19" height="7" rx="2"/>
+              <circle class="body" r="15"/>
+              <ellipse class="eye" cx="2" cy="-4" rx="3.2" ry="4.2"/><ellipse class="eye" cx="10" cy="-4" rx="3.2" ry="4.2"/>
+              <circle class="pupil" cx="3.4" cy="-3.3" r="1.9"/><circle class="pupil" cx="11.4" cy="-3.3" r="1.9"/>
+            </g></g>
+          </g>
+          <path class="claw" d="M208 50a7 7 0 0 1 12 0"/>
+        </svg>
+        <h2><span>Hakenschlag</span></h2>
+        <p>Häng dich mit dem Enterhaken an die Decke, schwing dich durch die Höhle und erwisch die anderen. Allein gegen den Computer oder online mit bis zu sechs.</p>
+        <div class="go"><span>Hakenschlag starten</span><kbd>H</kbd></div>
+      </a>
+    </li>
   </ul>
 
   <section class="invite" aria-labelledby="invTitle" data-view="start">
@@ -538,6 +603,7 @@
     rikoschett: { name: 'Rikoschett',      dir: './',           page: 'index.html',    key: 'r', online: true },
     groessen:   { name: 'Größen schätzen', dir: './',           page: 'groessen.html', key: 'g', online: true },
     rauswurf:   { name: 'Rauswurf',        dir: './',           page: 'rauswurf.html', key: 'w', online: true },
+    hakenschlag: { name: 'Hakenschlag',    dir: './',           page: 'hakenschlag.html', key: 'h', online: true },
   };
   const $ = id => document.getElementById(id);
   const playUrl = (g, q) => new URL(GAMES[g].dir + GAMES[g].page + '?' + q, location.href).href;
@@ -823,7 +889,7 @@
     $('voteTitle').textContent = title; $('voteHint').textContent = hint;
   }
 
-  // Tastatur: F startet Formklau, R startet Rikoschett, G startet Größen schätzen, W startet Rauswurf (in der Lobby: abstimmen), Pfeiltasten wechseln das Blatt
+  // Tastatur: F startet Formklau, R startet Rikoschett, G startet Größen schätzen, W startet Rauswurf, H startet Hakenschlag (in der Lobby: abstimmen), Pfeiltasten wechseln das Blatt
   const sheets = [...document.querySelectorAll('.sheet')];
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.invite')) return;

@@ -1941,13 +1941,14 @@ function roster() {
   while (ps.length < total) ps.push(mkPlayer(ps.length, true));
   return ps;
 }
-function hostGame(fixed) {
+// fixed: Code aus der Lobby des Startmenüs (sonst ein neuer); auto: Runde startet von selbst, sobald der Freund da ist
+function hostGame(fixed, auto = false) {
   if (!window.Peer) return lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.');
   teardown();
   const code = typeof fixed === 'string' && fixed.length === 5 ? fixed : genCode();
   lobbyStatus('Erstelle Spiel…');
   const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
-  const me = net = { role: 'host', peer, code, clients: [], connected: false, lastSnap: 0 };
+  const me = net = { role: 'host', peer, code, clients: [], connected: false, lastSnap: 0, autoStart: auto };
   peer.on('open', () => { if (net !== me) return; me.connected = true; state = 'lobby'; showCard('wait'); });
   peer.on('connection', c => {
     if (net !== me) return;
@@ -1963,7 +1964,7 @@ function hostGame(fixed) {
   peer.on('error', e => {
     if (net !== me || me.connected) return;
     teardown();
-    if (e && e.type === 'unavailable-id') return hostGame();   // Code schon vergeben: neuer
+    if (e && e.type === 'unavailable-id' && !auto) return hostGame();   // Code schon vergeben: neuer
     state = 'lobby'; showCard('online'); lobbyStatus('Spiel konnte nicht erstellt werden – bist du mit dem Internet verbunden?');
   });
   peer.on('disconnected', () => { try { if (net === me && !peer.destroyed) peer.reconnect(); } catch (e) {} });
@@ -1997,7 +1998,10 @@ function netStart() {
 }
 function onHostData(cl, d) {
   if (!d || typeof d !== 'object') return;
-  if (d.t === 'hi') { cl.name = cleanName(d.name).slice(0, 12); roomChanged(); }
+  if (d.t === 'hi') {
+    cl.name = cleanName(d.name).slice(0, 12); roomChanged();
+    if (net.autoStart && state === 'lobby') { net.autoStart = false; startMatch(); }   // aus der Lobby des Startmenüs: gleich los
+  }
   else if (d.t === 'in') {
     cl.rin = { l: !!d.l, r: !!d.r, f: !!d.f, h: !!d.h, a: num(d.a, NaN), jc: num(d.jc), hc: num(d.hc), fc: num(d.fc), wc: num(d.wc), w: typeof d.w === 'string' ? d.w : '' };
     // Liegt der Tab des Gastgebers im Hintergrund, zeichnet der Browser nicht mehr – dann treiben die Eingaben der Freunde das Spiel weiter
@@ -2030,7 +2034,8 @@ function makeSnap() {
 }
 
 // ---------- Freund ----------
-function joinGame(raw) {
+// patient: bis zu diesem Zeitpunkt (ms) immer wieder versuchen – der Gastgeber öffnet sein Spiel vielleicht einen Moment später
+function joinGame(raw, patient = 0) {
   const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   if (code.length !== 5) return lobbyStatus('Der Code hat 5 Zeichen.');
   if (!window.Peer) return lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.');
@@ -2039,11 +2044,14 @@ function joinGame(raw) {
   const peer = new Peer({ debug: 0 });
   const me = net = { role: 'client', peer, conn: null, code, connected: false, room: null, snapAt: 0, gap: SNAP_MS, alpha: 1,
     jc: 0, hc: 0, fc: 0, wc: 0, w: '', lastIn: 0 };
+  // Klappt es nicht: Meldung zeigen – oder, solange die Wartezeit läuft, in 2,5 s noch einmal versuchen
   const fail = msg => {
-    if (net !== me) return;
+    if (net !== me || me.connected) return;
     teardown(); state = 'lobby'; showCard('online');
     const i = card.querySelector('#codeIn'); if (i) i.value = code;
-    lobbyStatus(msg);
+    if (Date.now() >= patient) return lobbyStatus(msg);
+    lobbyStatus('Der Gastgeber ist noch nicht da – warte auf ihn…');
+    setTimeout(() => { if (!net && state === 'lobby' && Date.now() < patient) joinGame(code, patient); }, 2500);
   };
   peer.on('open', () => {
     if (net !== me) return;
@@ -2053,8 +2061,9 @@ function joinGame(raw) {
     c.on('close', () => { if (net === me) leaveOnline(me.connected ? 'Die Verbindung zum Gastgeber wurde getrennt.' : 'Verbindung fehlgeschlagen.'); });
     c.on('error', () => { if (net === me) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
   });
-  peer.on('error', e => { if (!me.connected) fail(e && e.type === 'peer-unavailable' ? 'Kein Spiel mit diesem Code gefunden.' : 'Verbindung fehlgeschlagen – bist du mit dem Internet verbunden?'); });
-  setTimeout(() => { if (net === me && !me.connected) fail('Keine Antwort – stimmt der Code?'); }, 15000);
+  peer.on('error', e => fail(e && e.type === 'peer-unavailable' ? 'Kein Spiel mit diesem Code gefunden.' : 'Verbindung fehlgeschlagen – bist du mit dem Internet verbunden?'));
+  // Manchmal kommt gar keine Antwort (der Versuch hängt): dann nach 8 s neu, ohne Wartezeit nach 15 s aufgeben
+  setTimeout(() => fail('Keine Antwort – stimmt der Code?'), Date.now() < patient ? 8000 : 15000);
 }
 function onClientData(d) {
   if (!d || typeof d !== 'object') return;
@@ -2370,17 +2379,19 @@ function tick(now, drawIt = true) {
 }
 function frame(now) { tick(now); requestAnimationFrame(frame); }
 showCard('menu');
-// Einladungslink: ?join=CODE tritt direkt bei (mit dem zuletzt benutzten Namen)
+// Einladungslink: ?join=CODE tritt direkt bei (mit dem zuletzt benutzten Namen, wartet bis zu 5 Minuten auf den Gastgeber).
+// Lobby des Startmenüs (spiele.html): ?host=CODE eröffnet das Spiel mit genau dem Code, den der Freund schon hat, und startet, sobald er da ist.
 (() => {
-  const j = new URLSearchParams(location.search).get('join');
-  if (!j) return;
+  const q = new URLSearchParams(location.search), j = q.get('join'), h = q.get('host');
+  if (!j && !h) return;
   history.replaceState(null, '', location.pathname);
-  const code = j.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  const code = (j || h).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   state = 'lobby'; showCard('online');
-  card.querySelector('#codeIn').value = code;
+  if (j) card.querySelector('#codeIn').value = code;
   if (code.length !== 5) return lobbyStatus('Der Code im Link ist unvollständig.');
-  if (window.Peer) joinGame(code);
-  else addEventListener('load', () => { if (window.Peer) joinGame(code); else lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.'); });
+  const go = h ? () => hostGame(code, true) : () => joinGame(code, Date.now() + 300000);
+  if (window.Peer) go();
+  else addEventListener('load', () => { if (window.Peer) go(); else lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.'); });
 })();
 requestAnimationFrame(frame);
 </script>
