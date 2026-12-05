@@ -2144,8 +2144,9 @@ function netStart() {
 function onHostData(cl, d) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'hi') {
-    cl.name = cleanName(d.name).slice(0, 12); roomChanged();
-    if (net.autoStart && state === 'lobby') { net.autoStart = false; startMatch(); }   // aus der Lobby des Startmenüs: gleich los
+    cl.name = cleanName(d.name).slice(0, 12); cl.hi = true; roomChanged();
+    // aus der Lobby des Startmenüs: los, sobald alle aus der Lobby da sind (autoStart = so viele Spieler insgesamt)
+    if (net.autoStart && state === 'lobby' && net.clients.filter(c => c.hi).length >= net.autoStart - 1) { net.autoStart = 0; startMatch(); }
     else if ((state === 'play' || state === 'count') && !players.some(p => p.remote === cl)) joinRunning(cl);
   }
   else if (d.t === 'in') {
@@ -2613,7 +2614,8 @@ showCard('menu');
   state = 'lobby'; showCard('online');
   if (j) card.querySelector('#codeIn').value = code;
   if (code.length !== 5) return lobbyStatus('Der Code im Link ist unvollständig.');
-  const go = h ? () => hostGame(code, true) : () => joinGame(code, Date.now() + 300000);
+  const n = Math.min(4, Math.max(2, +q.get('n') || 2));   // so viele kommen aus der Lobby (2 bis 4)
+  const go = h ? () => hostGame(code, n) : () => joinGame(code, Date.now() + 300000);
   if (window.Peer) go();
   else addEventListener('load', () => { if (window.Peer) go(); else lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.'); });
 })();

@@ -1138,3 +1138,10 @@ test('KI: 6 Computer denken nicht alle im selben Bild nach (verteilt die Rechenl
     ok(G(`window.__mx`) <= 2, 'so viele Computer denken im selben Bild: ' + G(`window.__mx`));
   } finally { G(`aiSense = window.__os || aiSense`); }
 });
+test('Demo-Geist online zu viert: der Gast auf Platz 3 sieht seinen eigenen Geist, nicht den von Platz 2', () => {
+  try {
+    G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=4; newGame(false); players[1].ghostT = 10; players[2].ghostT = 10;
+       window.__n0 = net; net = { role: 'client', me: 2 }`);
+    ok(G(`ghostAlpha(players[2]) > 0.1 && ghostAlpha(players[1]) === 0`), 'falscher Panzer zu sehen');
+  } finally { G(`net = window.__n0 === undefined ? net : window.__n0; demo = false`); }
+});

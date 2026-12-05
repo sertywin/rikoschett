@@ -2074,9 +2074,9 @@ function tankBody(p) {
     text(String(p.num), 0, 0.5, 12, SHEET, 700, 'center', MONO); c.restore();
   }
 }
-// Wer schaut auf diesen Bildschirm? Online der eigene Panzer (Host 0, Gast 1), lokal nur, wenn genau ein Mensch spielt; sonst -1
+// Wer schaut auf diesen Bildschirm? Online der eigene Panzer (Host 0, Gäste ihr Platz), lokal nur, wenn genau ein Mensch spielt; sonst -1
 function viewerIdx() {
-  if (net) return net.role === 'host' ? 0 : 1;
+  if (net) return net.role === 'host' ? 0 : net.me || 1;   // online: der eigene Platz (bis zu vier Spieler)
   const hs = players.filter(p => !aiCtl[p.i]);
   return hs.length === 1 ? hs[0].i : -1;
 }
