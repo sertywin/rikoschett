@@ -695,6 +695,31 @@ test('Profil: Gastgeber ohne Demo – alles wie heute', async () => {
   for (const t of [a, b]) await t.close();
 });
 
+const ABEND = `(document.getElementById('abend') ? document.getElementById('abend').textContent : '')`;
+test('Abend: Rikoschett-Sieg zählt nach der Rückkehr einmal', async () => {
+  const { ts: [a, b] } = await demoLobby([ROBIN, { ...MAX, farbe: 'lila' }]);
+  for (const t of [a, b]) await t.ev(`castVote('rikoschett')`);
+  const IM_SPIEL = `location.pathname.endsWith('/index.html') && typeof state !== 'undefined' && state === 'play' && net && net.connected`;
+  await until(a, IM_SPIEL + ' && net.pf', 30000, 'location.href'); await until(b, IM_SPIEL + ' && net.pf', 30000, 'location.href');
+  // Namen und Farben je Platz: bei beiden gleich, Farben verschieden
+  await until(b, `players.map(p => p.def.name).join() === 'Robin,Max'`, 5000, `players.map(p => p.def.name).join()`);
+  if (await a.ev(`players.map(p => p.def.name).join()`) !== 'Robin,Max') throw new Error('Namen beim Gastgeber: ' + await a.ev(`players.map(p => p.def.name).join()`));
+  if (await a.ev(`players[0].def.color === players[1].def.color`)) throw new Error('gleiche Farben');
+  if (await b.ev(`players[1].def.color`) !== await b.ev(`TH.pf.lila[0]`)) throw new Error('Max nicht in Lila');
+  // Gastgeber gewinnt die Partie, dann alle zurück in die Lobby
+  await a.ev(`players[0].score = target; finishRound(); 0`);
+  if (await a.ev(`state`) !== 'over') throw new Error('Partie nicht beendet');
+  await a.ev(`toLobby(); 0`);
+  for (const t of [a, b]) await until(t, `location.pathname.endsWith('/spiele.html') && ${ABEND}.includes('Robin 1') && ${ABEND}.includes('Rikoschett – Robin')`, 40000, ABEND + ` + ' / ' + location.href`);
+  if (!(await a.ev(`${ABEND}.includes('Max 0')`))) throw new Error('Max fehlt im Stand: ' + await a.ev(ABEND));
+  // Gastgeber lädt die Lobby neu: der Sieg zählt nicht doppelt
+  const code = await a.ev('lobby.code');   // die Lobby läuft jetzt unter dem Spiel-Code
+  await a.go(at(0, 'lobbyhost=' + code));
+  await until(a, `lobby && lobby.code === ${JSON.stringify(code)} && ${ABEND}.includes('Rikoschett – Robin')`, 20000, ABEND);
+  if (!(await a.ev(`${ABEND}.includes('Robin 1') && !${ABEND}.includes('Robin 2')`))) throw new Error('doppelt gezählt: ' + await a.ev(ABEND));
+  for (const t of [a, b]) await t.close();
+});
+
 // ---------- Lauf ----------
 let failed = 0;
 try {

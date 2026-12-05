@@ -83,6 +83,7 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<script src="profil.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -207,6 +208,10 @@ const DEMO_OFF = ['mine', 'triple'];
 const pupKeys = () => demo ? PUP_KEYS.filter(k => !DEMO_OFF.includes(k)) : PUP_KEYS.filter(k => !DEMO_PUPS.includes(k));
 THEMES.light.p = PDEF.map(d => [d.color, d.ink]);
 THEMES.light.pups = Object.fromEntries(PUP_KEYS.map(k => [k, [PUPS[k].color, PUPS[k].ink]]));
+// Demo: Profilfarben je Schlüssel (profil.js); die ersten sechs sind genau die heutigen Platzfarben
+const FARB_REIHE = ['blau', 'rot', 'gruen', 'orange', 'lila', 'pink', 'gelb', 'braun'];
+const PF_EXTRA = { light: { gelb: ['#b39a00', '#7a6900'], braun: ['#8a5a3b', '#6e4529'] }, dark: { gelb: ['#e6d25a', '#efe08a'], braun: ['#c4946a', '#d6ad8a'] } };
+for (const th of ['light', 'dark']) THEMES[th].pf = Object.fromEntries(FARB_REIHE.map((k, i) => [k, i < 6 ? THEMES[th].p[i] : PF_EXTRA[th][k]]));
 // Jede Farbe beider Themes → ihr Platz im Theme, damit Farben vom Host (online) und
 // laufende Effekte beim Umschalten ins eigene Theme übersetzt werden
 const CIDX = {};
@@ -214,11 +219,12 @@ for (const th of [THEMES.light, THEMES.dark]) {
   for (const [k, v] of Object.entries(th)) if (typeof v === 'string') CIDX[v] = CIDX[v] || [k];
   th.p.forEach((pr, i) => pr.forEach((v, j) => { CIDX[v] = CIDX[v] || ['p', i, j]; }));
   for (const [k, pr] of Object.entries(th.pups)) pr.forEach((v, j) => { CIDX[v] = CIDX[v] || ['pups', k, j]; });
+  for (const [k, pr] of Object.entries(th.pf)) pr.forEach((v, j) => { CIDX[v] = CIDX[v] || ['pf', k, j]; });
 }
 function themeColor(c) {
   const k = typeof c === 'string' && CIDX[c];
   if (!k) return c;
-  return k[0] === 'p' ? TH.p[k[1]][k[2]] : k[0] === 'pups' ? TH.pups[k[1]][k[2]] : TH[k[0]];
+  return k[0] === 'p' ? TH.p[k[1]][k[2]] : k[0] === 'pups' ? TH.pups[k[1]][k[2]] : k[0] === 'pf' ? TH.pf[k[1]][k[2]] : TH[k[0]];
 }
 function applyTheme(name, redraw = true) {
   themeName = THEMES[name] ? name : 'light'; TH = THEMES[themeName];
@@ -703,13 +709,66 @@ let net = null, netRec = false, netEvents = [], notice = null;
 
 function mkPlayers() {
   // KI-Plätze: eigener Name, Farben bleiben über den Prototyp live (Theme-Wechsel)
-  const nAI = aiCtl.filter(Boolean).length;
+  players = Array.from({ length: tankCount }, (_, i) => ({ i, team: teamMode ? i % 2 : i, num: i + 1, def: null, score: 0, x: 0, y: 0, a: 0, alive: true }));
+  profilDefs();
+}
+// Namen und Farben je Platz (auch neu nach einer Profil-Nachricht, der Spielstand bleibt)
+function profilDefs() {
+  const nAI = aiCtl.filter(Boolean).length, pf = profilAn() ? platzProfile() : null;
   let k = 0;
-  players = Array.from({ length: tankCount }, (_, i) => {
-    const team = teamMode ? i % 2 : i, d = PDEF[team];
-    const def = isAI(i) ? Object.create(d, { name: { value: nAI > 1 ? 'Computer ' + (++k) : 'Computer', enumerable: true } }) : d;
-    return { i, team, num: i + 1, def, score: 0, x: 0, y: 0, a: 0, alive: true };
+  players.forEach((pl, i) => {
+    const d = PDEF[pl.team], ai = isAI(i), z = pf && pf[i];
+    const name = ai ? (nAI > 1 ? 'Computer ' + (++k) : 'Computer') : z && z.name ? z.name : d.name;
+    const props = { name: { value: name, enumerable: true } };
+    // eigene Farbe als Getter: folgt dem Hell/Dunkel-Wechsel; im Teamspiel gelten die Teamfarben
+    const f = z && !teamMode && TH.pf[z.farbe] ? z.farbe : null;
+    if (f) Object.assign(props, {
+      color: { get: () => TH.pf[f][0], enumerable: true }, ink: { get: () => TH.pf[f][1], enumerable: true },
+      rgb: { get: () => Profil.hexRgb(TH.pf[f][0]), enumerable: true } });
+    pl.def = ai || f || (z && z.name) ? Object.create(d, props) : d;
   });
+}
+// ---------- Demo: Profil (profil.js) ----------
+const PF = window.Profil || null;
+// Profilnamen und -farben gelten nur im Demo: lokal mit eigenem Profil, online wenn der Gastgeber sie verteilt hat
+const profilAn = () => !!(PF && demo && (net ? net.pf : PF.laden()));
+// je Platz { id, name (oder null), farbe }; lokal hat nur Platz 1 ein Profil, die anderen bekommen freie Farben
+function platzProfile() {
+  if (net) return net.pf || [];
+  const p = PF.laden(), f = PF.verteilen(Array.from({ length: tankCount }, (_, i) => i === 0 && p ? p.farbe : null), FARB_REIHE);
+  return f.map((farbe, i) => i === 0 && p ? { id: p.id, name: p.name, farbe } : { id: null, name: null, farbe });
+}
+// Gastgeber: Wünsche (eigener Sitz aus der Lobby, Profile der Mitspieler) auf verschiedene Farben verteilen und allen schicken
+function profileVerteilen() {
+  if (!net || net.role !== 'host') return;
+  if (!PF || !demo) { net.pf = null; return; }
+  const ich = PF.sitz(net.code) || PF.laden(), g = net.guests instanceof Map ? net.guests : new Map();
+  const w = Array.from({ length: tankCount }, (_, i) => i === 0 ? ich : g.get(i) && g.get(i).pf || null);
+  if (!w.some(Boolean)) { net.pf = null; return; }   // niemand hat ein Profil: alles wie bisher
+  const f = PF.verteilen(w.map(p => p ? p.farbe : null), FARB_REIHE);
+  net.pf = w.map((p, i) => ({ id: p ? p.id : null, name: p ? p.name : null, farbe: f[i] }));
+  netSend({ t: 'pf', l: net.pf.map(x => [x.name, x.farbe]) });
+}
+// Gastgeber, Partie entschieden: Sieger an die Abend-Wertung der Lobby (nur mit Sitz aus einer Demo-Lobby)
+function profilSieg() {
+  if (!PF || !net || net.role !== 'host' || !net.pf || !PF.sitz(net.code)) return;
+  const w = players[winner];
+  if (!w) return;
+  let sieger = [], text;
+  if (teamMode) {
+    const team = players.filter(p => p.team === w.team);
+    sieger = team.map(p => !isAI(p.i) && net.pf[p.i] && net.pf[p.i].id).filter(Boolean);
+    text = 'Team ' + PF.FARB_NAMEN[FARB_REIHE[w.team]] + ' (' + team.map(p => p.def.name).join(', ') + ')';
+  } else if (isAI(w.i)) text = 'Computer';
+  else { const z = net.pf[w.i]; if (z && z.id) sieger = [z.id]; text = w.def.name; }
+  PF.ergebnis(net.code, { spiel: 'rikoschett', sieger, text });
+  net.gemeldet = true;
+}
+// zurück in die Lobby ohne entschiedene Partie: „–“ (einmal je Spiel-Code)
+function profilAbbruch() {
+  if (!PF || !net || net.role !== 'host' || !net.pf || net.gemeldet || !PF.sitz(net.code)) return;
+  PF.ergebnis(net.code, { spiel: 'rikoschett', sieger: [], text: '–' });
+  net.gemeldet = true;
 }
 function resetPlayer(p, col, row, a) {
   Object.assign(p, {
@@ -730,6 +789,7 @@ function newGame(ai = vsAI) {
     if (teamMode && tankCount !== 4 && tankCount !== 6) tankCount = 4;
   }
   aiCtl = Array.from({ length: tankCount }, (_, i) => i === 0 || (net ? (net.remoteIns ? !!net.remoteIns[i] : i === 1) : i === 1 && !vsAI) ? null : aiNew(i, aiLevel));
+  profileVerteilen();
   mkPlayers(); round = 0; winner = -1;
   newRound(); state = 'play'; paused = false; SFX.click();
 }
@@ -806,7 +866,7 @@ function finishRound() {
     else if (alive.length === 1) alive[0].score++;
   }
   const champ = champion();
-  if (champ) { state = 'over'; winner = champ.i; fwT = 0; sfx('win'); }
+  if (champ) { state = 'over'; winner = champ.i; fwT = 0; sfx('win'); profilSieg(); }
   else newRound();
 }
 // Sieg steht fest, sobald jemand das Ziel erreicht (Modi mit Wiedereinstieg; Klassisch/Chaos ab 3 Panzern)
@@ -2350,7 +2410,7 @@ function drawHudMid() {
   let sx = W / 2 + textW(mid, 12, 500) / 2 + 18;
   if (net && net.connected) {
     const me = net.role === 'host' ? 0 : net.me || 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
-    const t1 = 'Online · du bist ' + (teamMode ? 'Nummer ' + (me + 1) : players[me] ? players[me].def.name : PDEF[me].name); // im Team teilen sich mehrere einen Namen
+    const t1 = 'Online · du bist ' + (teamMode && !profilAn() ? 'Nummer ' + (me + 1) : players[me] ? players[me].def.name : PDEF[me].name); // im Team teilen sich mehrere einen Namen (ohne Profil)
     text(t1, sx, 84, 12, players[me].def.ink, 500, 'left');
     text('· ' + Math.round(net.ping) + ' ms', sx + textW(t1, 12, 500) + 8, 84, 12, pc, 500, 'left');
   } else if (aiCtl.some(Boolean)) text('Computer · ' + AI_LEVELS[aiCtl.find(Boolean).lvl].name, sx, 84, 12, players[aiCtl.findIndex(Boolean)].def.ink, 500, 'left');
@@ -2434,7 +2494,8 @@ function drawHud() {
   if (showTimeLapse()) text('Zeitraffer', W / 2, 98, 14, INK, 600);
   if (net && net.connected) {
     const me = net.role === 'host' ? 0 : net.me || 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
-    text('Online · du bist ' + PDEF[me].name, W / 2 - 4, 78, 12, PDEF[me].ink, 500, 'right');
+    const ich = players[me] ? players[me].def : PDEF[me];
+    text('Online · du bist ' + ich.name, W / 2 - 4, 78, 12, ich.ink, 500, 'right');
     text('· ' + Math.round(net.ping) + ' ms', W / 2 + 4, 78, 12, pc, 500, 'left');
   } else if (aiCtl[1]) text('Computer · ' + AI_LEVELS[aiCtl[1].lvl].name, W / 2, 78, 12, PDEF[1].ink);
 }
@@ -3071,7 +3132,8 @@ function toLobby(fromFriend = false) {
   if (host || !fromFriend) netSend({ t: 'lobby' }); // der Gastgeber gibt es an alle weiter
   const many = host ? net.n > 2 : players.filter((_, i) => !isAI(i)).length > 2;
   notice = { text: fromFriend && !many ? 'Dein Freund geht zurück in die Lobby…' : 'Zurück in die Lobby…', t: 5 };
-  const href = new URL('spiele.html?' + (host ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
+  if (host) profilAbbruch();
+  const href = new URL('spiele.html?' + (host ? 'lobbyhost=' : 'lobby=') + net.code + (demo ? '&demo' : ''), location.href).href;
   setTimeout(() => { location.href = href; }, fromFriend && !host ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
 }
 const sendTo = (c, m) => { try { c.send(m); } catch (e) {} };
@@ -3179,6 +3241,7 @@ function joinGame(patient) {
     c.on('open', () => {
       if (net !== me) return;
       me.connected = true; $('lobby').hidden = true; wireConn(c);
+      if (PF && DEMO_URL) sendTo(c, { t: 'pf', p: PF.sitz(code) || PF.laden() }); // Demo: Name und Farbe an den Gastgeber
       notice = null;
       if (!me.gotSnap) { mkPlayers(); state = 'title'; } // erste Spielstände können schon vor „open“ da sein
     });
@@ -3214,6 +3277,18 @@ function onNetData(m, c) {
     }
     case 'pause': if (host && state === 'play') { paused = !paused; SFX.click(); } break;
     case 'rematch': if (host && state === 'over') newGame(); break;
+    // Demo: Freund → Gastgeber sein Profil; Gastgeber → alle Namen und Farben je Platz
+    case 'pf':
+      if (!PF) break;
+      if (host) {
+        if (!c || !c.slot) break;
+        c.pf = PF.pruefen(m.p);
+        if (net.started && demo) { profileVerteilen(); profilDefs(); }   // kam nach dem Start an
+      } else if (Array.isArray(m.l) && m.l.length <= MAX_TANKS) {
+        net.pf = m.l.map(x => Array.isArray(x) && PF.FARBEN.includes(x[1]) ? { id: null, name: PF.name(x[0]) || null, farbe: x[1] } : null);
+        profilDefs();
+      }
+      break;
     // Client empfängt
     case 'you': if (!host && Number.isInteger(m.slot) && m.slot >= 1 && m.slot < MAX_TANKS) net.me = m.slot; break;
     case 'full': if (!host) leaveOnline('Das Spiel ist schon voll oder läuft schon'); break;

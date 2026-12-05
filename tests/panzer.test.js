@@ -1145,3 +1145,78 @@ test('Demo-Geist online zu viert: der Gast auf Platz 3 sieht seinen eigenen Geis
     ok(G(`ghostAlpha(players[2]) > 0.1 && ghostAlpha(players[1]) === 0`), 'falscher Panzer zu sehen');
   } finally { G(`net = window.__n0 === undefined ? net : window.__n0; demo = false`); }
 });
+
+// ---------- Demo: Profil (Name, Farbe) und Abend-Wertung ----------
+test('Profil: Speicher leeren', () => { speicherLeeren(); G(`demo = false; net = null`); });
+test('Profil: ohne Demo heißen und färben sich Panzer wie heute', () => {
+  G(`localStorage.setItem('spiele-profil', JSON.stringify({id:'aaaaaaaaaaaa',name:'Robin',farbe:'lila'})); demo=false; teamMode=false; modeKey='classic'; tankCount=2; newGame(true)`);
+  eq(G(`players.map(p=>p.def.name).join('|')`), 'Spieler 1|Computer');
+  eq(G(`players[0].def.color`), G(`TH.p[0][0]`));
+});
+test('Profil: allein gegen Computer – Name und Farbe, Computer nimmt eine andere', () => {
+  G(`demo=true; tankCount=4; newGame(true)`);
+  eq(G(`players[0].def.name`), 'Robin'); eq(G(`players[0].def.color`), G(`TH.pf.lila[0]`));
+  eq(G(`players[0].def.ink`), G(`TH.pf.lila[1]`)); eq(G(`players[0].def.rgb`), G(`Profil.hexRgb(TH.pf.lila[0])`));
+  eq(G(`new Set(players.map(p=>p.def.color)).size`), 4);
+  eq(G(`players[1].def.name`), 'Computer 1');
+  eq(G(`PDEF[0].name`), 'Spieler 1', 'PDEF bleibt unverändert');
+});
+test('Profil: Hell/Dunkel wechselt den Ton der Profilfarbe', () => {
+  try {
+    G(`applyTheme('dark')`); eq(G(`players[0].def.color`), G(`THEMES.dark.pf.lila[0]`));
+    eq(G(`players[1].def.color`), G(`THEMES.dark.pf.rot[0]`));
+  } finally { G(`applyTheme('light')`); }
+  eq(G(`players[0].def.color`), G(`THEMES.light.pf.lila[0]`));
+});
+test('Profil: Teammodus behält Teamfarben, Name bleibt', () => {
+  try {
+    G(`tankCount=4; teamMode=true; newGame(true)`);
+    eq(G(`players[0].def.color`), G(`TH.p[0][0]`)); eq(G(`players[0].def.name`), 'Robin');
+    eq(G(`players[2].def.color`), G(`TH.p[0][0]`));
+  } finally { G(`teamMode=false`); }
+});
+test('Profil: Farbtöne heutig, lesbar, unterscheidbar', () => {
+  for (const th of ['light','dark']) {
+    eq(G(`FARB_REIHE.slice(0,6).map(k=>THEMES.${th}.pf[k])`), G(`THEMES.${th}.p`));
+    const t = G(`THEMES.${th}.pf`), bg = G(`THEMES.${th}.paper`);
+    // Schrift (ink): 3,0 – die heutigen Töne von Orange und Pink (hell) liegen darunter nicht, bleiben aber Hex-genau
+    for (const k of G('Profil.FARBEN')) { ok(kontrast(t[k][0], bg) >= 2.2, th + ' ' + k); ok(kontrast(t[k][1], bg) >= 3, th + ' ' + k + ' ink'); }
+    const ks = G('Profil.FARBEN');
+    for (const a of ks) for (const b of ks) if (a < b) ok(abstand(t[a][0], t[b][0]) >= 20, th + ' ' + a + '/' + b);
+  }
+});
+test('Profil online: Gastgeber verteilt Namen und Farben je Platz', () => {
+  G(`net={role:'host', n:2, code:'ABCDE', guests:new Map([[1,{slot:1, pf:{id:'bbbbbbbbbbbb',name:'Max',farbe:'lila'}, send(m){ if (m.t === 'pf') window.__pfm = m; }}]]), remoteIns:{1:{thr:0,rot:0,fire:0}}, connected:true, started:true}; tankCount=2; newGame()`);
+  eq(G(`net.pf.map(x=>x&&x.name)`), ['Robin','Max']);
+  ok(G(`net.pf[0].farbe !== net.pf[1].farbe`));   // beide wollten Lila: Gastgeber behält, Max bekommt eine freie
+  eq(G(`players.map(p=>p.def.name)`), ['Robin','Max']);
+  eq(G(`window.__pfm.t + ':' + JSON.stringify(window.__pfm.l)`), 'pf:[["Robin","lila"],["Max","rot"]]');
+});
+test('Profil online: Sieg wird nur mit Sitz gemeldet, Abbruch nur ohne Meldung', () => {
+  G(`winner=0; profilSieg()`);
+  eq(G(`Profil.ergebnisseHolen('ABCDE').length`), 0, 'ohne Sitz keine Meldung');
+  G(`Profil.setzeSitz('ABCDE', Profil.laden()); winner=0; profilSieg()`);
+  const e = G(`Profil.ergebnisseHolen('ABCDE')`);
+  eq(e.map(x=>x.text), ['Robin']); eq(e[0].sieger, ['aaaaaaaaaaaa']);
+  G(`profilAbbruch()`); eq(G(`Profil.ergebnisseHolen('ABCDE').length`), 0, 'nach einem Sieg kein –');
+  G(`net.gemeldet = false; profilAbbruch(); profilAbbruch()`);
+  eq(G(`Profil.ergebnisseHolen('ABCDE').map(x=>x.text)`), ['–']);
+});
+test('Profil online: Computer-Sieg und Team-Sieg', () => {
+  G(`winner=1; aiCtl[1]=aiNew(1,1); profilSieg(); aiCtl[1]=null`);
+  eq(G(`Profil.ergebnisseHolen('ABCDE').map(x=>x.text + '|' + x.sieger.length)`), ['Computer|0']);
+  try {
+    G(`tankCount=4; teamMode=true; newGame(); winner=2; profilSieg()`);
+    const e = G(`Profil.ergebnisseHolen('ABCDE')`);
+    eq(e.map(x=>x.text), ['Team Blau (Robin, Computer 1)']); eq(e[0].sieger, ['aaaaaaaaaaaa']);
+  } finally { G(`teamMode=false; tankCount=2`); }
+});
+test('Profil online: Freund übernimmt Namen und Farben vom Gastgeber', () => {
+  G(`net={role:'client', me:1, code:'ABCDE', connected:true}; tankCount=2; aiCtl=[null,null]; demo=true; mkPlayers();
+     onNetData({t:'pf', l:[['Robin','lila'],['<b>Max</b>','rot']]})`);
+  eq(G(`players.map(p=>p.def.name)`), ['Robin','<b>Max</b>']);
+  eq(G(`players[1].def.color`), G(`TH.pf.rot[0]`));
+  G(`onNetData({t:'pf', l:[['X','tuerkis'], 5]})`);
+  eq(G(`players.map(p=>p.def.name)`), ['Spieler 1','Spieler 2']);
+});
+test('Profil: aufräumen', () => { G(`net = null; demo = false; teamMode = false; tankCount = 2; state = 'title'`); speicherLeeren(); });
