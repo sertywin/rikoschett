@@ -144,6 +144,7 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<script src="profil.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -420,6 +421,61 @@ let tempo = TEMPOS[tempoKey].v;
 function setTempo(k) { tempoKey = k; tempo = TEMPOS[k].v; store('hakenschlag-tempo', k); }
 const BOT_NAMES = ['Radiergummi', 'Spitzer', 'Tintenklecks', 'Büroklammer', 'Lineal'];
 
+// ================== Demo: Profil (profil.js) – Name und Farbe je Spieler ==================
+const PF = window.Profil || null;
+let DEMO = new URLSearchParams(location.search).has('demo');
+// Töne je Farbschlüssel; die ersten fünf sind die heutigen --p1…--p5 (--p6 Grau ist keine Profilfarbe)
+const PF_TOENE = {
+  light: { blau: '#1f6f86', rot: '#d0553a', gruen: '#3d8a4c', gelb: '#b8841c', lila: '#7b4fa6', orange: '#e0700f', pink: '#cc4f8a', braun: '#7a4f33' },
+  dark:  { blau: '#4fb3cf', rot: '#f07a5c', gruen: '#6cc47a', gelb: '#e6b54a', lila: '#b48ae0', orange: '#f5913a', pink: '#f28cba', braun: '#c4946a' }
+};
+const FARB_REIHE = ['blau', 'rot', 'gruen', 'gelb', 'lila', 'orange', 'pink', 'braun'];
+let nameSelbst = false;   // im Namensfeld selbst etwas anderes eingetragen: dann gilt das statt des Profilnamens
+// eigenes Profil: aus der Lobby der Sitz für diesen Code, sonst das gespeicherte (nur im Demo)
+const meinProfil = () => PF && DEMO ? (net && net.code && PF.sitz(net.code)) || PF.laden() : null;
+const meinName = () => { const p = !nameSelbst && meinProfil(); return p ? p.name : myName; };
+// Farben auf die Spieler verteilen (Wünsche in der Reihenfolge von ps); ohne einen einzigen Wunsch bleiben die Platzfarben
+function farbenVerteilen(ps, w) {
+  if (!PF || !DEMO || !w.some(Boolean)) { ps.forEach(p => { p.farbe = null; }); return; }
+  const f = PF.verteilen(w.map(x => x || null), FARB_REIHE);
+  ps.forEach((p, i) => { p.farbe = f[i] || null; });
+}
+// Gastgeber, Partie entschieden: an die Abend-Wertung der Lobby (nur mit Sitz aus einer Demo-Lobby)
+function profilErgebnis() {
+  if (!PF || !DEMO || !net || net.role !== 'host' || !PF.sitz(net.code) || !winner) return;
+  let sieger = [], text = '–';
+  if (ctf()) {
+    const lead = caps[0] === caps[1] ? -1 : caps[0] > caps[1] ? 0 : 1;
+    if (lead >= 0) {
+      const team = players.filter(p => teamOf(p) === lead);
+      sieger = team.map(p => !p.ai && p.pid).filter(Boolean);
+      text = 'Team ' + TEAMS[lead] + ' (' + team.map(p => p.name).join(', ') + ')';
+    }
+  } else if (winner.length === 1) {
+    const w = winner[0];
+    if (w.ai) text = 'Computer'; else { text = w.name; if (w.pid) sieger = [w.pid]; }
+  }
+  PF.ergebnis(net.code, { spiel: 'hakenschlag', sieger, text });
+  net.gemeldet = true;
+}
+// zurück ohne entschiedene Partie: „–“
+function profilAbbruch() {
+  if (!PF || !DEMO || !net || net.role !== 'host' || net.gemeldet || !PF.sitz(net.code)) return;
+  PF.ergebnis(net.code, { spiel: 'hakenschlag', sieger: [], text: '–' });
+  net.gemeldet = true;
+}
+// aus der Demo-Lobby des Startmenüs gekommen: „Zur Spiele-Lobby“ statt „Alle Spiele“; der Gastgeber nimmt alle mit
+const ausLobby = () => !!(PF && DEMO && net && net.code && PF.sitz(net.code));
+const lobbyZiel = () => 'spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + '&demo';
+const heimLink = () => ausLobby() ? `<a class="home" href="${lobbyZiel()}" id="heim">‹ Zur Spiele-Lobby</a>` : '<a class="home" href="spiele.html">‹ Alle Spiele</a>';
+function zurSpieleLobby() {
+  if (!net) return;
+  const host = net.role === 'host', z = lobbyZiel();
+  if (host) { profilAbbruch(); netAll({ t: 'spielelobby' }); }
+  net.toSpiele = true;
+  setTimeout(() => { location.href = z; }, host ? 250 : 0);
+}
+
 // ================== Farben (aus CSS, folgen Hell/Dunkel) ==================
 let C = {};
 function readColors() {
@@ -674,7 +730,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const approach = (v, target, d) => v < target ? Math.min(v + d, target) : Math.max(v - d, target);
 
 function mkPlayer(i, ai, name) {
-  return { i, name: name || (i === 0 && !ai ? 'Du' : BOT_NAMES[(i - 1 + BOT_NAMES.length) % BOT_NAMES.length]), remote: null,
+  return { i, name: name || (i === 0 && !ai ? 'Du' : BOT_NAMES[(i - 1 + BOT_NAMES.length) % BOT_NAMES.length]), remote: null, farbe: null, pid: null,
     x: 0, y: 0, vx: 0, vy: 0, r: T.r, ax: 1, ay: 0,
     hp: T.hp, armor: 0, wpn: 'pistol', lastWpn: 'hammer', want: null,
     has: { hammer: true, pistol: true, shotgun: false, grenade: false, laser: false, sniper: false },
@@ -1080,11 +1136,11 @@ function endMatch() {
   if (ctf()) {   // das Team mit mehr eroberten Flaggen; bei Gleichstand gewinnen alle (Unentschieden)
     const lead = caps[0] === caps[1] ? -1 : caps[0] > caps[1] ? 0 : 1;
     winner = lead < 0 ? [...players] : players.filter(p => teamOf(p) === lead);
-    overT = 1.4; return;
+    overT = 1.4; profilErgebnis(); return;
   }
   const best = Math.max(...players.map(p => p.score));
   winner = players.filter(p => p.score === best);
-  overT = 1.4;
+  overT = 1.4; profilErgebnis();
 }
 
 // ================== Flaggen ==================
@@ -1445,7 +1501,10 @@ function aiStep(p, dt) {
 
 // ================== Effekte ==================
 function puff(x, y, vx, vy, life, r, col, grav = 600) { parts.push({ x, y, vx, vy, life, max: life, r, col, g: grav }); }
-const pcol = i => C.pc[ctf() ? i % 2 : i] || C.ink;
+const pcol = i => ctf() ? C.pc[i % 2] || C.ink
+  : players[i] && players[i].farbe && PF_TOENE[C.dark ? 'dark' : 'light'][players[i].farbe] || C.pc[i] || C.ink;
+// Farbe für HTML (Punkte auf den Karten): Profilfarbe als Wert, sonst die Platzfarbe aus dem CSS
+const pcss = i => !ctf() && players[i] && players[i].farbe ? pcol(i) : 'var(--p' + colNo(i) + ')';
 const FX = {
   muzzle: (x, y, dx, dy, n) => { for (let k = 0; k < 3 + Math.min(n, 6); k++) puff(x, y, dx * (120 + R() * 200) + (R() - 0.5) * 90, dy * (120 + R() * 200) + (R() - 0.5) * 90, 0.14, 2.5, C.ink, 0); },
   spark: (x, y) => { for (let k = 0; k < 5; k++) puff(x, y, (R() - 0.5) * 260, (R() - 0.5) * 260, 0.18, 2, C.ink, 300); },
@@ -2058,8 +2117,15 @@ const seatName = (cl, k) => cl.name || 'Spieler ' + (k + 2);
 function rosterSize() { const humans = 1 + (net && net.role === 'host' ? net.clients.length : 0); return Math.min(MAX_PLAYERS, Math.max(humans, botCount + 1)); }
 // Wer spielt die Runde: allein du und die Computergegner, online erst alle Menschen, dann Computergegner bis zur gewählten Zahl
 function roster() {
-  if (!net || net.role !== 'host') { const ps = [mkPlayer(0, false)]; for (let k = 1; k <= botCount; k++) ps.push(mkPlayer(k, true)); return ps; }
-  const ps = [mkPlayer(0, false, myName || 'Gastgeber')];
+  const ich = meinProfil();
+  if (!net || net.role !== 'host') {
+    const ps = [mkPlayer(0, false, ich ? meinName() : undefined)]; for (let k = 1; k <= botCount; k++) ps.push(mkPlayer(k, true));
+    if (ich) ps[0].pid = ich.id;
+    farbenVerteilen(ps, ps.map((p, i) => i === 0 && ich ? ich.farbe : null));
+    return ps;
+  }
+  const ps = [mkPlayer(0, false, meinName() || 'Gastgeber')];
+  if (ich) ps[0].pid = ich.id;
   net.clients.forEach((cl, k) => {
     const p = mkPlayer(ps.length, false, seatName(cl, k));
     p.remote = cl; cl.idx = p.i;
@@ -2068,6 +2134,8 @@ function roster() {
   });
   const total = rosterSize();
   while (ps.length < total) ps.push(mkPlayer(ps.length, true));
+  ps.forEach(p => { if (p.remote && p.remote.pf) p.pid = p.remote.pf.id; });
+  farbenVerteilen(ps, ps.map((p, i) => i === 0 ? ich && ich.farbe : p.remote && p.remote.pf ? p.remote.pf.farbe : null));
   return ps;
 }
 // fixed: Code aus der Lobby des Startmenüs (sonst ein neuer); auto: Runde startet von selbst, sobald der Freund da ist
@@ -2110,7 +2178,7 @@ function dropClient(cl) {
 }
 function roomChanged() {
   if (!net || net.role !== 'host') return;
-  const info = { t: 'room', names: [myName || 'Gastgeber', ...net.clients.map(seatName)], map: mapKey, total: rosterSize(),
+  const info = { t: 'room', names: [meinName() || 'Gastgeber', ...net.clients.map(seatName)], map: mapKey, total: rosterSize(),
     level, tempo: tempoKey, mode, playing: state === 'play' || state === 'count', lobby: state === 'lobby' };
   net.clients.forEach((c, k) => send(c.conn, { ...info, you: k + 1 }));
   if (state === 'lobby') showCard('wait');
@@ -2130,21 +2198,29 @@ function joinRunning(cl) {
   else return;
   p.remote = cl; cl.idx = p.i;
   cl.jc = num(cl.rin.jc); cl.hc = num(cl.rin.hc); cl.fc = num(cl.rin.fc); cl.wc = num(cl.rin.wc);
+  // Demo: der Neue bekommt eine Farbe, die noch niemand hat (die anderen behalten ihre)
+  p.pid = cl.pf ? cl.pf.id : null;
+  if (cl.pf || players.some(q => q !== p && q.farbe)) {
+    const order = [...players.filter(q => q !== p), p];
+    farbenVerteilen(order, order.map(q => q === p ? cl.pf && cl.pf.farbe : q.farbe));
+  }
   for (const o of players) if (o.hook.tgt === p) { o.hook.st = 'back'; o.hook.tgt = null; }
   spawn(p);
-  const pl = players.map(q => ({ name: q.name, ai: !!q.ai }));
+  const pl = players.map(q => Object.assign({ name: q.name, ai: !!q.ai }, q.farbe ? { f: q.farbe } : null));
   for (const o of net.clients) send(o.conn, o === cl ? { t: 'start', map: mapKey, tempo, mode, you: cl.idx, pl } : { t: 'roster', pl });
   roomChanged();
 }
 function netStart() {
   netEvents = [];
-  const pl = players.map(p => ({ name: p.name, ai: !!p.ai }));
+  const pl = players.map(p => Object.assign({ name: p.name, ai: !!p.ai }, p.farbe ? { f: p.farbe } : null));
   for (const cl of net.clients) send(cl.conn, { t: 'start', map: mapKey, tempo, mode, you: cl.idx, pl });
 }
 function onHostData(cl, d) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'hi') {
-    cl.name = cleanName(d.name).slice(0, 12); cl.hi = true; roomChanged();
+    cl.name = cleanName(d.name).slice(0, 12); cl.hi = true;
+    cl.pf = PF && DEMO ? PF.pruefen(d.p) : null;   // Demo: Profil des Freundes (Farbwunsch, id für die Abend-Wertung)
+    roomChanged();
     // aus der Lobby des Startmenüs: los, sobald alle aus der Lobby da sind (autoStart = so viele Spieler insgesamt)
     if (net.autoStart && state === 'lobby' && net.clients.filter(c => c.hi).length >= net.autoStart - 1) { net.autoStart = 0; startMatch(); }
     else if ((state === 'play' || state === 'count') && !players.some(p => p.remote === cl)) joinRunning(cl);
@@ -2205,7 +2281,7 @@ function joinGame(raw, patient = 0) {
   peer.on('open', () => {
     if (net !== me) return;
     const c = me.conn = peer.connect(PEER_PREFIX + code, { reliable: true });
-    c.on('open', () => { if (net !== me) return; me.connected = true; send(c, { t: 'hi', name: myName }); });
+    c.on('open', () => { if (net !== me) return; me.connected = true; send(c, Object.assign({ t: 'hi', name: meinName() }, PF && DEMO ? { p: meinProfil() } : null)); });
     c.on('data', d => { if (net === me) onClientData(d); });
     c.on('close', () => { if (net === me) leaveOnline(me.connected ? 'Die Verbindung zum Gastgeber wurde getrennt.' : 'Verbindung fehlgeschlagen.'); });
     c.on('error', () => { if (net === me) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
@@ -2238,11 +2314,13 @@ function onClientData(d) {
     if ((state !== 'play' && state !== 'count') || !Array.isArray(d.pl)) return;
     d.pl.slice(0, MAX_PLAYERS).forEach((q, i) => {
       const name = cleanName(q && q.name) || 'Spieler ' + (i + 1), ai = q && q.ai ? {} : null;
-      if (players[i]) { players[i].name = name; players[i].ai = ai; }
-      else if (i === players.length) { const p = mkPlayer(i, false, name); p.ai = ai; players.push(p); }
+      const f = q && PF && DEMO && PF.FARBEN.includes(q.f) ? q.f : null;
+      if (players[i]) { players[i].name = name; players[i].ai = ai; players[i].farbe = f; }
+      else if (i === players.length) { const p = mkPlayer(i, false, name); p.ai = ai; p.farbe = f; players.push(p); }
     });
   }
   else if (d.t === 'gone') { const p = players[d.i]; if (p) { p.name = cleanName(d.name) || p.name; p.ai = {}; } }
+  else if (d.t === 'spielelobby') { if (DEMO && net.code) { net.toSpiele = true; location.href = lobbyZiel(); } }   // Demo: der Gastgeber geht zurück in die Spiele-Lobby
   else if (d.t === 'full') leaveOnline('Das Spiel ist voll (sechs Spieler).');
   else if (d.t === 'bye') leaveOnline('Der Gastgeber hat das Spiel beendet.');
 }
@@ -2254,6 +2332,7 @@ function beginClient(d) {
   players = pl.map((q, i) => {
     const p = mkPlayer(i, false, cleanName(q && q.name) || 'Spieler ' + (i + 1));
     p.ai = q && q.ai ? {} : null;   // nur als Kennzeichen „Computergegner“ – gerechnet wird beim Gastgeber
+    p.farbe = q && PF && DEMO && PF.FARBEN.includes(q.f) ? q.f : null;
     return p;
   });
   resetRound();
@@ -2404,7 +2483,7 @@ function showOnlineCard(kind) {
     <h2>Online</h2>
     <p>Bis zu sechs Spieler, jeder an seinem eigenen Gerät. Wer das Spiel erstellt, wählt Karte und Tempo; freie Plätze füllen Computergegner auf.</p>
     <p class="label">Dein Name</p>
-    <div class="row"><input id="nameIn" class="name" maxlength="12" placeholder="Name" aria-label="Dein Name" autocomplete="off" spellcheck="false" value="${esc(myName)}"></div>
+    <div class="row"><input id="nameIn" class="name" maxlength="12" placeholder="Name" aria-label="Dein Name" autocomplete="off" spellcheck="false" value="${esc(meinName())}"></div>
     <button id="host">Spiel erstellen</button>
     <div class="or">oder Code eingeben</div>
     <div class="row">
@@ -2413,7 +2492,7 @@ function showOnlineCard(kind) {
     </div>
     <p class="status" id="status" aria-live="polite"></p>`;
   else if (kind === 'wait') {
-    const list = [(myName || 'Gastgeber') + ' (du)', ...net.clients.map(seatName)], total = rosterSize(), bots = total - list.length;
+    const list = [(meinName() || 'Gastgeber') + ' (du)', ...net.clients.map(seatName)], total = rosterSize(), bots = total - list.length;
     card.innerHTML = `
     <a class="home" href="#" id="back">‹ Spiel schließen</a>
     <h2>Lobby</h2>
@@ -2438,7 +2517,7 @@ function showOnlineCard(kind) {
       <p class="hint">${[MODES[r.mode].name, r.map && 'Karte: ' + MAP_SRC[r.map].name, r.total + ' Spieler', r.tempo && 'Tempo: ' + TEMPOS[r.tempo].name].filter(Boolean).join(' · ')}</p>` : ''}
     <p class="status" id="status" aria-live="polite">${r ? '' : 'Verbinde…'}</p>`;
   } else card.innerHTML = `
-    <a class="home" href="spiele.html">‹ Alle Spiele</a>
+    ${heimLink()}
     <h2>Kurz raus?</h2>
     <p>Online läuft die Runde weiter, solange dieses Blatt offen ist. Deine Figur steht still.</p>
     <button id="resume">Weiter <kbd>Esc</kbd></button>
@@ -2446,12 +2525,20 @@ function showOnlineCard(kind) {
   ov.hidden = false;
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
   const on = (id, f) => { const b = card.querySelector('#' + id); if (b) b.addEventListener('click', e => { e.preventDefault(); f(); }); };
-  const keepName = () => { const i = card.querySelector('#nameIn'); if (i) { myName = cleanName(i.value).slice(0, 12); store('hakenschlag-name', myName); } };
+  // Demo mit Profil: steht noch der Profilname drin, bleibt der gespeicherte Hakenschlag-Name unverändert
+  const keepName = () => {
+    const i = card.querySelector('#nameIn'); if (!i) return;
+    const v = cleanName(i.value).slice(0, 12);
+    if (meinProfil() && !nameSelbst && v === meinName()) return;
+    if (meinProfil()) nameSelbst = true;
+    myName = v; store('hakenschlag-name', myName);
+  };
   on('back', () => leaveOnline());
   on('leave', () => leaveOnline());
   on('host', () => { keepName(); hostGame(); });
   on('resume', () => { ov.hidden = true; });
   on('tolobby', () => toLobby());
+  on('heim', zurSpieleLobby);
   on('start', () => { audioInit(); startMatch(); });
   const codeIn = card.querySelector('#codeIn');
   if (codeIn) {
@@ -2516,7 +2603,7 @@ function showCard(kind) {
     <div class="stack two"><button id="go">${go}</button><button id="online" class="secondary">Online <kbd>O</kbd></button></div>
     ${hintsOn ? '<p class="hint">Neu hier? Probier den Haken erst unter „Üben“ aus.</p>' : ''}`;
   else if (kind === 'pause') card.innerHTML = `
-    <a class="home" href="spiele.html">‹ Alle Spiele</a>
+    ${heimLink()}
     <h2>Pause</h2>
     ${keyTable()}
     <button id="go">${go}</button>
@@ -2524,15 +2611,15 @@ function showCard(kind) {
   else {
     const rows = [...players].sort((a, b) => b.score - a.score || a.deaths - b.deaths);
     const top = winner || [rows[0]], me = players[myIdx], won = top.includes(me);
-    const dmTitle = top.length > 1 ? 'Unentschieden!' : won ? `<span class="pc" style="--pc:var(--p${colNo(me.i)})">Du</span> gewinnst!` : `<span class="pc" style="--pc:var(--p${colNo(top[0].i)})">${esc(top[0].name)}</span> gewinnt!`;
+    const dmTitle = top.length > 1 ? 'Unentschieden!' : won ? `<span class="pc" style="--pc:${pcss(me.i)}">Du</span> gewinnst!` : `<span class="pc" style="--pc:${pcss(top[0].i)}">${esc(top[0].name)}</span> gewinnt!`;
     const lead = caps[0] === caps[1] ? -1 : caps[0] > caps[1] ? 0 : 1;
     const title = !ctf() ? dmTitle : lead < 0 ? 'Unentschieden!' : `<span class="pc" style="--pc:var(--p${lead + 1})">${lead === teamOf(me) ? 'Dein Team' : TEAMS[lead]}</span> gewinnt!`;
     card.innerHTML = `
-    <a class="home" href="spiele.html">‹ Alle Spiele</a>
+    ${heimLink()}
     <h2>${title}</h2>
     <p>${ctf() ? 'Blau ' + caps[0] + ' : ' + caps[1] + ' Rot' + (matchT <= 0 ? ' – die Zeit ist um.' : '') : matchT <= 0 ? 'Die Zeit ist um.' : (top[0] === me ? 'Du hast' : esc(top[0].name) + ' hat') + ' als Erstes ' + T.frags + ' Punkte.'}</p>
     <table class="board"><tbody>
-      ${rows.map(p => `<tr class="${p === me ? 'me' : ''}"><td><span class="dot" style="--pc:var(--p${colNo(p.i)})"></span>${esc(nameOf(p))}</td>
+      ${rows.map(p => `<tr class="${p === me ? 'me' : ''}"><td><span class="dot" style="--pc:${pcss(p.i)}"></span>${esc(nameOf(p))}</td>
         <td class="n">${p.kills} erwischt · ${p.deaths} mal raus</td><td class="n"><b>${p.score}</b></td></tr>`).join('')}
     </tbody></table>
     ${client ? '<p class="status">Der Gastgeber startet die nächste Runde.</p>' : `<button id="go">${go}</button>`}
@@ -2547,6 +2634,7 @@ function showCard(kind) {
   link('tomenu', backToMenu);
   link('online', openOnline);
   link('tolobby', toLobby);
+  link('heim', zurSpieleLobby);
   link('leave', () => leaveOnline());
   const opt = (attr, set) => card.querySelectorAll(`[data-${attr}]`).forEach(b => b.addEventListener('click', () => {
     set(b.dataset[attr]); SFX.click(); showCard('menu'); card.querySelector(`[data-${attr}="${b.dataset[attr]}"]`).focus();
@@ -2609,7 +2697,7 @@ showCard('menu');
 (() => {
   const q = new URLSearchParams(location.search), j = q.get('join'), h = q.get('host');
   if (!j && !h) return;
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(null, '', location.pathname + (DEMO ? '?demo' : ''));   // Demo bleibt
   const code = (j || h).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   state = 'lobby'; showCard('online');
   if (j) card.querySelector('#codeIn').value = code;
