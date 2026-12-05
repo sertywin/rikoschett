@@ -238,6 +238,15 @@
   .seats .chip .hinweis{font-weight:500;color:var(--hot);font-size:13px}
   .seats.dm{flex-wrap:wrap}
   .invite .inv-profil{grid-column:1/-1}
+  /* Demo: Abend-Wertung oben im Lobby-Kasten */
+  .invite .inv-abend{grid-column:1/-1}
+  .invite .inv-abend[hidden]{display:none}
+  .invite .inv-abend p.stand{margin:0 0 6px;max-width:none;color:var(--ink);font:600 16px/24px var(--ui)}
+  .inv-abend .wer{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .inv-abend .wer .dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
+  .inv-abend .trenn{color:var(--muted);margin:0 6px}
+  .inv-abend ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:21px;color:var(--text-2)}
+  .inv-abend ol li:first-child{color:var(--ink)}
   .invite .inv-profil[hidden]{display:none}
   .invite .inv-profil p{margin:0 0 10px}
   .invite .inv-profil .pf-edit{max-width:360px;transform:none}
@@ -509,6 +518,7 @@
         <button class="secondary" id="btnShare" type="button" hidden>Teilen</button>
       </div>
     </div>
+    <div class="inv-abend" id="abend" hidden></div>
     <div class="inv-profil" id="lobbyProfil" data-show="wait vote" hidden></div>
     <div class="inv-vote" data-show="vote result">
       <h3 id="voteTitle">Verbunden – stimmt ab</h3>
@@ -618,7 +628,7 @@
     if ($('seatsText').textContent !== t) $('seatsText').textContent = t;
     const me = lobby && lobby.connected ? lobby.players.indexOf(lobby.me) : 0;
     document.body.style.setProperty('--me', 'var(--p' + (me + 1) + ')');
-    renderChips();
+    renderChips(); renderAbend();
     document.body.dataset.many = n > 2 ? '1' : '';
     // Platz für weitere: wer schon drin ist, kann den Code weitergeben
     const more = !!(lobby && lobby.connected && !lobby.locked && n < MAX_PLAYERS);
@@ -763,6 +773,8 @@
     const peer = new Peer(LOBBY_PREFIX + code, { debug: 0 });
     const me = lobby = newLobby('host', code, peer);
     me.profile.host = demoAn() ? Profil.laden() : null;
+    abend = demoAn() ? (abend && abend.code === code ? abend : abendLaden(code)) : null;
+    if (abend) { abendTeilnehmer(me); }
     peer.on('open', () => {
       if (lobby !== me) return;
       $('codeOut').textContent = code; $('link').value = lobbyUrl(code);
@@ -827,7 +839,7 @@
   }
 
   $('btnLobby').onclick = () => openLobby();
-  $('btnLeave').onclick = () => leaveLobby('');
+  $('btnLeave').onclick = () => { if (lobby && lobby.role === 'host') abendEnde(); leaveLobby(''); };
   $('btnCopy').onclick = () => {
     const t = $('link').value;
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
@@ -854,18 +866,19 @@
   addEventListener('pageshow', e => { if (e.persisted && lobby) { lobby.navigating = true; leaveLobby(''); } });
   // Link zur Lobby: ?lobby=CODE tritt automatisch bei und wartet bis zu 5 Minuten auf den Gastgeber.
   // Zurück aus einem Spiel: der Gastgeber kommt mit ?lobbyhost=CODE und öffnet die Lobby unter genau diesem Code.
-  (() => {
+  // (läuft am Ende des Skripts, wenn alles definiert ist)
+  function startAusAdresse() {
     const q = new URLSearchParams(location.search), j = q.get('lobby'), h = q.get('lobbyhost');
     if (!j && !h) return;
     history.replaceState(null, '', location.pathname);
     const clean = v => v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-    if (h) { if (clean(h).length === 5) openLobby(clean(h)); return; }
+    if (h) { if (clean(h).length === 5) { if (Profil.demo()) abendRueckkehr(clean(h)); openLobby(clean(h)); } return; }
     const code = clean(j);
     $('codeIn').value = code;
     if (code.length !== 5) return;
     joinPatience = Date.now() + 300000;
     joinLobby(code, true);
-  })();
+  }
 
   // ---------- Demo: Namen und Farben in der Lobby ----------
   const LID = /^(host|g\d{1,3})$/;
@@ -897,7 +910,7 @@
   function demoStand(l) {
     const stimmen = {};
     l.players.forEach(id => { if (l.votes[id]) stimmen[id] = l.votes[id]; });
-    return { dm: true, leute: lobbyLeute(l).map(({ lid, name, farbe, doppelt, aendern }) => ({ lid, name, farbe, doppelt, aendern })), stimmen };
+    return { dm: true, leute: lobbyLeute(l).map(({ lid, name, farbe, doppelt, aendern }) => ({ lid, name, farbe, doppelt, aendern })), stimmen, abend: abendFuerFreunde() };
   }
   // Freund: Demo-Felder aus dem Stand prüfen und übernehmen
   function leseDemoStand(l, m) {
@@ -911,6 +924,7 @@
     if (l.hostDm && m.stimmen && typeof m.stimmen === 'object')
       for (const id of Object.keys(m.stimmen)) if (LID.test(id) && GAMES[m.stimmen[id]]) st[id] = m.stimmen[id];
     l.stimmen = st;
+    leseAbend(l, l.hostDm ? m.abend : null);
     if (vorher !== l.hostDm) renderProfil();
   }
   const leuteJetzt = () => !lobby ? [] : lobby.role === 'host' ? lobbyLeute(lobby) : (lobby.leute || []);
@@ -988,6 +1002,85 @@
     });
   }
 
+  // ---------- Demo: Abend-Wertung (führt der Gastgeber, im Tab-Speicher) ----------
+  // { code, reihenfolge: Profil-ids in der Reihenfolge des ersten Auftauchens, leute: id → {name, farbe},
+  //   punkte: id → Siege, liste: [{spiel, text}] neueste zuerst, gezaehlt: uids schon eingetragener Ergebnisse }
+  const PID = /^[a-z0-9]{12}$/;
+  const abendNeu = code => ({ code: String(code), reihenfolge: [], leute: {}, punkte: {}, liste: [], gezaehlt: [] });
+  function abendLaden(code) {
+    let a = null;
+    try { a = JSON.parse(sessionStorage.getItem('spiele-abend')); } catch (e) {}
+    if (!a || typeof a !== 'object' || a.code !== String(code)) return abendNeu(code);
+    const o = abendNeu(code);
+    if (Array.isArray(a.reihenfolge)) o.reihenfolge = a.reihenfolge.filter(x => typeof x === 'string' && PID.test(x)).slice(0, 50);
+    if (a.leute && typeof a.leute === 'object') for (const id of o.reihenfolge) {
+      const x = a.leute[id];
+      if (x && Profil.FARBEN.includes(x.farbe) && Profil.name(x.name)) o.leute[id] = { name: Profil.name(x.name), farbe: x.farbe };
+    }
+    if (a.punkte && typeof a.punkte === 'object') for (const id of Object.keys(a.punkte)) if (PID.test(id) && Number.isInteger(a.punkte[id]) && a.punkte[id] > 0) o.punkte[id] = a.punkte[id];
+    if (Array.isArray(a.liste)) o.liste = a.liste.filter(z => z && GAMES[z.spiel]).map(z => ({ spiel: z.spiel, text: Profil.text(z.text) })).slice(0, 100);
+    if (Array.isArray(a.gezaehlt)) o.gezaehlt = a.gezaehlt.filter(x => typeof x === 'string').slice(-200);
+    return o;
+  }
+  function abendSpeichern() { try { if (abend) sessionStorage.setItem('spiele-abend', JSON.stringify(abend)); } catch (e) {} }
+  function abendEnde() { abend = null; try { sessionStorage.removeItem('spiele-abend'); } catch (e) {} }
+  // Ergebnisse aus den Spielen eintragen: jede Partie (uid) genau einmal, Punkte nur für Leute dieses Abends
+  function abendEintragen(a, eintraege) {
+    for (const e of eintraege || []) {
+      if (!e || typeof e.uid !== 'string' || a.gezaehlt.includes(e.uid) || !GAMES[e.spiel]) continue;
+      a.gezaehlt.push(e.uid);
+      a.liste.unshift({ spiel: e.spiel, text: Profil.text(e.text) || '–' });
+      for (const id of new Set(Array.isArray(e.sieger) ? e.sieger : [])) if (a.leute[id]) a.punkte[id] = (a.punkte[id] || 0) + 1;
+    }
+    a.gezaehlt = a.gezaehlt.slice(-200); a.liste = a.liste.slice(0, 100);
+  }
+  // Gastgeber kommt aus dem Spiel zurück (?lobbyhost=CODE): Abend weiterführen, Ergebnisse eintragen
+  function abendRueckkehr(code) {
+    abend = abendLaden(code);
+    abendEintragen(abend, Profil.ergebnisseHolen(code));
+    abendSpeichern();
+  }
+  // wer mit Profil in der Lobby ist, gehört zum Abend (Name und Farbe immer aktuell)
+  function abendTeilnehmer(l) {
+    if (!abend) return;
+    lobbyLeute(l).forEach(x => {
+      if (!x.id) return;
+      if (!abend.reihenfolge.includes(x.id)) abend.reihenfolge.push(x.id);
+      abend.leute[x.id] = { name: x.name, farbe: x.farbe };
+    });
+    abendSpeichern();
+  }
+  function abendStand(a) {
+    return a.reihenfolge.filter(id => a.leute[id]).map(id => ({ name: a.leute[id].name, farbe: a.leute[id].farbe, punkte: a.punkte[id] || 0 }))
+      .sort((x, y) => y.punkte - x.punkte);
+  }
+  const abendFuerFreunde = () => abend ? { stand: abendStand(abend), liste: abend.liste.slice(0, 20) } : null;
+  // Freund: Stand vom Gastgeber prüfen
+  function leseAbend(l, x) {
+    if (!x || typeof x !== 'object' || !Array.isArray(x.stand) || !Array.isArray(x.liste)) { l.abend = null; return; }
+    l.abend = {
+      stand: x.stand.slice(0, 50).filter(z => z && Profil.FARBEN.includes(z.farbe) && Profil.name(z.name) && Number.isInteger(z.punkte) && z.punkte >= 0)
+        .map(z => ({ name: Profil.name(z.name), farbe: z.farbe, punkte: z.punkte })),
+      liste: x.liste.slice(0, 20).filter(z => z && GAMES[z.spiel]).map(z => ({ spiel: z.spiel, text: Profil.text(z.text) || '–' }))
+    };
+  }
+  function renderAbend() {
+    const box = $('abend'), l = lobby;
+    const a = !l || !demoAn() ? null : l.role === 'host' ? abendFuerFreunde() : l.abend;
+    if (!a || !a.liste.length) { box.hidden = true; box.replaceChildren(); return; }
+    const p = document.createElement('p'); p.className = 'stand';
+    p.append('Abend: ');
+    a.stand.forEach((z, i) => {
+      if (i) { const t = document.createElement('span'); t.className = 'trenn'; t.textContent = '·'; p.append(t); }
+      const w = document.createElement('span'); w.className = 'wer';
+      const d = document.createElement('span'); d.className = 'dot'; d.style.setProperty('--c', ton(z.farbe)[0]);
+      w.append(d, z.name + ' ' + z.punkte); p.append(w);
+    });
+    const ol = document.createElement('ol');
+    a.liste.forEach(z => { const li = document.createElement('li'); li.textContent = GAMES[z.spiel].name + ' – ' + z.text; ol.append(li); });
+    box.replaceChildren(p, ol); box.hidden = false;
+  }
+
   // ---------- Abstimmung: jeder eine Stimme, geheim bis beide abgestimmt haben ----------
   const gameOf = a => Object.keys(GAMES).find(g => a.classList.contains(g));
   document.querySelectorAll('a.sheet').forEach(a => {
@@ -1022,6 +1115,7 @@
     if (dropped.has(l.me)) lobbyStatus(DROPPED);
     const voted = l.players.filter(id => l.votes[id]), all = l.players.length >= 2 && voted.length === l.players.length;
     if (all) l.locked = true;
+    if (demoAn()) abendTeilnehmer(l);
     const dm = demoAn() ? demoStand(l) : null;
     l.guests.forEach((c, id) => send(c, Object.assign({ t: 'state', players: l.players, voted, locked: l.locked, mine: l.votes[id] || null, dropped: dropped.has(id) }, dm)));
     renderVotes(); renderSeats();
@@ -1047,6 +1141,11 @@
     const sitze = demoAn() ? sitzeAuslosen(l) : null;
     lobbySend(Object.assign({ t: 'result', votes, win: res.win, path: res.path, code, n }, sitze ? { dm: true, sitze } : null));
     if (sitze) sitzNehmen(code, sitze.host);
+    if (sitze && abend) {
+      abend.code = code;
+      for (const lid of Object.keys(sitze)) { const z = sitze[lid]; if (z.id && abend.leute[z.id]) abend.leute[z.id].farbe = z.farbe; }
+      abendSpeichern();
+    }
     showResult({ votes, ...res }, () => goPlay(res.win, code, n));
   }
   // Gastgeber: als Gastgeber ins Spiel (kurz nach den Freunden; die warten dort ohnehin bis zu 5 Minuten)
@@ -1265,6 +1364,7 @@
   new MutationObserver(() => renderProfil()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   addEventListener('storage', e => { if (e.key === 'spiele-profil') renderProfil(); });
   renderProfil();
+  startAusAdresse();
 </script>
 </body>
 </html>
