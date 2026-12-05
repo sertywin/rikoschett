@@ -12,6 +12,7 @@ Ein Abend mit Freunden soll sich wie **ein** Abend anfühlen und **persönlich**
 - **Weg A:** Der Gastgeber der Lobby zählt (siehe Wege).
 - **Neues zuerst als Demo:** alles zuerst nur im Demo-Modus (feste Regel).
 - **Profil gilt überall:** nicht nur in Spielen aus der Lobby, sondern auch allein gegen den Computer, zu zweit an einer Tastatur (dort für Spieler 1) und wenn ein Spiel direkt aus dem Startmenü geöffnet wird.
+- **Profil im Startmenü (Nachtrag):** Name und Farbe lassen sich auch direkt im Startmenü einstellen, ohne in einer Lobby zu sein. Das Startmenü soll insgesamt persönlicher werden.
 
 ## Ziele
 1. **Profil anlegen/ändern** in der Lobby: Name (höchstens 12 Zeichen) und Farbe aus einer festen Auswahl. Der Browser merkt sich beides; beim nächsten Besuch ist es schon eingestellt. Jederzeit änderbar, solange noch nicht ausgelost ist.
@@ -22,6 +23,8 @@ Ein Abend mit Freunden soll sich wie **ein** Abend anfühlen und **persönlich**
 6. **In jedem Spiel** (Formklau, Rikoschett, Größen schätzen, Hakenschlag) – aus der Lobby wie auch direkt gestartet, allein gegen den Computer und zu zweit an einer Tastatur (dort gilt das Profil für Spieler 1): Namen statt „Spieler 1/2“, „Gastgeber“, „Freund“; Figuren/Panzer/Marker in der Profilfarbe – in dem zum Spiel passenden Ton dieser Farbe (hell und dunkel). Computer heißen weiter „Computer“ und nehmen Farben, die kein Mensch hat. Im Teammodus (Rikoschett) gelten weiter die Teamfarben; der Name bleibt.
 7. **Zurück zur Lobby** („Zur Lobby“) meldet jedes Spiel, wer gewonnen hat, damit der Gastgeber zählen kann.
 8. **Hakenschlag** hat schon ein eigenes Namensfeld für seinen Online-Raum: Es wird mit dem Profilnamen vorausgefüllt (und die Farbe übernommen).
+9. **Profil im Startmenü:** Oben im Startmenü steht das eigene Profil (Farbpunkt und Name, „ändern“); ohne Profil die Frage „Wie heißt du?“. Name und Farbe sind dort jederzeit einstellbar, auch ohne Lobby. Es ist dasselbe Profil wie in der Lobby.
+10. **Persönliches Startmenü** *(meine Vorschläge, zum Prüfen):* Begrüßung mit Namen („Hallo Robin – was spielt ihr?“); die eigene Farbe färbt das Startmenü (die eigene Figur in jeder Spielszene – Panzer, Formklau-Feld, Hakenschlag-Kreis –, der Stempel „Deine Stimme“, Fokusrahmen); ist die eigene Farbe Rot, wird die Gegenfigur Blau, damit beide unterscheidbar bleiben. Auf dem zuletzt gespielten Spiel steht „Zuletzt gespielt“.
 
 ### Regeln der Abend-Wertung (Entscheidungen beim Ausarbeiten – zum Prüfen)
 - **Jede beendete Partie zählt**, auch Revanchen hintereinander im selben Spiel, bevor man zur Lobby zurückkehrt. Das Spiel sammelt dafür eine Liste der Ergebnisse und gibt sie bei „Zur Lobby“ mit; die Liste der gespielten Spiele hat eine Zeile pro Partie.
@@ -44,7 +47,7 @@ Ein Abend mit Freunden soll sich wie **ein** Abend anfühlen und **persönlich**
 ## Rahmen
 - Alle Seiten sind einzelne HTML-Dateien auf GitHub Pages; Formklau liegt in einem eigenen Ordner/Repo (`../formklau/`), aber unter derselben Adresse `sertywin.github.io` – Browser-Speicher (localStorage, sessionStorage) ist für alle Spiele derselbe.
 - Online über PeerJS, der Gastgeber ist maßgeblich. Übergabe Lobby → Spiel heute: Gastgeber `?host=CODE`, Freunde `?join=CODE`; „Zur Lobby“ bringt alle zurück in die Lobby.
-- **Abhängigkeit:** Eine andere Sitzung baut die Lobby gerade für **bis zu vier Spieler** um (Mehrheit entscheidet, `?n=` an die Spiele; Rikoschett und Größen schätzen online zu viert). Dieses Vorhaben setzt **auf dem fertigen Vier-Spieler-Stand** auf und beginnt erst, wenn der live ist. Dort fehlt Hakenschlag noch in der Spieleliste der Lobby; das muss vorher nachgezogen sein.
+- **Grundlage:** die Vier-Spieler-Lobby (live seit 2026-12-05, Commit 066f0ad): Mehrheit entscheidet, `?n=` an die Spiele, Rikoschett, Größen schätzen und Hakenschlag online zu viert, Formklau zu zweit.
 - Jedes Spiel hat seinen eigenen, zum Spiel passenden Look (gemeinsames System, eigener Charakter) – deshalb feste Farbauswahl mit eigenem Ton je Spiel.
 - Demo-Regel: Neues zuerst nur im Demo-Modus.
 
@@ -54,7 +57,9 @@ Ein Abend mit Freunden soll sich wie **ein** Abend anfühlen und **persönlich**
 - **C – Eine durchgehende Seite** (Spiele laufen in einem Fenster der Lobby, Verbindung reißt nie ab). Am elegantesten, aber alle Spiele müssten Start und Verbindung umbauen; kollidiert mit der Vier-Spieler-Arbeit. Verworfen.
 
 ## Wie es funktioniert (Vorschlag, Details beim Bauen)
-- **Farbauswahl:** 8 feste Farben mit Schlüssel (z. B. `blau, rot, gruen, orange, lila, pink, tuerkis, gelb`). Jedes Spiel legt für jeden Schlüssel seinen eigenen Ton fest (hell und dunkel, inkl. dunklerer Textvariante). *Meine Entscheidung:* feste Auswahl statt freier Farbe, damit jede Farbe in jedem Spiel gut aussieht.
+- **Farbauswahl:** 8 feste Farben mit Schlüssel: `blau, rot, gruen, orange, lila, pink, gelb, braun`. Jedes Spiel legt für jeden Schlüssel seinen eigenen Ton fest (hell und dunkel, inkl. dunklerer Textvariante). *Meine Entscheidung:* feste Auswahl statt freier Farbe, damit jede Farbe in jedem Spiel gut aussieht. *Beim Bauplan geändert:* Türkis durch Braun ersetzt – „Blau“ ist in allen Spielen schon ein Petrolblau, ein Türkis daneben wäre kaum zu unterscheiden. Ohne Profil behält jeder Platz genau seine heutige Farbe.
+- **„Du“ bleibt „Du“** *(meine Entscheidung):* Sätze, die den Spieler selbst ansprechen („Du gewinnst!“), bleiben; Namen ersetzen „Spieler 1/2“, „Gastgeber“, „Freund“, „Dein Freund“ und stehen in Anzeigetafeln und an den Figuren.
+- **Demo als Link-Schalter** *(meine Entscheidung):* Das Startmenü bekommt einen Demo-Schalter (gemerkt im Tab); Spiele aus dem Startmenü oder der Lobby werden dann mit `?demo` geöffnet, so wie Rikoschett und Formklau es heute schon kennen. Online entscheidet die Demo-Einstellung des Gastgebers.
 - **Profil speichern:** im localStorage (gemeinsamer Schlüssel für alle Spiele), z. B. `{ id, name, farbe }` – `id` zufällig beim ersten Anlegen. Jedes Spiel liest es auch ohne Lobby (lokal, gegen Computer, direkt gestartet).
 - **Abend und Plätze:** Der Gastgeber vergibt die endgültigen Farben (inkl. automatischer Auflösung von Doppelten) und schickt allen die Teilnehmerliste `[{ platz, name, farbe }]` und den Wertungsstand. Beim Start eines Spiels liegt diese Liste jedem Gerät vor (z. B. im sessionStorage des Tabs, der bei der Übergabe erhalten bleibt, oder über die bestehende Spiel-Verbindung) – so wissen alle Spiele, welcher Platz welchen Namen und welche Farbe hat.
 - **Gewinner melden:** Am Spielende hält der Gastgeber des Spiels den Gewinner fest; beim Zurückkehren über „Zur Lobby“ trägt die Lobby des Gastgebers ihn in die Wertung ein und verteilt den neuen Stand. Nur der Gastgeber zählt.
