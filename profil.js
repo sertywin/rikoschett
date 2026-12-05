@@ -55,7 +55,8 @@
     try { if (new URLSearchParams(location.search).has('demo')) return true; } catch (e) {}
     return S(K_DEMO) === '1';
   }
-  const setzeDemo = an => setS(K_DEMO, an ? '1' : null);
+  // aus: '0' merkt sich im Tab, dass es den Schalter gibt (das Startmenü zeigt ihn dann weiter)
+  const setzeDemo = an => setS(K_DEMO, an ? '1' : '0');
 
   // Wünsche (Index = Vorrang) auf verschiedene Farben verteilen
   function verteilen(wuensche, reihenfolge) {

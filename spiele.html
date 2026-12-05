@@ -287,6 +287,50 @@
   .theme-toggle:active{transform:scale(.94)}
   .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
   .theme-toggle svg{width:18px;height:18px;display:block}
+  /* ---------- Demo: Profil im Kopf, Demo-Schalter neben Hell/Dunkel ---------- */
+  .demo-toggle{position:fixed;top:8px;right:52px;z-index:20;height:36px;padding:0 14px;border-radius:18px;cursor:pointer;
+    font:600 13px/20px var(--ui);color:var(--text-2);background:var(--sheet);border:1px solid var(--line-strong);
+    box-shadow:0 1px 2px var(--shadow-1);transition:color .15s var(--ease),transform .12s var(--ease)}
+  .demo-toggle[aria-pressed="true"]{color:var(--ink);border-color:var(--ink)}
+  .demo-toggle:hover{color:var(--ink)}
+  .demo-toggle:active{transform:scale(.96)}
+  .demo-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .demo-toggle[hidden]{display:none}
+  .profil{flex:none;display:flex;align-items:center;gap:10px;margin-top:4px;font:500 15px/22px var(--ui);color:var(--text-2)}
+  .profil[hidden]{display:none}
+  .profil .dot{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
+  .profil .name{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+  .profil button,.pf-edit button{font:600 14px/20px var(--ui);cursor:pointer;border-radius:8px;height:36px;padding:0 14px;
+    color:var(--ink);background:transparent;border:1px solid var(--line-strong);transition:background-color .15s var(--ease)}
+  .profil button:hover,.pf-edit button:hover{background:var(--paper)}
+  .profil button:focus-visible,.pf-edit button:focus-visible,.pf-edit input:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .pf-edit{display:flex;flex-direction:column;gap:12px;padding:16px 18px;background:var(--sheet);border:1px solid var(--line);border-radius:4px;
+    box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2);transform:rotate(.6deg);min-width:280px}
+  .pf-edit label{font:600 15px/22px var(--ui);color:var(--ink)}
+  .pf-edit input[type=text]{height:40px;padding:0 12px;border-radius:8px;outline:none;font:500 16px var(--ui);
+    color:var(--ink);background:var(--paper);border:1px solid var(--line-strong)}
+  .pf-edit input[type=text]:focus{border-color:var(--ink)}
+  .pf-edit .farben{display:flex;flex-wrap:wrap;gap:8px}
+  .pf-edit .farben button{position:relative;width:30px;height:30px;padding:0;border-radius:50%;background:var(--c);
+    border:3px solid var(--sheet);box-shadow:0 0 0 1.5px var(--line-strong)}
+  .pf-edit .farben button:hover{background:var(--c);transform:scale(1.08)}
+  .pf-edit .farben button[aria-checked="true"]{box-shadow:0 0 0 2.5px var(--ink)}
+  /* schon vergeben (Lobby): durchgestrichen, aber wählbar */
+  .pf-edit .farben button.belegt::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;height:2.5px;margin-top:-1px;
+    background:var(--ink);transform:rotate(-40deg);border-radius:2px}
+  .pf-edit .row{display:flex;gap:8px}
+  .pf-edit button[type=submit]{color:var(--sheet);background:var(--ink);border-color:var(--ink)}
+  .pf-edit button[type=submit]:hover{background:var(--ink);opacity:.88}
+  .pf-edit .fehler{margin:0;font-size:14px;line-height:20px;color:var(--hot)}
+  .pf-edit .fehler:empty{display:none}
+  .zuletzt{display:block;padding:2px 10px;border:1.5px dashed var(--line-strong);border-radius:6px;background:var(--sheet);
+    font:600 13px/20px var(--ui);color:var(--muted);transform:rotate(-3deg)}
+  .zuletzt[hidden],body.lobby-on .zuletzt{display:none}
+  @media (max-width:720px){
+    header{flex-wrap:wrap}
+    .pf-edit{min-width:0;width:100%}
+    body:has(.demo-toggle:not([hidden])){padding-top:56px}
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
@@ -299,6 +343,7 @@
       <h1>Was spielt ihr?</h1>
       <p>Spielt allein, zu zweit an einem Gerät oder online mit bis zu drei Freunden – Hakenschlag über den eigenen Raum mit bis zu sechs.</p>
     </div>
+    <div class="profil" id="profil" hidden></div>
   </header>
 
   <ul class="desk">
@@ -623,7 +668,7 @@
       case 'result': // der Freund wechselt nach seiner eigenen Animation ins Spiel, unabhängig vom Gastgeber
         if (Array.isArray(m.votes) && m.votes.every(g => GAMES[g]) && GAMES[m.win] && Array.isArray(m.path) && m.path.every(g => GAMES[g])
           && /^[A-Z0-9]{5}$/.test(m.code))
-          showResult(m, () => navigateTo(playUrl(m.win, 'join=' + m.code)));
+          showResult(m, () => { merkeZuletzt(m.win); navigateTo(playUrl(m.win, 'join=' + m.code)); });
         break;
     }
   }
@@ -789,13 +834,14 @@
     const g = gameOf(a), box = document.createElement('div');
     box.className = 'stamps';
     box.innerHTML = '<span class="stamp me">Deine Stimme</span><span class="stamp friend">Stimme deines Freundes</span>'
-      + (GAMES[g].online ? '<span class="soon only2">Nur zu zweit</span>' : '<span class="soon">Online kommt bald</span>');
+      + (GAMES[g].online ? '<span class="soon only2">Nur zu zweit</span>' : '<span class="soon">Online kommt bald</span>')
+      + '<span class="zuletzt" hidden>Zuletzt gespielt</span>';
     a.appendChild(box);
     a.classList.toggle('offline', !GAMES[g].online);
     const label = a.querySelector('.go span');
     label.dataset.start = label.textContent; label.dataset.vote = 'Für ' + GAMES[g].name + ' stimmen';
     // in der Lobby startet die Karte kein Spiel, sondern gibt die Stimme ab
-    a.addEventListener('click', e => { if (document.body.classList.contains('lobby-on')) { e.preventDefault(); castVote(g); } });
+    a.addEventListener('click', e => { if (document.body.classList.contains('lobby-on')) { e.preventDefault(); castVote(g); } else merkeZuletzt(g); });
   });
 
   const DROPPED = 'Jetzt seid ihr mehr – Formklau geht nur zu zweit. Stimm bitte nochmal ab.';
@@ -841,7 +887,7 @@
     showResult({ votes, ...res }, () => goPlay(res.win, code, n));
   }
   // Gastgeber: als Gastgeber ins Spiel (kurz nach den Freunden; die warten dort ohnehin bis zu 5 Minuten)
-  function goPlay(g, code, n) { setTimeout(() => navigateTo(playUrl(g, 'host=' + code + (n > 2 ? '&n=' + n : ''))), 600); }
+  function goPlay(g, code, n) { merkeZuletzt(g); setTimeout(() => navigateTo(playUrl(g, 'host=' + code + (n > 2 ? '&n=' + n : ''))), 600); }
   function navigateTo(href) { if (lobby) lobby.navigating = true; location.href = href; }
   function showResult({ votes, win, path }, done) {
     const l = lobby;
@@ -906,11 +952,11 @@
   // Tastatur: F startet Formklau, R startet Rikoschett, G startet Größen schätzen, H startet Hakenschlag (in der Lobby: abstimmen), Pfeiltasten wechseln das Blatt
   const sheets = [...document.querySelectorAll('.sheet')];
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.invite')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.invite, .profil')) return;
     const k = e.key.toLowerCase();
     const hit = sheets.find(s => s.dataset.key === k);
     if (hit && document.body.classList.contains('lobby-on')) { castVote(gameOf(hit)); return; } // in der Lobby: Taste = Stimme
-    if (hit) { hit.focus(); location.href = hit.href; return; }
+    if (hit) { hit.focus(); merkeZuletzt(gameOf(hit)); location.href = hit.href; return; }
     if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) {
       e.preventDefault();
       const i = sheets.indexOf(document.activeElement);
@@ -918,6 +964,136 @@
       sheets[next].focus();
     }
   });
+  // ---------- Demo: Profil (Name, Farbe) im Startmenü ----------
+  // Ohne Demo bleibt das Startmenü genau wie bisher; der Demo-Schalter erscheint erst, wenn der Tab einmal mit ?demo geöffnet wurde.
+  // Töne je Farbschlüssel: die ersten vier sind die bisherigen Platzfarben --p1…--p4
+  const LOBBY_TOENE = (() => {
+    const H = {
+      light: { blau: '#1f6f86', rot: '#d0553a', gruen: '#4d7a2a', lila: '#7a4a8c', orange: '#d98612', pink: '#cc4f8a', gelb: '#a89000', braun: '#8a5a3b' },
+      dark:  { blau: '#4fb3cf', rot: '#f07a5c', gruen: '#8cc65a', lila: '#c08ad6', orange: '#f0a040', pink: '#f28cba', gelb: '#e6d25a', braun: '#c4946a' }
+    };
+    const o = {};
+    for (const th in H) { o[th] = {}; for (const k in H[th]) o[th][k] = [H[th][k], 'rgba(' + Profil.hexRgb(H[th][k]) + (th === 'dark' ? ',.26)' : ',.22)')]; }
+    return o;
+  })();
+  const LOBBY_REIHE = ['blau', 'rot', 'gruen', 'lila', 'orange', 'pink', 'gelb', 'braun'];
+  const thema = () => document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  const ton = k => LOBBY_TOENE[thema()][k] || LOBBY_TOENE[thema()].blau;
+  // Demo gilt im Startmenü nach Schalter/Adresse; als Freund in einer Lobby entscheidet der Gastgeber (siehe Lobby)
+  function demoAn() { return Profil.demo(); }
+  function merkeZuletzt(g) { if (demoAn() && GAMES[g]) try { localStorage.setItem('spiele-zuletzt', g); } catch (e) {} }
+  // Farben, die andere in der Lobby schon haben (für den Strich im Editor)
+  let belegteFarben = () => [];
+  const H1_TEXT = document.querySelector('h1').textContent;
+  sheets.forEach(a => { a.dataset.href = a.getAttribute('href'); });
+
+  const demoSchalter = document.createElement('button');
+  demoSchalter.type = 'button'; demoSchalter.className = 'demo-toggle';
+  demoSchalter.title = 'Neue Funktionen zum Ausprobieren';
+  demoSchalter.addEventListener('click', () => {
+    const an = !Profil.demo();
+    Profil.setzeDemo(an);
+    if (!an && new URLSearchParams(location.search).has('demo')) {
+      const q = new URLSearchParams(location.search); q.delete('demo');
+      history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    }
+    renderProfil(); demoSchalter.blur();
+  });
+  document.body.appendChild(demoSchalter);
+
+  let editorOffen = false;
+  function profilKopf() {
+    const box = $('profil'), p = Profil.laden();
+    box.replaceChildren();
+    if (p) {
+      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.setProperty('--c', ton(p.farbe)[0]);
+      dot.title = Profil.FARB_NAMEN[p.farbe];
+      const n = document.createElement('span'); n.className = 'name'; n.textContent = p.name;
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'ändern';
+      b.setAttribute('aria-label', 'Name und Farbe ändern');
+      b.onclick = () => profilEditor();
+      box.append(dot, n, b);
+    } else {
+      const t = document.createElement('span'); t.textContent = 'Wie heißt du?';
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Profil anlegen';
+      b.onclick = () => profilEditor();
+      box.append(t, b);
+    }
+  }
+  // Name + 8 Farben + Speichern; onSave(profil) nach dem Speichern, ziel: wohin (Standard: der Kopf)
+  function profilEditor(onSave, ziel) {
+    const box = ziel || $('profil'), p = Profil.laden(), belegt = belegteFarben();
+    let farbe = p ? p.farbe : (LOBBY_REIHE.find(k => !belegt.includes(k)) || 'blau');
+    if (box === $('profil')) editorOffen = true;
+    box.hidden = false; box.replaceChildren();
+    const f = document.createElement('form'); f.className = 'pf-edit'; f.noValidate = true;
+    const id = 'pfName' + Math.random().toString(36).slice(2, 7);
+    const lab = document.createElement('label'); lab.htmlFor = id; lab.textContent = 'Wie heißt du?';
+    const inp = document.createElement('input'); inp.type = 'text'; inp.id = id; inp.maxLength = 12;
+    inp.autocomplete = 'nickname'; inp.spellcheck = false; inp.value = p ? p.name : '';
+    const fb = document.createElement('div'); fb.className = 'farben'; fb.setAttribute('role', 'radiogroup'); fb.setAttribute('aria-label', 'Deine Farbe');
+    const knoepfe = Profil.FARBEN.map(k => {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.farbe = k; b.setAttribute('role', 'radio');
+      b.style.setProperty('--c', ton(k)[0]);
+      const weg = belegt.includes(k);
+      b.classList.toggle('belegt', weg);
+      b.setAttribute('aria-label', Profil.FARB_NAMEN[k] + (weg ? ' (hat schon jemand)' : ''));
+      b.title = b.getAttribute('aria-label');
+      b.onclick = () => { farbe = k; sync(); };
+      return b;
+    });
+    const sync = () => knoepfe.forEach(b => b.setAttribute('aria-checked', String(b.dataset.farbe === farbe)));
+    sync(); fb.append(...knoepfe);
+    const err = document.createElement('p'); err.className = 'fehler'; err.setAttribute('aria-live', 'polite');
+    const row = document.createElement('div'); row.className = 'row';
+    const ok = document.createElement('button'); ok.type = 'submit'; ok.textContent = 'Speichern';
+    const ab = document.createElement('button'); ab.type = 'button'; ab.textContent = 'Abbrechen';
+    row.append(ok, ab);
+    f.append(lab, inp, fb, err, row);
+    const zu = () => { if (box === $('profil')) editorOffen = false; renderProfil(); if (ziel && box !== $('profil')) box.replaceChildren(); };
+    ab.onclick = zu;
+    f.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); zu(); } });
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const neu = Profil.speichern({ name: inp.value, farbe });
+      if (!neu) { err.textContent = 'Gib einen Namen ein.'; inp.focus(); return; }
+      zu();
+      if (onSave) onSave(neu);
+    });
+    box.append(f);
+    inp.focus();
+  }
+  // Kopf, Begrüßung, eigene Farbe, Links und „Zuletzt gespielt“ nach Demo und Profil
+  function renderProfil() {
+    const an = demoAn(), p = an ? Profil.laden() : null;
+    let bekannt = false;
+    try { bekannt = sessionStorage.getItem('spiele-demo') !== null; } catch (e) {}
+    demoSchalter.hidden = !Profil.demo() && !bekannt;
+    demoSchalter.textContent = Profil.demo() ? 'Demo an' : 'Demo aus';
+    demoSchalter.setAttribute('aria-pressed', String(Profil.demo()));
+    const box = $('profil');
+    if (!an) { editorOffen = false; box.hidden = true; box.replaceChildren(); }
+    else if (!editorOffen) { box.hidden = false; profilKopf(); }
+    document.querySelector('h1').textContent = p ? 'Hallo ' + p.name + ' – was spielt ihr?' : H1_TEXT;
+    const st = document.body.style;
+    ['--p1', '--p1-soft', '--p2', '--p2-soft'].forEach(v => st.removeProperty(v));
+    if (p) {
+      const [c, s] = ton(p.farbe);
+      st.setProperty('--p1', c); st.setProperty('--p1-soft', s);
+      if (p.farbe === 'rot') { const [c2, s2] = ton('blau'); st.setProperty('--p2', c2); st.setProperty('--p2-soft', s2); }
+    }
+    let z = null;
+    try { z = an ? localStorage.getItem('spiele-zuletzt') : null; } catch (e) {}
+    sheets.forEach(a => {
+      const u = a.dataset.href;
+      a.setAttribute('href', an ? u + (u.includes('?') ? '&' : '?') + 'demo' : u);
+      const zl = a.querySelector('.zuletzt');
+      if (zl) zl.hidden = gameOf(a) !== z;
+    });
+  }
+  new MutationObserver(() => renderProfil()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  addEventListener('storage', e => { if (e.key === 'spiele-profil') renderProfil(); });
+  renderProfil();
 </script>
 </body>
 </html>
