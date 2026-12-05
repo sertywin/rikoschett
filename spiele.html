@@ -350,6 +350,66 @@
   .zuletzt{display:block;padding:2px 10px;border:1.5px dashed var(--line-strong);border-radius:6px;background:var(--sheet);
     font:600 13px/20px var(--ui);color:var(--muted);transform:rotate(-3deg)}
   .zuletzt[hidden],body.lobby-on .zuletzt{display:none}
+
+  /* ---------- Demo: Startmenü verfeinert ---------- */
+  /* Namensschild: aufgeklebtes Etikett, Band in der eigenen Farbe, Name zum Tippen, acht Farbkleckse */
+  .schild{--c:var(--p1);width:272px;border-radius:10px;overflow:hidden;background:var(--sheet);border:1px solid var(--line-strong);
+    box-shadow:0 1px 2px var(--shadow-1),0 10px 24px var(--shadow-2);transform:rotate(-2.5deg);transition:transform .3s var(--ease)}
+  .schild:focus-within{transform:rotate(0)}
+  .schild .band{display:block;padding:5px 16px 3px;background:var(--c);color:var(--sheet);font:400 21px/26px var(--brush);transition:background-color .2s var(--ease)}
+  .schild input.name{display:block;width:calc(100% - 32px);margin:8px 16px 0;padding:0 0 2px;border:0;border-bottom:1.5px dashed var(--line-strong);border-radius:0;
+    background:transparent;color:var(--ink);font:400 34px/42px var(--brush);outline:none}
+  .schild input.name::placeholder{color:var(--muted)}
+  .schild input.name:focus{border-bottom-color:var(--c)}
+  .schild .farben{display:flex;gap:7px;padding:12px 16px 14px}
+  .schild .farben button{width:22px;height:22px;padding:0;border-radius:50%;background:var(--k);cursor:pointer;
+    border:2.5px solid var(--sheet);box-shadow:0 0 0 1.5px var(--line-strong);transition:transform .12s var(--ease)}
+  .schild .farben button:hover{transform:scale(1.15)}
+  .schild .farben button[aria-checked="true"]{box-shadow:0 0 0 2.5px var(--ink)}
+  .schild .farben button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+  /* das zuletzt gespielte Blatt liegt obenauf */
+  .sheet.oben{--tilt:0deg;transform:translateY(-6px);z-index:1;box-shadow:0 2px 4px var(--shadow-1),0 22px 48px var(--shadow-3)}
+  /* Spielerzahl je Blatt */
+  .sheet p.marken{display:none;margin:-2px 0 14px;font:600 13px/20px var(--ui);color:var(--muted)}
+  body.demo .sheet p.marken{display:block}
+  /* Abend-Zettel: liegt im Startmenü, solange ein Abend läuft */
+  .zettel{--note:#f6e8a6;position:relative;width:min(440px,100%);margin:44px 0 -20px 24px;padding:18px 22px 16px;
+    background:var(--note);color:#2b2620;border-radius:2px;transform:rotate(-1.2deg);
+    box-shadow:0 1px 2px var(--shadow-1),0 12px 28px var(--shadow-2);z-index:1}
+  :root[data-theme="dark"] .zettel{--note:#4a4632;color:#ece9e1}
+  .zettel[hidden]{display:none}
+  .zettel .titel{margin:0 0 6px;font:400 26px/30px var(--brush)}
+  .zettel .stand{margin:0 0 8px;font:600 16px/24px var(--ui)}
+  .zettel .wer{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .zettel .wer .dot{width:10px;height:10px;border-radius:50%;background:var(--c);border:1px solid rgba(0,0,0,.25)}
+  .zettel .trenn{opacity:.5;margin:0 6px}
+  .zettel ol{list-style:none;margin:0 0 12px;padding:0;font-size:14px;line-height:21px;opacity:.85}
+  .zettel .row{display:flex;flex-wrap:wrap;gap:8px}
+  .zettel button{font:600 14px/20px var(--ui);height:36px;padding:0 14px;border-radius:8px;cursor:pointer;
+    color:var(--note);background:currentColor;border:1px solid transparent}
+  .zettel button{color:inherit;background:transparent;border-color:currentColor}
+  .zettel button.haupt{background:#2b2620;color:#f6e8a6;border-color:#2b2620}
+  :root[data-theme="dark"] .zettel button.haupt{background:#ece9e1;color:#2b2620;border-color:#ece9e1}
+  .zettel button:hover{opacity:.85}
+  .zettel button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+  /* ruhiger: weniger Abstand, Online-Kasten im Startzustand auf einer Zeile */
+  body.demo header{margin-bottom:32px}
+  body.demo .invite{margin-top:40px}
+  body.demo .invite[data-view="start"]{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;padding:18px 24px}
+  body.demo .invite[data-view="start"] .inv-head{padding:0;border:0;flex:none;margin-right:8px}
+  body.demo .invite[data-view="start"] .inv-host h3,body.demo .invite[data-view="start"] .inv-host p,
+  body.demo .invite[data-view="start"] .inv-join h3,body.demo .invite[data-view="start"] .inv-join p{display:none}
+  body.demo .invite[data-view="start"] .inv-join{display:flex;align-items:center;gap:12px;margin:0;padding:0;border:0;flex:1 1 320px}
+  body.demo .invite[data-view="start"] .inv-join::before{content:"oder Code:";color:var(--text-2);font-size:15px;white-space:nowrap}
+  body.demo .invite[data-view="start"] .inv-join .row{flex:1;max-width:340px}
+  body.demo .invite[data-view="start"] .inv-foot{flex-basis:100%}
+  @media (max-width:720px){
+    body.demo .invite[data-view="start"]{flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:18px 20px}
+    body.demo .invite[data-view="start"] .inv-join{flex-direction:column;align-items:stretch;gap:6px;flex:none}
+    body.demo .invite[data-view="start"] .inv-join .row{max-width:none}
+    body.demo .invite[data-view="start"] #btnLobby{width:100%}
+    .zettel{margin-left:0;width:100%}
+  }
   @media (max-width:720px){
     header{flex-wrap:wrap}
     .pf-edit{min-width:0;width:100%}
@@ -491,6 +551,8 @@
     </li>
   </ul>
 
+  <aside class="zettel" id="zettel" aria-label="Heute Abend" hidden></aside>
+
   <section class="invite" aria-labelledby="invTitle" data-view="start">
     <div class="inv-head">
       <h2 id="invTitle">Online mit Freunden</h2>
@@ -628,7 +690,7 @@
     if ($('seatsText').textContent !== t) $('seatsText').textContent = t;
     const me = lobby && lobby.connected ? lobby.players.indexOf(lobby.me) : 0;
     document.body.style.setProperty('--me', 'var(--p' + (me + 1) + ')');
-    renderChips(); renderAbend();
+    renderChips(); renderAbend(); renderZettel();
     document.body.dataset.many = n > 2 ? '1' : '';
     // Platz für weitere: wer schon drin ist, kann den Code weitergeben
     const more = !!(lobby && lobby.connected && !lobby.locked && n < MAX_PLAYERS);
@@ -839,7 +901,7 @@
   }
 
   $('btnLobby').onclick = () => openLobby();
-  $('btnLeave').onclick = () => { if (lobby && lobby.role === 'host') abendEnde(); leaveLobby(''); };
+  $('btnLeave').onclick = () => { if (lobby && lobby.role === 'host') abend = null; leaveLobby(''); };   // der Abend bleibt gespeichert (Zettel im Startmenü)
   $('btnCopy').onclick = () => {
     const t = $('link').value;
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
@@ -925,6 +987,7 @@
       for (const id of Object.keys(m.stimmen)) if (LID.test(id) && GAMES[m.stimmen[id]]) st[id] = m.stimmen[id];
     l.stimmen = st;
     leseAbend(l, l.hostDm ? m.abend : null);
+    if (l.abend && l.abend.liste.length) try { sessionStorage.setItem('spiele-abend-gast', JSON.stringify({ code: l.code, stand: l.abend.stand, liste: l.abend.liste })); } catch (e) {}
     if (vorher !== l.hostDm) renderProfil();
   }
   const leuteJetzt = () => !lobby ? [] : lobby.role === 'host' ? lobbyLeute(lobby) : (lobby.leute || []);
@@ -1272,23 +1335,53 @@
   document.body.appendChild(demoSchalter);
 
   let editorOffen = false;
+  let schildFarbe = null;   // gewählte Farbe, solange noch kein Name gespeichert ist
+  // Namensschild im Kopf: Name direkt tippen (speichert bei Enter oder beim Verlassen), Farbe per Klick (speichert sofort)
   function profilKopf() {
     const box = $('profil'), p = Profil.laden();
-    box.replaceChildren();
-    if (p) {
-      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.setProperty('--c', ton(p.farbe)[0]);
-      dot.title = Profil.FARB_NAMEN[p.farbe];
-      const n = document.createElement('span'); n.className = 'name'; n.textContent = p.name;
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'ändern';
-      b.setAttribute('aria-label', 'Name und Farbe ändern');
-      b.onclick = () => profilEditor();
-      box.append(dot, n, b);
-    } else {
-      const t = document.createElement('span'); t.textContent = 'Wie heißt du?';
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Profil anlegen';
-      b.onclick = () => profilEditor();
-      box.append(t, b);
-    }
+    const farbe = p ? p.farbe : schildFarbe || LOBBY_REIHE.find(k => !belegteFarben().includes(k)) || 'blau';
+    const alt = box.querySelector('.schild');
+    // tippt man gerade, nur Farben auffrischen – sonst ginge der Entwurf verloren
+    if (alt && alt.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') { schildFarben(alt, farbe); return; }
+    const sch = document.createElement('div'); sch.className = 'schild';
+    const band = document.createElement('label'); band.className = 'band'; band.textContent = 'ich heiße';
+    const inp = document.createElement('input'); inp.type = 'text'; inp.className = 'name'; inp.maxLength = 12;
+    inp.id = band.htmlFor = 'schildName'; inp.placeholder = 'Dein Name'; inp.autocomplete = 'nickname'; inp.spellcheck = false;
+    inp.value = p ? p.name : '';
+    const speichern = () => {
+      const q = Profil.laden(), n = Profil.name(inp.value);
+      if (!n) { inp.value = q ? q.name : ''; return; }
+      if (q && n === q.name) return;
+      const neu = Profil.speichern({ name: n, farbe: q ? q.farbe : schildFarbe || farbe });
+      if (neu) { profilAnLobby(neu); renderProfil(); }
+    };
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); speichern(); inp.blur(); }
+      else if (e.key === 'Escape') { const q = Profil.laden(); inp.value = q ? q.name : ''; inp.blur(); }
+    });
+    inp.addEventListener('change', speichern);
+    const fb = document.createElement('div'); fb.className = 'farben'; fb.setAttribute('role', 'radiogroup'); fb.setAttribute('aria-label', 'Deine Farbe');
+    Profil.FARBEN.forEach(k => {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.farbe = k; b.setAttribute('role', 'radio');
+      b.setAttribute('aria-label', Profil.FARB_NAMEN[k]); b.title = Profil.FARB_NAMEN[k];
+      b.onclick = () => {
+        const q = Profil.laden();
+        if (!q) { schildFarbe = k; schildFarben(sch, k); inp.focus(); return; }
+        const neu = Profil.speichern({ name: q.name, farbe: k });
+        if (neu) { profilAnLobby(neu); renderProfil(); }
+      };
+      fb.append(b);
+    });
+    sch.append(band, inp, fb);
+    schildFarben(sch, farbe);
+    box.replaceChildren(sch);
+  }
+  function schildFarben(sch, farbe) {
+    sch.style.setProperty('--c', ton(farbe)[0]);
+    sch.querySelectorAll('[data-farbe]').forEach(b => {
+      b.style.setProperty('--k', ton(b.dataset.farbe)[0]);
+      b.setAttribute('aria-checked', String(b.dataset.farbe === farbe));
+    });
   }
   // Name + 8 Farben + Speichern; onSave(profil) nach dem Speichern, ziel: wohin (Standard: der Kopf)
   function profilEditor(onSave, ziel) {
@@ -1360,7 +1453,61 @@
       a.setAttribute('href', an ? u + (u.includes('?') ? '&' : '?') + 'demo' : u);
       const zl = a.querySelector('.zuletzt');
       if (zl) zl.hidden = gameOf(a) !== z;
+      a.classList.toggle('oben', an && gameOf(a) === z);
     });
+    document.body.classList.toggle('demo', an);
+    renderZettel();
+  }
+  // Spielerzahl je Blatt (nur im Demo sichtbar)
+  const MARKEN = {
+    formklau: '1–2 an einem Gerät · online zu zweit', rikoschett: '1–2 an einem Gerät · online bis 4',
+    groessen: '1–2 an einem Gerät · online bis 4', hakenschlag: 'allein gegen Computer · online bis 6',
+  };
+  sheets.forEach(a => {
+    const m = document.createElement('p'); m.className = 'marken'; m.textContent = MARKEN[gameOf(a)] || '';
+    a.querySelector('h2').after(m);
+  });
+  // ---------- Demo: Abend-Zettel im Startmenü ----------
+  // Gastgeber: der gespeicherte Abend; Freund: der zuletzt vom Gastgeber gesehene Stand. In einer Lobby zeigt die Lobby selbst den Stand.
+  function zettelDaten() {
+    if (!demoAn() || lobby) return null;
+    let roh = null;
+    try { roh = JSON.parse(sessionStorage.getItem('spiele-abend')); } catch (e) {}
+    if (roh && typeof roh.code === 'string' && /^[A-Z0-9]{5}$/.test(roh.code)) {
+      const a = abendLaden(roh.code);
+      if (a.liste.length) return { rolle: 'host', code: a.code, stand: abendStand(a), liste: a.liste };
+    }
+    let g = null;
+    try { g = JSON.parse(sessionStorage.getItem('spiele-abend-gast')); } catch (e) {}
+    if (g && typeof g.code === 'string' && /^[A-Z0-9]{5}$/.test(g.code)) {
+      const l = {}; leseAbend(l, g);
+      if (l.abend && l.abend.liste.length) return { rolle: 'gast', code: g.code, stand: l.abend.stand, liste: l.abend.liste };
+    }
+    return null;
+  }
+  function renderZettel() {
+    const box = $('zettel'), d = zettelDaten();
+    if (!d) { box.hidden = true; box.replaceChildren(); return; }
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const stand = el('p', 'stand');
+    d.stand.forEach((z, i) => {
+      if (i) stand.append(el('span', 'trenn', '·'));
+      const w = el('span', 'wer'), dot = el('span', 'dot'); dot.style.setProperty('--c', ton(z.farbe)[0]);
+      w.append(dot, z.name + ' ' + z.punkte); stand.append(w);
+    });
+    const ol = el('ol');
+    d.liste.slice(0, 3).forEach(z => ol.append(el('li', null, GAMES[z.spiel].name + ' – ' + z.text)));
+    const row = el('div', 'row');
+    const knopf = (t, f, haupt) => { const b = el('button', haupt ? 'haupt' : '', t); b.type = 'button'; b.onclick = f; row.append(b); };
+    if (d.rolle === 'host') {
+      knopf('Lobby wieder öffnen', () => openLobby(d.code), true);
+      knopf('Abend beenden', () => { abendEnde(); renderZettel(); });
+    } else {
+      knopf('Wieder in die Lobby', () => { joinPatience = Date.now() + 300000; $('codeIn').value = d.code; joinLobby(d.code, true); }, true);
+      knopf('Zettel weg', () => { try { sessionStorage.removeItem('spiele-abend-gast'); } catch (e) {} renderZettel(); });
+    }
+    box.replaceChildren(el('p', 'titel', 'Heute Abend'), stand, ol, row);
+    box.hidden = false;
   }
   new MutationObserver(() => renderProfil()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   addEventListener('storage', e => { if (e.key === 'spiele-profil') renderProfil(); });

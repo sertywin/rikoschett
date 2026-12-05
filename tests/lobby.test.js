@@ -65,7 +65,7 @@ test('Startmenü: Rot als eigene Farbe macht den Gegner blau', () => {
 test('Startmenü: Profil im Editor ändern, Name nur als Text', () => {
   G(`profilEditor(); const f=document.querySelector('.profil input[type=text]'); f.value='<i>Max</i>'; document.querySelector('.profil [data-farbe=lila]').click(); document.querySelector('.profil form').requestSubmit()`);
   eq(G(`Profil.laden().name`), '<i>Max</i>'); eq(G(`Profil.laden().farbe`), 'lila');
-  eq(G(`document.querySelector('.profil .name').textContent`), '<i>Max</i>');
+  eq(G(`document.querySelector('.profil .schild input').value`), '<i>Max</i>');
   eq(G(`document.querySelectorAll('.profil i').length`), 0);
 });
 test('Startmenü: Tippen im Namensfeld startet kein Spiel', () => {
@@ -228,4 +228,94 @@ test('Fix: Freund ohne Profil merkt sich beim Ergebnis das Lobby-Spiel', () => {
        sitze:{host:{id:'aaaaaaaaaaaa',name:'Robin',farbe:'blau'}, g1:{id:null, name:'Spieler 2', farbe:'rot'}}}); })()`);
   eq(G(`Profil.ausLobby('NNNNN')`), true);
   G(`teardownLobby(); leaveLobby('')`);
+});
+
+// ---------- Startmenü verfeinert (Demo) ----------
+const ZETTEL_KNOPF = t => `[...document.querySelectorAll('#zettel button')].find(b => b.textContent === '${t}')`;
+test('Schild: ohne Profil leeres Namensfeld, Farbe wählen, Name speichert', () => {
+  G(`Profil.setzeDemo(true); localStorage.removeItem('spiele-profil'); sessionStorage.removeItem('spiele-abend'); sessionStorage.removeItem('spiele-abend-gast'); renderProfil()`);
+  ok(G(`!!document.querySelector('#profil .schild')`), 'kein Namensschild');
+  eq(G(`document.querySelector('#profil .schild input').value`), '');
+  eq(G(`document.querySelectorAll('#profil .schild [data-farbe]').length`), 8);
+  G(`document.querySelector('#profil .schild [data-farbe=orange]').click()`);
+  eq(G(`Profil.laden()`), null, 'ohne Name noch nichts gespeichert');
+  G(`const i = document.querySelector('#profil .schild input'); i.value = 'Robin'; i.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true}))`);
+  eq(G(`Profil.laden().name`), 'Robin'); eq(G(`Profil.laden().farbe`), 'orange');
+  eq(G(`document.querySelector('h1').textContent`), 'Hallo Robin – was spielt ihr?');
+});
+test('Schild: Farbklecks speichert sofort und färbt das Menü', () => {
+  G(`document.querySelector('#profil .schild [data-farbe=lila]').click()`);
+  eq(G(`Profil.laden().farbe`), 'lila');
+  eq(G(`document.body.style.getPropertyValue('--p1').trim()`), G(`ton('lila')[0]`));
+  eq(G(`document.querySelector('#profil .schild [data-farbe=lila]').getAttribute('aria-checked')`), 'true');
+});
+test('Schild: Name ändern beim Verlassen des Feldes, leerer Name wird nicht gespeichert', () => {
+  G(`const i = document.querySelector('#profil .schild input'); i.value = 'Robbie'; i.dispatchEvent(new Event('change'))`);
+  eq(G(`Profil.laden().name`), 'Robbie');
+  G(`const i = document.querySelector('#profil .schild input'); i.value = '   '; i.dispatchEvent(new Event('change'))`);
+  eq(G(`Profil.laden().name`), 'Robbie');
+  eq(G(`document.querySelector('#profil .schild input').value`), 'Robbie', 'Feld zeigt wieder den gespeicherten Namen');
+});
+test('Schild: Tippen startet kein Spiel', () => {
+  G(`const i = document.querySelector('#profil .schild input'); i.focus(); i.dispatchEvent(new KeyboardEvent('keydown', {key:'r', bubbles:true}))`);
+  ok(G(`location.pathname.endsWith('spiele.html')`));
+});
+test('Blatt: zuletzt gespielt liegt obenauf, Marken mit Spielerzahl', () => {
+  G(`localStorage.setItem('spiele-zuletzt','rikoschett'); renderProfil()`);
+  ok(G(`document.querySelector('a.sheet.rikoschett').classList.contains('oben')`));
+  ok(G(`!document.querySelector('a.sheet.groessen').classList.contains('oben')`));
+  eq(G(`document.querySelector('a.sheet.hakenschlag .marken').textContent`), 'allein gegen Computer · online bis 6');
+  eq(G(`document.querySelector('a.sheet.formklau .marken').textContent`), '1–2 an einem Gerät · online zu zweit');
+  ok(G(`getComputedStyle(document.querySelector('a.sheet.formklau .marken')).display !== 'none'`));
+});
+test('Online-Kasten im Demo dicht: Erklärtexte weg', () => {
+  ok(G(`document.body.classList.contains('demo')`));
+  eq(G(`getComputedStyle(document.querySelector('.inv-host p')).display`), 'none');
+});
+test('Zettel: Gastgeber-Abend liegt im Startmenü, Lobby wieder öffnen, Abend beenden', () => {
+  G(`(()=>{ const id = Profil.laden().id; const a = abendNeu('ZETTL'); a.reihenfolge=[id,'bbbbbbbbbbbb'];
+     a.leute={[id]:{name:'Robbie',farbe:'lila'}, bbbbbbbbbbbb:{name:'Max',farbe:'rot'}}; a.punkte={[id]:2};
+     a.liste=[{spiel:'groessen',text:'Robbie'},{spiel:'rikoschett',text:'Robbie'}]; abend=a; abendSpeichern(); abend=null; renderZettel(); })()`);
+  ok(G(`!document.getElementById('zettel').hidden`), 'kein Zettel');
+  ok(G(`document.getElementById('zettel').textContent.includes('Robbie 2')`), G(`document.getElementById('zettel').textContent`));
+  ok(G(`document.getElementById('zettel').textContent.includes('Größen schätzen – Robbie')`));
+  G(`window.__ol = openLobby; window.__oc = null; openLobby = c => { window.__oc = c; }; ${ZETTEL_KNOPF('Lobby wieder öffnen')}.click(); openLobby = window.__ol`);
+  eq(G(`window.__oc`), 'ZETTL');
+  G(`${ZETTEL_KNOPF('Abend beenden')}.click()`);
+  ok(G(`document.getElementById('zettel').hidden`)); eq(G(`sessionStorage.getItem('spiele-abend')`), null);
+});
+test('Zettel: Lobby verlassen behält den Abend', () => {
+  G(`(()=>{ const a = abendNeu('KEEPS'); a.liste=[{spiel:'formklau',text:'Max'}]; a.leute={bbbbbbbbbbbb:{name:'Max',farbe:'rot'}}; a.reihenfolge=['bbbbbbbbbbbb']; abend=a; abendSpeichern();
+     lobby = newLobby('host','KEEPS',null); renderZettel(); })()`);
+  ok(G(`document.getElementById('zettel').hidden`), 'in der Lobby kein Zettel');
+  G(`document.getElementById('btnLeave').click()`);
+  ok(G(`sessionStorage.getItem('spiele-abend') !== null`), 'Abend gelöscht');
+  ok(G(`!document.getElementById('zettel').hidden`));
+  ok(G(`document.getElementById('zettel').textContent.includes('Formklau – Max')`));
+  G(`sessionStorage.removeItem('spiele-abend'); abend = null; renderZettel()`);
+});
+test('Zettel: Freund merkt sich den Stand und kann wieder beitreten', () => {
+  G(`(()=>{ const l = newLobby('guest','GASTX',null); l.me='g1'; l.players=['host','g1']; l.connected=true; l.hostDm=true; lobby=l;
+     onLobbyData({t:'state', players:['host','g1'], voted:[], locked:false, mine:null, dropped:false, dm:true,
+       leute:[{lid:'host',name:'Robin',farbe:'blau',doppelt:false,aendern:false},{lid:'g1',name:'Max',farbe:'rot',doppelt:false,aendern:false}], stimmen:{},
+       abend:{stand:[{name:'Robin',farbe:'blau',punkte:1},{name:'Max',farbe:'rot',punkte:0}], liste:[{spiel:'rikoschett',text:'Robin'}]}}); })()`);
+  ok(G(`document.getElementById('zettel').hidden`), 'in der Lobby kein Zettel');
+  G(`leaveLobby('')`);
+  ok(G(`!document.getElementById('zettel').hidden`), 'kein Zettel beim Freund');
+  ok(G(`document.getElementById('zettel').textContent.includes('Robin 1')`));
+  G(`window.__oj = joinLobby; window.__jc = null; joinLobby = (c, p) => { window.__jc = [c, p]; }; ${ZETTEL_KNOPF('Wieder in die Lobby')}.click(); joinLobby = window.__oj`);
+  eq(G(`window.__jc`), ['GASTX', true]);
+  G(`${ZETTEL_KNOPF('Zettel weg')}.click()`);
+  ok(G(`document.getElementById('zettel').hidden`)); eq(G(`sessionStorage.getItem('spiele-abend-gast')`), null);
+});
+test('Ohne Demo: kein Schild, kein Zettel, keine Marken, nichts obenauf, Online-Kasten wie heute', () => {
+  G(`(()=>{ const a = abendNeu('OHNED'); a.liste=[{spiel:'formklau',text:'Max'}]; abend=a; abendSpeichern(); abend=null; })();
+     Profil.setzeDemo(false); history.replaceState(null,'',location.pathname); renderProfil()`);
+  ok(G(`document.getElementById('profil').hidden`));
+  ok(G(`document.getElementById('zettel').hidden`));
+  ok(G(`!document.body.classList.contains('demo')`));
+  eq(G(`getComputedStyle(document.querySelector('a.sheet.formklau .marken')).display`), 'none');
+  ok(G(`!document.querySelector('.sheet.oben')`));
+  eq(G(`getComputedStyle(document.querySelector('.inv-host p')).display`), 'block');
+  G(`sessionStorage.removeItem('spiele-abend'); Profil.setzeDemo(true); renderProfil()`);
 });
