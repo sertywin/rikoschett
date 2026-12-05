@@ -617,6 +617,84 @@ test('Rikoschett wartet auf alle, kann aber früher starten', async () => {
   await host.close(); await a.close();
 });
 
+// ---------- Demo: Profil (Name, Farbe) und offene Abstimmung ----------
+// Jeder Spieler eine eigene Herkunft (eigener localStorage); geht nur mit einem Server auf localhost
+const ORIGINS = ['localhost', '127.0.0.1', '127.0.0.2', '[::1]'];
+function at(k, q = '') {
+  const u = new URL(BASE);
+  if (!/^(localhost|127\.0\.0\.1)$/.test(u.hostname)) throw new Error('Profil-Fälle brauchen einen Server auf localhost');
+  u.hostname = ORIGINS[k]; u.search = q ? '?' + q : '';
+  return u.href;
+}
+// Tab auf Herkunft k mit leerem Speicher und (optional) Profil
+async function spieler(k, p) {
+  const t = await tab();
+  await t.go(at(k));
+  await t.ev(`localStorage.removeItem('spiele-profil'); localStorage.removeItem('spiele-zuletzt'); sessionStorage.clear();
+    ${p ? `localStorage.setItem('spiele-profil', ${JSON.stringify(JSON.stringify(p))});` : ''} 0`);
+  return t;
+}
+const ROBIN = { id: 'aaaaaaaaaaaa', name: 'Robin', farbe: 'blau' }, MAX = { id: 'bbbbbbbbbbbb', name: 'Max', farbe: 'blau' };
+// Gastgeber öffnet eine Demo-Lobby, die anderen treten per Link bei
+async function demoLobby(profile, hostDemo = true) {
+  const ts = [];
+  for (let k = 0; k < profile.length; k++) ts.push(await spieler(k, profile[k]));
+  await ts[0].go(at(0, hostDemo ? 'demo' : ''));
+  await ts[0].ev('openLobby()');
+  await until(ts[0], `lobby && lobby.code && ${VIEW} === 'wait'`, 20000, STATUS);
+  const code = await ts[0].ev('lobby.code');
+  for (let k = 1; k < ts.length; k++) {
+    await ts[k].go(at(k, 'lobby=' + code + '&demo'));
+    await until(ts[k], CONNECTED, 30000, STATUS);
+  }
+  await until(ts[0], `${CONNECTED} && lobby.players.length === ${ts.length}`, 10000, 'lobby.players');
+  return { ts, code };
+}
+// Status in den Tab-Speicher spiegeln: überlebt den Wechsel ins Spiel
+const STATUS_MITSCHREIBEN = `sessionStorage.setItem('__st', ''); new MutationObserver(() => sessionStorage.setItem('__st', sessionStorage.getItem('__st') + '|' + document.getElementById('lobbyStatus').textContent))
+  .observe(document.getElementById('lobbyStatus'), { childList: true, characterData: true, subtree: true }); 0`;
+
+test('Profil: drei mit Namen, doppelte Farbe wird beim Auslosen aufgelöst', async () => {
+  const { ts: [a, b, c] } = await demoLobby([ROBIN, MAX, null]);
+  await until(b, `[...document.querySelectorAll('#seats .chip.doppelt')].some(x => x.textContent.includes('Max (du)') && x.textContent.includes('Farbe doppelt'))
+    && document.getElementById('lobbyProfil').textContent.includes('Blau hat schon Robin')`, 8000, `document.getElementById('seats').textContent + ' / ' + document.getElementById('lobbyProfil').textContent`);
+  await until(c, `[...document.querySelectorAll('#seats .chip')].some(x => x.textContent.includes('Spieler 3 (du)')) && document.getElementById('lobbyProfil').textContent.includes('Wie heißt du?')`, 8000, `document.getElementById('seats').textContent`);
+  await b.ev(STATUS_MITSCHREIBEN);
+  for (const t of [a, b, c]) await t.ev(`castVote('groessen')`);
+  const IN = `location.pathname.endsWith('/groessen.html')`;
+  for (const t of [a, b, c]) await until(t, IN, 25000, 'location.href');
+  const st = await b.ev(`sessionStorage.getItem('__st')`);
+  if (!st.includes('Blau war doppelt – du spielst heute in')) throw new Error('kein Hinweis bei Max: ' + st);
+  const fa = await a.ev(`JSON.parse(sessionStorage.getItem('spiele-sitz')).farbe`), fb = await b.ev(`JSON.parse(sessionStorage.getItem('spiele-sitz')).farbe`);
+  if (fa !== 'blau' || fb === 'blau') throw new Error('Farben: Robin ' + fa + ', Max ' + fb);
+  const AUFRUF = `new URL(performance.getEntriesByType('navigation')[0].name)`; // vor dem Aufräumen der Adresse durch das Spiel
+  for (const t of [a, b, c]) if (!(await t.ev(`${AUFRUF}.searchParams.has('demo')`))) throw new Error('Spiel ohne ?demo geöffnet: ' + await t.ev(`${AUFRUF}.href`));
+  for (const t of [a, b, c]) await t.close();
+});
+
+test('Profil: Stimmen sind sofort offen', async () => {
+  const { ts: [a, b] } = await demoLobby([ROBIN, { ...MAX, farbe: 'rot' }]);
+  await a.ev(`castVote('rikoschett')`);
+  await until(b, `[...document.querySelectorAll('a.sheet.rikoschett .stamp.on')].some(s => s.textContent === 'Robin')`, 8000,
+    `[...document.querySelectorAll('.stamp.on')].map(s => s.textContent)`);
+  if (await b.ev(VOTE('guest'))) throw new Error('Max hat schon abgestimmt?');
+  for (const t of [a, b]) await t.close();
+});
+
+test('Profil: Gastgeber ohne Demo – alles wie heute', async () => {
+  const { ts: [a, b] } = await demoLobby([ROBIN, MAX], false);
+  if (await b.ev(`document.querySelectorAll('#seats .chip').length`)) throw new Error('Chips ohne Demo');
+  if (await b.ev(`!document.getElementById('profil').hidden`)) throw new Error('Profil-Kopf beim Freund, obwohl der Gastgeber kein Demo hat');
+  await a.ev(`castVote('rikoschett')`);
+  await sleep(1500);
+  if (await b.ev(`document.querySelectorAll('.stamp.on').length`)) throw new Error('Stimme vor dem Aufdecken sichtbar');
+  await b.ev(`castVote('rikoschett')`);
+  await until(b, `document.querySelector('a.sheet.rikoschett .stamp.friend.on') && document.querySelector('a.sheet.rikoschett .stamp.friend').textContent === 'Stimme deines Freundes'`, 5000, `[...document.querySelectorAll('.stamp.on')].map(s => s.textContent)`);
+  for (const t of [a, b]) await until(t, `location.pathname.endsWith('/index.html')`, 25000, 'location.href');
+  for (const t of [a, b]) if (await t.ev(`new URL(performance.getEntriesByType('navigation')[0].name).searchParams.has('demo')`)) throw new Error('Spiel mit ?demo geöffnet');
+  for (const t of [a, b]) await t.close();
+});
+
 // ---------- Lauf ----------
 let failed = 0;
 try {

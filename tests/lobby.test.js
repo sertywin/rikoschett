@@ -100,3 +100,117 @@ test('Lobby-Farben: heutige Töne, lesbar, unterscheidbar', () => {
   eq(G(`LOBBY_TOENE.light.blau[0]`), '#1f6f86'); eq(G(`LOBBY_TOENE.dark.rot[0]`), '#f07a5c');
   eq(G(`LOBBY_REIHE`), ['blau','rot','gruen','lila','orange','pink','gelb','braun']);
 });
+
+// ---------- Task 3: Lobby mit Namen und Farben ----------
+test('Lobby: doppelte Farbe – der Spätere ändert', () => {
+  // host blau, g1 blau, g2 ohne Profil
+  const L = G(`(lobby=newLobby('host','ABCDE',null), lobby.players=['host','g1','g2'], lobby.connected=true,
+    lobby.profile={host:{id:'aaaaaaaaaaaa',name:'Robin',farbe:'blau'}, g1:{id:'bbbbbbbbbbbb',name:'Max',farbe:'blau'}, g2:null},
+    lobbyLeute(lobby))`);
+  eq(L.map(x => [x.name, x.doppelt, x.aendern]), [['Robin',true,false],['Max',true,true],['Spieler 3',false,false]]);
+  ok(L[2].farbe !== 'blau');
+  eq(Object.values(G(`sitzeAuslosen(lobby)`)).map(s => s.farbe), ['blau','rot','gruen']);
+});
+test('Lobby: Teilnehmerliste zeigt Namen nur als Text', () => {
+  G(`lobby.profile.g1.name='<img src=x onerror=alert(1)>'; renderSeats()`);
+  eq(G(`document.querySelectorAll('#seats img').length`), 0);
+  ok(G(`[...document.querySelectorAll('#seats .chip')].some(c => c.textContent.includes('<img'))`));
+  ok(G(`[...document.querySelectorAll('#seats .chip')][0].textContent.includes('Robin (du)')`), 'Gastgeber zuerst, mit (du)');
+});
+test('Lobby: offene Stempel mit Namen', () => {
+  G(`lobby.votes={host:'groessen', g1:'groessen'}; renderVotes()`);
+  eq(G(`[...document.querySelectorAll('a.sheet.groessen .stamp.on')].map(s=>s.textContent)`), ['Robin (du)', '<img src=x onerror=alert(1)>']);
+  G(`teardownLobby(); renderVotes(); renderSeats()`);
+});
+test('Lobby: wer ändern muss, sieht den Hinweis und „Farbe ändern“', () => {
+  G(`(()=>{ const l = newLobby('guest','ABCDE',null); l.me='g1'; l.players=['host','g1']; l.connected=true; l.hostDm=true; lobby=l;
+     Profil.speichern({name:'Max', farbe:'blau'});
+     onLobbyData({t:'state', players:['host','g1'], voted:['host'], locked:false, mine:null, dropped:false, dm:true,
+       leute:[{lid:'host',name:'Robin',farbe:'blau',doppelt:true,aendern:false},{lid:'g1',name:'Max',farbe:'blau',doppelt:true,aendern:true}],
+       stimmen:{host:'rikoschett'}}); })()`);
+  ok(G(`document.getElementById('lobbyProfil').textContent.includes('Blau hat schon Robin – such dir eine andere Farbe aus.')`));
+  ok(G(`[...document.querySelectorAll('#lobbyProfil button')].some(b => b.textContent === 'Farbe ändern')`));
+  eq(G(`[...document.querySelectorAll('a.sheet.rikoschett .stamp.on')].map(s=>s.textContent)`), ['Robin']);
+  eq(G(`document.querySelectorAll('#seats .chip.doppelt').length`), 2);
+  ok(G(`[...document.querySelectorAll('#seats .chip.doppelt')][1].textContent.includes('Farbe doppelt')`));
+});
+test('Lobby: Freund ändert die Farbe – Profil geht an den Gastgeber', () => {
+  G(`window.__out = []; lobby.conn = {send: x => __out.push(x), close(){}}; profilEditor(null, document.getElementById('lobbyProfil'));
+     document.querySelector('#lobbyProfil [data-farbe=lila]').click(); document.querySelector('#lobbyProfil form').requestSubmit()`);
+  eq(G(`__out.map(x => x.t + ':' + x.p.farbe)`), ['profil:lila']);
+  ok(G(`[...document.querySelectorAll('.pf-edit .belegt')].length === 0`), 'Editor wieder zu');
+});
+test('Lobby: Freund schreibt beim Ergebnis seinen Sitz', () => {
+  G(`Profil.speichern({name:'Max', farbe:'blau'});
+     onLobbyData({t:'result', votes:['groessen','groessen'], win:'groessen', path:['groessen'], code:'QQQQQ', n:2, dm:true,
+       sitze:{host:{id:'aaaaaaaaaaaa',name:'Robin',farbe:'blau'}, g1:{id:Profil.laden().id, name:'Max', farbe:'rot'}}})`);
+  eq(G(`Profil.sitz('QQQQQ').farbe`), 'rot');
+  ok(G(`document.getElementById('lobbyStatus').textContent.includes('Blau war doppelt – du spielst heute in Rot.')`), G(`document.getElementById('lobbyStatus').textContent`));
+  G(`teardownLobby(); leaveLobby('')`);
+});
+test('Startmenü: ?demo bleibt im Tab gemerkt (Rückkehr aus dem Spiel ohne ?demo)', () => {
+  G(`sessionStorage.removeItem('spiele-demo'); history.replaceState(null,'',location.pathname + '?demo'); demoAusAdresse(); history.replaceState(null,'',location.pathname)`);
+  eq(G(`Profil.demo()`), true);
+});
+test('Lobby ohne Demo: heutige Nachrichten', () => {
+  G(`Profil.setzeDemo(false); history.replaceState(null,'',location.pathname)`);
+  G(`lobby=newLobby('host','ABCDE',null); lobby.players=['host','g1']; lobby.connected=true; lobby.votes={host:'groessen'};
+     lobby.guests = new Map([['g1', {send: x => window.__m = x}]]); hostUpdate()`);
+  const s = G(`window.__m`); eq(Object.keys(s).sort(), ['dropped','locked','mine','players','t','voted']);
+  eq(G(`document.querySelectorAll('#seats .chip').length`), 0);
+  eq(G(`[...document.querySelectorAll('a.sheet.groessen .stamp.on')].map(s=>s.textContent)`), ['Deine Stimme']);
+  G(`teardownLobby(); Profil.setzeDemo(true)`);
+});
+
+// ---------- Task 4: Abend-Wertung ----------
+test('Abend: Sieg zählt einmal, Computer und Fremde zählen nicht', () => {
+  const a = G(`(()=>{ const a = abendNeu('ABCDE'); a.reihenfolge=['aaaaaaaaaaaa','bbbbbbbbbbbb'];
+    a.leute={aaaaaaaaaaaa:{name:'Robin',farbe:'blau'}, bbbbbbbbbbbb:{name:'Max',farbe:'rot'}};
+    const e = [{uid:'u1',code:'ABCDE',spiel:'rikoschett',sieger:['aaaaaaaaaaaa'],text:'Robin'},
+               {uid:'u2',code:'ABCDE',spiel:'groessen',sieger:[],text:'Computer'},
+               {uid:'u3',code:'ABCDE',spiel:'hakenschlag',sieger:['cccccccccccc'],text:'Lisa'},
+               {uid:'u4',code:'ABCDE',spiel:'rikoschett',sieger:['aaaaaaaaaaaa','bbbbbbbbbbbb'],text:'Team Blau (Robin, Max)'}];
+    abendEintragen(a, e); abendEintragen(a, e); return a; })()`);
+  eq(a.punkte, { aaaaaaaaaaaa: 2, bbbbbbbbbbbb: 1 });
+  eq(a.liste.map(z => z.spiel + ' – ' + z.text), ['rikoschett – Team Blau (Robin, Max)','hakenschlag – Lisa','groessen – Computer','rikoschett – Robin']);
+});
+test('Abend: unbekanntes Spiel wird übersprungen, Text gesäubert', () => {
+  const a = G(`(()=>{ const a = abendNeu('ABCDE'); abendEintragen(a, [{uid:'x1',code:'ABCDE',spiel:'quatsch',sieger:[],text:'x'},
+    {uid:'x2',code:'ABCDE',spiel:'groessen',sieger:[],text:'<b>' + 'y'.repeat(100)}]); return a; })()`);
+  eq(a.liste.length, 1); eq(a.liste[0].text.length, 60);
+});
+test('Abend: Rückkehr mit gleichem Code macht weiter, anderer Code fängt neu an', () => {
+  G(`(()=>{ const a = abendNeu('QWERT'); a.punkte={aaaaaaaaaaaa:3}; abend=a; abendSpeichern(); })()`);
+  eq(G(`abendLaden('QWERT').punkte.aaaaaaaaaaaa`), 3);
+  eq(G(`JSON.stringify(abendLaden('ZZZZZ').punkte)`), '{}');
+});
+test('Abend: Vorrang bei Farben folgt der Abend-Reihenfolge, nicht dem Beitritt', () => {
+  // Max kam am Abend zuerst; nach der Rückkehr tritt Robin zuerst bei – Max behält Blau
+  const L = G(`(abend=abendNeu('ABCDE'), abend.reihenfolge=['bbbbbbbbbbbb','aaaaaaaaaaaa'],
+    lobby=newLobby('host','ABCDE',null), lobby.players=['host','g1'], lobby.connected=true,
+    lobby.profile={host:{id:'aaaaaaaaaaaa',name:'Robin',farbe:'blau'}, g1:{id:'bbbbbbbbbbbb',name:'Max',farbe:'blau'}},
+    lobbyLeute(lobby))`);
+  eq(L.map(x => x.aendern), [true, false]);
+});
+test('Abend: Stand geht an die Freunde und steht im Lobby-Kasten', () => {
+  G(`abend.leute={aaaaaaaaaaaa:{name:'Robin',farbe:'blau'}, bbbbbbbbbbbb:{name:'Max',farbe:'rot'}};
+     abend.punkte={bbbbbbbbbbbb:1}; abend.liste=[{spiel:'rikoschett', text:'Max'}];
+     window.__m = null; lobby.guests = new Map([['g1', {send: x => window.__m = x}]]); hostUpdate()`);
+  eq(G(`__m.abend.stand.map(x => x.name + ' ' + x.punkte)`), ['Max 1', 'Robin 0']);
+  eq(G(`__m.abend.liste`), [{spiel:'rikoschett', text:'Max'}]);
+  ok(G(`document.getElementById('abend').textContent.includes('Max 1')`), G(`document.getElementById('abend').textContent`));
+  ok(G(`document.getElementById('abend').textContent.includes('Rikoschett – Max')`));
+  G(`teardownLobby(); abend = null; renderAbend()`);
+  ok(G(`document.getElementById('abend').hidden`));
+});
+test('Abend: Rückkehr des Gastgebers trägt die Ergebnisse ein', () => {
+  G(`(()=>{ Profil.speichern({name:'Robin', farbe:'blau'}); const id = Profil.laden().id;
+     const a = abendNeu('RRRRR'); a.reihenfolge=[id]; a.leute={[id]:{name:'Robin',farbe:'blau'}}; abend=a; abendSpeichern();
+     Profil.setzeSitz('RRRRR', Profil.laden()); Profil.ergebnis('RRRRR', {spiel:'groessen', sieger:[id], text:'Robin'});
+     abend = null; abendRueckkehr('RRRRR'); })()`);
+  eq(G(`abend.liste.map(z => z.text)`), ['Robin']);
+  eq(G(`Object.values(abend.punkte)`), [1]);
+  G(`abendRueckkehr('RRRRR')`);
+  eq(G(`Object.values(abend.punkte)`), [1]);
+  G(`sessionStorage.removeItem('spiele-abend'); abend = null`);
+});
