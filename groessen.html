@@ -427,7 +427,7 @@ function profilAusStart(l) {
 }
 // Gastgeber am Ende: eindeutiger Erster an die Abend-Wertung (nur mit Sitz aus einer Demo-Lobby), Gleichstand „–“
 function profilErgebnis() {
-  if (!PF || !net || net.role !== 'host' || mode !== 'online' || !net.pf || !PF.sitz(net.code)) return;
+  if (!PF || !net || net.role !== 'host' || mode !== 'online' || !net.pf || !PF.ausLobby(net.code)) return;
   const cols = onlineCols(), top = Math.max(...cols.map(p => totals[p])), first = cols.filter(p => totals[p] === top);
   let sieger = [], text = '–';
   if (first.length === 1) { const z = net.pf[first[0]]; text = z && z.name ? z.name : 'Spieler ' + (first[0] + 1); if (z && z.id) sieger = [z.id]; }
@@ -436,7 +436,7 @@ function profilErgebnis() {
 }
 // zurück in die Lobby ohne Ergebnis: „–“
 function profilAbbruch() {
-  if (!PF || !net || net.role !== 'host' || !net.pf || net.gemeldet || !PF.sitz(net.code)) return;
+  if (!PF || !net || net.role !== 'host' || !net.pf || net.gemeldet || !PF.ausLobby(net.code)) return;
   PF.ergebnis(net.code, { spiel: 'groessen', sieger: [], text: '–' });
   net.gemeldet = true;
 }

@@ -442,7 +442,7 @@ function farbenVerteilen(ps, w) {
 }
 // Gastgeber, Partie entschieden: an die Abend-Wertung der Lobby (nur mit Sitz aus einer Demo-Lobby)
 function profilErgebnis() {
-  if (!PF || !DEMO || !net || net.role !== 'host' || !PF.sitz(net.code) || !winner) return;
+  if (!PF || !DEMO || !net || net.role !== 'host' || !PF.ausLobby(net.code) || !winner) return;
   let sieger = [], text = '–';
   if (ctf()) {
     const lead = caps[0] === caps[1] ? -1 : caps[0] > caps[1] ? 0 : 1;
@@ -460,12 +460,12 @@ function profilErgebnis() {
 }
 // zurück ohne entschiedene Partie: „–“
 function profilAbbruch() {
-  if (!PF || !DEMO || !net || net.role !== 'host' || net.gemeldet || !PF.sitz(net.code)) return;
+  if (!PF || !DEMO || !net || net.role !== 'host' || net.gemeldet || !PF.ausLobby(net.code)) return;
   PF.ergebnis(net.code, { spiel: 'hakenschlag', sieger: [], text: '–' });
   net.gemeldet = true;
 }
 // aus der Demo-Lobby des Startmenüs gekommen: „Zur Spiele-Lobby“ statt „Alle Spiele“; der Gastgeber nimmt alle mit
-const ausLobby = () => !!(PF && DEMO && net && net.code && PF.sitz(net.code));
+const ausLobby = () => !!(PF && DEMO && net && net.code && PF.ausLobby(net.code));
 const lobbyZiel = () => 'spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + '&demo';
 const heimLink = () => ausLobby() ? `<a class="home" href="${lobbyZiel()}" id="heim">‹ Zur Spiele-Lobby</a>` : '<a class="home" href="spiele.html">‹ Alle Spiele</a>';
 function zurSpieleLobby() {
@@ -2185,6 +2185,7 @@ function roomChanged() {
 }
 function toLobby() {
   if (!net || net.role !== 'host') return;
+  if (ausLobby()) return zurSpieleLobby();   // Demo, aus der Spiele-Lobby gekommen: dorthin zurück, nicht in den eigenen Raum
   state = 'lobby'; players = []; shots = []; winner = null;
   showCard('wait'); roomChanged();
 }

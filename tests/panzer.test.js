@@ -1220,3 +1220,10 @@ test('Profil online: Freund übernimmt Namen und Farben vom Gastgeber', () => {
   eq(G(`players.map(p=>p.def.name)`), ['Spieler 1','Spieler 2']);
 });
 test('Profil: aufräumen', () => { G(`net = null; demo = false; teamMode = false; tankCount = 2; state = 'title'`); speicherLeeren(); });
+test('Fix: Gastgeber ohne Profil meldet den Sieg des Freundes', () => {
+  speicherLeeren();
+  G(`demo = true; net={role:'host', n:2, code:'HHHHH', guests:new Map([[1,{slot:1, pf:{id:'bbbbbbbbbbbb',name:'Max',farbe:'lila'}, send(){}}]]), remoteIns:{1:{thr:0,rot:0,fire:0}}, connected:true, started:true}; tankCount=2; newGame()`);
+  G(`Profil.setzeLobbyspiel('HHHHH'); winner = 1; profilSieg()`);
+  eq(G(`Profil.ergebnisseHolen('HHHHH').map(e => e.text)`), ['Max']);
+  G(`net = null; demo = false; state = 'title'`); speicherLeeren();
+});

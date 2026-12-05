@@ -751,7 +751,7 @@ function profileVerteilen() {
 }
 // Gastgeber, Partie entschieden: Sieger an die Abend-Wertung der Lobby (nur mit Sitz aus einer Demo-Lobby)
 function profilSieg() {
-  if (!PF || !net || net.role !== 'host' || !net.pf || !PF.sitz(net.code)) return;
+  if (!PF || !net || net.role !== 'host' || !net.pf || !PF.ausLobby(net.code)) return;
   const w = players[winner];
   if (!w) return;
   let sieger = [], text;
@@ -766,7 +766,7 @@ function profilSieg() {
 }
 // zurück in die Lobby ohne entschiedene Partie: „–“ (einmal je Spiel-Code)
 function profilAbbruch() {
-  if (!PF || !net || net.role !== 'host' || !net.pf || net.gemeldet || !PF.sitz(net.code)) return;
+  if (!PF || !net || net.role !== 'host' || !net.pf || net.gemeldet || !PF.ausLobby(net.code)) return;
   PF.ergebnis(net.code, { spiel: 'rikoschett', sieger: [], text: '–' });
   net.gemeldet = true;
 }

@@ -214,3 +214,18 @@ test('Abend: Rückkehr des Gastgebers trägt die Ergebnisse ein', () => {
   eq(G(`Object.values(abend.punkte)`), [1]);
   G(`sessionStorage.removeItem('spiele-abend'); abend = null`);
 });
+
+// ---------- Abschlussprüfung: Gastgeber ohne Profil ----------
+test('Fix: aus der Demo-Lobby gekommen zählt auch ohne eigenes Profil', () => {
+  G(`localStorage.removeItem('spiele-profil'); sessionStorage.removeItem('spiele-sitz'); Profil.setzeLobbyspiel('LLLLL')`);
+  eq(G(`Profil.ausLobby('LLLLL')`), true); eq(G(`Profil.ausLobby('MMMMM')`), false);
+  G(`Profil.ergebnis('LLLLL', {spiel:'rikoschett', sieger:['bbbbbbbbbbbb'], text:'Max'})`);
+  eq(G(`Profil.ergebnisseHolen('LLLLL').map(e => e.text)`), ['Max']);
+});
+test('Fix: Freund ohne Profil merkt sich beim Ergebnis das Lobby-Spiel', () => {
+  G(`(()=>{ const l = newLobby('guest','ABCDE',null); l.me='g1'; l.players=['host','g1']; l.connected=true; l.hostDm=true; lobby=l;
+     onLobbyData({t:'result', votes:['groessen','groessen'], win:'groessen', path:['groessen'], code:'NNNNN', n:2, dm:true,
+       sitze:{host:{id:'aaaaaaaaaaaa',name:'Robin',farbe:'blau'}, g1:{id:null, name:'Spieler 2', farbe:'rot'}}}); })()`);
+  eq(G(`Profil.ausLobby('NNNNN')`), true);
+  G(`teardownLobby(); leaveLobby('')`);
+});

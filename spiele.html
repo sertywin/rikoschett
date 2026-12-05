@@ -931,6 +931,7 @@
   const nameVon = lid => { if (!demoAn()) return null; const x = leuteJetzt().find(y => y.lid === lid); return x && lobby.profile && (lobby.role === 'guest' || lobby.profile[lid]) ? x.name : null; };
   // Sitz für das Spiel merken; wessen Farbe sich geändert hat, erfährt es
   function sitzNehmen(code, s) {
+    Profil.setzeLobbyspiel(code);   // auch ohne Profil: Ergebnisse dieses Spiels gehören zum Abend
     const p = Profil.laden();
     if (!s || !p || s.id !== p.id) return;
     Profil.setzeSitz(code, s);

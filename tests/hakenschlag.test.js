@@ -95,3 +95,9 @@ test('Hakenschlag: ohne Demo wie heute', () => {
   } finally { G(`DEMO = true`); }
 });
 test('aufräumen', () => { G(`net = null; state = 'menu'; setBots(3); localStorage.removeItem('hakenschlag-name')`); speicherLeeren(); });
+test('Fix: aus der Demo-Lobby führt „Zur Lobby“ in die Spiele-Lobby', () => {
+  G(`window.__oz = zurSpieleLobby; window.__z = 0; zurSpieleLobby = () => { window.__z++; };
+     startMatch(); net = { role: 'host', code: 'ZZZZZ', clients: [] }; Profil.setzeLobbyspiel('ZZZZZ'); state = 'over'; toLobby()`);
+  try { eq(G(`window.__z`), 1); ok(G(`state !== 'lobby'`), 'eigener Raum geöffnet'); }
+  finally { G(`zurSpieleLobby = window.__oz; net = null; state = 'menu'; ov.hidden = true`); speicherLeeren(); }
+});

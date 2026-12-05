@@ -5,7 +5,7 @@
   'use strict';
   const FARBEN = ['blau', 'rot', 'gruen', 'orange', 'lila', 'pink', 'gelb', 'braun'];
   const FARB_NAMEN = { blau: 'Blau', rot: 'Rot', gruen: 'Grün', orange: 'Orange', lila: 'Lila', pink: 'Pink', gelb: 'Gelb', braun: 'Braun' };
-  const K_PROFIL = 'spiele-profil', K_DEMO = 'spiele-demo', K_SITZ = 'spiele-sitz', K_ERG = 'spiele-ergebnisse';
+  const K_PROFIL = 'spiele-profil', K_DEMO = 'spiele-demo', K_SITZ = 'spiele-sitz', K_ERG = 'spiele-ergebnisse', K_LS = 'spiele-lobbyspiel';
   const ID = /^[a-z0-9]{12}$/;
 
   const lies = (sp, k) => { try { return sp.getItem(k); } catch (e) { return null; } };
@@ -73,8 +73,12 @@
     return erg;
   }
 
+  // dieses Spiel (Code) kam aus einer Demo-Lobby – gilt für jedes Gerät, auch ohne Profil
+  const setzeLobbyspiel = code => setS(K_LS, String(code));
+  const ausLobby = code => S(K_LS) === String(code) || !!sitz(code);
   function setzeSitz(code, p) {
     const q = pruefen(p);
+    if (q) setzeLobbyspiel(code);
     setS(K_SITZ, q ? JSON.stringify({ code: String(code), id: q.id, name: q.name, farbe: q.farbe }) : null);
   }
   function sitz(code) {
@@ -84,7 +88,7 @@
 
   const ergListe = () => { const a = json(S(K_ERG)); return Array.isArray(a) ? a : []; };
   function ergebnis(code, e) {
-    if (!sitz(code) || !e) return;
+    if (!ausLobby(code) || !e) return;
     const a = ergListe();
     a.push({
       uid: zufall(), code: String(code), spiel: String(e.spiel || ''),
@@ -106,5 +110,5 @@
     return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
   }
 
-  window.Profil = { FARBEN, FARB_NAMEN, name, text, pruefen, laden, speichern, demo, setzeDemo, verteilen, setzeSitz, sitz, ergebnis, ergebnisseHolen, hexRgb };
+  window.Profil = { FARBEN, FARB_NAMEN, name, text, pruefen, laden, speichern, demo, setzeDemo, verteilen, setzeSitz, sitz, setzeLobbyspiel, ausLobby, ergebnis, ergebnisseHolen, hexRgb };
 })();
