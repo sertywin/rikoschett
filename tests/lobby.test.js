@@ -319,3 +319,48 @@ test('Ohne Demo: kein Schild, kein Zettel, keine Marken, nichts obenauf, Online-
   eq(G(`getComputedStyle(document.querySelector('.inv-host p')).display`), 'block');
   G(`sessionStorage.removeItem('spiele-abend'); Profil.setzeDemo(true); renderProfil()`);
 });
+
+// ---------- Wechsler A · B · C · Alle (Demo) ----------
+const VAR = v => G(`[...document.querySelectorAll('.varianten button')].find(b => b.dataset.v === '${v}').click()`);
+const zettelAbend = () => G(`(()=>{ const a = abendNeu('VARIA'); a.liste=[{spiel:'formklau',text:'Max'}]; a.leute={bbbbbbbbbbbb:{name:'Max',farbe:'rot'}};
+  a.reihenfolge=['bbbbbbbbbbbb']; abend=a; abendSpeichern(); abend=null; lobby=null; localStorage.setItem('spiele-zuletzt','groessen'); renderProfil(); })()`);
+test('Wechsler: im Demo sichtbar, „Alle“ ist vorgewählt', () => {
+  G(`Profil.setzeDemo(true); sessionStorage.removeItem('spiele-variante'); if (!Profil.laden()) Profil.speichern({name:'Robbie', farbe:'lila'}); renderProfil()`); zettelAbend();
+  ok(G(`!!document.querySelector('.varianten') && !document.querySelector('.varianten').hidden`), 'kein Wechsler');
+  eq(G(`[...document.querySelectorAll('.varianten button')].map(b => b.textContent)`), ['A', 'B', 'C', 'Alle']);
+  eq(G(`document.querySelector('.varianten [aria-pressed=true]').dataset.v`), 'alle');
+  ok(G(`!!document.querySelector('#profil .schild') && !document.getElementById('zettel').hidden && document.body.classList.contains('v-c')`));
+});
+test('Wechsler A: nur Namensschild, Marken, obenauf', () => {
+  VAR('a');
+  ok(G(`!!document.querySelector('#profil .schild')`));
+  ok(G(`getComputedStyle(document.querySelector('a.sheet.formklau .marken')).display !== 'none'`));
+  ok(G(`!!document.querySelector('a.sheet.groessen.oben')`));
+  ok(G(`document.getElementById('zettel').hidden`), 'Zettel bei A');
+  eq(G(`getComputedStyle(document.querySelector('.inv-host p')).display`), 'block', 'Online-Kasten wie vorher');
+  eq(G(`sessionStorage.getItem('spiele-variante')`), 'a');
+  eq(G(`document.querySelector('.varianten [aria-pressed=true]').dataset.v`), 'a');
+});
+test('Wechsler B: nur der Zettel, Profil als kleine Zeile', () => {
+  VAR('b');
+  ok(G(`!document.querySelector('#profil .schild')`));
+  ok(G(`[...document.querySelectorAll('#profil button')].some(b => b.textContent === 'ändern')`), G(`document.getElementById('profil').textContent`));
+  ok(G(`!document.getElementById('zettel').hidden`));
+  eq(G(`getComputedStyle(document.querySelector('a.sheet.formklau .marken')).display`), 'none');
+  ok(G(`!document.querySelector('.sheet.oben')`));
+  eq(G(`getComputedStyle(document.querySelector('.inv-host p')).display`), 'block');
+});
+test('Wechsler C: nur ruhiger Online-Kasten', () => {
+  VAR('c');
+  eq(G(`getComputedStyle(document.querySelector('.inv-host p')).display`), 'none');
+  ok(G(`document.getElementById('zettel').hidden`));
+  ok(G(`!document.querySelector('#profil .schild')`));
+});
+test('Wechsler: ohne Demo unsichtbar und ohne Wirkung', () => {
+  G(`Profil.setzeDemo(false); history.replaceState(null,'',location.pathname); renderProfil()`);
+  ok(G(`document.querySelector('.varianten').hidden`));
+  ok(G(`!document.body.classList.contains('v-c')`));
+  G(`Profil.setzeDemo(true); renderProfil()`); VAR('alle');
+  eq(G(`sessionStorage.getItem('spiele-variante')`), 'alle');
+  G(`sessionStorage.removeItem('spiele-abend'); renderProfil()`);
+});

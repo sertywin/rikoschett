@@ -312,7 +312,18 @@
   .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
   .theme-toggle svg{width:18px;height:18px;display:block}
   /* ---------- Demo: Profil im Kopf, Demo-Schalter neben Hell/Dunkel ---------- */
-  .demo-toggle{position:fixed;top:8px;right:52px;z-index:20;height:36px;padding:0 14px;border-radius:18px;cursor:pointer;
+  .demo-leiste{position:fixed;top:8px;right:52px;z-index:20;display:flex;align-items:center;gap:8px}
+  /* Wechsler A · B · C · Alle (nur im Demo): zeigt die Richtungen einzeln */
+  .varianten{display:flex;height:36px;border:1px solid var(--line-strong);border-radius:18px;overflow:hidden;
+    background:var(--sheet);box-shadow:0 1px 2px var(--shadow-1)}
+  .varianten[hidden]{display:none}
+  .varianten button{min-width:34px;padding:0 11px;border:0;background:transparent;cursor:pointer;
+    font:600 13px/20px var(--ui);color:var(--text-2);transition:background-color .15s var(--ease),color .15s var(--ease)}
+  .varianten button + button{border-left:1px solid var(--line)}
+  .varianten button:hover{color:var(--ink)}
+  .varianten button[aria-pressed="true"]{background:var(--ink);color:var(--sheet)}
+  .varianten button:focus-visible{outline:2px solid var(--p1);outline-offset:-3px}
+  .demo-toggle{height:36px;padding:0 14px;border-radius:18px;cursor:pointer;
     font:600 13px/20px var(--ui);color:var(--text-2);background:var(--sheet);border:1px solid var(--line-strong);
     box-shadow:0 1px 2px var(--shadow-1);transition:color .15s var(--ease),transform .12s var(--ease)}
   .demo-toggle[aria-pressed="true"]{color:var(--ink);border-color:var(--ink)}
@@ -371,7 +382,7 @@
   .sheet.oben{--tilt:0deg;transform:translateY(-6px);z-index:1;box-shadow:0 2px 4px var(--shadow-1),0 22px 48px var(--shadow-3)}
   /* Spielerzahl je Blatt */
   .sheet p.marken{display:none;margin:-2px 0 14px;font:600 13px/20px var(--ui);color:var(--muted)}
-  body.demo .sheet p.marken{display:block}
+  body.v-a .sheet p.marken{display:block}
   /* Abend-Zettel: liegt im Startmenü, solange ein Abend läuft */
   .zettel{--note:#f6e8a6;position:relative;width:min(440px,100%);margin:44px 0 -20px 24px;padding:18px 22px 16px;
     background:var(--note);color:#2b2620;border-radius:2px;transform:rotate(-1.2deg);
@@ -393,21 +404,21 @@
   .zettel button:hover{opacity:.85}
   .zettel button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
   /* ruhiger: weniger Abstand, Online-Kasten im Startzustand auf einer Zeile */
-  body.demo header{margin-bottom:32px}
-  body.demo .invite{margin-top:40px}
-  body.demo .invite[data-view="start"]{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;padding:18px 24px}
-  body.demo .invite[data-view="start"] .inv-head{padding:0;border:0;flex:none;margin-right:8px}
-  body.demo .invite[data-view="start"] .inv-host h3,body.demo .invite[data-view="start"] .inv-host p,
-  body.demo .invite[data-view="start"] .inv-join h3,body.demo .invite[data-view="start"] .inv-join p{display:none}
-  body.demo .invite[data-view="start"] .inv-join{display:flex;align-items:center;gap:12px;margin:0;padding:0;border:0;flex:1 1 320px}
-  body.demo .invite[data-view="start"] .inv-join::before{content:"oder Code:";color:var(--text-2);font-size:15px;white-space:nowrap}
-  body.demo .invite[data-view="start"] .inv-join .row{flex:1;max-width:340px}
-  body.demo .invite[data-view="start"] .inv-foot{flex-basis:100%}
+  body.v-c header{margin-bottom:32px}
+  body.v-c .invite{margin-top:40px}
+  body.v-c .invite[data-view="start"]{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;padding:18px 24px}
+  body.v-c .invite[data-view="start"] .inv-head{padding:0;border:0;flex:none;margin-right:8px}
+  body.v-c .invite[data-view="start"] .inv-host h3,body.v-c .invite[data-view="start"] .inv-host p,
+  body.v-c .invite[data-view="start"] .inv-join h3,body.v-c .invite[data-view="start"] .inv-join p{display:none}
+  body.v-c .invite[data-view="start"] .inv-join{display:flex;align-items:center;gap:12px;margin:0;padding:0;border:0;flex:1 1 320px}
+  body.v-c .invite[data-view="start"] .inv-join::before{content:"oder Code:";color:var(--text-2);font-size:15px;white-space:nowrap}
+  body.v-c .invite[data-view="start"] .inv-join .row{flex:1;max-width:340px}
+  body.v-c .invite[data-view="start"] .inv-foot{flex-basis:100%}
   @media (max-width:720px){
-    body.demo .invite[data-view="start"]{flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:18px 20px}
-    body.demo .invite[data-view="start"] .inv-join{flex-direction:column;align-items:stretch;gap:6px;flex:none}
-    body.demo .invite[data-view="start"] .inv-join .row{max-width:none}
-    body.demo .invite[data-view="start"] #btnLobby{width:100%}
+    body.v-c .invite[data-view="start"]{flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:18px 20px}
+    body.v-c .invite[data-view="start"] .inv-join{flex-direction:column;align-items:stretch;gap:6px;flex:none}
+    body.v-c .invite[data-view="start"] .inv-join .row{max-width:none}
+    body.v-c .invite[data-view="start"] #btnLobby{width:100%}
     .zettel{margin-left:0;width:100%}
   }
   @media (max-width:720px){
@@ -1332,12 +1343,54 @@
     }
     renderProfil(); demoSchalter.blur();
   });
-  document.body.appendChild(demoSchalter);
+  // Wechsler A · B · C · Alle: die drei Richtungen einzeln ansehen (gemerkt im Tab)
+  const VARIANTEN = [
+    ['a', 'A', 'A: Dein Platz am Tisch – Namensschild, Spielerzahl, zuletzt gespieltes Blatt obenauf'],
+    ['b', 'B', 'B: Spieleabend im Blick – Zettel „Heute Abend“'],
+    ['c', 'C', 'C: Ruhiger – Online-Kasten auf einer Zeile, weniger Abstand'],
+    ['alle', 'Alle', 'Alle drei zusammen'],
+  ];
+  function variante() {
+    let v = null;
+    try { v = sessionStorage.getItem('spiele-variante'); } catch (e) {}
+    return VARIANTEN.some(x => x[0] === v) ? v : 'alle';
+  }
+  const vAn = k => variante() === 'alle' || variante() === k;
+  const varWahl = document.createElement('div');
+  varWahl.className = 'varianten'; varWahl.setAttribute('role', 'group'); varWahl.setAttribute('aria-label', 'Demo-Fassung');
+  VARIANTEN.forEach(([k, t, tip]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.v = k; b.textContent = t; b.title = tip;
+    b.onclick = () => { try { sessionStorage.setItem('spiele-variante', k); } catch (e) {} renderProfil(); b.blur(); };
+    varWahl.append(b);
+  });
+  const demoLeiste = document.createElement('div'); demoLeiste.className = 'demo-leiste';
+  demoLeiste.append(varWahl, demoSchalter);
+  document.body.appendChild(demoLeiste);
 
   let editorOffen = false;
   let schildFarbe = null;   // gewählte Farbe, solange noch kein Name gespeichert ist
   // Namensschild im Kopf: Name direkt tippen (speichert bei Enter oder beim Verlassen), Farbe per Klick (speichert sofort)
+  // kleine Profilzeile (Fassung ohne A): Farbpunkt, Name, „ändern“ – oder „Wie heißt du?“
+  function profilZeile() {
+    const box = $('profil'), p = Profil.laden();
+    box.replaceChildren();
+    if (p) {
+      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.setProperty('--c', ton(p.farbe)[0]);
+      dot.title = Profil.FARB_NAMEN[p.farbe];
+      const n = document.createElement('span'); n.className = 'name'; n.textContent = p.name;
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'ändern';
+      b.setAttribute('aria-label', 'Name und Farbe ändern');
+      b.onclick = () => profilEditor();
+      box.append(dot, n, b);
+    } else {
+      const t = document.createElement('span'); t.textContent = 'Wie heißt du?';
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Profil anlegen';
+      b.onclick = () => profilEditor();
+      box.append(t, b);
+    }
+  }
   function profilKopf() {
+    if (!vAn('a')) return profilZeile();
     const box = $('profil'), p = Profil.laden();
     const farbe = p ? p.farbe : schildFarbe || LOBBY_REIHE.find(k => !belegteFarben().includes(k)) || 'blau';
     const alt = box.querySelector('.schild');
@@ -1453,9 +1506,12 @@
       a.setAttribute('href', an ? u + (u.includes('?') ? '&' : '?') + 'demo' : u);
       const zl = a.querySelector('.zuletzt');
       if (zl) zl.hidden = gameOf(a) !== z;
-      a.classList.toggle('oben', an && gameOf(a) === z);
+      a.classList.toggle('oben', an && vAn('a') && gameOf(a) === z);
     });
     document.body.classList.toggle('demo', an);
+    for (const k of ['a', 'b', 'c']) document.body.classList.toggle('v-' + k, an && vAn(k));
+    varWahl.hidden = !an;
+    varWahl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === variante())));
     renderZettel();
   }
   // Spielerzahl je Blatt (nur im Demo sichtbar)
@@ -1470,7 +1526,7 @@
   // ---------- Demo: Abend-Zettel im Startmenü ----------
   // Gastgeber: der gespeicherte Abend; Freund: der zuletzt vom Gastgeber gesehene Stand. In einer Lobby zeigt die Lobby selbst den Stand.
   function zettelDaten() {
-    if (!demoAn() || lobby) return null;
+    if (!demoAn() || lobby || !vAn('b')) return null;
     let roh = null;
     try { roh = JSON.parse(sessionStorage.getItem('spiele-abend')); } catch (e) {}
     if (roh && typeof roh.code === 'string' && /^[A-Z0-9]{5}$/.test(roh.code)) {
