@@ -247,6 +247,7 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<script src="profil.js"></script>
 </head>
 <body>
 <main class="sheet">
@@ -372,6 +373,74 @@ const PLAYERS = [
 ];
 const SOLO = { name: 'Du', short: 'Du', c: 'var(--p2)', cs: 'var(--p2-soft)', cls: 'c2' };
 
+// ---------- Demo: Profil (profil.js) – Name und Farbe je Platz ----------
+const PF = window.Profil || null;
+let DEMO = new URLSearchParams(location.search).has('demo');
+// Töne je Farbschlüssel; die ersten vier sind die heutigen --p1…--p4
+const PF_TOENE = {
+  light: { blau: '#1f6f86', rot: '#d0553a', gruen: '#4d7a2a', lila: '#7a4a8c', orange: '#d98612', pink: '#cc4f8a', gelb: '#a89000', braun: '#8a5a3b' },
+  dark:  { blau: '#4fb3cf', rot: '#f07a5c', gruen: '#8cc65a', lila: '#c08ad6', orange: '#f0a040', pink: '#f28cba', gelb: '#e6d25a', braun: '#c4946a' }
+};
+const FARB_REIHE = ['blau', 'rot', 'gruen', 'lila', 'orange', 'pink', 'gelb', 'braun'];
+let pfFarben = [];     // Farbschlüssel je Platz (null = heutige Platzfarbe)
+let pfPlaetze = null;  // je Platz { id, name|null, farbe }; null = ohne Profil
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// setzt --p{n} und --p{n}-soft je Platz; null nimmt die Farbe aus dem CSS (heute)
+function profilFarben(farben) {
+  pfFarben = farben.slice(0, 4);
+  const th = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', st = document.documentElement.style;
+  for (let i = 0; i < 4; i++) {
+    const k = pfFarben[i], v = '--p' + (i + 1);
+    if (k && PF_TOENE[th][k]) {
+      st.setProperty(v, PF_TOENE[th][k]);
+      st.setProperty(v + '-soft', 'rgba(' + PF.hexRgb(PF_TOENE[th][k]) + (th === 'dark' ? ',.32)' : ',.30)'));
+    } else { st.removeProperty(v); st.removeProperty(v + '-soft'); }
+  }
+}
+new MutationObserver(() => profilFarben(pfFarben)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+// Namen und Farben für den Modus: allein Profilfarbe (über --p2), zu zweit Platz 1 = Profil, online vom Gastgeber
+function profilAnwenden() {
+  const p = PF && DEMO ? PF.laden() : null;
+  if (!PF || !DEMO) pfPlaetze = null;
+  else if (mode === 'online') pfPlaetze = net && net.pf || null;
+  else if (!p) pfPlaetze = null;
+  else if (mode === 1) pfPlaetze = [null, { id: p.id, name: null, farbe: p.farbe }];
+  else { const f = PF.verteilen([p.farbe, null], FARB_REIHE); pfPlaetze = [{ id: p.id, name: p.name, farbe: f[0] }, { id: null, name: null, farbe: f[1] }]; }
+  profilFarben(pfPlaetze ? pfPlaetze.map(x => x && x.farbe) : []);
+}
+// Gastgeber: Wünsche (eigener Sitz aus der Lobby, Profile der Mitspieler) auf verschiedene Farben verteilen
+function profilFuerStart() {
+  net.pf = null;
+  if (!PF || !DEMO) return null;
+  const w = Array.from({ length: net.n }, (_, i) => i === 0 ? PF.sitz(net.code) || PF.laden() : net.guests.get(i) && net.guests.get(i).pf || null);
+  if (!w.some(Boolean)) return null;
+  const f = PF.verteilen(w.map(x => x ? x.farbe : null), FARB_REIHE);
+  net.pf = w.map((x, i) => ({ id: x ? x.id : null, name: x ? x.name : null, farbe: f[i] }));
+  return net.pf.map(x => [x.name, x.farbe]);
+}
+// Freund: Namen und Farben aus „start“ prüfen und übernehmen
+function profilAusStart(l) {
+  net.pf = Array.isArray(l) && l.length <= 4 && PF
+    ? l.map(x => Array.isArray(x) && PF.FARBEN.includes(x[1]) ? { id: null, name: PF.name(x[0]) || null, farbe: x[1] } : null) : null;
+  if (net.pf && !net.pf.some(Boolean)) net.pf = null;
+  profilAnwenden();
+}
+// Gastgeber am Ende: eindeutiger Erster an die Abend-Wertung (nur mit Sitz aus einer Demo-Lobby), Gleichstand „–“
+function profilErgebnis() {
+  if (!PF || !net || net.role !== 'host' || mode !== 'online' || !net.pf || !PF.sitz(net.code)) return;
+  const cols = onlineCols(), top = Math.max(...cols.map(p => totals[p])), first = cols.filter(p => totals[p] === top);
+  let sieger = [], text = '–';
+  if (first.length === 1) { const z = net.pf[first[0]]; text = z && z.name ? z.name : 'Spieler ' + (first[0] + 1); if (z && z.id) sieger = [z.id]; }
+  PF.ergebnis(net.code, { spiel: 'groessen', sieger, text });
+  net.gemeldet = true;
+}
+// zurück in die Lobby ohne Ergebnis: „–“
+function profilAbbruch() {
+  if (!PF || !net || net.role !== 'host' || !net.pf || net.gemeldet || !PF.sitz(net.code)) return;
+  PF.ergebnis(net.code, { spiel: 'groessen', sieger: [], text: '–' });
+  net.gemeldet = true;
+}
+
 const $ = id => document.getElementById(id);
 const fmtNum = (n, sig) => n.toLocaleString('de-DE', { maximumSignificantDigits: sig });
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -431,9 +500,14 @@ let pos = null;   // { ref:{x,y}, tar:{x,y} }: linke Unterkante der beiden Silho
 let drag = null;  // laufendes Ziehen: verschieben (ref/tar) oder Größe (size)
 
 // online: Spieler 0 ist der Gastgeber, dann die anderen; die Namen aus Sicht des eigenen Geräts
-const who = p => mode === 1 ? SOLO
+const whoHeute = p => mode === 1 ? SOLO
   : mode === 'online' ? { ...PLAYERS[p], name: p === net.me ? 'Du' : net.n > 2 ? 'Spieler ' + (p + 1) : 'Dein Freund', short: p === net.me ? 'Du' : net.n > 2 ? String(p + 1) : 'F' }
   : PLAYERS[p];
+// mit Profil: Profilname statt „Spieler 1“/„Dein Freund“; man selbst bleibt online „Du“
+const who = p => {
+  const w = whoHeute(p), z = pfPlaetze && pfPlaetze[p];
+  return z && z.name && mode !== 1 && !(mode === 'online' && p === net.me) ? { ...w, name: z.name } : w;
+};
 const guessMeters = kk => cur.tar.size * kk / cur.kTrue;
 
 function show(id) { for (const s of ['start', 'play', 'end']) $(s).hidden = s !== id; }
@@ -461,6 +535,7 @@ function startGame() {
   try { localStorage.setItem('groessen-mode', mode); } catch (e) {}
   deck = buildDeck();
   round = 0; totals = [0, 0]; history = [];
+  profilAnwenden();
   show('play');
   startRound();
 }
@@ -544,8 +619,8 @@ function render() {
   // Aufgabe und wer dran ist
   $('task').innerHTML = `<span class="ref">${ref.name}</span> in echter Größe – wie groß ist <span class="tar">${tar.name}</span> daneben?`;
   if (guessing && mode === 2) {
-    const other = PLAYERS[1 - currentPlayer()];
-    $('turn').innerHTML = `<span class="who">${pl.name} ist dran</span> <span class="peek">· ${cur.step ? other.name + ' hat schon festgelegt' : other.name + ', schau weg!'}</span>`;
+    const other = who(1 - currentPlayer());
+    $('turn').innerHTML = `<span class="who">${esc(pl.name)} ist dran</span> <span class="peek">· ${esc(cur.step ? other.name + ' hat schon festgelegt' : other.name + ', schau weg!')}</span>`;
   } else $('turn').textContent = mode === 'online' && cur.phase === 'wait' ? 'Festgelegt. ' + waitText() : mode === 'online' && net && net.note ? net.note : '';
 
   // beim Schätzen frei verschoben, in der Auflösung wieder nebeneinander auf dem Boden
@@ -593,7 +668,8 @@ function renderScore() {
   if (!$('start').hidden) { el.innerHTML = ''; return; }
   el.innerHTML = mode === 1
     ? `<span class="s2">Punkte <b>${totals[0]}</b></span>`
-    : mode === 'online' ? onlineCols().map(p => `<span class="s${p + 1}">${who(p).name}: <b>${totals[p]}</b></span>`).join('')
+    : mode === 'online' ? onlineCols().map(p => `<span class="s${p + 1}">${esc(who(p).name)}: <b>${totals[p]}</b></span>`).join('')
+    : pfPlaetze ? [0, 1].map(p => `<span class="s${p + 1}">${esc(who(p).name)}: <b>${totals[p]}</b></span>`).join('')
     : `<span class="s1">1: <b>${totals[0]}</b></span><span class="s2">2: <b>${totals[1]}</b></span>`;
 }
 
@@ -627,7 +703,7 @@ function reveal() {
     totals[p] += pts; row.guesses[p] = g; row.pts[p] = pts;
     lines += `<li style="--c:${w.c}">
       <span class="verdict">${verdict(g, tar.size)}</span>
-      <span class="who">${w.name}</span>
+      <span class="who">${esc(w.name)}</span>
       <span class="how-far">${measure(tar, g, 2)} · ${howFar(g, tar.size)}</span>
       <span class="pts">+${pts}</span></li>`;
   }
@@ -674,7 +750,7 @@ function rating(p) {
   const starSvg = Array.from({ length: 5 }, (_, i) =>
     `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="${i < stars ? 'on' : 'off'}" style="--i:${i}" d="${STAR}"/></svg>`).join('');
   return `<div class="rating" style="--c:${w.c}">
-    <p class="who">${mode === 1 ? 'Deine Bewertung' : w.name + ' · ' + totals[p] + ' Punkte'}</p>
+    <p class="who">${mode === 1 ? 'Deine Bewertung' : esc(w.name) + ' · ' + totals[p] + ' Punkte'}</p>
     <div class="stars" role="img" aria-label="${stars} von 5 Sternen">${starSvg}</div>
     <h2 class="rank">${title}</h2>
     <p class="comment">${comment}</p>
@@ -697,19 +773,20 @@ function finish() {
     $('final').textContent = `${totals[0]} von ${ROUNDS * 100} Punkten` + (isBest && best > 0 ? ' – neuer Rekord!' : '');
   } else if (mode === 'online' && onlineCols().length === 2 && !many()) {
     const a = totals[net.me], b = totals[onlineCols()[1]];
-    $('final').textContent = a === b ? `Unentschieden, ${a} zu ${b}!` : a > b ? `Du hast gewonnen, ${a} zu ${b}!` : `Dein Freund hat gewonnen, ${b} zu ${a}!`;
+    $('final').textContent = a === b ? `Unentschieden, ${a} zu ${b}!` : a > b ? `Du hast gewonnen, ${a} zu ${b}!` : `${who(onlineCols()[1]).name === 'Dein Freund' ? 'Dein Freund' : who(onlineCols()[1]).name} hat gewonnen, ${b} zu ${a}!`;
   } else if (mode === 'online') { // mehr als zwei: wer hat die meisten Punkte
     const ranked = onlineCols().sort((x, y) => totals[y] - totals[x]), top = totals[ranked[0]], first = ranked.filter(p => totals[p] === top);
     $('final').textContent = first.length > 1 ? `Unentschieden an der Spitze, ${top} Punkte!`
       : first[0] === net.me ? `Du hast gewonnen, ${top} Punkte!` : `${who(first[0]).name} gewinnt mit ${top} Punkten, du hast ${totals[net.me]}.`;
   } else {
     const [a, b] = totals;
-    $('final').textContent = a === b ? `Unentschieden, ${a} zu ${b}!` : `${a > b ? 'Spieler 1' : 'Spieler 2'} gewinnt, ${Math.max(a, b)} zu ${Math.min(a, b)}!`;
+    $('final').textContent = a === b ? `Unentschieden, ${a} zu ${b}!` : `${who(a > b ? 0 : 1).name} gewinnt, ${Math.max(a, b)} zu ${Math.min(a, b)}!`;
   }
+  if (mode === 'online') profilErgebnis();
   const cols = mode === 1 ? [0] : mode === 'online' ? onlineCols() : [0, 1];
   $('ratings').innerHTML = cols.map(rating).join('');
   $('sumHead').innerHTML = `<tr><th>Ding</th><th class="num">Richtig</th>${cols.map(p =>
-    `<th class="num">${mode === 1 ? 'Dein Wert' : who(p).name}</th>`).join('')}</tr>`;
+    `<th class="num">${mode === 1 ? 'Dein Wert' : esc(who(p).name)}</th>`).join('')}</tr>`;
   $('sumBody').innerHTML = history.map(h => `<tr><td>${h.tar.name}<br><span class="sub">neben ${h.ref.name}</span></td><td class="num">${fmt(h.tar.size)}</td>${cols.map(p =>
     `<td class="num ${who(p).cls}">${fmt(h.guesses[p], 2)}<br>+${h.pts[p]}</td>`).join('')}</tr>`).join('');
   $('sumFoot').innerHTML = `<tr><td>Gesamt</td><td></td>${cols.map(p => `<td class="num ${who(p).cls}">${totals[p]}</td>`).join('')}</tr>`;
@@ -883,7 +960,7 @@ const okQ = q => Number.isFinite(q) && q > 1 / 64 && q < 64;
 function onNetData(m) {
   if (!net || net.role !== 'guest' || !m || typeof m !== 'object') return;
   switch (m.t) {
-    case 'hello': if (!net.connected) { net.connected = true; $('btnStop').hidden = true; const c = net.conn, hi = () => sendTo(c, { t: 'hi' }); c.open ? hi() : c.once('open', hi); netStatus('Verbunden – gleich geht es los…'); } break; // Antwort erst, wenn unsere Seite offen ist
+    case 'hello': if (!net.connected) { net.connected = true; $('btnStop').hidden = true; const c = net.conn, hi = () => sendTo(c, PF && DEMO ? { t: 'hi', p: PF.sitz(net.code) || PF.laden() } : { t: 'hi' }); c.open ? hi() : c.once('open', hi); netStatus('Verbunden – gleich geht es los…'); } break; // Antwort erst, wenn unsere Seite offen ist
     case 'full': leaveOnline('Das Spiel ist schon voll oder läuft schon.'); break;
     case 'bye': if (net.connected) friendLeft(many() ? 'Der Gastgeber hat das Spiel verlassen.' : 'Dein Freund hat das Spiel verlassen.'); break;
     case 'start': if (net.connected) acceptStart(m); break;
@@ -907,6 +984,7 @@ function onHostData(c, m) {
       if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); break; }
       let slot = 1; while (me.guests.has(slot)) slot++;
       c.slot = slot; me.guests.set(slot, c); me.connected = true;
+      c.pf = PF && DEMO ? PF.pruefen(m.p) : null;
       if (me.guests.size === me.n - 1) beginHost(); else hostWaiting();
       break;
     }
@@ -943,7 +1021,8 @@ function toLobby(fromFriend = false) {
   if (net.role === 'host' || !fromFriend) netSend({ t: 'lobby' }); // der Gastgeber gibt es an alle weiter
   $('toLobby').disabled = true; $('again').disabled = true;
   $('endNote').textContent = fromFriend && !many() ? 'Dein Freund geht zurück in die Lobby…' : 'Zurück in die Lobby…';
-  const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
+  if (net.role === 'host') profilAbbruch();
+  const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : ''), location.href).href;
   setTimeout(() => { location.href = href; }, fromFriend && net.role !== 'host' ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
 }
 // Gastgeber: Plätze durchnummerieren, Runden mischen, an alle schicken, selbst anfangen
@@ -954,7 +1033,8 @@ function beginHost() {
   const d = buildDeck();
   const params = d.map(() => ({ pr: rand(0.8, 1), sf: Math.random() < 0.5 ? rand(0.4, 0.7) : rand(1.35, 1.7) }));
   const deckNames = d.map(([ref, tar]) => [ref.name, tar.name]);
-  me.guests.forEach((c, slot) => sendTo(c, { t: 'start', deck: deckNames, params, n: me.n, you: slot }));
+  const pf = profilFuerStart();
+  me.guests.forEach((c, slot) => sendTo(c, Object.assign({ t: 'start', deck: deckNames, params, n: me.n, you: slot }, pf ? { pf } : null)));
   startOnlineGame(d, params);
 }
 // Freund: nur gültige Runden annehmen (Namen aus der eigenen Liste, Zahlen im erlaubten Bereich)
@@ -967,6 +1047,8 @@ function acceptStart(m) {
   const okP = q => q && Number.isFinite(q.pr) && q.pr >= 0.5 && q.pr <= 1 && Number.isFinite(q.sf) && q.sf >= 0.2 && q.sf <= 2;
   if (!d.every(pair => pair[0] && pair[1]) || !m.params.every(okP)) return bad();
   net.me = m.you; net.n = m.n;
+  net.pf = null;
+  if (DEMO && m.pf) profilAusStart(m.pf.length === m.n ? m.pf : null);
   startOnlineGame(d, m.params.map(q => ({ pr: q.pr, sf: q.sf })));
 }
 // je Runde: Schätzungen und „Weiter“ der anderen (beim Gastgeber, nach Runde, damit nichts durcheinanderkommt)
@@ -1027,6 +1109,7 @@ function startOnlineGame(d, params) {
   net.started = true; net.note = ''; net.present = new Set(Array.from({ length: net.n }, (_, i) => i));
   mode = 'online'; deck = d; onlineParams = params;
   round = 0; totals = Array(net.n).fill(0); history = [];
+  profilAnwenden();
   netStatus('');
   show('play');
   startRound();
@@ -1123,7 +1206,7 @@ addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) n
 (() => {
   const q = new URLSearchParams(location.search), j = q.get('join'), h = q.get('host');
   if (!j && !h) return;
-  window.history.replaceState(null, '', location.pathname); // „history“ ist hier der Rundenverlauf
+  window.history.replaceState(null, '', location.pathname + (DEMO ? '?demo' : '')); // „history“ ist hier der Rundenverlauf; Demo bleibt
   const code = (j || h).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   selectMode('online');
   if (h) { hostOnline(code, +q.get('n')); return; }
@@ -1141,7 +1224,7 @@ function storedTheme() {
   return t === 'dark' || t === 'light' ? t : null;
 }
 const preferredTheme = () => storedTheme() || (darkQuery && darkQuery.matches ? 'dark' : 'light');
-const applyTheme = t => document.documentElement.setAttribute('data-theme', t);
+const applyTheme = t => { document.documentElement.setAttribute('data-theme', t); profilFarben(pfFarben); }; // Profilfarben gleich im neuen Ton
 function toggleTheme() {
   const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
   try { localStorage.setItem('spiele-theme', next); } catch (e) {}
