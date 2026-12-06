@@ -90,5 +90,74 @@
     return s;
   }
 
-  globalThis.Querschlaeger = { REGELN, zufall, wert, niedrigste, neuesSpiel, sicht };
+  function phasePruefen(z, phase) {
+    if (z.phase !== phase) throw new Error(`Querschläger: Phase ist „${z.phase}“, erwartet „${phase}“`);
+  }
+
+  // Eine Karte vom Schuh; ist er leer, ein frisches Doppeldeck ohne die Karten auf dem Tisch
+  function karte(z, ereignisse) {
+    if (!z.schuh.length) {
+      const rest = doppeldeck();
+      for (const c of [...z.spieler.flatMap(s => s.hand), ...z.dealer.hand]) {
+        const i = rest.findIndex(d => d.r === c.r && d.f === c.f);
+        if (i >= 0) rest.splice(i, 1);
+      }
+      z.schuh = mischen(z, rest);
+      ereignisse.push({ t: 'gemischt' });
+    }
+    return z.schuh.pop();
+  }
+
+  function setzen(z0, einsaetze) {
+    phasePruefen(z0, 'einsatz');
+    const z = kopie(z0), ereignisse = [], r = z.regeln;
+    z.runde++;
+    z.dealer = { hand: [], offen: false };
+    z.spieler.forEach(s => { s.hand = []; s.einsatz = 0; s.status = s.chips > 0 ? 'aktiv' : 'raus'; });
+    if (z.schuh.length < r.mischenUnter) { z.schuh = mischen(z, doppeldeck()); ereignisse.push({ t: 'gemischt' }); }
+
+    z.spieler.forEach((s, i) => {
+      if (s.status === 'raus') { ereignisse.push({ t: 'raus', s: i }); return; }
+      let b = Math.round(Number(einsaetze && einsaetze[i]));
+      if (!Number.isFinite(b)) b = r.minEinsatz;
+      b = Math.min(Math.max(b, r.minEinsatz), r.maxEinsatz, s.chips);
+      s.einsatz = b; s.chips -= b;
+      ereignisse.push({ t: 'einsatz', s: i, betrag: b });
+    });
+
+    // reihum austeilen: alle Spieler, Dealer, alle Spieler, Dealer
+    for (let n = 0; n < 2; n++) {
+      z.spieler.forEach(s => { if (s.status === 'aktiv') s.hand.push(karte(z, ereignisse)); });
+      z.dealer.hand.push(karte(z, ereignisse));
+    }
+
+    z.spieler.forEach((s, i) => {
+      if (s.status === 'aktiv' && wert(s.hand).summe === 21) {
+        const gewinn = s.einsatz + Math.floor(1.5 * s.einsatz);
+        s.status = 'blackjack'; s.chips += gewinn;
+        ereignisse.push({ t: 'blackjack', s: i, gewinn });
+      }
+    });
+    z.phase = z.spieler.some(s => s.status === 'aktiv') ? 'ziehen' : 'sabotage';
+    return { z, ereignisse };
+  }
+
+  function ziehen(z0, wahl) {
+    phasePruefen(z0, 'ziehen');
+    const z = kopie(z0), ereignisse = [];
+    z.spieler.forEach((s, i) => {
+      if (s.status !== 'aktiv') return;
+      if (!(wahl && wahl[i] === true)) { s.status = 'steht'; ereignisse.push({ t: 'steht', s: i }); return; }
+      const c = karte(z, ereignisse);
+      s.hand.push(c);
+      ereignisse.push({ t: 'karte', s: i, karte: c });
+      const summe = wert(s.hand).summe;
+      if (summe > 21) { s.status = 'bust'; ereignisse.push({ t: 'bust', s: i }); }
+      else if (summe === 21) { s.status = 'steht'; ereignisse.push({ t: 'steht', s: i }); }
+    });
+    if (!z.spieler.some(s => s.status === 'aktiv')) z.phase = 'sabotage';
+    return { z, ereignisse };
+  }
+
+  globalThis.Querschlaeger = { REGELN, zufall, wert, niedrigste, neuesSpiel, sicht, setzen, ziehen };
 })();
