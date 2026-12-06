@@ -14,6 +14,8 @@
     try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
     if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', t);
+    // Demo: einheitliche Oberfläche aller Spiele (nur mit ?demo im Link)
+    if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
   })();
 </script>
 <style>
@@ -244,6 +246,24 @@
     .task{font-size:19px;line-height:26px}
     .keys,.hide-sm{display:none}
   }
+  /* Demo, einheitlich: Startseite als Menükarte, Auswahl als Kästen (wie Hakenschlag/Rauswurf) */
+  .ui-neu #start{width:min(500px,100%);box-sizing:border-box;padding:32px;margin:8px auto 24px;background:var(--sheet);
+    border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2)}
+  .ui-neu #start .on-cols{grid-template-columns:minmax(0,1fr);gap:20px}
+  .ui-neu .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0;background:none;border:0;border-radius:0;margin:0 0 20px}
+  .ui-neu .pick span{padding:10px 12px;border:1px solid var(--line-strong);border-radius:8px;color:var(--ink);text-align:center}
+  .ui-neu .pick label:hover span{background:var(--hover)}
+  .ui-neu .pick input:checked+span{border:2px solid var(--ink);padding:9px 11px;background:var(--paper);color:var(--ink)}
+  .ui-neu button.btn{height:44px;padding:0 20px;font:600 15px/20px var(--ui)}
+  .ui-neu #goWrap button{width:100%}
+  .ui-neu .sheet:has(#start:not([hidden])) .top{display:none}
+  .ui-neu #start a.home{display:inline-flex;margin:-12px 0 8px -4px;padding:2px 4px;border-radius:6px;font:500 15px/24px var(--ui);
+    color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
+  .ui-neu #start a.home:hover{color:var(--ink)}
+  .ui-neu .btn kbd{margin-left:10px;color:var(--sheet);background:transparent;border-color:color-mix(in srgb,var(--sheet) 45%,transparent)}
+  .ui-neu .btn.secondary kbd{color:var(--ink);border-color:var(--line-strong)}
+  .ui-neu :not(.btn)>kbd{display:inline-block;min-width:0;height:auto;font:500 12px/1 var(--mono);color:var(--ink);background:var(--sheet);
+    border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;padding:3px 6px;box-sizing:border-box}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
@@ -376,6 +396,15 @@ const SOLO = { name: 'Du', short: 'Du', c: 'var(--p2)', cs: 'var(--p2-soft)', cl
 // ---------- Demo: Profil (profil.js) – Name und Farbe je Platz ----------
 const PF = window.Profil || null;
 let DEMO = new URLSearchParams(location.search).has('demo');
+// Demo, einheitlich: Leertaste startet (wie in den anderen Spielen), Auswahl nur per Klick
+const UI_NEU = document.documentElement.classList.contains('ui-neu');
+if (UI_NEU) {
+  document.querySelector('#end h1').textContent = 'Fertig';
+  const home = document.createElement('a'); home.className = 'home'; home.href = 'spiele.html'; home.textContent = '‹ Alle Spiele';
+  document.getElementById('start').prepend(home);
+  document.querySelectorAll('#go kbd, #again kbd').forEach(k => { k.textContent = 'Leertaste'; });
+  document.querySelector('#again').firstChild.textContent = 'Noch mal';
+}
 // Töne je Farbschlüssel; die ersten vier sind die heutigen --p1…--p4
 const PF_TOENE = {
   light: { blau: '#1f6f86', rot: '#d0553a', gruen: '#4d7a2a', lila: '#7a4a8c', orange: '#d98612', pink: '#cc4f8a', gelb: '#a89000', braun: '#8a5a3b' },
@@ -791,7 +820,7 @@ function finish() {
     `<td class="num ${who(p).cls}">${fmt(h.guesses[p], 2)}<br>+${h.pts[p]}</td>`).join('')}</tr>`).join('');
   $('sumFoot').innerHTML = `<tr><td>Gesamt</td><td></td>${cols.map(p => `<td class="num ${who(p).cls}">${totals[p]}</td>`).join('')}</tr>`;
   renderScore();
-  $('again').disabled = false; $('again').firstChild.textContent = 'Nochmal'; $('endNote').textContent = mode === 'online' && net && net.note ? net.note : '';
+  $('again').disabled = false; $('again').firstChild.textContent = UI_NEU ? 'Noch mal' : 'Nochmal'; $('endNote').textContent = mode === 'online' && net && net.note ? net.note : '';
   $('toLobby').hidden = mode !== 'online'; $('toLobby').disabled = false; // online: weiterspielen oder zusammen zurück in die Lobby
   $('again').focus({ preventScroll: true });
 }
@@ -867,12 +896,12 @@ addEventListener('keydown', e => {
   const onButton = e.target.tagName === 'BUTTON' || e.target.tagName === 'A';
   if (!$('start').hidden) {
     if (e.target.type === 'text') return; // Code tippen
-    if (e.key === '1' || e.key === '2' || e.key === '3') selectMode(e.key === '3' ? 'online' : e.key);
-    if (e.key === 'Enter' && !onButton) { e.preventDefault(); startGame(); }
+    if (!UI_NEU && (e.key === '1' || e.key === '2' || e.key === '3')) selectMode(e.key === '3' ? 'online' : e.key);
+    if ((e.key === 'Enter' || (UI_NEU && e.key === ' ')) && !onButton) { e.preventDefault(); startGame(); }
     return;
   }
   if (!$('end').hidden) {
-    if (e.key === 'Enter' && !onButton) { e.preventDefault(); again(); }
+    if ((e.key === 'Enter' || (UI_NEU && e.key === ' ')) && !onButton) { e.preventDefault(); again(); }
     if (e.key.toLowerCase() === 'l' && !$('toLobby').hidden) toLobby();
     return;
   }

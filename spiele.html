@@ -14,6 +14,8 @@
     try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
     if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', t);
+    // Demo: einheitliche Oberfläche aller Spiele (nur mit ?demo im Link)
+    if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
   })();
 </script>
 <style>
@@ -426,6 +428,8 @@
     .pf-edit{min-width:0;width:100%}
     body:has(.demo-toggle:not([hidden])){padding-top:56px}
   }
+  /* Demo, einheitlich: keine Buchstaben-Tasten an den Blättern */
+  .ui-neu .go kbd{display:none}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
@@ -1295,7 +1299,7 @@
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.invite, .profil')) return;
     const k = e.key.toLowerCase();
-    const hit = sheets.find(s => s.dataset.key === k);
+    const hit = !document.documentElement.classList.contains('ui-neu') && sheets.find(s => s.dataset.key === k);
     if (hit && document.body.classList.contains('lobby-on')) { castVote(gameOf(hit)); return; } // in der Lobby: Taste = Stimme
     if (hit) { hit.focus(); merkeZuletzt(gameOf(hit)); location.href = hit.href; return; }
     if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) {

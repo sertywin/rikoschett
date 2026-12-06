@@ -13,6 +13,8 @@
     try { t = localStorage.getItem('spiele-theme'); } catch (e) {}
     if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', t);
+    // Demo: einheitliche Oberfläche aller Spiele (nur mit ?demo im Link)
+    if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
   })();
 </script>
 <style>
@@ -110,6 +112,17 @@
   .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
   .theme-toggle svg{width:18px;height:18px;display:block}
   .theme-toggle.away{opacity:0;pointer-events:none;transition:opacity .2s var(--ease)}
+  /* Demo, einheitlich: Steuerung zum Aufklappen wie in Hakenschlag */
+  .ui-neu .more{margin:4px 0 20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .ui-neu .more summary{cursor:pointer;padding:10px 2px;font:600 14px/22px var(--ui);color:var(--ink);list-style:none;
+    display:flex;justify-content:space-between;align-items:center;border-radius:6px}
+  .ui-neu .more summary::-webkit-details-marker{display:none}
+  .ui-neu .more summary::after{content:'+';font:500 18px/1 var(--mono);color:var(--text-2)}
+  .ui-neu .more[open] summary::after{content:'–'}
+  .ui-neu .more summary:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .ui-neu .card{width:min(500px,100%)}
+  .ui-neu .stack.two{display:grid;grid-template-columns:1.25fr 1fr}
+  .ui-neu .label{font-size:14px;font-weight:600;color:var(--ink)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
@@ -121,6 +134,8 @@
 </div>
 <script>
 'use strict';
+// Demo, einheitlich: Tasten nur noch zum Starten; Auswahl per Klick, ohne Tastenkappen
+const UI_NEU = document.documentElement.classList.contains('ui-neu');
 // ================== Rauswurf (Prototyp) ==================
 // Zwei Kreise, eine Arena. Schüsse verletzen nicht, sie schubsen: jeder Treffer erhöht den Prozentwert,
 // und je höher der ist, desto weiter fliegt man. Raus ist, wer das Blatt verlässt.
@@ -316,9 +331,9 @@ addEventListener('keydown', e => {
   const client = net && net.role === 'client', startKey = e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter';
   if (state === 'lobby') { if (e.code === 'Escape') backToMenu(); return; }
   if (state === 'menu') {
-    if (e.code === 'Digit1' || e.code === 'Digit2') { setMap(Object.keys(MAPS)[+e.code.slice(-1) - 1]); SFX.click(); showCard('menu'); return; }
-    if (e.code === 'KeyC') { setOpp(OPPS[(OPPS.indexOf(opp) + 1) % OPPS.length]); SFX.click(); showCard('menu'); return; }
-    if (e.code === 'KeyO') { openOnline(); return; }
+    if (!UI_NEU && (e.code === 'Digit1' || e.code === 'Digit2')) { setMap(Object.keys(MAPS)[+e.code.slice(-1) - 1]); SFX.click(); showCard('menu'); return; }
+    if (!UI_NEU && e.code === 'KeyC') { setOpp(OPPS[(OPPS.indexOf(opp) + 1) % OPPS.length]); SFX.click(); showCard('menu'); return; }
+    if (!UI_NEU && e.code === 'KeyO') { openOnline(); return; }
     if (startKey) { e.preventDefault(); startMatch(); }
     return;
   }
@@ -1208,7 +1223,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const mapButtons = () => `<p class="label">Arena</p>
     <div class="maps" role="group" aria-label="Arena">
       ${Object.entries(MAPS).map(([k, m], i) => `<button class="opt" data-map="${k}" aria-pressed="${k === mapKey}">
-        <span class="top">${m.name}<kbd>${i + 1}</kbd></span><small>${m.desc}</small></button>`).join('')}
+        <span class="top">${m.name}${UI_NEU ? '' : `<kbd>${i + 1}</kbd>`}</span><small>${m.desc}</small></button>`).join('')}
     </div>`;
 // Online-Karten: Spiel erstellen oder beitreten, auf den Freund warten, verbunden
 function showOnlineCard(kind) {
@@ -1262,15 +1277,15 @@ function showCard(kind) {
     <p>Schieß den anderen vom Blatt. Treffer tun nicht weh – aber je öfter du getroffen wirst, desto weiter fliegst du. Drei Leben.</p>
     ${notice ? `<p class="notice" role="status">${esc(notice)}</p>` : ''}
     ${mapButtons()}
-    <p class="label">Gegner <kbd>C</kbd></p>
+    <p class="label">Gegner${UI_NEU ? '' : ' <kbd>C</kbd>'}</p>
     <div class="maps opps" role="group" aria-label="Gegner">
       ${OPPS.map(k => `<button class="opt" data-opp="${k}" aria-pressed="${k === opp}">
         <span class="top">${k === 'mensch' ? 'Mensch' : AI_LEVELS[k].name}</span><small>${k === 'mensch' ? 'zu zweit' : 'Computer'}</small></button>`).join('')}
     </div>
-    ${keyTable()}
-    <div class="stack">
+    ${UI_NEU ? `<details class="more"><summary>Steuerung und Waffen</summary>${keyTable()}</details>` : keyTable()}
+    <div class="stack${UI_NEU ? ' two' : ''}">
       <button id="go">${go}</button>
-      <button id="online" class="secondary">Online mit einem Freund <kbd>O</kbd></button>
+      <button id="online" class="secondary">${UI_NEU ? 'Online' : 'Online mit einem Freund <kbd>O</kbd>'}</button>
     </div>`;
   else if (kind === 'pause') card.innerHTML = `
     <a class="home" href="spiele.html">‹ Alle Spiele</a>
@@ -1293,6 +1308,7 @@ function showCard(kind) {
     <p>${!vsAI() ? NAMES[1 - winner] + ' ist' : winner === 0 ? 'Der Computer (' + AI_LEVELS[opp].name + ') ist' : 'Du bist'} vom Blatt geflogen.</p>
     <button id="go">${go}</button>
     <p class="hint"><a href="#" id="tomenu">Arena oder Gegner wechseln</a></p>`;
+  if (UI_NEU) { const h = card.querySelector('h2'); if (h) h.innerHTML = h.innerHTML.replace(/!(\s*)$/, '$1'); }
   ov.hidden = false;
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
   // Online beim Freund: Weiter und Noch mal gehen als Bitte an den Gastgeber, der rechnet

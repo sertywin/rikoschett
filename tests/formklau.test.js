@@ -41,7 +41,11 @@ test('Formklau online: heißt der Freund mit Namen, man selbst bleibt „Du“',
   eq(G(`players[0].name`), 'Freund'); eq(G(`players[0].color`), G(`COLORS[0].c`));
   G(`net = null`);
 });
-function winnerTest() { G(`winner = players[1]`); eq(G(`winLine(true)`), 'Du gewinnst!'); G(`winner = players[0]`); eq(G(`winLine(true)`), 'Max gewinnt!'); G(`winner = null`); }
+// in der Demo (einheitliche Oberfläche) stehen die Ansagen ohne Ausrufezeichen, sonst wie bisher
+function winnerTest() {
+  const bang = G(`typeof UI_NEU !== 'undefined' && UI_NEU`) ? '' : '!';
+  G(`winner = players[1]`); eq(G(`winLine(true)`), 'Du gewinnst' + bang); G(`winner = players[0]`); eq(G(`winLine(true)`), 'Max gewinnt' + bang); G(`winner = null`);
+}
 test('Formklau online: Gastgeber verteilt die Farben (doppelt → frei)', () => {
   ROBIN('lila');
   G(`window.__out = []; net = { role: 'host', code: 'ABCDE', connected: true, conn: { open: true, send: m => __out.push(m) } }; startMatch('online');

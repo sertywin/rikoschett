@@ -13,6 +13,8 @@
     try { t = localStorage.getItem('spiele-theme'); } catch (e) {}
     if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', t);
+    // Demo: einheitliche Oberfläche aller Spiele (nur mit ?demo im Link)
+    if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
   })();
 </script>
 <style>
@@ -424,6 +426,8 @@ const BOT_NAMES = ['Radiergummi', 'Spitzer', 'Tintenklecks', 'Büroklammer', 'Li
 // ================== Demo: Profil (profil.js) – Name und Farbe je Spieler ==================
 const PF = window.Profil || null;
 let DEMO = new URLSearchParams(location.search).has('demo');
+// Demo, einheitlich: Tasten nur noch zum Starten; Auswahl per Klick, ohne Tastenkappen
+const UI_NEU = document.documentElement.classList.contains('ui-neu');
 // Töne je Farbschlüssel; die ersten fünf sind die heutigen --p1…--p5 (--p6 Grau ist keine Profilfarbe)
 const PF_TOENE = {
   light: { blau: '#1f6f86', rot: '#d0553a', gruen: '#3d8a4c', gelb: '#b8841c', lila: '#7b4fa6', orange: '#e0700f', pink: '#cc4f8a', braun: '#7a4f33' },
@@ -655,14 +659,14 @@ addEventListener('keydown', e => {
     return;
   }
   if (state === 'menu') {
-    const d = /^Digit(\d)$/.exec(e.code);
+    const d = !UI_NEU && /^Digit(\d)$/.exec(e.code);
     if (d && MAP_KEYS[+d[1] - 1]) { setMap(MAP_KEYS[+d[1] - 1]); SFX.click(); showCard('menu'); return; }
     if (e.target.closest && e.target.closest('summary')) return;   // Leertaste/Enter klappt hier nur auf und zu
-    if (e.code === 'KeyS') { setMode(modeKey === 'dm' ? 'ctf' : 'dm'); SFX.click(); showCard('menu'); return; }
-    if (e.code === 'KeyG') { setBots(BOT_COUNTS[(BOT_COUNTS.indexOf(botCount) + 1) % BOT_COUNTS.length]); SFX.click(); showCard('menu'); return; }
-    if (e.code === 'KeyT') { const ks = Object.keys(TEMPOS); setTempo(ks[(ks.indexOf(tempoKey) + 1) % ks.length]); SFX.click(); showCard('menu'); return; }
-    if (e.code === 'KeyC') { const ks = Object.keys(AI_LEVELS); setLevel(ks[(ks.indexOf(level) + 1) % ks.length]); SFX.click(); showCard('menu'); return; }
-    if (e.code === 'KeyO') { openOnline(); return; }
+    if (!UI_NEU && e.code === 'KeyS') { setMode(modeKey === 'dm' ? 'ctf' : 'dm'); SFX.click(); showCard('menu'); return; }
+    if (!UI_NEU && e.code === 'KeyG') { setBots(BOT_COUNTS[(BOT_COUNTS.indexOf(botCount) + 1) % BOT_COUNTS.length]); SFX.click(); showCard('menu'); return; }
+    if (!UI_NEU && e.code === 'KeyT') { const ks = Object.keys(TEMPOS); setTempo(ks[(ks.indexOf(tempoKey) + 1) % ks.length]); SFX.click(); showCard('menu'); return; }
+    if (!UI_NEU && e.code === 'KeyC') { const ks = Object.keys(AI_LEVELS); setLevel(ks[(ks.indexOf(level) + 1) % ks.length]); SFX.click(); showCard('menu'); return; }
+    if (!UI_NEU && e.code === 'KeyO') { openOnline(); return; }
     if (startKey) { e.preventDefault(); startMatch(); }
     return;
   }
@@ -2574,10 +2578,10 @@ const keyTable = () => `
     <span>Ton</span><span><kbd>M</kbd> an / leise / aus</span>
   </div>`;
 // slim: einzeilige Knöpfe; die Unterzeile steht dann nur als Tooltip dran
-const optGroup = (label, key, list, cur, attr, slim) => `${slim ? '<div class="optrow">' : ''}<p class="label">${label}${key ? ` <kbd>${key}</kbd>` : ''}</p>
+const optGroup = (label, key, list, cur, attr, slim) => `${slim ? '<div class="optrow">' : ''}<p class="label">${label}${key && !UI_NEU ? ` <kbd>${key}</kbd>` : ''}</p>
     <div class="opts${slim ? ' slim' : ''}" style="--n:${list.length}" role="group" aria-label="${label}">
       ${list.map(([k, top, small, kb]) => `<button class="opt${slim ? ' slim' : ''}" data-${attr}="${k}" aria-pressed="${String(k) === String(cur)}"${slim && small ? ` title="${small}"` : ''}>
-        <span class="top">${top}${kb ? `<kbd>${kb}</kbd>` : ''}</span>${slim ? '' : `<small>${small}</small>`}</button>`).join('')}
+        <span class="top">${top}${kb && !UI_NEU ? `<kbd>${kb}</kbd>` : ''}</span>${slim ? '' : `<small>${small}</small>`}</button>`).join('')}
     </div>${slim ? '</div>' : ''}`;
 let moreOpen = false;   // „Steuerung und Waffen“ bleibt beim Umschalten der Auswahl so, wie man es gelassen hat
 function showCard(kind) {
@@ -2601,7 +2605,7 @@ function showCard(kind) {
       <div class="weapons">Hammer und Pistole hast du immer. <b>Schrotflinte</b>, <b>Granatwerfer</b> und <b>Laser</b> liegen auf der Karte, dazu <b>Herzen</b> und <b>Rüstung</b>. In der Mitte jeder Karte liegt ein <b>Scharfschützengewehr</b> mit 5 Schuss: Der erste Treffer zeichnet den Gegner (roter Ring), der zweite ist sofort tödlich. Die eigene Granate schubst dich hoch – damit kommst du überall hin. Am grauen Klebeband rutscht der Haken ab, Rotstift ist tödlich.</div>
       <p class="tips">${hintsOn ? 'Im Spiel zeigen dir Tipps den Haken. <a href="#" id="tipsoff">Tipps ausschalten</a>' : 'Die Tipps im Spiel sind aus. <a href="#" id="tipson">Wieder einschalten</a>'}</p>
     </details>
-    <div class="stack two"><button id="go">${go}</button><button id="online" class="secondary">Online <kbd>O</kbd></button></div>
+    <div class="stack two"><button id="go">${go}</button><button id="online" class="secondary">Online${UI_NEU ? '' : ' <kbd>O</kbd>'}</button></div>
     ${hintsOn ? '<p class="hint">Neu hier? Probier den Haken erst unter „Üben“ aus.</p>' : ''}`;
   else if (kind === 'pause') card.innerHTML = `
     ${heimLink()}
@@ -2626,6 +2630,7 @@ function showCard(kind) {
     ${client ? '<p class="status">Der Gastgeber startet die nächste Runde.</p>' : `<button id="go">${go}</button>`}
     <p class="hint">${net ? (client ? '' : '<a href="#" id="tolobby">Zur Lobby <kbd>L</kbd></a> · ') + '<a href="#" id="leave">Spiel verlassen</a>' : '<a href="#" id="tomenu">Karte oder Gegner wechseln</a>'}</p>`;
   }
+  if (UI_NEU) { const h = card.querySelector('h2'); if (h) h.innerHTML = h.innerHTML.replace(/!(\s*)$/, '$1'); }
   ov.hidden = false;
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
   const goBtn = card.querySelector('#go');

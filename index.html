@@ -80,6 +80,11 @@
   .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
   .theme-toggle svg{width:18px;height:18px;display:block}
   .theme-toggle.away{opacity:0;pointer-events:none;transition:opacity .2s var(--ease)}
+  /* Demo, einheitlich: Ton-Knopf neben Hell/Dunkel (wie Hakenschlag), Online-Karte wie die anderen Menükarten */
+  .sound-toggle{right:52px;display:none}
+  .ui-neu .sound-toggle{display:grid}
+  .ui-neu .card{width:min(500px,100%)}
+  .ui-neu .card h2{margin:0 0 8px;font:400 46px/52px var(--hand)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
@@ -272,7 +277,23 @@ addEventListener('pageshow', () => { if (preferredTheme() !== themeName) applyTh
   new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   document.body.appendChild(b); sync();
   // Während einer laufenden Runde ausblenden, sonst deckt er den Namen oben rechts zu; in der Pause ist er wieder da
-  const watch = () => { b.classList.toggle('away', state === 'play' && !paused && !lobbyOpen()); requestAnimationFrame(watch); };
+  const sv = d => svg('<path d="M4 9.5h3l4.5-4v13l-4.5-4H4z"/>' + d);
+  const SOUND = { an: sv('<path d="M15 9a4 4 0 0 1 0 6M17.8 6.5a7.5 7.5 0 0 1 0 11"/>'), aus: sv('<path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>') };
+  const sb = document.createElement('button');
+  sb.type = 'button'; sb.className = 'theme-toggle sound-toggle';
+  let shownMute = null;
+  sb.addEventListener('click', () => { muted = !muted; if (!muted) SFX.click(); sb.blur(); });
+  document.body.appendChild(sb);
+  const watch = () => {
+    const away = state === 'play' && !paused && !lobbyOpen();
+    b.classList.toggle('away', away); sb.classList.toggle('away', away);
+    if (shownMute !== muted) {
+      shownMute = muted;
+      const label = muted ? 'Ton aus – klicken für an' : 'Ton an – klicken für aus';
+      sb.innerHTML = muted ? SOUND.aus : SOUND.an; sb.setAttribute('aria-label', label); sb.title = label + ' (M)';
+    }
+    requestAnimationFrame(watch);
+  };
   requestAnimationFrame(watch);
 })();
 // Geschoss-Arten: n=normal, p=Schrot, r=Rakete, d=Bohrer, c=Streubombe
@@ -1448,6 +1469,8 @@ const aiDebug = new URLSearchParams(location.search).has('kidebug');
 // Online gilt, was der Gastgeber eingestellt hat (kommt im Schnappschuss als dm).
 const DEMO_URL = new URLSearchParams(location.search).has('demo');
 let demo = DEMO_URL;
+document.documentElement.classList.toggle('ui-neu', demo);   // Demo: einheitliche Oberfläche aller Spiele
+if (demo) document.querySelector('#lobby h2').textContent = 'Online';   // Demo, einheitlich: wie die Online-Karten der anderen Spiele
 // Demo zum Ausprobieren: ?fresser im Link legt fast nur Tintenfresser aus, und das schnell hintereinander
 let fresserDemo = new URLSearchParams(location.search).has('fresser');
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -2780,10 +2803,10 @@ function drawTitle() {
 
   ctx.save(); ctx.translate(90, 110); ctx.rotate(-0.05); display('Rikoschett', 0, 0, 140, INK, 'left'); ctx.restore();
   text('Panzerduell zu zweit oder gegen den Computer – jede Kugel prallt bis zu dreimal ab, pass auf dich selbst auf', 96, 192, 16, TEXT2, 400, 'left');
-  // Zurück zur Spieleauswahl (spiele.html) oben rechts
-  const homeW = textW('‹ Alle Spiele', 14, 500);
-  text('‹ Alle Spiele', W - 96, 52, 14, TEXT2, 500, 'right');
-  hot(W - 96 - homeW - 8, 52 - 18, homeW + 16, 36, 'GameMenu');
+  // Zurück zur Spieleauswahl (spiele.html): oben rechts, in der Demo oben links wie in den anderen Spielen
+  const homeW = textW('‹ Alle Spiele', 14, 500), homeX = demo ? 96 : W - 96 - homeW, homeY = demo ? 28 : 52;
+  text('‹ Alle Spiele', homeX, homeY, 14, TEXT2, 500, 'left');
+  hot(homeX - 8, homeY - 18, homeW + 16, 36, 'GameMenu');
 
   // Schussbahn: Rückwand und zwei Banden aus Tusche
   ctx.fillStyle = INK2; ctx.beginPath();
@@ -2843,9 +2866,9 @@ function drawTitle() {
   text(modeDesc(), 96, 648, 13, MUTED, 400, 'left');
 
   keyHints([{ keys: ['↑', '↓'], label: 'wählen' }, { keys: ['Leertaste'], label: 'los' }], 96, 690, 12, MUTED, 500, 'left');
-  hintSpots(keyHints([
-    { label: demo ? 'Demo: an' : 'Demo: aus' }, { label: 'Steuerung' }, { label: 'Power-ups' }, { label: muted ? 'Ton an' : 'Ton aus' },
-  ], W - 96, 690, 13, TEXT2, 500, 'right'), 690, ['Demo', 'ShowControls', 'ShowPups', 'Sound']);
+  const foot = [{ label: demo ? 'Demo: an' : 'Demo: aus' }, { label: 'Steuerung' }, { label: 'Power-ups' }];
+  if (!demo) foot.push({ label: muted ? 'Ton an' : 'Ton aus' });
+  hintSpots(keyHints(foot, W - 96, 690, 13, TEXT2, 500, 'right'), 690, ['Demo', 'ShowControls', 'ShowPups', 'Sound']);
 
   if (menu) drawMenu();
   if (net && net.role === 'client' && net.connected) {
@@ -2997,7 +3020,7 @@ function render() {
     if (paused) {
       overlay(0.85);
       display('Pause', W / 2, H / 2 - 24, 88, INK);
-      hintSpots(keyHints([{ keys: ['Esc', 'P'], label: 'weiter' }, { keys: ['Q'], label: net ? 'Spiel verlassen' : 'zum Menü' }], W / 2, H / 2 + 48, 16),
+      hintSpots(keyHints([{ keys: ['Esc', 'P'], label: demo ? 'Weiter' : 'weiter' }, { keys: ['Q'], label: net ? 'Spiel verlassen' : 'zum Menü' }], W / 2, H / 2 + 48, 16),
         H / 2 + 48, ['Escape', 'KeyQ']);
       hintSpots(keyHints([{ label: '‹ Alle Spiele' }], W / 2, H / 2 + 96, 14, TEXT2, 500), H / 2 + 96, ['GameMenu']);
     }
@@ -3047,7 +3070,7 @@ function render() {
     // online: weiterspielen (Revanche) oder zusammen zurück in die Lobby
     const lobbyHint = net && net.connected ? [{ keys: ['L'], label: 'Zur Lobby', color: INK, weight: 600 }] : [];
     hintSpots(keyHints([
-      { keys: ['Leertaste'], label: 'Revanche', color: INK, weight: 600 },
+      { keys: ['Leertaste'], label: demo ? 'Noch mal' : 'Revanche', color: INK, weight: 600 },
       ...lobbyHint,
       { keys: ['Esc'], label: net ? 'Verlassen' : 'Menü' },
     ], W / 2, hy, 16), hy, ['Space', ...(lobbyHint.length ? ['KeyL'] : []), 'Escape']);
@@ -3098,7 +3121,7 @@ function handleMeta() {
     if (pressed.has('ShowPups')) { menu = 'pups'; SFX.click(); return; }
     if (pressed.has('Sound')) { muted = !muted; if (!muted) SFX.click(); }
     // Demo an/aus: gilt auch online, wenn man danach ein Spiel eröffnet (der Freund übernimmt es)
-    if (pressed.has('Demo')) { demo = !demo; SFX.click(); }
+    if (pressed.has('Demo')) { demo = !demo; document.documentElement.classList.toggle('ui-neu', demo); SFX.click(); }
     if (pressed.has('ModePrev')) cycleMode(-1);
     if (pressed.has('ModeNext')) cycleMode(1);
     if (pressed.has('MapPrev')) cycleMap(-1);
