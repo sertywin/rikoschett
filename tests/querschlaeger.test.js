@@ -242,4 +242,23 @@ test('Lobby mit drei: „Jetzt starten“, sobald zwei da sind', () => {
   G(`net = null; document.getElementById('btnGoNow').hidden = true; T = null; zeigeStart('allein')`);
 });
 
+test('Einheitliche Oberfläche (Demo): Menükarte mit „‹ Alle Spiele“, Leertaste startet', () => {
+  G(`T = null; zeigeStart('allein')`);
+  ok(G(`document.documentElement.classList.contains('ui-neu')`), 'mit ?demo an');
+  ok(G(`!!document.querySelector('#start a.home[href="spiele.html"]')`), '‹ Alle Spiele in der Karte');
+  eq(G(`document.querySelector('#los kbd').textContent`), 'Leertaste');
+  G(`dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))`);
+  ok(G(`!!T && document.getElementById('start').hidden`), 'Leertaste startet');
+});
+
+test('Einheitliche Oberfläche (Demo): „Noch mal“ und Ansage ohne Ausrufezeichen', () => {
+  G(`starte({ modus: 'allein', bots: 1, staerke: 'einfach', seed: 4 })`);
+  G(`for (let n = 0; n < 500 && !T.vorbei; n++) { const p = T.s.phase; waehle(0, p === 'einsatz' ? 10 : p === 'ziehen' ? false : null); }`);
+  ok(G(`T.vorbei`));
+  eq(G(`document.getElementById('again').firstChild.textContent.trim()`), 'Noch mal');
+  ok(G(`!document.getElementById('endeTitel').textContent.includes('!')`), 'ohne Ausrufezeichen');
+  G(`dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))`);
+  eq(G(`T.vorbei`), false, 'Leertaste spielt noch mal');
+});
+
 test('aufräumen', () => { G(`T = null`); speicherLeeren(); });

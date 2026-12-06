@@ -14,6 +14,8 @@
     try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
     if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', t);
+    // Demo: einheitliche Oberfläche aller Spiele (nur mit ?demo im Link)
+    if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
   })();
 </script>
 <style>
@@ -186,6 +188,25 @@
   #ende .sieger{display:inline-block;padding:0 8px;border:2.5px solid var(--hot);border-radius:50% 45% 55% 50%;transform:rotate(-2deg)}
   .actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 
+  /* Demo, einheitlich: Startseite als Menükarte, Auswahl als Kästen (wie Hakenschlag und Größen schätzen) */
+  .ui-neu #start{width:min(500px,100%);padding:32px;margin:8px auto 24px;background:var(--sheet);
+    border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2)}
+  .ui-neu #start h1{font-size:38px;line-height:44px}
+  .ui-neu #start .lead{font-size:16px;line-height:25px}
+  .ui-neu #start .on-cols{grid-template-columns:minmax(0,1fr);gap:20px}
+  .ui-neu .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0;background:none;border:0;border-radius:0;margin:0 0 20px}
+  .ui-neu .pick span{height:100%;display:grid;place-items:center;padding:10px 12px;border:1px solid var(--line-strong);border-radius:8px;color:var(--ink);text-align:center;line-height:20px}
+  .ui-neu .pick label:hover span{background:var(--paper)}
+  .ui-neu .pick input:checked+span{border:2px solid var(--ink);padding:9px 11px;background:var(--paper);color:var(--ink)}
+  .ui-neu button.btn{height:44px;padding:0 20px;font:600 15px/20px var(--ui)}
+  .ui-neu #goWrap button{width:100%}
+  .ui-neu .sheet:has(#start:not([hidden])) .top{display:none}
+  .ui-neu #start a.home{display:inline-flex;margin:-12px 0 8px -4px;padding:2px 4px;border-radius:6px;font:500 15px/24px var(--ui);
+    color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
+  .ui-neu #start a.home:hover{color:var(--ink)}
+  .ui-neu .btn kbd{margin-left:10px;color:var(--sheet);background:transparent;border-color:color-mix(in srgb,var(--sheet) 45%,transparent)}
+  .ui-neu .btn.secondary kbd{color:var(--ink);border-color:var(--line-strong)}
+
   @media (max-width:720px){
     .sheet{padding:12px 12px 20px}
     .block{padding:0 8px 8px 30px;background-image:linear-gradient(90deg,transparent 18px,var(--margin) 18px,var(--margin) 20px,transparent 20px),
@@ -293,6 +314,9 @@ const Q = globalThis.Querschlaeger;
 const PF = window.Profil || null;
 let DEMO = new URLSearchParams(location.search).has('demo');
 let TEMPO = 1;       // Faktor für alle Animationsdauern; 0 = alles sofort (Tests)
+// Demo, einheitlich: Menükarte mit „‹ Alle Spiele“, Leertaste startet und spielt noch mal, „Noch mal“, Ansagen ohne Ausrufezeichen
+const UI_NEU = document.documentElement.classList.contains('ui-neu');
+const NOCH_MAL = UI_NEU ? 'Noch mal' : 'Nochmal';
 let T = null;        // der Tisch, siehe starte()
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -622,12 +646,13 @@ function verdrahten() {
 function zeigeEnde() {
   const s = T.s, sieger = Q.sieger(s);
   const namen = sieger.map(anzeigeName);
-  $('endeTitel').textContent = sieger.length > 1 ? 'Gleichstand: ' + namen.join(' & ') : (istDu(sieger[0]) ? 'Du gewinnst!' : namen[0] + ' gewinnt!');
+  const ruf = UI_NEU ? '' : '!';
+  $('endeTitel').textContent = sieger.length > 1 ? 'Gleichstand: ' + namen.join(' & ') : (istDu(sieger[0]) ? 'Du gewinnst' + ruf : namen[0] + ' gewinnt' + ruf);
   const reihe = s.spieler.map((x, i) => i).sort((a, b) => s.spieler[b].chips - s.spieler[a].chips);
   $('endeListe').innerHTML = reihe.map(i => `<li>${sieger.includes(i) ? '<span class="sieger">' : '<span>'}${esc(anzeigeName(i))} – ${s.spieler[i].chips} Chips</span></li>`).join('');
   const online = T.modus === 'online' && net && net.connected;
   $('toLobby').hidden = !online; $('toLobby').disabled = false;
-  if (!(net && net.gone)) { $('again').disabled = false; $('again').firstChild.textContent = 'Nochmal'; }
+  if (!(net && net.gone)) { $('again').disabled = false; $('again').firstChild.textContent = NOCH_MAL; }
   $('ende').hidden = false;
 }
 
@@ -657,10 +682,19 @@ $('menschen').addEventListener('change', modusAnzeigen);
 $('bereit').onclick = bereit;
 new MutationObserver(() => { if (T && !$('tisch').hidden) render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 $('los').onclick = startKlick;
+if (UI_NEU) {
+  const home = document.createElement('a'); home.className = 'home'; home.href = 'spiele.html'; home.textContent = '‹ Alle Spiele';
+  $('start').prepend(home);
+  document.querySelectorAll('#los kbd, #again kbd, #bereit kbd').forEach(k => { k.textContent = 'Leertaste'; });
+  $('again').firstChild.textContent = NOCH_MAL;
+}
 $('again').onclick = nochmal;
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (!$('start').hidden && e.key === 'Enter' && modusWahl() !== 'online' && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); startKlick(); }
+  const knopf = e.target && /^(BUTTON|A|SELECT|INPUT)$/.test(e.target.tagName || '');
+  const los = e.key === 'Enter' || (UI_NEU && e.key === ' ' && !knopf);
+  if (!$('start').hidden && los && modusWahl() !== 'online' && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); startKlick(); }
+  else if (T && T.vorbei && !$('ende').hidden && UI_NEU && e.key === ' ' && !knopf) { e.preventDefault(); nochmal(); }
   else if (T && T.vorbei && !$('ende').hidden && e.key.toLowerCase() === 'l' && !$('toLobby').hidden) toLobby();
   else if (T && T.vorbei && !$('ende').hidden && e.key === 'Enter') { e.preventDefault(); nochmal(); }
   else if (T && !T.vorbei && !$('tisch').hidden) spielTaste(e);
