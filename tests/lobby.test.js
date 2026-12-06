@@ -58,6 +58,24 @@ test('Startmenü mit Demo: Begrüßung, eigene Farbe, Links mit ?demo', () => {
   ok(G(`!document.querySelector('.demo-toggle').hidden`), 'Demo-Schalter sichtbar');
   eq(G(`document.querySelector('.demo-toggle').getAttribute('aria-pressed')`), 'true');
 });
+test('Querschläger nur mit Demo im Startmenü', () => {
+  G(`Profil.setzeDemo(false); renderProfil()`);
+  ok(G(`document.querySelector('a.sheet.querschlaeger').closest('li').hidden`), 'ohne Demo versteckt');
+  ok(G(`!sichtbareBlaetter().some(a => a.classList.contains('querschlaeger'))`), 'Taste Q und Pfeiltasten finden es ohne Demo nicht');
+  G(`Profil.setzeDemo(true); renderProfil()`);
+  ok(G(`!document.querySelector('a.sheet.querschlaeger').closest('li').hidden`), 'mit Demo sichtbar');
+  ok(G(`new URL(document.querySelector('a.sheet.querschlaeger').href).searchParams.has('demo')`));
+  ok(G(`sichtbareBlaetter().some(a => a.classList.contains('querschlaeger') && a.dataset.key === 'q')`));
+  eq(G(`GAMES.querschlaeger.max`), 4);
+  eq(G(`document.querySelector('a.sheet.querschlaeger .marken').textContent`), 'allein gegen Bots · an einem Gerät · online bis 4');
+});
+test('Lobby bietet Querschläger nur mit Demo an', () => {
+  G(`Profil.setzeDemo(false); renderProfil()`);
+  eq(G(`fits('querschlaeger')`), false);
+  G(`Profil.setzeDemo(true); renderProfil()`);
+  eq(G(`fits('querschlaeger')`), true);
+  eq(G(`fits('rikoschett')`), true, 'andere Spiele unverändert');
+});
 test('Startmenü: Rot als eigene Farbe macht den Gegner blau', () => {
   G(`Profil.speichern({name:'Robin',farbe:'rot'}); renderProfil()`);
   eq(G(`document.body.style.getPropertyValue('--p2').trim()`), G(`ton('blau')[0]`));
