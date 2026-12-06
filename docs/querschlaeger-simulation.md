@@ -3,8 +3,8 @@
 ## Kurz gesagt
 
 - **Sabotage ist nicht zu selten, eher das Gegenteil:** Mit vier Spielern wird in 78 % der Runden geschossen, im Schnitt 1,5-mal, und 4 von 5 Schüssen treffen. Zu zweit fällt nur in jeder dritten Runde ein Schuss.
-- **Die Abstufung funktioniert, und Schießen lohnt sich:** Wer bei 16 steht, wird in 14 % der Fälle abgeschossen, bei 20 in 45 %, bei 21 in 65 %. Ein Bot, der nie schießt, gewinnt nur 11 % der Partien statt fairer 25 %; derselbe Bot mit Schießen gewinnt 29 %. Die Regel „niedrigste Karte“ schützt vor allem die Hände bis 15 (13 % → 5 % getroffen); oben bei 19 bis 21 ändert sie kaum etwas.
-- **Die gekoppelte Beute bremst den Geizhals, stoppt ihn aber nicht:** Mit festem Betrag gewinnt er 57 %, gekoppelt noch 34 %. Der eigentliche Grund: Gegen den Dealer verliert man im Schnitt Geld (alle enden mit rund 75 von 100 Chips), und wer wenig setzt, verliert am wenigsten. „Meiste Chips nach 10 Runden“ belohnt also Vorsicht. *Vorschlag:* ein Mindesteinsatz, der steigt (z. B. ab Runde 6 mindestens 10), oder ein Bonus für hohe Einsätze.
+- **Die Abstufung funktioniert, und Schießen lohnt sich:** Wer bei 16 steht, wird in 14 % der Fälle abgeschossen, bei 20 in 45 %, bei 21 in 65 %. Ein Bot, der nie schießt, gewinnt gegen drei schwere Bots nur 11 % der Partien; derselbe Bot mit Schießen gewinnt 29 %. Die Regel „niedrigste Karte“ schützt vor allem die Hände bis 15 (13 % → 5 % getroffen); oben bei 19 bis 21 ändert sie kaum etwas.
+- **Die gekoppelte Beute bremst den Geizhals, stoppt ihn aber nicht:** Verglichen mit demselben Bot, der 10 setzt, bringt das Minimum mit festem Betrag 21 Punkte mehr Siege (36 % → 57 %), gekoppelt nur noch 5 Punkte (29 % → 34 %). Der eigentliche Grund: Gegen den Dealer verliert man im Schnitt Geld (alle enden mit rund 75 von 100 Chips), und wer wenig setzt, verliert am wenigsten. „Meiste Chips nach 10 Runden“ belohnt also Vorsicht. *Vorschlag:* ein Mindesteinsatz, der steigt (z. B. ab Runde 6 mindestens 10), oder ein Bonus für hohe Einsätze.
 - **Bei 10 Runden bleiben:** „Bis einer übrig“ dauert im Schnitt 44 Runden, jede zehnte Partie über 78. Wer nach Runde 10 führt, gewinnt am Ende ohnehin in 64 % der Fälle.
 - **Offen:** Die Bots spielen noch nicht optimal; der „schwere“ Bot setzt mehr und schneidet schlechter ab als der einfache. Ob vorsichtiges Stehenbleiben bei 15 besser ist als auf 20 zu gehen, misst diese Simulation nicht.
 
@@ -31,22 +31,24 @@ Risiko je Stand: Wie oft wird ein Spieler, der vor der Sabotage bei dieser Summe
 
 ## 2. Lohnt sich Schießen?
 
-Je ein Bot mit Sonderrolle gegen drei schwere Bots. Bei vier Spielern wären 25 % Siege fair.
+Je ein Bot mit Sonderrolle gegen drei schwere Bots. **Vergleichsmaßstab ist der einfache Bot, nicht 25 %:** Die schweren Bots spielen schwächer als der einfache, deshalb liegt schon der einfache Bot über 25 %. Nie-Schießer und einfacher Bot unterscheiden sich nur darin, ob sie schießen.
 
-| Sonderrolle | Siege | fair wäre | Chips am Ende (Ø) | Chips der anderen (Ø) | pleite |
-| --- | --- | --- | --- | --- | --- |
-| Nie-Schießer (schießt nie) | 11,2 % | 25,0 % | 75,1 | 80,4 | 0,7 % |
-| Einfach (schießt, wenn er trifft) | 28,6 % | 25,0 % | 93,1 | 67,4 | 0,0 % |
-| Immer-Schießer (schießt jede Runde) | 33,0 % | 25,0 % | 93,9 | 64,6 | 0,0 % |
+| Sonderrolle | Siege | Chips am Ende (Ø) | Chips der anderen (Ø) | pleite |
+| --- | --- | --- | --- | --- |
+| Nie-Schießer (schießt nie) | 11,2 % | 75,1 | 80,4 | 0,7 % |
+| Einfach (schießt, wenn er trifft) | 28,6 % | 93,1 | 67,4 | 0,0 % |
+| Immer-Schießer (schießt jede Runde) | 33,0 % | 93,9 | 64,6 | 0,0 % |
 
 ## 3. Gekoppelte Beute oder fester Betrag?
 
-Der Geizhals setzt immer 5 und schießt, wann immer er trifft, bevorzugt auf hohe Einsätze. Lohnt sich das kleine, geizige Spiel?
+Der Geizhals spielt wie der einfache Bot, setzt aber immer 5 statt 10. Lohnt sich das kleine, geizige Spiel? Vergleich ist jeweils der einfache Bot unter derselben Beuteregel.
 
-| Sonderrolle | Siege | fair wäre | Chips am Ende (Ø) | Chips der anderen (Ø) | pleite |
-| --- | --- | --- | --- | --- | --- |
-| Geizhals, gekoppelte Beute | 34,0 % | 25,0 % | 102,3 | 67,1 | 0,0 % |
-| Geizhals, fester Betrag (10) | 56,5 % | 25,0 % | 117,8 | 60,3 | 0,0 % |
+| Sonderrolle | Siege | Chips am Ende (Ø) | Chips der anderen (Ø) | pleite |
+| --- | --- | --- | --- | --- |
+| Einfach (setzt 10), gekoppelte Beute | 28,6 % | 93,1 | 67,4 | 0,0 % |
+| Geizhals (setzt 5), gekoppelte Beute | 34,0 % | 102,3 | 67,1 | 0,0 % |
+| Einfach (setzt 10), fester Betrag (10) | 35,8 % | 95,7 | 63,0 | 0,0 % |
+| Geizhals (setzt 5), fester Betrag (10) | 56,5 % | 117,8 | 60,3 | 0,0 % |
 
 | Aufstellung | Schüsse pro Runde | Runden mit Schuss | Trefferquote | Pleiten | Chips am Ende (Ø) |
 | --- | --- | --- | --- | --- | --- |

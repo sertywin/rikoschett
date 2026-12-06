@@ -79,6 +79,7 @@ const immer = lauf('Immer-Schießer', ['immer', 'schwer', 'schwer', 'schwer']);
 const einfachGegen = lauf('Einfach gegen schwer', ['einfach', 'schwer', 'schwer', 'schwer']);
 const geizG = lauf('Geizhals gekoppelt', ['geiz', 'schwer', 'schwer', 'schwer'], { beute: 'gekoppelt' });
 const geizF = lauf('Geizhals fest', ['geiz', 'schwer', 'schwer', 'schwer'], { beute: 'fest' });
+const einfachF = lauf('Einfach gegen schwer, fest', ['einfach', 'schwer', 'schwer', 'schwer'], { beute: 'fest' });
 const schwerF = lauf('4× schwer fest', ['schwer', 'schwer', 'schwer', 'schwer'], { beute: 'fest' });
 const bisEiner = lauf('Bis einer übrig', ['schwer', 'schwer', 'schwer', 'schwer'], { ende: 'bisEiner' });
 const frei = lauf('Beliebige Karte', ['schwer', 'schwer', 'schwer', 'schwer'], { schuss: 'frei' });
@@ -90,9 +91,9 @@ const SCHUSS_KOPF = kopf(['Aufstellung', 'Schüsse pro Runde', 'Runden mit Schus
 const rolleZeile = (name, s) => {
   const r = s.rolle[0], rest = s.rolle.slice(1);
   const restChips = rest.reduce((a, x) => a + x.chips, 0) / (s.partien * rest.length);
-  return zeile([name, pz(r.siege, s.partien), pz(1, s.rolle.length), zahl(r.chips / s.partien), zahl(restChips), pz(r.pleite, s.partien)]);
+  return zeile([name, pz(r.siege, s.partien), zahl(r.chips / s.partien), zahl(restChips), pz(r.pleite, s.partien)]);
 };
-const ROLLE_KOPF = kopf(['Sonderrolle', 'Siege', 'fair wäre', 'Chips am Ende (Ø)', 'Chips der anderen (Ø)', 'pleite']);
+const ROLLE_KOPF = kopf(['Sonderrolle', 'Siege', 'Chips am Ende (Ø)', 'Chips der anderen (Ø)', 'pleite']);
 
 let md = `# Querschläger: Simulation
 
@@ -115,7 +116,7 @@ ${STAENDE.map(k => { const b = grund.stand[k], alle = STAENDE.reduce((a, x) => a
 
 ## 2. Lohnt sich Schießen?
 
-Je ein Bot mit Sonderrolle gegen drei schwere Bots. Bei vier Spielern wären 25 % Siege fair.
+Je ein Bot mit Sonderrolle gegen drei schwere Bots. **Vergleichsmaßstab ist der einfache Bot, nicht 25 %:** Die schweren Bots spielen schwächer als der einfache, deshalb liegt schon der einfache Bot über 25 %. Nie-Schießer und einfacher Bot unterscheiden sich nur darin, ob sie schießen.
 
 ${ROLLE_KOPF}
 ${rolleZeile('Nie-Schießer (schießt nie)', nie)}
@@ -124,11 +125,13 @@ ${rolleZeile('Immer-Schießer (schießt jede Runde)', immer)}
 
 ## 3. Gekoppelte Beute oder fester Betrag?
 
-Der Geizhals setzt immer 5 und schießt, wann immer er trifft, bevorzugt auf hohe Einsätze. Lohnt sich das kleine, geizige Spiel?
+Der Geizhals spielt wie der einfache Bot, setzt aber immer 5 statt 10. Lohnt sich das kleine, geizige Spiel? Vergleich ist jeweils der einfache Bot unter derselben Beuteregel.
 
 ${ROLLE_KOPF}
-${rolleZeile('Geizhals, gekoppelte Beute', geizG)}
-${rolleZeile('Geizhals, fester Betrag (10)', geizF)}
+${rolleZeile('Einfach (setzt 10), gekoppelte Beute', einfachGegen)}
+${rolleZeile('Geizhals (setzt 5), gekoppelte Beute', geizG)}
+${rolleZeile('Einfach (setzt 10), fester Betrag (10)', einfachF)}
+${rolleZeile('Geizhals (setzt 5), fester Betrag (10)', geizF)}
 
 ${SCHUSS_KOPF}
 ${schussZeile('4× schwer, gekoppelt', grund)}
@@ -182,7 +185,7 @@ ${schussZeile('4× schwer', grund)}
 
 // „Kurz gesagt“ bleibt erhalten, wenn es schon von Hand geschrieben wurde
 try {
-  const alt = readFileSync(ZIEL, 'utf8');
+  const alt = readFileSync(ZIEL, 'utf8').replace(/\r\n/g, '\n'); // Git unter Windows checkt mit CRLF aus
   const m = alt.match(/## Kurz gesagt\n\n([\s\S]*?)\n## 1\./);
   if (m && !m[1].includes('wird nach dem Lauf von Hand ergänzt')) md = md.replace(/## Kurz gesagt\n\n[\s\S]*?\n## 1\./, `## Kurz gesagt\n\n${m[1]}\n## 1.`);
 } catch { /* noch kein Bericht */ }
