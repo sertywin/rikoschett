@@ -407,7 +407,7 @@ function nimmWahl(platz, wert) {
   if (!entscheider(T.s).includes(platz) || !istMensch(T.plaetze[platz]) || !gueltig(T.s, platz, wert)) return;
   T.wahl[platz] = T.s.phase === 'einsatz' ? Number(wert) : wert;
   T.gewaehlt[platz] = true;
-  if (T.s.phase === 'sabotage') T.auswahl.ziel = null;
+  if (T.s.phase === 'sabotage' && platz === blick()) T.auswahl.ziel = null; // die Wahl eines anderen lässt die eigene Auswahl stehen
   if (!offeneMenschen().length) aufloesen(); else fortsetzen();
 }
 
@@ -451,8 +451,10 @@ function anwenden(r, phase) {
   }
   if (phase === 'abrechnen') return dealerAufdecken(() => weiterNach(0));
   T.dealerZeigen = null;
+  const ms = { einsatz: 600, ziehen: 500, sabotage: 1400 }[phase] || 0;
+  T.busy = TEMPO !== 0 && ms > 0; // vor dem Zeichnen: während der Animation gibt es keine Knöpfe (auch nicht bei den Gästen)
   render();
-  weiterNach({ einsatz: 600, ziehen: 500, sabotage: 1400 }[phase] || 0);
+  weiterNach(ms);
 }
 function weiterNach(ms) {
   T.busy = TEMPO !== 0 && ms > 0;
@@ -855,7 +857,7 @@ function onHostData(c, m) {
       break;
     }
     case 'wahl':
-      if (!c.slot || !me.started || !T || !T.z || T.vorbei) break;
+      if (!c.slot || !me.started || !T || !T.z || T.vorbei || T.busy) break;
       if (m.runde !== T.z.runde || m.phase !== T.z.phase || m.schritt !== T.schritt) break; // verspätet: ignorieren
       if (T.plaetze[c.slot] && T.plaetze[c.slot].art === 'gast') nimmWahl(c.slot, m.wert);
       break;
@@ -867,7 +869,8 @@ function onHostData(c, m) {
 function hostWaiting() {
   const have = net.guests.size + 1;
   netStatus(net.lobby ? 'Warte auf die anderen… ' + have + ' von ' + net.n + ' da' : have === 1 ? 'Warte auf deine Freunde…' : have + ' Spieler da – du kannst jetzt starten.');
-  $('btnGoNow').hidden = net.lobby || have < 2;
+  // aus der Lobby startet es von selbst, wenn alle da sind; ab drei Erwarteten auch früher, falls einer nicht kommt
+  $('btnGoNow').hidden = net.lobby ? !(net.n > 2 && have >= 2) : have < 2;
 }
 // ein Gast ist weg: vor dem Start ist der Platz frei, im Spiel übernimmt ein einfacher Bot
 function guestGone(slot) {

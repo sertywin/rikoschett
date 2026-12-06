@@ -204,4 +204,42 @@ test('Gastgeber aus der Lobby: belegter Code führt nicht zu einem neuen Code', 
   G(`window.Peer = window.__peer; net = null; zeigeStart('allein')`);
 });
 
+// Gastgeber online ohne Netz: Platz 0 = du, Platz 1 = Gast, Platz 2 = Bot
+function hostTisch() {
+  G(`net = { role: 'host', guests: new Map(), started: true, connected: true, code: 'ABCDE', again: new Set(), lobby: false };
+     tischAufbauen([{ name: 'A', art: 'du', farbe: null, bot: null, id: null }, { name: 'B', art: 'gast', farbe: null, bot: null, id: null },
+                    { name: 'Bot 1', art: 'bot', farbe: null, bot: 'nie', id: null }], 'online', 0, { modus: 'online' }, 21)`);
+}
+test('Während der Animation keine Knöpfe, und der Gastgeber nimmt dann keine Wahl an', () => {
+  G(`TEMPO = 1`);
+  G(`starte({ modus: 'allein', bots: 1, staerke: 'einfach', seed: 31 }); waehle(0, 10)`);
+  ok(G(`T.busy`), 'nach dem Setzen läuft die Animation');
+  eq(G(`document.querySelectorAll('#block .karte, #block .setzen, #block .ziel').length`), 0, 'keine Knöpfe während der Animation');
+  G(`TEMPO = 0`);
+  hostTisch();
+  G(`T.busy = true; onHostData({ slot: 1 }, { t: 'wahl', runde: T.z.runde, phase: T.z.phase, schritt: T.schritt, wert: 10 })`);
+  ok(G(`!T.gewaehlt[1]`), 'Wahl während der Animation verworfen');
+  G(`T.busy = false; fristLoeschen(); net = null`);
+});
+
+test('Ein Gast, der zielt, löscht die Zielauswahl des Gastgebers nicht', () => {
+  hostTisch();
+  G(`(() => { const z = T.z, k = (...r) => r.map(x => ({ r: x, f: 0 }));
+     z.runde = 1; z.phase = 'sabotage'; z.dealer.hand = k(9, 8);
+     [[10, 7, 2], [13, 12], [10, 7]].forEach((h, i) => { z.spieler[i].hand = k(...h); z.spieler[i].status = 'steht'; z.spieler[i].einsatz = 10; z.spieler[i].chips = 90; });
+     ladeZustand(z); })()`);
+  G(`T.auswahl.ziel = 2; onHostData({ slot: 1 }, { t: 'wahl', runde: T.z.runde, phase: 'sabotage', schritt: T.schritt, wert: null })`);
+  ok(G(`T.gewaehlt[1]`), 'Gast hat gewählt');
+  eq(G(`T.auswahl.ziel`), 2, 'Auswahl des Gastgebers bleibt');
+  G(`fristLoeschen(); net = null`);
+});
+
+test('Lobby mit drei: „Jetzt starten“, sobald zwei da sind', () => {
+  G(`net = { role: 'host', lobby: true, n: 3, guests: new Map([[1, {}]]), started: false }; hostWaiting()`);
+  ok(G(`!document.getElementById('btnGoNow').hidden`));
+  G(`net = { role: 'host', lobby: true, n: 2, guests: new Map(), started: false }; hostWaiting()`);
+  ok(G(`document.getElementById('btnGoNow').hidden`), 'zu zweit startet es ohnehin von selbst');
+  G(`net = null; document.getElementById('btnGoNow').hidden = true; T = null; zeigeStart('allein')`);
+});
+
 test('aufräumen', () => { G(`T = null`); speicherLeeren(); });
