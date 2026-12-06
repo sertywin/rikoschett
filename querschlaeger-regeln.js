@@ -86,6 +86,7 @@
   function sicht(z) {
     const s = kopie(z);
     delete s.schuh;
+    delete s.rng; // aus dem Zufallszustand ließe sich der ganze Schuh samt verdeckter Dealerkarte zurückrechnen
     if (!s.dealer.offen && s.dealer.hand.length > 1) s.dealer.hand[1] = null;
     return s;
   }

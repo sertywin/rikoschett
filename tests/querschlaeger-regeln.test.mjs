@@ -305,3 +305,9 @@ test('Partie meldet jeden Schritt mit dem Zustand davor', () => {
   assert.equal(phasen.filter(p => p === 'abrechnen').length, 10);
   assert.ok(phasen.includes('sabotage'));
 });
+
+test('Sicht verrät den Zufallszustand nicht (sonst ließe sich die Dealerkarte zurückrechnen)', () => {
+  const { z } = Q.setzen(Q.neuesSpiel({ spieler: [{ name: 'A' }, { name: 'B' }], seed: 12345 }), [10, 10]);
+  assert.equal(Q.sicht(z).rng, undefined);
+  assert.equal(typeof z.rng, 'number');
+});
