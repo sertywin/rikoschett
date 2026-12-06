@@ -180,4 +180,28 @@ test('Tastatur: 3 und Enter setzen 15, S steht, 1 und P in der Sabotage', () => 
   eq(G(`T.s.spieler[1].hand.length`), 2, 'nicht geschossen');
 });
 
+test('Gast: bösartiger Zustand vom Gastgeber kommt nicht als HTML auf die Seite', () => {
+  G(`T = null; zustandAnnehmen({ t: 'zustand', platz: 1, schritt: 1, busy: false, vorbei: false, rest: null, markiert: {}, geflogen: {}, getroffen: [], dealerZeigen: null, chipsVorher: [],
+    plaetze: [{ name: 'A', farbe: null, art: 'du' }, { name: 'B', farbe: null, art: 'gast' }], gewaehlt: [false, false],
+    s: { runde: 1, phase: 'einsatz', regeln: { runden: '<img id=boese1 src=x>' }, dealer: { hand: [], offen: false },
+         spieler: [{ name: 'A', chips: '<img id=boese2 src=x>', einsatz: 0, hand: [{ r: '<img id=boese3 src=x>', f: 0 }], status: 'steht' },
+                   { name: 'B', chips: 50, einsatz: 0, hand: [], status: 'steht' }] } })`);
+  ok(G(`!document.getElementById('boese1') && !document.getElementById('boese2') && !document.getElementById('boese3')`), 'kein eingeschleustes Element');
+  G(`T = null; zeigeStart('allein')`);
+});
+
+test('Gastgeber: „lobby“ von einer Verbindung ohne Platz wird ignoriert', () => {
+  G(`net = { role: 'host', guests: new Map(), connected: true, started: true, code: 'ABCDE' }; onHostData({}, { t: 'lobby' })`);
+  ok(G(`!net.toLobby`), 'keine Lobby-Weiterleitung');
+  G(`net = null`);
+});
+
+test('Gastgeber aus der Lobby: belegter Code führt nicht zu einem neuen Code', () => {
+  G(`window.__peer = window.Peer; window.Peer = function () { this.on = (ev, f) => { if (ev === 'error') this.fehler = f; }; this.destroy = () => {}; };
+     hostOnline('ABCDE', 2, true); net.peer.fehler({ type: 'unavailable-id' })`);
+  ok(G(`!net || net.code === 'ABCDE'`), 'kein stiller Wechsel auf einen anderen Code');
+  ok(G(`document.getElementById('netStatus').textContent.includes('ABCDE')`), 'Hinweis nennt den Code');
+  G(`window.Peer = window.__peer; net = null; zeigeStart('allein')`);
+});
+
 test('aufräumen', () => { G(`T = null`); speicherLeeren(); });

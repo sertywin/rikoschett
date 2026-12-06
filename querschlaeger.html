@@ -766,9 +766,47 @@ function senden() {
   };
   net.guests.forEach((c, platz) => sendTo(c, Object.assign({ platz }, gemeinsam)));
 }
+// Gast: alles vom Gastgeber erst prüfen – nur ganze Zahlen, gültige Karten und feste Werte kommen auf die Seite
+const ganz = (x, min, max) => (Number.isInteger(x) && x >= min && x <= max ? x : null);
+const PHASEN = ['einsatz', 'ziehen', 'sabotage', 'abrechnen', 'ende'], STATUS = ['aktiv', 'steht', 'bust', 'blackjack', 'raus'], ARTEN = ['du', 'mensch', 'gast', 'bot'];
+function saubereKarte(c) {
+  if (c === null) return null;
+  const r = c && ganz(c.r, 1, 13), f = c && ganz(c.f, 0, 3);
+  return r == null || f == null ? undefined : { r, f };
+}
+function saubereHand(h, verdecktErlaubt) {
+  if (!Array.isArray(h) || h.length > 14) return null;
+  const k = h.map(saubereKarte);
+  return k.some(c => c === undefined || (c === null && !verdecktErlaubt)) ? null : k;
+}
+function saubereSicht(s, n) {
+  if (!s || typeof s !== 'object' || !PHASEN.includes(s.phase) || ganz(s.runde, 0, 1000) == null) return null;
+  const runden = s.regeln && ganz(s.regeln.runden, 1, 1000);
+  if (runden == null || !s.dealer || !Array.isArray(s.spieler) || s.spieler.length !== n) return null;
+  const dHand = saubereHand(s.dealer.hand, true);
+  if (!dHand) return null;
+  const spieler = s.spieler.map(x => {
+    const chips = x && ganz(x.chips, 0, 1e6), einsatz = x && ganz(x.einsatz, 0, 1e6), hand = x && saubereHand(x.hand, false);
+    return chips == null || einsatz == null || !hand || !STATUS.includes(x.status) ? null : { name: String(x.name || '').slice(0, 40), chips, einsatz, hand, status: x.status };
+  });
+  if (spieler.includes(null)) return null;
+  return { runde: s.runde, phase: s.phase, regeln: Object.assign({}, Q.REGELN, { runden }), dealer: { hand: dHand, offen: s.dealer.offen === true }, spieler };
+}
+const zahlenObjekt = o => { const e = {}; if (o && typeof o === 'object') for (const k of Object.keys(o)) { const i = ganz(+k, 0, 3), v = ganz(o[k], 0, 20); if (i != null && v != null) e[i] = v; } return e; };
 // Gast: Zustand vom Gastgeber übernehmen
 function zustandAnnehmen(m) {
-  if (!m || !m.s || !Array.isArray(m.plaetze) || !Number.isInteger(m.platz)) return;
+  if (!m || !Array.isArray(m.plaetze) || m.plaetze.length < 2 || m.plaetze.length > 4 || ganz(m.platz, 0, m.plaetze.length - 1) == null) return;
+  const sicht = saubereSicht(m.s, m.plaetze.length);
+  if (!sicht) return;
+  m = Object.assign({}, m, {
+    s: sicht,
+    plaetze: m.plaetze.map(p => ({ name: String(p && p.name || '').slice(0, 40), farbe: p && FARB_REIHE.includes(p.farbe) ? p.farbe : null, art: p && ARTEN.includes(p.art) ? p.art : 'bot' })),
+    gewaehlt: sicht.spieler.map((_, i) => !!(Array.isArray(m.gewaehlt) && m.gewaehlt[i] === true)),
+    schritt: ganz(m.schritt, 0, 1e7) || 0, rest: typeof m.rest === 'number' && m.rest >= 0 && m.rest <= 600000 ? m.rest : null,
+    markiert: zahlenObjekt(m.markiert), geflogen: zahlenObjekt(m.geflogen),
+    getroffen: Array.isArray(m.getroffen) ? m.getroffen.map(i => ganz(i, 0, 3)).filter(i => i != null) : [],
+    dealerZeigen: ganz(m.dealerZeigen, 0, 14), chipsVorher: sicht.spieler.map((_, i) => (Array.isArray(m.chipsVorher) ? ganz(m.chipsVorher[i], 0, 1e6) : null))
+  });
   if (!T || T.modus !== 'online') T = leererTisch('online', m.plaetze, m.platz);
   if (T.schritt !== m.schritt) T.auswahl.ziel = null;
   T.plaetze = m.plaetze; T.ich = m.platz; T.s = m.s; T.gewaehlt = m.gewaehlt; T.schritt = m.schritt; T.busy = !!m.busy;
@@ -822,7 +860,7 @@ function onHostData(c, m) {
       if (T.plaetze[c.slot] && T.plaetze[c.slot].art === 'gast') nimmWahl(c.slot, m.wert);
       break;
     case 'again': if (c.slot) { me.again.add(c.slot); vielleichtNochmal(); } break;
-    case 'lobby': toLobby(true); break;
+    case 'lobby': if (c.slot) toLobby(true); break;
     case 'bye': if (c.slot) guestGone(c.slot); break;
   }
 }
@@ -928,7 +966,11 @@ function hostOnline(fixed, n, lobby = false) {
   });
   peer.on('error', e => {
     if (net !== me) return;
-    if (e.type === 'unavailable-id') { hostOnline(undefined, me.n, lobby); return; }
+    if (e.type === 'unavailable-id') {
+      // aus der Lobby warten die anderen auf genau diesen Code: nicht still wechseln, sondern melden
+      if (lobby) { teardownNet(); onlineView('start'); netStatus('Das Spiel ' + code + ' ist schon offen – vermutlich in einem anderen Tab. Bitte geht zurück in die Lobby und startet neu.'); return; }
+      hostOnline(undefined, me.n, lobby); return;
+    }
     if (me.connected) return;
     teardownNet(); onlineView('start');
     netStatus('Das Spiel konnte nicht erstellt werden (' + e.type + '). Bitte nochmal versuchen.');
