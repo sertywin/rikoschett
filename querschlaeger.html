@@ -150,6 +150,27 @@
   .munition{flex-basis:100%;font:500 12px/16px var(--mono);color:var(--text-2)}
   .uhr{font:500 13px/16px var(--mono);color:var(--hot)}
 
+  /* Online (wie Größen schätzen) */
+  .online{margin:0 0 8px;padding:20px 0 0;border-top:1.5px dashed var(--line-strong)}
+  .on-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+  .online h3{margin:0 0 4px;font:600 17px/24px var(--ui)}
+  .online p{margin:0 0 14px;color:var(--text-2);font-size:15px;line-height:23px}
+  .online input[type=text]{min-width:0;height:48px;padding:0 12px;border-radius:8px;outline:none;
+    font:500 18px/24px var(--mono);color:var(--ink);background:var(--paper);border:1px solid var(--line-strong)}
+  .online input[type=text]:focus{border-color:var(--ink)}
+  .code-row{display:flex;gap:8px}
+  .code-row input{flex:1;letter-spacing:.2em;text-transform:uppercase}
+  .online .code{margin:4px 0 12px;font:500 40px/48px var(--mono);letter-spacing:.2em;color:var(--ink)}
+  #link{display:block;width:100%;margin-bottom:4px;font-size:14px !important}
+  button.btn.quiet{color:var(--text-2);background:transparent;border-color:transparent;padding:0 8px}
+  button.btn.quiet:hover{opacity:1;color:var(--ink)}
+  .net-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+  .net-status{margin:0;min-height:23px;color:var(--text-2);font-size:15px;line-height:23px}
+  .net-status:empty{display:none}
+  #endeNotiz{margin:0 0 12px;color:var(--text-2)}
+  #endeNotiz:empty{display:none}
+  @media (max-width:720px){ .on-cols{grid-template-columns:1fr;gap:20px} }
+
   /* Weitergeben an einem Gerät: deckt den ganzen Tisch ab */
   .uebergabe{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:24px;background:var(--sheet);
     background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,var(--rule) 31px,var(--rule) 32px)}
@@ -181,6 +202,7 @@
 </style>
 <script src="querschlaeger-regeln.js"></script>
 <script src="profil.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
 <main class="sheet">
@@ -196,7 +218,7 @@
     <div class="pick" role="radiogroup" aria-label="Wie gespielt wird">
       <label><input type="radio" name="modus" value="allein" checked><span>Allein gegen Bots</span></label>
       <label><input type="radio" name="modus" value="geraet"><span>An einem Gerät</span></label>
-      <label><input type="radio" name="modus" value="online" disabled><span>Online</span></label>
+      <label><input type="radio" name="modus" value="online"><span>Online</span></label>
     </div>
     <div class="optionen" id="optAllein">
       <label>Bots <select id="bots"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
@@ -208,6 +230,39 @@
       <label>Stärke <select id="staerkeGeraet"><option value="einfach">einfach</option><option value="schwer" selected>schwer</option></select></label>
     </div>
     <p class="hinweis" id="hinweisGeraet" hidden>Höchstens 4 Plätze. Vor der Sabotage gebt ihr das Gerät reihum weiter, damit keiner sieht, auf wen der andere zielt.</p>
+    <div class="online" id="online" hidden>
+      <div class="on-cols" id="onStart">
+        <div>
+          <h3>Spiel erstellen</h3>
+          <p>Du bekommst einen Code und einen Link für bis zu drei Freunde.</p>
+          <button class="btn" id="btnHost" type="button">Spiel erstellen</button>
+        </div>
+        <div>
+          <h3>Code bekommen?</h3>
+          <p>Gib den Code deines Freundes ein.</p>
+          <form class="code-row" id="joinForm">
+            <input type="text" id="codeIn" maxlength="5" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Code deines Freundes">
+            <button class="btn">Beitreten</button>
+          </form>
+        </div>
+      </div>
+      <div id="onWait" hidden>
+        <h3>Schick deinen Freunden den Code oder den Link</h3>
+        <p class="code" id="codeOut"></p>
+        <input type="text" id="link" readonly aria-label="Link zum Spiel">
+        <div class="optionen" style="margin:16px 0 0">
+          <label>Bots dazu <select id="onBots"><option value="auto" selected>automatisch</option><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></label>
+          <label>Stärke <select id="onStaerke"><option value="einfach">einfach</option><option value="schwer" selected>schwer</option></select></label>
+        </div>
+        <p class="hinweis" style="margin:8px 0 0">Automatisch: zu zweit spielt ein Bot mit, sonst keiner. Höchstens 4 Plätze.</p>
+        <div class="actions" style="margin-top:16px">
+          <button class="btn secondary" id="btnCopy" type="button">Link kopieren</button>
+          <button class="btn secondary" id="btnShare" type="button" hidden>Teilen</button>
+          <button class="btn quiet" id="btnCancel" type="button">Abbrechen</button>
+        </div>
+      </div>
+      <div class="net-row"><p class="net-status" id="netStatus" aria-live="polite"></p><button class="btn quiet" id="btnStop" type="button" hidden>Abbrechen</button><button class="btn" id="btnGoNow" type="button" hidden>Jetzt starten</button></div>
+    </div>
     <div id="goWrap"><button class="btn" id="los" type="button">Los geht’s<kbd class="hide-sm">Enter</kbd></button></div>
     <ul class="how">
       <li>Jeder setzt 5 bis 25 Chips und bekommt zwei Karten. Wer genau 21 hat, hat Blackjack.</li>
@@ -223,6 +278,7 @@
     <div id="ende" hidden>
       <h2 id="endeTitel"></h2>
       <ol id="endeListe"></ol>
+      <p id="endeNotiz"></p>
       <div class="actions"><button class="btn" id="again" type="button">Nochmal<kbd class="hide-sm">Enter</kbd></button><button class="btn secondary" id="toLobby" type="button" hidden>Zur Lobby<kbd class="hide-sm">L</kbd></button></div>
     </div>
   </section>
@@ -271,19 +327,28 @@ function starte({ modus = 'allein', menschen = 1, bots = 2, staerke = 'schwer', 
   for (let i = 0; i < bots; i++) plaetze.push({ name: 'Bot ' + (i + 1), farbe: null, art: 'bot', bot: staerke, id: null });
   if (plaetze.length < 2 || plaetze.length > 4) throw new Error('Querschläger: 2 bis 4 Plätze');
   profilVerteilen(plaetze);
+  tischAufbauen(plaetze, modus, modus === 'allein' ? 0 : null, { modus, menschen, bots, staerke }, seed);
+}
+// gemeinsamer Aufbau für offline und den Gastgeber online
+function tischAufbauen(plaetze, modus, ich, optionen, seed) {
   const z = Q.neuesSpiel({ spieler: plaetze.map(p => ({ name: p.name, bot: p.art === 'bot' ? p.bot : null })), seed: seed == null ? zufallsSeed() : seed });
-  T = {
-    modus, plaetze, ich: modus === 'allein' ? 0 : null, z, s: Q.sicht(z), wahl: [], gewaehlt: [], frist: null, uebergabe: null, vorbei: false,
-    letzteEinsaetze: plaetze.map(() => 10), optionen: { modus, menschen, bots, staerke },
-    auswahl: { einsatz: plaetze.map(() => 10), ziel: null }, getroffen: new Set(), markiert: {}, chipsVorher: z.spieler.map(s => s.chips), dealerZeigen: null, busy: false,
+  T = leererTisch(modus, plaetze, ich);
+  T.z = z; T.s = Q.sicht(z); T.optionen = optionen; T.chipsVorher = z.spieler.map(s => s.chips);
+  $('start').hidden = true; $('tisch').hidden = false; $('ende').hidden = true; $('endeNotiz').textContent = '';
+  fortsetzen();
+}
+function leererTisch(modus, plaetze, ich) {
+  return {
+    modus, plaetze, ich, z: null, s: null, wahl: [], gewaehlt: [], frist: null, fristEnde: null, uebergabe: null, vorbei: false,
+    letzteEinsaetze: plaetze.map(() => 10), optionen: null, schritt: 0,
+    auswahl: { einsatz: plaetze.map(() => 10), ziel: null }, getroffen: new Set(), markiert: {}, geflogen: {}, chipsVorher: [], dealerZeigen: null, busy: false,
     aufgedeckt: false
   };
-  $('start').hidden = true; $('tisch').hidden = false; $('ende').hidden = true;
-  fortsetzen();
 }
 
 function nochmal() {
   if (!T) return;
+  if (T.modus === 'online') return onlineNochmal();
   const o = T.optionen;
   starte({ modus: o.modus, menschen: o.menschen, bots: o.bots, staerke: o.staerke });
 }
@@ -310,6 +375,7 @@ function entscheider(s) {
 function steuert(i) {
   const p = T && T.plaetze[i];
   if (!p) return false;
+  if (T.modus === 'online') return i === T.ich && istMensch(p);
   if (!(p.art === 'du' || p.art === 'mensch')) return false;
   // an einem Gerät zielt in der Sabotage nur, wer das Gerät gerade hat und „Bereit“ gedrückt hat
   if (T.modus === 'geraet' && T.s.phase === 'sabotage') return T.uebergabe === i && T.aufgedeckt;
@@ -332,8 +398,9 @@ function gueltig(s, i, wert) {
   return false;
 }
 function waehle(platz, wert) {
-  if (!T || T.vorbei || T.busy || !T.z) return;
+  if (!T || T.vorbei || T.busy) return;
   if (!steuert(platz)) return;
+  if (!T.z) return gastWahl(platz, wert);
   nimmWahl(platz, wert);
 }
 function nimmWahl(platz, wert) {
@@ -347,6 +414,7 @@ function nimmWahl(platz, wert) {
 // Bots entscheiden, Kernfunktion der Phase, Ereignisse abspielen
 function aufloesen() {
   if (!T || T.vorbei || !T.z) return;
+  fristLoeschen();
   const z = T.z, s = Q.sicht(z), phase = z.phase, alle = f => T.plaetze.map((p, i) => f(p, i));
   const bot = p => Q.BOTS[p.bot] || Q.BOTS.einfach;
   const vonWahl = (i, sonst) => (T.gewaehlt[i] ? T.wahl[i] : sonst());
@@ -372,6 +440,7 @@ function aufloesen() {
 // neuen Zustand übernehmen und die Ereignisse sichtbar machen
 function anwenden(r, phase) {
   const vorher = T.s;
+  T.schritt++;
   T.z = r.z; T.s = Q.sicht(r.z);
   T.markiert = {};
   T.s.spieler.forEach((x, i) => { const alt = phase === 'einsatz' ? 0 : vorher.spieler[i].hand.length; if (x.hand.length > alt) T.markiert[i] = alt; });
@@ -405,12 +474,13 @@ function dealerAufdecken(dann) {
 function fortsetzen() {
   if (!T) return;
   pruefeEnde();
-  if (T.vorbei) { render(); zeigeEnde(); return; }
+  if (T.vorbei) { fristLoeschen(); render(); zeigeEnde(); profilErgebnis(); return; }
   if (T.z && !offeneMenschen().length) { aufloesen(); return; }
   if (T.modus === 'geraet' && T.s.phase === 'sabotage') {
     const offen = offeneMenschen();
     if (!offen.includes(T.uebergabe)) { T.uebergabe = offen[0]; T.aufgedeckt = false; T.auswahl.ziel = null; }
   } else { T.uebergabe = null; T.aufgedeckt = false; }
+  fristSetzen();
   render();
 }
 function pruefeEnde() {
@@ -429,6 +499,9 @@ function karteHtml(c, extra = '') {
   return `<span class="k${rot}${extra}">${RANG[c.r] || c.r}<small>${FARBE[c.f] || ''}</small></span>`;
 }
 const farbVar = i => { const f = T.plaetze[i].farbe; return f && PF_TOENE[thema()][f] ? PF_TOENE[thema()][f] : `var(--p${(i % 4) + 1})`; };
+// online heißt der eigene Platz „Du“; allein sowieso
+const istDu = i => (T.modus === 'online' ? i === T.ich : T.plaetze[i].art === 'du');
+const anzeigeName = i => (istDu(i) ? 'Du' : T.plaetze[i].name);
 const NAMEN_STATUS = { steht: 'steht', bust: 'über 21', blackjack: 'Blackjack!', raus: 'raus' };
 
 function render() {
@@ -443,6 +516,7 @@ function render() {
   s.spieler.forEach((sp, i) => { h += spielerZeile(s, sp, i, ich); });
   $('block').innerHTML = h;
   verdrahten();
+  if (net && net.role === 'host' && net.started && T.z) senden();
   const decke = T.modus === 'geraet' && !T.vorbei && T.s.phase === 'sabotage' && T.uebergabe != null && !T.aufgedeckt;
   $('uebergabe').hidden = !decke;
   if (decke) $('uebergabeText').textContent = 'Gib das Gerät an ' + T.plaetze[T.uebergabe].name;
@@ -476,7 +550,7 @@ function spielerZeile(s, sp, i, ich) {
   }
   const einsatz = sp.einsatz ? 'Einsatz ' + sp.einsatz + ' · ' : '';
   return `<div class="${klassen.join(' ')}" data-platz="${i}" style="--c:${farbVar(i)}">`
-    + `<div class="wer"><div class="name">${esc(p.name)}</div><div class="chips">${einsatz}${sp.chips}${delta}</div></div>`
+    + `<div class="wer"><div class="name">${esc(anzeigeName(i))}</div><div class="chips">${einsatz}${sp.chips}${delta}</div></div>`
     + `<div class="karten">${karten}</div><div class="summe">${summe}</div>`
     + `<div class="aktion">${aktion(s, sp, i, ich)}</div></div>`;
 }
@@ -498,16 +572,18 @@ function aktion(s, sp, i, ich) {
     const sel = T.auswahl.einsatz[i];
     for (const b of [5, 10, 15, 20, 25]) hier.push(`<button type="button" class="chip${b === sel ? ' an' : ''}" data-einsatz="${b}" data-p="${i}"${b > sp.chips && sp.chips >= 5 ? ' disabled' : ''}>${b}</button>`);
     hier.push(`<button type="button" class="chip voll setzen" data-p="${i}">Setzen</button>`);
+    hier.push(uhrHtml());
     return hier.join('');
   }
   if (s.phase === 'ziehen' && darf) {
-    return `<button type="button" class="chip voll karte" data-p="${i}">Karte</button><button type="button" class="chip stehen" data-p="${i}">Stehen</button>`;
+    return `<button type="button" class="chip voll karte" data-p="${i}">Karte</button><button type="button" class="chip stehen" data-p="${i}">Stehen</button>` + uhrHtml();
   }
   if (s.phase === 'sabotage' && i === ich && darf) {
     const z = T.auswahl.ziel, w = sp.hand[Q.niedrigste(sp.hand)];
     hier.push(`<button type="button" class="chip voll schiessen" data-p="${i}"${z == null ? ' disabled' : ''}>${z == null ? 'Ziel wählen' : 'Auf ' + esc(T.plaetze[z].name) + ' schießen'}</button>`);
     hier.push(`<button type="button" class="chip passen" data-p="${i}">Passen</button>`);
     hier.push(`<span class="munition">Munition: ${RANG[w.r] || w.r}${FARBE[w.f]}</span>`);
+    hier.push(uhrHtml());
     return hier.join('');
   }
   // fremde Zeile in der Sabotage: Ziel-Knopf und Gefahr aus Sicht von „ich“
@@ -543,10 +619,13 @@ function verdrahten() {
 
 function zeigeEnde() {
   const s = T.s, sieger = Q.sieger(s);
-  const namen = sieger.map(i => T.plaetze[i].name);
-  $('endeTitel').textContent = sieger.length > 1 ? 'Gleichstand: ' + namen.join(' & ') : (T.plaetze[sieger[0]].art === 'du' ? 'Du gewinnst!' : namen[0] + ' gewinnt!');
+  const namen = sieger.map(anzeigeName);
+  $('endeTitel').textContent = sieger.length > 1 ? 'Gleichstand: ' + namen.join(' & ') : (istDu(sieger[0]) ? 'Du gewinnst!' : namen[0] + ' gewinnt!');
   const reihe = s.spieler.map((x, i) => i).sort((a, b) => s.spieler[b].chips - s.spieler[a].chips);
-  $('endeListe').innerHTML = reihe.map(i => `<li>${sieger.includes(i) ? '<span class="sieger">' : '<span>'}${esc(T.plaetze[i].name)} – ${s.spieler[i].chips} Chips</span></li>`).join('');
+  $('endeListe').innerHTML = reihe.map(i => `<li>${sieger.includes(i) ? '<span class="sieger">' : '<span>'}${esc(anzeigeName(i))} – ${s.spieler[i].chips} Chips</span></li>`).join('');
+  const online = T.modus === 'online' && net && net.connected;
+  $('toLobby').hidden = !online; $('toLobby').disabled = false;
+  if (!(net && net.gone)) { $('again').disabled = false; $('again').firstChild.textContent = 'Nochmal'; }
   $('ende').hidden = false;
 }
 
@@ -557,9 +636,16 @@ function startKlick() {
   if (m === 'allein') starte({ modus: 'allein', bots: +$('bots').value, staerke: $('staerke').value });
   if (m === 'geraet') { const n = +$('menschen').value; starte({ modus: 'geraet', menschen: n, bots: Math.min(+$('botsGeraet').value, 4 - n), staerke: $('staerkeGeraet').value }); }
 }
+function zeigeStart(m) {
+  if (m) { const r = document.querySelector(`input[name=modus][value=${m}]`); if (r) r.checked = true; }
+  $('tisch').hidden = true; $('start').hidden = false; $('uebergabe').hidden = true;
+  modusAnzeigen();
+}
 function modusAnzeigen() {
   const m = modusWahl();
   $('optAllein').hidden = m !== 'allein'; $('optGeraet').hidden = $('hinweisGeraet').hidden = m !== 'geraet';
+  $('online').hidden = m !== 'online'; $('goWrap').hidden = m === 'online';
+  if (m !== 'online') stopOnline();
   const n = +$('menschen').value;
   [...$('botsGeraet').options].forEach(o => { o.disabled = +o.value > 4 - n; });
   if (+$('botsGeraet').value > 4 - n) $('botsGeraet').value = String(4 - n);
@@ -572,7 +658,8 @@ $('los').onclick = startKlick;
 $('again').onclick = nochmal;
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (!$('start').hidden && e.key === 'Enter' && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); startKlick(); }
+  if (!$('start').hidden && e.key === 'Enter' && modusWahl() !== 'online' && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); startKlick(); }
+  else if (T && T.vorbei && !$('ende').hidden && e.key.toLowerCase() === 'l' && !$('toLobby').hidden) toLobby();
   else if (T && T.vorbei && !$('ende').hidden && e.key === 'Enter') { e.preventDefault(); nochmal(); }
   else if (T && !T.vorbei && !$('tisch').hidden) spielTaste(e);
 });
@@ -595,6 +682,323 @@ function spielTaste(e) {
     else if (k === 'p') waehle(ich, null);
   }
 }
+
+// ---------- Uhr (nur online) ----------
+// Der Gastgeber schickt die Restzeit; jedes Gerät rechnet sie mit der eigenen Uhr weiter
+function uhrHtml() { return T && T.fristEnde ? `<span class="uhr">noch ${uhrSek()} s</span>` : ''; }
+const uhrSek = () => Math.max(0, Math.ceil((T.fristEnde - Date.now()) / 1000));
+setInterval(() => { if (T && T.fristEnde) document.querySelectorAll('#block .uhr').forEach(u => { u.textContent = 'noch ' + uhrSek() + ' s'; }); }, 250);
+let FRIST = 20000, fristTimer = null;
+{ const f = Number(new URLSearchParams(location.search).get('frist')); if (DEMO && f >= 500) FRIST = f; }
+function fristSetzen() {
+  if (!T || T.modus !== 'online' || !net || net.role !== 'host' || !T.z || T.vorbei) return;
+  if (!offeneMenschen().length) return;
+  if (T.fristSchritt === T.schritt && T.frist) return;
+  fristLoeschen();
+  T.fristSchritt = T.schritt; T.frist = T.fristEnde = Date.now() + FRIST;
+  const id = T.schritt;
+  fristTimer = setTimeout(() => fristAbgelaufen(id), FRIST);
+}
+function fristLoeschen() { clearTimeout(fristTimer); fristTimer = null; if (T) { T.frist = T.fristEnde = null; } }
+// Zeit um: Setzen = letzter Einsatz, Ziehen = Stehen, Sabotage = Passen
+function fristAbgelaufen(id) {
+  if (!T || T.schritt !== id || T.vorbei || !T.z) return;
+  const phase = T.z.phase;
+  for (const i of offeneMenschen()) { T.wahl[i] = phase === 'einsatz' ? T.letzteEinsaetze[i] : phase === 'ziehen' ? false : null; T.gewaehlt[i] = true; }
+  aufloesen();
+}
+
+// ---------- Online (PeerJS): der Gastgeber rechnet, die Gäste bekommen nur ihre Sicht ----------
+const PEER_PREFIX = 'querschlaeger-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let net = null;          // { role, me, n, code, peer, guests: Map<platz, conn>, conn, connected, started, lobby, gemeldet, again:Set }
+let joinPatience = 0;
+const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), n => CODE_CHARS[n % CODE_CHARS.length]).join('');
+const shareUrl = c => (/\.github\.io$/.test(location.hostname) ? new URL('querschlaeger.html', location.href).href
+  : 'https://sertywin.github.io/rikoschett/querschlaeger.html') + '?join=' + c + (DEMO ? '&demo' : '');
+const netStatus = t => { $('netStatus').textContent = t; };
+const noPeer = () => netStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?');
+function onlineView(v) { $('onStart').hidden = v !== 'start'; $('onWait').hidden = v !== 'wait'; }
+const sendTo = (c, m) => { try { c.send(m); } catch (e) {} };
+function netSend(m) {
+  if (!net) return;
+  if (net.role === 'host') net.guests.forEach(c => sendTo(c, m));
+  else if (net.conn && net.connected) sendTo(net.conn, m);
+}
+function teardownNet() {
+  const n = net; net = null;
+  if (!n) return;
+  try { n.conn && n.conn.close(); } catch (e) {}
+  if (n.guests) n.guests.forEach(c => { try { c.close(); } catch (e) {} });
+  try { n.peer && n.peer.destroy(); } catch (e) {}
+}
+function stopOnline() {
+  if (!net && !joinPatience) return;
+  if (net && net.connected) netSend({ t: 'bye' });
+  teardownNet(); joinPatience = 0;
+  onlineView('start'); netStatus(''); $('btnStop').hidden = true; $('btnGoNow').hidden = true;
+}
+function leaveOnline(msg = '') {
+  if (net && net.connected) netSend({ t: 'bye' });
+  teardownNet(); joinPatience = 0; fristLoeschen(); T = null;
+  $('btnStop').hidden = true; $('btnGoNow').hidden = true;
+  zeigeStart('online'); onlineView('start'); netStatus(msg);
+}
+// der Gastgeber ist weg: am Ende das Ergebnis stehen lassen, sonst zurück zum Start
+function hostWeg(msg = 'Der Gastgeber hat das Spiel verlassen.') {
+  if (net && net.toLobby) return;
+  if (T && T.vorbei && !$('ende').hidden) {
+    teardownNet(); net = { gone: true };
+    $('endeNotiz').textContent = msg; $('toLobby').hidden = true;
+    $('again').disabled = false; $('again').firstChild.textContent = 'Zum Start';
+    $('again').onclick = () => { net = null; $('again').onclick = nochmal; leaveOnline(''); };
+    return;
+  }
+  leaveOnline(msg);
+}
+
+// Gastgeber: jedem Gast seine Sicht schicken (ohne Schuh, Zufall, verdeckte Dealerkarte und ohne die Ziele der anderen)
+function senden() {
+  const rest = T.frist ? Math.max(0, T.frist - Date.now()) : null;
+  const gemeinsam = {
+    t: 'zustand', s: Q.sicht(T.z), plaetze: T.plaetze.map(p => ({ name: p.name, farbe: p.farbe, art: p.art })), gewaehlt: T.plaetze.map((_, i) => !!T.gewaehlt[i]),
+    rest, schritt: T.schritt, busy: !!T.busy, vorbei: T.vorbei, markiert: T.markiert, geflogen: T.geflogen || {}, getroffen: [...T.getroffen],
+    dealerZeigen: T.dealerZeigen, chipsVorher: T.chipsVorher
+  };
+  net.guests.forEach((c, platz) => sendTo(c, Object.assign({ platz }, gemeinsam)));
+}
+// Gast: Zustand vom Gastgeber übernehmen
+function zustandAnnehmen(m) {
+  if (!m || !m.s || !Array.isArray(m.plaetze) || !Number.isInteger(m.platz)) return;
+  if (!T || T.modus !== 'online') T = leererTisch('online', m.plaetze, m.platz);
+  if (T.schritt !== m.schritt) T.auswahl.ziel = null;
+  T.plaetze = m.plaetze; T.ich = m.platz; T.s = m.s; T.gewaehlt = m.gewaehlt; T.schritt = m.schritt; T.busy = !!m.busy;
+  T.markiert = m.markiert || {}; T.geflogen = m.geflogen || {}; T.getroffen = new Set(m.getroffen || []);
+  T.dealerZeigen = m.dealerZeigen; T.chipsVorher = m.chipsVorher || [];
+  T.fristEnde = m.rest == null ? null : Date.now() + m.rest;
+  const warVorbei = T.vorbei; T.vorbei = !!m.vorbei;
+  $('start').hidden = true; $('tisch').hidden = false;
+  if (!T.vorbei) { $('ende').hidden = true; $('endeNotiz').textContent = ''; }
+  render();
+  if (T.vorbei && !warVorbei) zeigeEnde();
+}
+// Gast: eigene Wahl an den Gastgeber
+function gastWahl(platz, wert) {
+  if (!net || net.role !== 'guest' || !entscheider(T.s).includes(platz) || T.gewaehlt[platz] || !gueltig(T.s, platz, wert)) return;
+  netSend({ t: 'wahl', runde: T.s.runde, phase: T.s.phase, schritt: T.schritt, wert });
+  T.gewaehlt[platz] = true; T.auswahl.ziel = null;
+  render();
+}
+
+function wireNet(c) {
+  const gone = () => { if (net && net.conn === c && net.connected) hostWeg(); };
+  c.on('close', gone); c.on('error', gone);
+}
+function onNetData(m) {
+  if (!net || net.role !== 'guest' || !m || typeof m !== 'object') return;
+  switch (m.t) {
+    case 'hello': if (!net.connected) { net.connected = true; $('btnStop').hidden = true; const c = net.conn, hi = () => sendTo(c, PF && DEMO ? { t: 'hi', p: PF.sitz(net.code) || PF.laden() } : { t: 'hi' }); c.open ? hi() : c.once('open', hi); netStatus('Verbunden – gleich geht es los…'); } break;
+    case 'full': leaveOnline('Das Spiel ist schon voll oder läuft schon.'); break;
+    case 'bye': if (net.connected) hostWeg(); break;
+    case 'zustand': if (net.connected) zustandAnnehmen(m); break;
+    case 'lobby': if (net.connected) toLobby(true); break;
+  }
+}
+function onHostData(c, m) {
+  if (!net || net.role !== 'host' || !m || typeof m !== 'object') return;
+  const me = net;
+  switch (m.t) {
+    case 'hi': {
+      if (c.slot) break;
+      if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); break; }
+      let slot = 1; while (me.guests.has(slot)) slot++;
+      c.slot = slot; me.guests.set(slot, c); me.connected = true;
+      c.pf = PF && DEMO ? PF.pruefen(m.p) : null;
+      if (me.guests.size === me.n - 1) beginHost(); else hostWaiting();
+      break;
+    }
+    case 'wahl':
+      if (!c.slot || !me.started || !T || !T.z || T.vorbei) break;
+      if (m.runde !== T.z.runde || m.phase !== T.z.phase || m.schritt !== T.schritt) break; // verspätet: ignorieren
+      if (T.plaetze[c.slot] && T.plaetze[c.slot].art === 'gast') nimmWahl(c.slot, m.wert);
+      break;
+    case 'again': if (c.slot) { me.again.add(c.slot); vielleichtNochmal(); } break;
+    case 'lobby': toLobby(true); break;
+    case 'bye': if (c.slot) guestGone(c.slot); break;
+  }
+}
+function hostWaiting() {
+  const have = net.guests.size + 1;
+  netStatus(net.lobby ? 'Warte auf die anderen… ' + have + ' von ' + net.n + ' da' : have === 1 ? 'Warte auf deine Freunde…' : have + ' Spieler da – du kannst jetzt starten.');
+  $('btnGoNow').hidden = net.lobby || have < 2;
+}
+// ein Gast ist weg: vor dem Start ist der Platz frei, im Spiel übernimmt ein einfacher Bot
+function guestGone(slot) {
+  const me = net;
+  if (!me || !me.guests.has(slot)) return;
+  me.guests.delete(slot);
+  me.connected = me.guests.size > 0 || me.started;
+  if (!me.started) { hostWaiting(); return; }
+  me.again.delete(slot);
+  if (!T || !T.plaetze[slot]) return;
+  const p = T.plaetze[slot], name = p.name;
+  if (p.art === 'gast') Object.assign(p, { art: 'bot', bot: 'einfach', name: name + ' (Bot)', uebernommen: true });
+  if (T.vorbei) { $('endeNotiz').textContent = name + ' hat das Spiel verlassen.'; vielleichtNochmal(); render(); return; }
+  if (!T.busy) fortsetzen(); else render();
+}
+// Gastgeber: Plätze festlegen (Gastgeber, Gäste, Bots) und losspielen
+function beginHost() {
+  const me = net, list = [...me.guests.values()];
+  me.guests = new Map(list.map((c, i) => { c.slot = i + 1; return [i + 1, c]; }));
+  me.started = true; me.again = new Set(); $('btnGoNow').hidden = true; netStatus('');
+  const menschen = list.length + 1;
+  const wahl = me.lobby ? 'auto' : $('onBots').value;
+  const bots = Math.min(4 - menschen, wahl === 'auto' ? (menschen === 2 ? 1 : 0) : +wahl);
+  const staerke = me.lobby ? 'schwer' : $('onStaerke').value;
+  const ich = PF && DEMO ? PF.sitz(me.code) || PF.laden() : null;
+  const plaetze = [{ name: (ich && ich.name) || 'Spieler 1', farbe: null, art: 'du', bot: null, id: ich ? ich.id : null }];
+  list.forEach((c, i) => plaetze.push({ name: (c.pf && c.pf.name) || 'Spieler ' + (i + 2), farbe: null, art: 'gast', bot: null, id: c.pf ? c.pf.id : null }));
+  for (let i = 0; i < bots; i++) plaetze.push({ name: 'Bot ' + (i + 1), farbe: null, art: 'bot', bot: staerke, id: null });
+  if (PF && DEMO) {
+    const wunsch = plaetze.map((p, i) => (i === 0 ? ich && ich.farbe : p.art === 'gast' ? list[i - 1].pf && list[i - 1].pf.farbe : null) || null);
+    const f = PF.verteilen(wunsch, FARB_REIHE);
+    plaetze.forEach((p, i) => { p.farbe = f[i] || null; });
+  }
+  tischAufbauen(plaetze, 'online', 0, { modus: 'online' });
+}
+// Nochmal online: wenn alle Menschen wollen, mischt der Gastgeber neu (gleiche Plätze, auch übernommene Bots)
+function onlineNochmal() {
+  if (!net || net.gone) return;
+  $('again').disabled = true; $('again').firstChild.textContent = 'Warte auf die anderen…';
+  if (net.role === 'host') { net.again.add(0); vielleichtNochmal(); } else netSend({ t: 'again' });
+}
+function vielleichtNochmal() {
+  if (!net || net.role !== 'host' || !T || !T.vorbei || !net.again.has(0)) return;
+  if (![...net.guests.keys()].every(s => net.again.has(s))) return;
+  net.again = new Set(); net.gemeldet = false;
+  tischAufbauen(T.plaetze.map(p => Object.assign({}, p)), 'online', 0, { modus: 'online' });
+}
+// Zurück in die Lobby: alle gehen hin; der Gastgeber öffnet sie unter dem Spiel-Code
+function toLobby(fromFriend = false) {
+  if (!net || net.toLobby || !net.connected) return;
+  net.toLobby = true;
+  if (net.role === 'host' || !fromFriend) netSend({ t: 'lobby' });
+  $('toLobby').disabled = true; $('again').disabled = true;
+  if (net.role === 'host') profilAbbruch();
+  const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : ''), location.href).href;
+  setTimeout(() => { location.href = href; }, fromFriend && net.role !== 'host' ? 0 : 250);
+}
+// Abend-Wertung (nur Gastgeber, nur aus einer Demo-Lobby): Bots und übernommene Plätze zählen niemandem
+function profilErgebnis() {
+  if (!PF || !DEMO || !net || net.role !== 'host' || !T || T.modus !== 'online' || !T.z || net.gemeldet || !PF.ausLobby(net.code)) return;
+  const sieger = Q.sieger(T.z);
+  const ids = sieger.filter(i => istMensch(T.plaetze[i]) && !T.plaetze[i].uebernommen).map(i => T.plaetze[i].id).filter(Boolean);
+  PF.ergebnis(net.code, { spiel: 'querschlaeger', sieger: ids, text: sieger.map(i => T.plaetze[i].name).join(' & ') });
+  net.gemeldet = true;
+}
+function profilAbbruch() {
+  if (!PF || !DEMO || !net || net.role !== 'host' || net.gemeldet || !PF.ausLobby(net.code)) return;
+  PF.ergebnis(net.code, { spiel: 'querschlaeger', sieger: [], text: '–' });
+  net.gemeldet = true;
+}
+
+// lobby = aus der Lobby (?host=CODE&n=N): startet sofort, wenn alle da sind; sonst bis zu 4 Menschen und „Jetzt starten“
+function hostOnline(fixed, n, lobby = false) {
+  if (!window.Peer) return noPeer();
+  teardownNet();
+  const code = typeof fixed === 'string' && /^[A-Z0-9]{5}$/.test(fixed) ? fixed : newCode();
+  netStatus('Spiel wird erstellt…');
+  const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
+  const me = net = { role: 'host', me: 0, n: lobby && Number.isInteger(n) && n >= 2 && n <= 4 ? n : 4, code, peer, guests: new Map(), connected: false, started: false, lobby, gemeldet: false, again: new Set() };
+  peer.on('open', () => {
+    if (net !== me) return;
+    $('codeOut').textContent = code; $('link').value = shareUrl(code);
+    $('btnShare').hidden = !navigator.share;
+    onlineView(lobby ? 'none' : 'wait'); hostWaiting();
+  });
+  peer.on('connection', c => {
+    if (net !== me) { c.on('open', () => setTimeout(() => c.close(), 500)); return; }
+    c.on('data', m => { if (net === me) onHostData(c, m); });
+    c.on('open', () => {
+      if (net !== me) return;
+      if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); return; }
+      sendTo(c, { t: 'hello' });
+    });
+    const gone = () => { if (net === me && c.slot && me.guests.get(c.slot) === c) guestGone(c.slot); };
+    c.on('close', gone); c.on('error', gone);
+  });
+  peer.on('error', e => {
+    if (net !== me) return;
+    if (e.type === 'unavailable-id') { hostOnline(undefined, me.n, lobby); return; }
+    if (me.connected) return;
+    teardownNet(); onlineView('start');
+    netStatus('Das Spiel konnte nicht erstellt werden (' + e.type + '). Bitte nochmal versuchen.');
+  });
+}
+function joinOnline(code, patient) {
+  if (patient !== true) joinPatience = 0;
+  if (!window.Peer) return noPeer();
+  teardownNet();
+  netStatus('Verbinde mit ' + code + '…'); $('btnStop').hidden = false;
+  onlineView('none');
+  const peer = new Peer({ debug: 0 });
+  const me = net = { role: 'guest', me: 1, code, peer, conn: null, connected: false, opened: false };
+  const fail = msg => {
+    if (net !== me || me.connected) return;
+    teardownNet();
+    if (Date.now() >= joinPatience) { onlineView('start'); netStatus(msg); $('btnStop').hidden = true; return; }
+    netStatus('Der Gastgeber hat das Spiel noch nicht geöffnet – warte auf ihn…');
+    setTimeout(() => { if (!net && Date.now() < joinPatience) joinOnline(code, true); }, 2500);
+  };
+  setTimeout(() => { if (!me.opened) fail('Keine Verbindung. Stimmt der Code? Ist das Spiel noch offen?'); }, patient === true ? 8000 : 15000);
+  peer.on('open', () => {
+    if (net !== me) return;
+    const c = peer.connect(PEER_PREFIX + code, { reliable: true });
+    me.conn = c;
+    c.on('data', m => { if (net === me) onNetData(m); });
+    c.on('open', () => {
+      if (net !== me) return;
+      me.opened = true; wireNet(c);
+      setTimeout(() => { if (net === me && !me.connected) { me.opened = false; fail('Keine Antwort vom Spiel. Bitte nochmal versuchen.'); } }, 15000);
+    });
+  });
+  peer.on('error', e => fail(e.type === 'peer-unavailable' ? 'Kein Spiel mit dem Code ' + code + ' gefunden.' : 'Verbindungsfehler (' + e.type + ').'));
+}
+
+$('btnHost').onclick = () => hostOnline();
+$('btnGoNow').onclick = () => { if (net && net.role === 'host' && !net.started && net.guests.size) beginHost(); };
+$('toLobby').onclick = () => toLobby();
+$('btnCancel').onclick = () => leaveOnline('');
+$('btnStop').onclick = () => stopOnline();
+$('btnCopy').onclick = () => {
+  const t = $('link').value;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
+    .then(() => netStatus('Link kopiert. Schick ihn deinen Freunden.'),
+          () => { $('link').select(); netStatus('Kopieren hat nicht geklappt. Der Link ist markiert, kopiere ihn mit Strg+C.'); });
+};
+$('btnShare').onclick = () => navigator.share({ title: 'Querschläger', text: 'Spiel Querschläger mit mir! Code: ' + net.code, url: $('link').value }).catch(() => {});
+$('link').addEventListener('focus', e => e.target.select());
+$('codeIn').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
+$('joinForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const c = $('codeIn').value;
+  if (c.length !== 5) { netStatus('Der Code hat 5 Zeichen.'); $('codeIn').focus(); return; }
+  joinOnline(c);
+});
+addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) netSend({ t: 'bye' }); });
+// Aus der Lobby oder per Link: ?host=CODE[&n=N] eröffnet mit genau diesem Code, ?join=CODE tritt bei (wartet bis zu 5 Minuten)
+(() => {
+  const q = new URLSearchParams(location.search), j = q.get('join'), h = q.get('host');
+  if (!j && !h) return;
+  const rest = [DEMO ? 'demo' : '', q.get('frist') ? 'frist=' + encodeURIComponent(q.get('frist')) : ''].filter(Boolean).join('&');
+  window.history.replaceState(null, '', location.pathname + (rest ? '?' + rest : ''));
+  const code = (j || h).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  zeigeStart('online');
+  if (h) { hostOnline(code, +q.get('n') || 2, true); return; }
+  $('codeIn').value = code;
+  if (code.length !== 5) return;
+  joinPatience = Date.now() + 300000;
+  joinOnline(code, true);
+})();
 
 // ---------- Hell/Dunkel ----------
 const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
