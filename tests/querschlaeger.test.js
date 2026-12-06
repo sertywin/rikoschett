@@ -90,4 +90,94 @@ test('Kopfzeile zeigt in der Einsatzphase die kommende Runde', () => {
   ok(G(`document.querySelector('#block .kopf').textContent.includes('Runde 4/10')`));
 });
 
+const taste = k => G(`dispatchEvent(new KeyboardEvent('keydown', { key: '${k}' }))`);
+// Sabotage an einem Gerät: Spieler 1 (10,7,2), Spieler 2 (K,D), Bot 1 (10,7, schießt nie)
+function geraetSabotage() {
+  G(`starte({ modus: 'geraet', menschen: 2, bots: 1, staerke: 'einfach', seed: 8 })`);
+  G(`(() => {
+    const z = Q.neuesSpiel({ spieler: [{ name: 'S1' }, { name: 'S2' }, { name: 'Bot 1', bot: 'nie' }], seed: 8 });
+    const k = (...r) => r.map(x => ({ r: x, f: 0 }));
+    z.runde = 1; z.phase = 'sabotage'; z.dealer.hand = k(9, 8);
+    [[10, 7, 2], [13, 12], [10, 7]].forEach((h, i) => { z.spieler[i].hand = k(...h); z.spieler[i].status = 'steht'; z.spieler[i].einsatz = 10; z.spieler[i].chips = 90; });
+    T.plaetze[2].bot = 'nie';
+    ladeZustand(z);
+  })()`);
+}
+
+test('An einem Gerät: jede Menschen-Zeile hat eigene Knöpfe', () => {
+  speicherLeeren(); G(`TEMPO = 0`);
+  G(`starte({ modus: 'geraet', menschen: 3, bots: 0, seed: 5 })`);
+  eq(G(`document.querySelectorAll('#block .zeile .setzen').length`), 3);
+  eq(G(`T.ich`), null);
+  eq(G(`T.plaetze.map(p => p.name)`), ['Spieler 1', 'Spieler 2', 'Spieler 3']);
+});
+
+test('Weitergeben vor der Sabotage, nichts vom Vorigen sichtbar', () => {
+  geraetSabotage();
+  ok(G(`!document.getElementById('uebergabe').hidden`), 'Übergabe sichtbar');
+  ok(G(`document.getElementById('uebergabe').textContent.includes('Spieler 1')`));
+  eq(G(`document.querySelectorAll('#block .ziel').length`), 0, 'keine Zielknöpfe unter der Abdeckung');
+  G(`bereit()`);
+  ok(G(`document.getElementById('uebergabe').hidden`));
+  ok(G(`document.querySelectorAll('#block .ziel').length > 0`));
+  ok(G(`[...document.querySelectorAll('#block .ziel')].every(b => b.dataset.p === '0')`), 'nur Spieler 1 zielt');
+  G(`waehle(0, 1)`);
+  ok(G(`!document.getElementById('uebergabe').hidden`), 'wieder abgedeckt');
+  ok(G(`document.getElementById('uebergabe').textContent.includes('Spieler 2')`));
+  eq(G(`document.querySelectorAll('#block .ziel.gewaehlt').length`), 0);
+  ok(G(`!document.getElementById('block').textContent.includes('schießen')`), 'keine Wahl des Vorigen zu sehen');
+  G(`waehle(1, 0)`);
+  eq(G(`T.s.phase === 'sabotage'`), true, 'ohne bereit() nimmt die Seite keine Wahl an');
+  G(`bereit(); waehle(1, null)`);
+  ok(G(`T.s.phase !== 'sabotage'`), 'Sabotage aufgelöst');
+});
+
+test('Namen: Profil auf Platz 1, dann Spieler 2; allein Du in Profilfarbe', () => {
+  G(`localStorage.setItem('spiele-profil', JSON.stringify({ id: 'aaaaaaaaaaaa', name: 'Robin', farbe: 'orange' }))`);
+  G(`starte({ modus: 'geraet', menschen: 2, bots: 0, seed: 9 })`);
+  eq(G(`T.plaetze.map(p => p.name)`), ['Robin', 'Spieler 2']);
+  const th = G(`document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'`);
+  eq(G(`getComputedStyle(document.querySelector('.zeile[data-platz="0"]')).getPropertyValue('--c').trim()`), G(`PF_TOENE['${th}'].orange`));
+  G(`starte({ modus: 'allein', bots: 1, seed: 9 })`);
+  eq(G(`T.plaetze[0].name`), 'Du');
+  eq(G(`getComputedStyle(document.querySelector('.zeile.ich')).getPropertyValue('--c').trim()`), G(`PF_TOENE['${th}'].orange`));
+  G(`localStorage.removeItem('spiele-profil')`);
+  G(`starte({ modus: 'geraet', menschen: 2, bots: 0, seed: 9 })`);
+  eq(G(`T.plaetze.map(p => p.name)`), ['Spieler 1', 'Spieler 2']);
+});
+
+test('Partie endet, wenn kein Mensch mehr Chips hat', () => {
+  G(`starte({ modus: 'allein', bots: 2, seed: 10 })`);
+  G(`(() => {
+    const z = Q.neuesSpiel({ spieler: [{ name: 'Du' }, { name: 'Bot 1', bot: 'einfach' }, { name: 'Bot 2', bot: 'einfach' }], seed: 10 });
+    const k = (...r) => r.map(x => ({ r: x, f: 0 }));
+    z.runde = 4; z.phase = 'abrechnen'; z.dealer.hand = k(10, 8);
+    [[10, 10, 5], [10, 9], [10, 7]].forEach((h, i) => { z.spieler[i].hand = k(...h); z.spieler[i].einsatz = 10; });
+    z.spieler[0].status = 'bust'; z.spieler[0].chips = 0;
+    z.spieler[1].status = 'steht'; z.spieler[1].chips = 120;
+    z.spieler[2].status = 'steht'; z.spieler[2].chips = 60;
+    ladeZustand(z);
+  })()`);
+  G(`aufloesen()`);
+  ok(G(`T.vorbei`), 'vorbei');
+  ok(G(`!document.getElementById('ende').hidden`));
+  eq(G(`T.s.runde`), 4, 'endet sofort, die Bots spielen nicht weiter');
+  eq(G(`Q.sieger(T.s)`), [1], 'ein Bot gewinnt');
+});
+
+test('Tastatur: 3 und Enter setzen 15, S steht, 1 und P in der Sabotage', () => {
+  G(`starte({ modus: 'allein', bots: 1, staerke: 'einfach', seed: 12 })`);
+  taste('3');
+  ok(G(`document.querySelector('.zeile.ich [data-einsatz="15"]').classList.contains('an')`));
+  taste('Enter');
+  eq(G(`T.s.spieler[0].einsatz || T.letzteEinsaetze[0]`), 15);
+  if (G(`T.s.phase`) === 'ziehen' && G(`T.s.spieler[0].status`) === 'aktiv') { taste('s'); eq(G(`T.s.spieler[0].status`), 'steht'); }
+  sabotageTisch();
+  taste('1');
+  eq(G(`T.auswahl.ziel`), 1);
+  taste('p');
+  ok(G(`T.s.phase !== 'sabotage'`), 'gepasst und aufgelöst');
+  eq(G(`T.s.spieler[1].hand.length`), 2, 'nicht geschossen');
+});
+
 test('aufräumen', () => { G(`T = null`); speicherLeeren(); });

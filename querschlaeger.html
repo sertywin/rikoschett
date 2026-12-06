@@ -150,6 +150,13 @@
   .munition{flex-basis:100%;font:500 12px/16px var(--mono);color:var(--text-2)}
   .uhr{font:500 13px/16px var(--mono);color:var(--hot)}
 
+  /* Weitergeben an einem Gerät: deckt den ganzen Tisch ab */
+  .uebergabe{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:24px;background:var(--sheet);
+    background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,var(--rule) 31px,var(--rule) 32px)}
+  .uebergabe > div{text-align:center;max-width:420px}
+  .uebergabe p{margin:0 0 6px;font:400 34px/40px var(--brush)}
+  .uebergabe small{display:block;margin-bottom:22px;color:var(--text-2);font-size:15px}
+
   /* Ende */
   #ende{margin-top:20px;padding:18px 20px;border:1.5px dashed var(--line-strong);border-radius:10px}
   #ende h2{margin:0 0 8px;font:400 34px/40px var(--brush)}
@@ -195,6 +202,12 @@
       <label>Bots <select id="bots"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
       <label>Stärke <select id="staerke"><option value="einfach">einfach</option><option value="schwer" selected>schwer</option></select></label>
     </div>
+    <div class="optionen" id="optGeraet" hidden>
+      <label>Menschen <select id="menschen"><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select></label>
+      <label>Bots dazu <select id="botsGeraet"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option></select></label>
+      <label>Stärke <select id="staerkeGeraet"><option value="einfach">einfach</option><option value="schwer" selected>schwer</option></select></label>
+    </div>
+    <p class="hinweis" id="hinweisGeraet" hidden>Höchstens 4 Plätze. Vor der Sabotage gebt ihr das Gerät reihum weiter, damit keiner sieht, auf wen der andere zielt.</p>
     <div id="goWrap"><button class="btn" id="los" type="button">Los geht’s<kbd class="hide-sm">Enter</kbd></button></div>
     <ul class="how">
       <li>Jeder setzt 5 bis 25 Chips und bekommt zwei Karten. Wer genau 21 hat, hat Blackjack.</li>
@@ -214,6 +227,10 @@
     </div>
   </section>
 </main>
+<div class="uebergabe" id="uebergabe" hidden>
+  <div><p id="uebergabeText"></p><small>Nicht hinschauen – gleich wird verdeckt gezielt.</small>
+  <button class="btn" id="bereit" type="button">Bereit<kbd class="hide-sm">Enter</kbd></button></div>
+</div>
 
 <script>
 const Q = globalThis.Querschlaeger;
@@ -226,6 +243,22 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const spaeter = (ms, f) => { if (TEMPO === 0) f(); else setTimeout(f, ms * TEMPO); };
 const zufallsSeed = () => (window.crypto && crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random() * 2 ** 32));
 const MENSCH = ['du', 'mensch', 'gast'];
+// Töne je Farbschlüssel des Profils, wie in den anderen Spielen
+const PF_TOENE = {
+  light: { blau: '#1f6f86', rot: '#d0553a', gruen: '#4d7a2a', lila: '#7a4a8c', orange: '#d98612', pink: '#cc4f8a', gelb: '#a89000', braun: '#8a5a3b' },
+  dark:  { blau: '#4fb3cf', rot: '#f07a5c', gruen: '#8cc65a', lila: '#c08ad6', orange: '#f0a040', pink: '#f28cba', gelb: '#e6d25a', braun: '#c4946a' }
+};
+const FARB_REIHE = ['blau', 'rot', 'gruen', 'lila', 'orange', 'pink', 'gelb', 'braun'];
+const thema = () => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+// Profil (nur in der Demo): Platz 0 bekommt Name (an einem Gerät) und Farbe, die anderen freie Farben
+function profilVerteilen(plaetze) {
+  const pr = PF && DEMO ? PF.laden() : null;
+  if (!pr) return;
+  if (plaetze[0].art === 'mensch') { plaetze[0].name = pr.name || plaetze[0].name; plaetze[0].id = pr.id; }
+  if (plaetze[0].art === 'du') plaetze[0].id = pr.id;
+  const f = PF.verteilen(plaetze.map((p, i) => (i === 0 ? pr.farbe : null)), FARB_REIHE);
+  plaetze.forEach((p, i) => { p.farbe = f[i] || null; });
+}
 const istMensch = p => MENSCH.includes(p.art);
 
 // ---------- Tisch aufbauen ----------
@@ -237,11 +270,13 @@ function starte({ modus = 'allein', menschen = 1, bots = 2, staerke = 'schwer', 
   else for (let i = 0; i < menschen; i++) plaetze.push({ name: 'Spieler ' + (i + 1), farbe: null, art: 'mensch', bot: null, id: null });
   for (let i = 0; i < bots; i++) plaetze.push({ name: 'Bot ' + (i + 1), farbe: null, art: 'bot', bot: staerke, id: null });
   if (plaetze.length < 2 || plaetze.length > 4) throw new Error('Querschläger: 2 bis 4 Plätze');
+  profilVerteilen(plaetze);
   const z = Q.neuesSpiel({ spieler: plaetze.map(p => ({ name: p.name, bot: p.art === 'bot' ? p.bot : null })), seed: seed == null ? zufallsSeed() : seed });
   T = {
     modus, plaetze, ich: modus === 'allein' ? 0 : null, z, s: Q.sicht(z), wahl: [], gewaehlt: [], frist: null, uebergabe: null, vorbei: false,
     letzteEinsaetze: plaetze.map(() => 10), optionen: { modus, menschen, bots, staerke },
-    auswahl: { einsatz: plaetze.map(() => 10), ziel: null }, getroffen: new Set(), markiert: {}, chipsVorher: z.spieler.map(s => s.chips), dealerZeigen: null, busy: false
+    auswahl: { einsatz: plaetze.map(() => 10), ziel: null }, getroffen: new Set(), markiert: {}, chipsVorher: z.spieler.map(s => s.chips), dealerZeigen: null, busy: false,
+    aufgedeckt: false
   };
   $('start').hidden = true; $('tisch').hidden = false; $('ende').hidden = true;
   fortsetzen();
@@ -275,11 +310,19 @@ function entscheider(s) {
 function steuert(i) {
   const p = T && T.plaetze[i];
   if (!p) return false;
-  return p.art === 'du' || p.art === 'mensch';
+  if (!(p.art === 'du' || p.art === 'mensch')) return false;
+  // an einem Gerät zielt in der Sabotage nur, wer das Gerät gerade hat und „Bereit“ gedrückt hat
+  if (T.modus === 'geraet' && T.s.phase === 'sabotage') return T.uebergabe === i && T.aufgedeckt;
+  return true;
 }
 const offeneMenschen = () => entscheider(T.s).filter(i => istMensch(T.plaetze[i]) && !T.gewaehlt[i]);
 // Aus wessen Sicht zeigt der Block Munition, Ziele und Gefahr?
-const blick = () => (T.ich != null ? T.ich : T.uebergabe);
+const blick = () => (T.ich != null ? T.ich : T.aufgedeckt ? T.uebergabe : null);
+function bereit() {
+  if (!T || T.uebergabe == null || T.aufgedeckt) return;
+  T.aufgedeckt = true; T.auswahl.ziel = null;
+  render();
+}
 
 // ---------- Entscheidungen ----------
 function gueltig(s, i, wert) {
@@ -298,7 +341,7 @@ function nimmWahl(platz, wert) {
   T.wahl[platz] = T.s.phase === 'einsatz' ? Number(wert) : wert;
   T.gewaehlt[platz] = true;
   if (T.s.phase === 'sabotage') T.auswahl.ziel = null;
-  if (!offeneMenschen().length) aufloesen(); else render();
+  if (!offeneMenschen().length) aufloesen(); else fortsetzen();
 }
 
 // Bots entscheiden, Kernfunktion der Phase, Ereignisse abspielen
@@ -364,10 +407,17 @@ function fortsetzen() {
   pruefeEnde();
   if (T.vorbei) { render(); zeigeEnde(); return; }
   if (T.z && !offeneMenschen().length) { aufloesen(); return; }
+  if (T.modus === 'geraet' && T.s.phase === 'sabotage') {
+    const offen = offeneMenschen();
+    if (!offen.includes(T.uebergabe)) { T.uebergabe = offen[0]; T.aufgedeckt = false; T.auswahl.ziel = null; }
+  } else { T.uebergabe = null; T.aufgedeckt = false; }
   render();
 }
 function pruefeEnde() {
-  if (T.z && T.z.phase === 'ende') T.vorbei = true;
+  if (!T.z) return;
+  if (T.z.phase === 'ende') T.vorbei = true;
+  // kein Mensch hat mehr Chips: sofort Schluss, niemand muss Bots zusehen
+  else if (T.z.phase === 'einsatz' && T.z.runde > 0 && !T.plaetze.some((p, i) => istMensch(p) && T.z.spieler[i].chips > 0)) T.vorbei = true;
 }
 
 // ---------- Anzeige ----------
@@ -378,7 +428,7 @@ function karteHtml(c, extra = '') {
   const rot = c.f === 1 || c.f === 2 ? ' rot' : '';
   return `<span class="k${rot}${extra}">${RANG[c.r] || c.r}<small>${FARBE[c.f] || ''}</small></span>`;
 }
-const farbVar = i => `var(--p${(i % 4) + 1})`;
+const farbVar = i => { const f = T.plaetze[i].farbe; return f && PF_TOENE[thema()][f] ? PF_TOENE[thema()][f] : `var(--p${(i % 4) + 1})`; };
 const NAMEN_STATUS = { steht: 'steht', bust: 'über 21', blackjack: 'Blackjack!', raus: 'raus' };
 
 function render() {
@@ -393,6 +443,9 @@ function render() {
   s.spieler.forEach((sp, i) => { h += spielerZeile(s, sp, i, ich); });
   $('block').innerHTML = h;
   verdrahten();
+  const decke = T.modus === 'geraet' && !T.vorbei && T.s.phase === 'sabotage' && T.uebergabe != null && !T.aufgedeckt;
+  $('uebergabe').hidden = !decke;
+  if (decke) $('uebergabeText').textContent = 'Gib das Gerät an ' + T.plaetze[T.uebergabe].name;
 }
 
 function dealerZeile(s) {
@@ -502,14 +555,46 @@ function modusWahl() { return document.querySelector('input[name=modus]:checked'
 function startKlick() {
   const m = modusWahl();
   if (m === 'allein') starte({ modus: 'allein', bots: +$('bots').value, staerke: $('staerke').value });
+  if (m === 'geraet') { const n = +$('menschen').value; starte({ modus: 'geraet', menschen: n, bots: Math.min(+$('botsGeraet').value, 4 - n), staerke: $('staerkeGeraet').value }); }
 }
+function modusAnzeigen() {
+  const m = modusWahl();
+  $('optAllein').hidden = m !== 'allein'; $('optGeraet').hidden = $('hinweisGeraet').hidden = m !== 'geraet';
+  const n = +$('menschen').value;
+  [...$('botsGeraet').options].forEach(o => { o.disabled = +o.value > 4 - n; });
+  if (+$('botsGeraet').value > 4 - n) $('botsGeraet').value = String(4 - n);
+}
+document.querySelectorAll('input[name=modus]').forEach(r => r.addEventListener('change', modusAnzeigen));
+$('menschen').addEventListener('change', modusAnzeigen);
+$('bereit').onclick = bereit;
+new MutationObserver(() => { if (T && !$('tisch').hidden) render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 $('los').onclick = startKlick;
 $('again').onclick = nochmal;
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (!$('start').hidden && e.key === 'Enter' && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); startKlick(); }
   else if (T && T.vorbei && !$('ende').hidden && e.key === 'Enter') { e.preventDefault(); nochmal(); }
+  else if (T && !T.vorbei && !$('tisch').hidden) spielTaste(e);
 });
+// Tasten im Spiel: Setzen 1–5 und Enter, Ziehen K/S, Sabotage 1–3, Enter, P; an einem Gerät Enter = Bereit
+function spielTaste(e) {
+  const k = e.key.toLowerCase(), s = T.s;
+  if (!$('uebergabe').hidden) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bereit(); } return; }
+  const offen = offeneMenschen().filter(steuert);
+  const ich = blick() != null && offen.includes(blick()) ? blick() : offen[0];
+  if (ich == null || T.busy) return;
+  if (s.phase === 'einsatz') {
+    if (k >= '1' && k <= '5') { T.auswahl.einsatz[ich] = 5 * Number(k); render(); }
+    else if (e.key === 'Enter') { e.preventDefault(); waehle(ich, T.auswahl.einsatz[ich]); }
+  } else if (s.phase === 'ziehen') {
+    if (k === 'k') waehle(ich, true); else if (k === 's') waehle(ich, false);
+  } else if (s.phase === 'sabotage') {
+    const ziele = Q.erlaubteZiele(s, ich);
+    if (k >= '1' && k <= '3' && ziele[Number(k) - 1] != null) { T.auswahl.ziel = ziele[Number(k) - 1]; render(); }
+    else if (e.key === 'Enter' && T.auswahl.ziel != null) { e.preventDefault(); waehle(ich, T.auswahl.ziel); }
+    else if (k === 'p') waehle(ich, null);
+  }
+}
 
 // ---------- Hell/Dunkel ----------
 const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
