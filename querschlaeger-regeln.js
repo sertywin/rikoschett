@@ -367,8 +367,9 @@
     geiz: { einsatz: () => 5, ziehen: ziehenEinfach, ziel: zielWennTreffer, karte: karteFuer }
   };
 
-  // Ganze Partie mit den Bots der Spieler (spieler[i].bot, sonst „einfach“); beiRunde(z) nach jeder Abrechnung
-  function partie(z, beiRunde) {
+  // Ganze Partie mit den Bots der Spieler (spieler[i].bot, sonst „einfach“).
+  // beiRunde(z) nach jeder Abrechnung; beiSchritt(zVorher, { z, ereignisse }) nach jeder Phase.
+  function partie(z, beiRunde, beiSchritt) {
     const ereignisse = [];
     const bot = i => BOTS[z.spieler[i].bot] || BOTS.einfach;
     for (let schritte = 0; z.phase !== 'ende'; schritte++) {
@@ -384,6 +385,7 @@
         r = abrechnen(z);
         if (beiRunde) beiRunde(r.z);
       }
+      if (beiSchritt) beiSchritt(z, r);
       z = r.z;
       for (const e of r.ereignisse) ereignisse.push(e);
     }

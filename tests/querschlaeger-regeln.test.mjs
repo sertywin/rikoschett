@@ -296,3 +296,12 @@ test('Gleiche Startwerte, gleiche Partie', () => {
   const neu = () => Q.neuesSpiel({ spieler: [{ name: 'A', bot: 'schwer' }, { name: 'B', bot: 'einfach' }, { name: 'C', bot: 'schwer' }], seed: 42 });
   assert.deepEqual(Q.partie(neu()).z.spieler.map(s => s.chips), Q.partie(neu()).z.spieler.map(s => s.chips));
 });
+
+test('Partie meldet jeden Schritt mit dem Zustand davor', () => {
+  const z = Q.neuesSpiel({ spieler: [{ name: 'A', bot: 'einfach' }, { name: 'B', bot: 'einfach' }], seed: 9 });
+  const phasen = [];
+  Q.partie(z, null, (vorher, r) => { phasen.push(vorher.phase); assert.ok(Array.isArray(r.ereignisse)); });
+  assert.equal(phasen[0], 'einsatz');
+  assert.equal(phasen.filter(p => p === 'abrechnen').length, 10);
+  assert.ok(phasen.includes('sabotage'));
+});
