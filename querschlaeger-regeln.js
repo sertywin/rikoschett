@@ -159,5 +159,95 @@
     return { z, ereignisse };
   }
 
-  globalThis.Querschlaeger = { REGELN, zufall, wert, niedrigste, neuesSpiel, sicht, setzen, ziehen };
+  // Wen darf Spieler i beschießen? Nur wer selbst steht, und nur andere, die noch stehen.
+  function erlaubteZiele(z, i) {
+    if (!z.spieler[i] || z.spieler[i].status !== 'steht') return [];
+    return z.spieler.map((s, j) => j).filter(j => j !== i && z.spieler[j].status === 'steht');
+  }
+
+  // Beute eines Treffers verteilen: jeder höchstens seinen Anspruch, zusammen höchstens der Einsatz des Ziels.
+  // Reicht der nicht, gleichmäßig teilen; wer weniger beansprucht, gibt den Überschuss an die anderen. Abrunden.
+  function beuteVerteilen(topf, ansprueche) {
+    const erg = {}, reihe = Object.keys(ansprueche).sort((a, b) => ansprueche[a] - ansprueche[b]);
+    let rest = topf;
+    reihe.forEach((j, n) => {
+      const teil = Math.min(ansprueche[j], Math.floor(rest / (reihe.length - n)));
+      erg[j] = teil; rest -= teil;
+    });
+    return erg;
+  }
+
+  function sabotage(z0, ziele, karten) {
+    phasePruefen(z0, 'sabotage');
+    const z = kopie(z0), ereignisse = [], r = z.regeln;
+    // erst alle Schüsse festlegen (gegen den Zustand vor der Phase), dann alle Karten entfernen, dann zustellen
+    const schuesse = [];
+    z.spieler.forEach((s, i) => {
+      const an = ziele ? ziele[i] : null;
+      if (!erlaubteZiele(z0, i).includes(an)) return;
+      let idx = niedrigste(s.hand);
+      if (r.schuss === 'frei' && karten && Number.isInteger(karten[i]) && karten[i] >= 0 && karten[i] < s.hand.length) idx = karten[i];
+      schuesse.push({ von: i, an, idx, karte: s.hand[idx] });
+    });
+    // je Spieler höchstens ein Schuss, also bleibt jeder Index gültig
+    schuesse.forEach(x => { z.spieler[x.von].hand.splice(x.idx, 1); });
+    schuesse.forEach(x => {
+      z.spieler[x.an].hand.push(x.karte);
+      ereignisse.push({ t: 'schuss', von: x.von, an: x.an, karte: x.karte });
+    });
+
+    const ziel = [...new Set(schuesse.map(x => x.an))].sort((a, b) => a - b);
+    for (const an of ziel) {
+      const s = z.spieler[an];
+      if (wert(s.hand).summe <= 21) { ereignisse.push({ t: 'fehlschuss', an }); continue; }
+      s.status = 'bust';
+      const ansprueche = {};
+      schuesse.filter(x => x.an === an).forEach(x => {
+        ansprueche[x.von] = r.beute === 'fest' ? r.festBetrag : z.spieler[x.von].einsatz;
+      });
+      const beute = beuteVerteilen(s.einsatz, ansprueche);
+      for (const j in beute) z.spieler[j].chips += beute[j];
+      ereignisse.push({ t: 'treffer', an, beute });
+    }
+    z.phase = 'abrechnen';
+    return { z, ereignisse };
+  }
+
+  function sieger(z) {
+    const max = Math.max(...z.spieler.map(s => s.chips));
+    return z.spieler.map((s, i) => i).filter(i => z.spieler[i].chips === max);
+  }
+
+  function abrechnen(z0) {
+    phasePruefen(z0, 'abrechnen');
+    const z = kopie(z0), ereignisse = [], r = z.regeln;
+    z.dealer.offen = true;
+    while (wert(z.dealer.hand).summe < 17) z.dealer.hand.push(karte(z, ereignisse));
+    const d = wert(z.dealer.hand).summe, dealerBJ = z.dealer.hand.length === 2 && d === 21;
+    ereignisse.push({ t: 'dealer', hand: z.dealer.hand.slice(), summe: d });
+
+    z.spieler.forEach((s, i) => {
+      if (s.status !== 'steht') return;
+      const p = wert(s.hand).summe;
+      let ergebnis, betrag;
+      if (!dealerBJ && (d > 21 || p > d)) { ergebnis = 'sieg'; betrag = 2 * s.einsatz; }
+      else if (!dealerBJ && p === d) { ergebnis = 'gleich'; betrag = s.einsatz; }
+      else { ergebnis = 'verlust'; betrag = 0; }
+      s.chips += betrag;
+      ereignisse.push({ t: 'auszahlung', s: i, ergebnis, betrag });
+    });
+    z.spieler.forEach(s => { s.einsatz = 0; });
+
+    const mitChips = z.spieler.filter(s => s.chips > 0).length;
+    if ((r.ende === 'runden' && z.runde >= r.runden) || mitChips <= 1) {
+      z.phase = 'ende';
+      ereignisse.push({ t: 'ende', sieger: sieger(z) });
+    } else z.phase = 'einsatz';
+    return { z, ereignisse };
+  }
+
+  globalThis.Querschlaeger = {
+    REGELN, zufall, wert, niedrigste, neuesSpiel, sicht, setzen, ziehen,
+    erlaubteZiele, sabotage, abrechnen, sieger
+  };
 })();

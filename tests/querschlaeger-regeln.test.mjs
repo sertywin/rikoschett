@@ -128,3 +128,115 @@ test('Neu gemischt wird vor dem Austeilen, wenn weniger als 30 Karten übrig sin
   assert.ok(r.ereignisse.some(e => e.t === 'gemischt'));
   assert.equal(r.z.schuh.length, 104 - 6);
 });
+
+const summen = z => z.spieler.map(s => Q.wert(s.hand).summe);
+
+test('Beispielrunde aus dem Regelwerk', () => {
+  const z = tisch([[10, 8], [7, 5, 6], [13, 7]], { einsatz: [20, 10, 15], dealer: [9, 8] });
+  let r = Q.sabotage(z, [null, 0, 1]);
+  assert.equal(Q.wert(r.z.spieler[1].hand).summe, 20);
+  assert.deepEqual(r.z.spieler.map(s => s.status), ['bust', 'steht', 'steht']);
+  assert.equal(r.z.phase, 'abrechnen');
+  r = Q.abrechnen(r.z);
+  assert.deepEqual(r.z.spieler.map(s => s.chips), [80, 120, 85]);
+  assert.equal(r.z.dealer.offen, true);
+  assert.deepEqual(r.z.spieler.map(s => s.einsatz), [0, 0, 0]);
+});
+
+test('Kreuzschuss: beide Karten wechseln gleichzeitig', () => {
+  const r = Q.sabotage(tisch([[10, 7], [9, 8]]), [1, 0]);
+  assert.deepEqual(summen(r.z), [18, 16]);
+  assert.deepEqual(r.z.spieler.map(s => s.status), ['steht', 'steht']);
+  assert.equal(r.ereignisse.filter(e => e.t === 'fehlschuss').length, 2);
+});
+
+test('Doppelschuss mit Deckelung', () => {
+  const r = Q.sabotage(tisch([[10, 9], [10, 3], [10, 2]], { einsatz: [20, 5, 25] }), [null, 0, 0]);
+  assert.equal(r.z.spieler[0].status, 'bust');
+  assert.equal(Q.wert(r.z.spieler[0].hand).summe, 24);
+  assert.deepEqual(r.ereignisse.find(e => e.t === 'treffer').beute, { 1: 5, 2: 15 });
+  assert.deepEqual(r.z.spieler.map(s => s.chips), [80, 100, 90]);
+});
+
+test('Schütze bekommt Beute, obwohl selbst getroffen', () => {
+  const r = Q.sabotage(tisch([[10, 9, 2], [10, 10], [10, 3]], { einsatz: [10, 20, 10] }), [1, null, 0]);
+  assert.deepEqual(r.z.spieler.map(s => s.status), ['bust', 'bust', 'steht']);
+  assert.equal(r.z.spieler[0].chips, 100);
+  assert.equal(r.z.spieler[2].chips, 100);
+});
+
+test('Ass beim Ziel zählt bestmöglich', () => {
+  let r = Q.sabotage(tisch([[10, 10], [1, 5]]), [null, 0]);
+  assert.equal(r.z.spieler[0].status, 'steht');
+  assert.equal(summen(r.z)[0], 21);
+  r = Q.sabotage(tisch([[10, 9, 2], [1, 5]]), [null, 0]);
+  assert.equal(r.z.spieler[0].status, 'bust');
+});
+
+test('Ungültige Ziele zählen als Passen', () => {
+  const z = tisch([[10, 8], [10, 9], [1, 13], [10, 10, 5]], { status: ['steht', 'steht', 'blackjack', 'bust'] });
+  assert.deepEqual(Q.erlaubteZiele(z, 0), [1]);
+  assert.deepEqual(Q.erlaubteZiele(z, 3), []);
+  const r = Q.sabotage(z, [0, 2, 0, 0]);
+  assert.deepEqual(r.z.spieler.map(s => s.hand), z.spieler.map(s => s.hand));
+  assert.equal(r.ereignisse.filter(e => e.t === 'schuss').length, 0);
+});
+
+test('Niemand mehr im Spiel', () => {
+  const z = tisch([[10, 10, 5], [1, 13]], { status: ['bust', 'blackjack'], chips: [90, 115] });
+  let r = Q.sabotage(z, []);
+  assert.deepEqual(r.z.spieler.map(s => s.hand), z.spieler.map(s => s.hand));
+  r = Q.abrechnen(r.z);
+  assert.deepEqual(r.z.spieler.map(s => s.chips), [90, 115]);
+  assert.equal(r.z.phase, 'einsatz');
+});
+
+test('Dealer-Blackjack schlägt 21 aus drei Karten', () => {
+  const r = Q.abrechnen(tisch([[7, 7, 7], [10, 9]], { phase: 'abrechnen', dealer: [1, 13] }));
+  assert.deepEqual(r.z.spieler.map(s => s.chips), [90, 90]);
+});
+
+test('Dealer steht auf weicher 17 und zieht bis mindestens 17', () => {
+  let r = Q.abrechnen(tisch([[10, 8]], { phase: 'abrechnen', dealer: [1, 6], schuh: [...fueller(40), 10] }));
+  assert.equal(r.z.dealer.hand.length, 2);
+  assert.equal(r.z.spieler[0].chips, 110);
+  r = Q.abrechnen(tisch([[10, 7]], { phase: 'abrechnen', dealer: [10, 2], schuh: [...fueller(40), 5] }));
+  assert.equal(Q.wert(r.z.dealer.hand).summe, 17);
+  assert.equal(r.z.spieler[0].chips, 100, 'Gleichstand: Einsatz zurück');
+});
+
+test('Fester Betrag', () => {
+  const r = Q.sabotage(tisch([[10, 9], [10, 3]], { einsatz: [25, 5], regeln: { beute: 'fest' } }), [null, 0]);
+  assert.equal(r.z.spieler[0].status, 'bust');
+  assert.equal(r.z.spieler[1].chips, 105);
+});
+
+test('Variante frei: die gewählte Karte wird geschossen', () => {
+  let r = Q.sabotage(tisch([[10, 9], [10, 3]], { regeln: { schuss: 'frei' } }), [null, 0], [null, 0]);
+  assert.equal(r.z.spieler[0].status, 'bust');
+  assert.deepEqual(r.z.spieler[1].hand.map(c => c.r), [3]);
+  r = Q.sabotage(tisch([[10, 9], [10, 3]], { regeln: { schuss: 'frei' } }), [null, 0], [null, 7]);
+  assert.deepEqual(r.z.spieler[1].hand.map(c => c.r), [10], 'ungültige Wahl: niedrigste');
+  r = Q.sabotage(tisch([[10, 9], [10, 3]]), [null, 0], [null, 0]);
+  assert.deepEqual(r.z.spieler[1].hand.map(c => c.r), [10], 'Grundregel: immer die niedrigste');
+});
+
+test('Spielende nach 10 Runden', () => {
+  assert.equal(Q.abrechnen(tisch([[10, 8], [10, 8]], { phase: 'abrechnen', runde: 9 })).z.phase, 'einsatz');
+  const r = Q.abrechnen(tisch([[10, 8], [10, 8]], { phase: 'abrechnen', runde: 10 }));
+  assert.equal(r.z.phase, 'ende');
+  assert.ok(r.ereignisse.some(e => e.t === 'ende'));
+  assert.equal(Q.abrechnen(tisch([[10, 8], [10, 8]], { phase: 'abrechnen', runde: 10, regeln: { ende: 'bisEiner' } })).z.phase, 'einsatz');
+});
+
+test('Spielende, wenn nur ein Spieler Chips hat', () => {
+  const z = tisch([[10, 10, 5], [10, 8]], { phase: 'abrechnen', runde: 3, status: ['bust', 'steht'], chips: [0, 50] });
+  const r = Q.abrechnen(z);
+  assert.equal(r.z.phase, 'ende');
+  assert.deepEqual(Q.sieger(r.z), [1]);
+});
+
+test('Gleichstand ergibt mehrere Sieger', () => {
+  const z = tisch([[10, 8], [10, 8], [10, 8]], { chips: [100, 100, 50] });
+  assert.deepEqual(Q.sieger(z), [0, 1]);
+});
