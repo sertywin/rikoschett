@@ -193,7 +193,7 @@
     schuesse.forEach(x => { z.spieler[x.von].hand.splice(x.idx, 1); });
     schuesse.forEach(x => {
       z.spieler[x.an].hand.push(x.karte);
-      ereignisse.push({ t: 'schuss', von: x.von, an: x.an, karte: x.karte });
+      ereignisse.push({ t: 'schuss', von: x.von, an: x.an, karte: x.karte, zielVorher: wert(z0.spieler[x.an].hand).summe });
     });
 
     const ziel = [...new Set(schuesse.map(x => x.an))].sort((a, b) => a - b);
@@ -246,8 +246,153 @@
     return { z, ereignisse };
   }
 
+  // ---------- Bots ----------
+  // Bots sehen nur sicht(z): keine verdeckte Dealerkarte, keinen Schuh, nicht die Ziele der anderen.
+
+  // Endstand des Dealers je offener Karte (unendlicher Schuh, steht auf jeder 17): Index 17..21, 22 = über 21
+  const DEALER = (() => {
+    const memo = new Map();
+    function vert(h, ass) {
+      const key = h + (ass ? 'a' : '');
+      if (memo.has(key)) return memo.get(key);
+      const v = ass && h + 10 <= 21 ? h + 10 : h, erg = new Array(23).fill(0);
+      if (v >= 17) erg[Math.min(v, 22)] = 1;
+      else for (let c = 1; c <= 10; c++) {
+        const p = c === 10 ? 4 / 13 : 1 / 13, sub = vert(h + c, ass || c === 1);
+        for (let t = 17; t <= 22; t++) erg[t] += p * sub[t];
+      }
+      memo.set(key, erg);
+      return erg;
+    }
+    const tab = {};
+    for (let up = 1; up <= 10; up++) tab[up] = vert(up, up === 1);
+    return tab;
+  })();
+
+  // Erwartete Rückzahlung gegen den Dealer (Sieg 2×, Gleichstand 1×) bei Summe t und offener Dealerkarte
+  function erwartung(t, up, einsatz) {
+    if (t > 21) return 0;
+    const d = DEALER[Math.min(up.r, 10)];
+    let sieg = d[22], gleich = 0;
+    for (let v = 17; v <= 21; v++) { if (v < t) sieg += d[v]; else if (v === t) gleich += d[v]; }
+    return einsatz * (2 * sieg + gleich);
+  }
+
+  const ohne = (hand, idx) => hand.filter((_, n) => n !== idx);
+
+  // Trifft Spieler i das Ziel mit der Karte idx (Standard: niedrigste), falls das Ziel nicht selbst schießt?
+  function trifft(s, i, ziel, idx) {
+    const h = s.spieler[i].hand;
+    if (idx == null) idx = niedrigste(h);
+    if (idx < 0 || !h[idx]) return false;
+    return wert([...s.spieler[ziel].hand, h[idx]]).summe > 21;
+  }
+
+  // Welche Karte schießt Spieler i auf das Ziel? Grundregel: die niedrigste.
+  // Variante „frei“: die kleinste Karte, die noch trifft; gibt es keine, die niedrigste.
+  function karteFuer(s, i, ziel) {
+    const h = s.spieler[i].hand;
+    if (s.regeln.schuss !== 'frei') return niedrigste(h);
+    const reihe = h.map((_, n) => n).sort((a, b) => kartenwert(h[a]) - kartenwert(h[b]));
+    const t = reihe.find(n => trifft(s, i, ziel, n));
+    return t == null ? niedrigste(h) : t;
+  }
+
+  const anspruch = (s, i) => (s.regeln.beute === 'fest' ? s.regeln.festBetrag : s.spieler[i].einsatz);
+  const hoechsterEinsatz = (s, liste) => liste.reduce((b, j) => (b == null || s.spieler[j].einsatz > s.spieler[b].einsatz ? j : b), null);
+
+  function ziehenEinfach(s, i) {
+    const t = wert(s.spieler[i].hand).summe, up = Math.min(s.dealer.hand[0].r, 10);
+    if (t < 12) return true;
+    if (t >= 17) return false;
+    return !(up >= 2 && up <= 6);
+  }
+  function zielWennTreffer(s, i) {
+    return hoechsterEinsatz(s, erlaubteZiele(s, i).filter(j => trifft(s, i, j, karteFuer(s, i, j))));
+  }
+
+  // Schwer:
+  // - Einsatz: 15; 25, wenn er in den letzten 3 Runden hinten liegt; 5, wenn er mehr als 40 Chips vorn liegt.
+  // - Ziehen: wie einfach, aber bei 15/16 gegen eine starke Dealerkarte (7–Ass) bleibt er stehen, wenn mindestens
+  //   die Hälfte der Gegner eine niedrigste Karte von 4 oder mehr hält (also eine 18 abschießen könnte).
+  // - Schießen: Wert = P(Treffer) × Beute − (Erwartung gegen den Dealer vorher − nachher).
+  //   P(Treffer) = 1, wenn er auch trifft, nachdem das Ziel seine eigene niedrigste Karte abgegeben hat
+  //   (oder das Ziel nicht schießen kann), sonst 0,5. Schießt auf das Ziel mit dem höchsten Wert > 0;
+  //   bei Gleichstand auf den höheren Einsatz.
+  const schwer = {
+    einsatz(s, i) {
+      const ich = s.spieler[i].chips, vorn = Math.max(...s.spieler.filter((_, j) => j !== i).map(p => p.chips));
+      const rest = s.regeln.ende === 'runden' ? s.regeln.runden - s.runde : Infinity;
+      if (rest <= 3 && ich < vorn) return 25;
+      if (ich > vorn + 40) return 5;
+      return 15;
+    },
+    ziehen(s, i) {
+      const t = wert(s.spieler[i].hand).summe, up = Math.min(s.dealer.hand[0].r, 10);
+      if (t >= 15 && t <= 16 && !(up >= 2 && up <= 6)) {
+        const gegner = s.spieler.filter((p, j) => j !== i && (p.status === 'aktiv' || p.status === 'steht'));
+        const gefahr = gegner.filter(p => kartenwert(p.hand[niedrigste(p.hand)]) >= 4).length;
+        if (gegner.length && gefahr * 2 >= gegner.length) return false;
+      }
+      return ziehenEinfach(s, i);
+    },
+    ziel(s, i) {
+      const ich = s.spieler[i], up = s.dealer.hand[0];
+      let best = null, bestWert = 0;
+      for (const j of erlaubteZiele(s, i)) {
+        const idx = karteFuer(s, i, j);
+        if (!trifft(s, i, j, idx)) continue;
+        const zh = s.spieler[j].hand, zielSchiesst = erlaubteZiele(s, j).length > 0;
+        const sicher = !zielSchiesst || wert([...ohne(zh, niedrigste(zh)), ich.hand[idx]]).summe > 21;
+        const gewinn = (sicher ? 1 : 0.5) * Math.min(anspruch(s, i), s.spieler[j].einsatz);
+        const kosten = erwartung(wert(ich.hand).summe, up, ich.einsatz) - erwartung(wert(ohne(ich.hand, idx)).summe, up, ich.einsatz);
+        const w = gewinn - kosten;
+        if (w > bestWert || (w === bestWert && best != null && s.spieler[j].einsatz > s.spieler[best].einsatz)) { best = j; bestWert = w; }
+      }
+      return best;
+    },
+    karte: karteFuer
+  };
+
+  const BOTS = {
+    // spielt einfaches Blackjack, setzt 10, schießt nur, wenn er trifft (falls das Ziel nicht selbst schießt)
+    einfach: { einsatz: () => 10, ziehen: ziehenEinfach, ziel: zielWennTreffer, karte: karteFuer },
+    schwer,
+    // Mess-Bots, nur für die Simulation
+    nie: { einsatz: () => 10, ziehen: ziehenEinfach, ziel: () => null, karte: karteFuer },
+    immer: {
+      einsatz: () => 10, ziehen: ziehenEinfach, karte: karteFuer,
+      ziel: (s, i) => erlaubteZiele(s, i).reduce((b, j) => (b == null || wert(s.spieler[j].hand).summe > wert(s.spieler[b].hand).summe ? j : b), null)
+    },
+    geiz: { einsatz: () => 5, ziehen: ziehenEinfach, ziel: zielWennTreffer, karte: karteFuer }
+  };
+
+  // Ganze Partie mit den Bots der Spieler (spieler[i].bot, sonst „einfach“); beiRunde(z) nach jeder Abrechnung
+  function partie(z, beiRunde) {
+    const ereignisse = [];
+    const bot = i => BOTS[z.spieler[i].bot] || BOTS.einfach;
+    for (let schritte = 0; z.phase !== 'ende'; schritte++) {
+      if (schritte > 100000) throw new Error('Querschläger: Partie endet nicht');
+      const s = sicht(z), alle = f => z.spieler.map((_, i) => f(i));
+      let r;
+      if (z.phase === 'einsatz') r = setzen(z, alle(i => bot(i).einsatz(s, i)));
+      else if (z.phase === 'ziehen') r = ziehen(z, alle(i => z.spieler[i].status === 'aktiv' && bot(i).ziehen(s, i)));
+      else if (z.phase === 'sabotage') {
+        const ziele = alle(i => (z.spieler[i].status === 'steht' ? bot(i).ziel(s, i) : null));
+        r = sabotage(z, ziele, alle(i => (ziele[i] == null ? null : bot(i).karte(s, i, ziele[i]))));
+      } else {
+        r = abrechnen(z);
+        if (beiRunde) beiRunde(r.z);
+      }
+      z = r.z;
+      for (const e of r.ereignisse) ereignisse.push(e);
+    }
+    return { z, ereignisse };
+  }
+
   globalThis.Querschlaeger = {
     REGELN, zufall, wert, niedrigste, neuesSpiel, sicht, setzen, ziehen,
-    erlaubteZiele, sabotage, abrechnen, sieger
+    erlaubteZiele, sabotage, abrechnen, sieger,
+    BOTS, trifft, erwartung, partie
   };
 })();

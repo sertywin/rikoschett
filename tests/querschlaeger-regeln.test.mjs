@@ -240,3 +240,59 @@ test('Gleichstand ergibt mehrere Sieger', () => {
   const z = tisch([[10, 8], [10, 8], [10, 8]], { chips: [100, 100, 50] });
   assert.deepEqual(Q.sieger(z), [0, 1]);
 });
+
+test('Schuss-Ereignis nennt den Stand des Ziels vor dem Schuss', () => {
+  const r = Q.sabotage(tisch([[10, 8], [7, 5, 6], [13, 7]], { einsatz: [20, 10, 15], dealer: [9, 8] }), [null, 0, 1]);
+  const s = r.ereignisse.filter(e => e.t === 'schuss');
+  assert.deepEqual(s.map(e => [e.von, e.an, e.zielVorher]), [[1, 0, 18], [2, 1, 18]]);
+});
+
+test('Einfacher Bot schießt nur, wenn er trifft – auf den höchsten Einsatz', () => {
+  let s = Q.sicht(tisch([[10, 3], [10, 9], [10, 9]], { einsatz: [10, 20, 25] }));
+  assert.equal(Q.BOTS.einfach.ziel(s, 0), 2);
+  assert.equal(Q.trifft(s, 0, 1), true);
+  s = Q.sicht(tisch([[10, 2], [10, 5], [10, 6]]));
+  assert.equal(Q.BOTS.einfach.ziel(s, 0), null);
+  assert.equal(Q.trifft(s, 0, 1), false);
+});
+
+test('Nie-Schießer passt immer, Geizhals setzt 5', () => {
+  const s = Q.sicht(tisch([[10, 3], [10, 9]]));
+  assert.equal(Q.BOTS.nie.ziel(s, 0), null);
+  assert.equal(Q.BOTS.geiz.ziel(s, 0), 1);
+  const z = Q.neuesSpiel({ spieler: [{ name: 'A', bot: 'geiz' }, { name: 'B', bot: 'einfach' }], seed: 5 });
+  assert.equal(Q.BOTS.geiz.einsatz(Q.sicht(z), 0), 5);
+});
+
+test('Immer-Schießer zielt auf die höchste Summe', () => {
+  const s = Q.sicht(tisch([[10, 2], [10, 5], [10, 8]]));
+  assert.equal(Q.BOTS.immer.ziel(s, 0), 2);
+});
+
+test('Variante frei: Bots wählen die kleinste Karte, die noch trifft', () => {
+  let s = Q.sicht(tisch([[10, 9], [10, 3]], { regeln: { schuss: 'frei' } }));
+  assert.equal(Q.BOTS.einfach.karte(s, 1, 0), 1);
+  s = Q.sicht(tisch([[10, 5], [10, 3]], { regeln: { schuss: 'frei' } }));
+  assert.equal(Q.BOTS.einfach.ziel(s, 1), 0);
+  assert.equal(Q.BOTS.einfach.karte(s, 1, 0), 0);
+});
+
+test('Alle Bot-Entscheidungen sind gültig', () => {
+  const namen = ['einfach', 'schwer', 'nie', 'immer', 'geiz'];
+  for (let n = 0; n < 200; n++) {
+    const anzahl = 2 + (n % 3);
+    const z = Q.neuesSpiel({ spieler: Array.from({ length: anzahl }, (_, i) => ({ name: 'B' + i, bot: namen[(n + i) % 5] })), seed: 1000 + n });
+    const runden = [];
+    const r = Q.partie(z, zz => runden.push(zz.runde));
+    assert.equal(r.z.phase, 'ende');
+    assert.ok(r.z.runde <= 10);
+    assert.deepEqual(runden, Array.from({ length: r.z.runde }, (_, i) => i + 1));
+    assert.ok(r.z.spieler.every(s => Number.isInteger(s.chips) && s.chips >= 0));
+    for (const e of r.ereignisse) if (e.t === 'einsatz') assert.ok(Number.isInteger(e.betrag) && e.betrag >= 1 && e.betrag <= 25);
+  }
+});
+
+test('Gleiche Startwerte, gleiche Partie', () => {
+  const neu = () => Q.neuesSpiel({ spieler: [{ name: 'A', bot: 'schwer' }, { name: 'B', bot: 'einfach' }, { name: 'C', bot: 'schwer' }], seed: 42 });
+  assert.deepEqual(Q.partie(neu()).z.spieler.map(s => s.chips), Q.partie(neu()).z.spieler.map(s => s.chips));
+});
