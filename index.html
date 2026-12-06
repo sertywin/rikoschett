@@ -83,6 +83,7 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<script src="profil.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -104,6 +105,7 @@
       <div class="stack">
         <button id="btnLink" hidden>Einladungslink kopieren</button>
         <button id="btnCopy" class="secondary">Code kopieren</button>
+        <button id="btnGoNow" hidden>Jetzt starten</button>
       </div>
     </div>
     <p class="status" id="lobbyStatus" aria-live="polite"></p>
@@ -121,6 +123,17 @@ const TR = 15;
 const MAX_TANKS = 6;
 const NOBODY_SPECIAL = 99; // Sonderwert für „unentschieden“ (lastRoundWinner) und „umkämpft“ (zoneOwner): kein Spielerplatz
 let tankCount = 2;
+// Teams: 2 gegen 2 (4 Panzer) bzw. 3 gegen 3 (6 Panzer); Team = Platz % 2, sonst jeder für sich
+let teamMode = false;
+const TANK_OPTS = [[2, false], [3, false], [4, false], [5, false], [6, false], [4, true], [6, true]];
+const TEAM_NAMES = ['Blau', 'Rot'];
+const captain = t => players[t];   // Kapitän: Platz 1 (Blau) bzw. 2 (Rot), startet bei Festungen in der Burg
+// Wer bekommt die Punkte? Im Teamspiel immer der Kapitän (auch tot/beim Wiedereinstieg), sonst der Spieler selbst
+const scoreFor = p => teamMode ? captain(p.team) : p;
+// Fahnen-/Basisplatz: im Teamspiel je Team, sonst je Spieler
+const flagSlot = p => teamMode ? p.team : p.i;
+// Anzeige der Panzerwahl im Menü
+function tankLabel() { return teamMode ? tankCount / 2 + ' gegen ' + tankCount / 2 : String(tankCount); }
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
@@ -147,6 +160,7 @@ const THEMES = {
       laser: ['#e0b13a', '#ebc565'], triple: ['#86b86a', '#a0cc87'], rocket: ['#e05a74', '#ec8095'], mine: ['#b8b25a', '#cdc87a'],
       shotgun: ['#c89068', '#d8a985'], drill: ['#9aa7b3', '#b5c0ca'], cluster: ['#d4d0c5', '#e6e2d9'], shield: ['#7d8ff0', '#a0adf5'],
       speed: ['#c98bd0', '#d8a8de'], ghost: ['#a9bccd', '#c2d1de'], confuse: ['#e070bf', '#ea93d0'],
+      fresser: ['#7fa7b8', '#a3c2cf'], visier: ['#5cc4b2', '#85d6c8'], klon: ['#e3a35c', '#ecbc85'],
     },
   },
 };
@@ -182,10 +196,22 @@ const PUPS = {
   speed:   { label: 'Turbo',      color: '#8a4a8f', ink: '#7a3f80', time: 8,  desc: 'Schneller fahren' },
   ghost:   { label: 'Geist',      color: '#7d93a8', ink: '#5e7388', time: 8,  desc: 'Fast unsichtbar' },
   confuse: { label: 'Verwirrung', color: '#b0388a', ink: '#962f76', time: 5,  desc: 'Gegner steuert verkehrt' },
+  fresser: { label: 'Tintenfresser', color: '#2f4858', ink: '#253a47', desc: 'Jagt 30 s die Gegner' },
+  visier:  { label: 'Zielvisier', color: '#2a8a7a', ink: '#1f6e62', time: 20, desc: 'Zeigt 20 s die Schussbahn' },
+  klon:    { label: 'Klon',       color: '#b86a1d', ink: '#94550f', time: 30, desc: 'Fährt 30 s als Trupp mit' },
 };
 const PUP_KEYS = Object.keys(PUPS);
+// Power-ups, die erst im Demo-Modus vorkommen (liegen nur dann auf dem Feld und stehen nur dann im Power-up-Fenster)
+const DEMO_PUPS = ['visier', 'klon'];
+// Im Demo-Modus herausgenommen (der Code bleibt, sie liegen nur nicht mehr aus und stehen nicht im Fenster)
+const DEMO_OFF = ['mine', 'triple'];
+const pupKeys = () => demo ? PUP_KEYS.filter(k => !DEMO_OFF.includes(k)) : PUP_KEYS.filter(k => !DEMO_PUPS.includes(k));
 THEMES.light.p = PDEF.map(d => [d.color, d.ink]);
 THEMES.light.pups = Object.fromEntries(PUP_KEYS.map(k => [k, [PUPS[k].color, PUPS[k].ink]]));
+// Demo: Profilfarben je Schlüssel (profil.js); die ersten sechs sind genau die heutigen Platzfarben
+const FARB_REIHE = ['blau', 'rot', 'gruen', 'orange', 'lila', 'pink', 'gelb', 'braun'];
+const PF_EXTRA = { light: { gelb: ['#b39a00', '#7a6900'], braun: ['#8a5a3b', '#6e4529'] }, dark: { gelb: ['#e6d25a', '#efe08a'], braun: ['#c4946a', '#d6ad8a'] } };
+for (const th of ['light', 'dark']) THEMES[th].pf = Object.fromEntries(FARB_REIHE.map((k, i) => [k, i < 6 ? THEMES[th].p[i] : PF_EXTRA[th][k]]));
 // Jede Farbe beider Themes → ihr Platz im Theme, damit Farben vom Host (online) und
 // laufende Effekte beim Umschalten ins eigene Theme übersetzt werden
 const CIDX = {};
@@ -193,11 +219,12 @@ for (const th of [THEMES.light, THEMES.dark]) {
   for (const [k, v] of Object.entries(th)) if (typeof v === 'string') CIDX[v] = CIDX[v] || [k];
   th.p.forEach((pr, i) => pr.forEach((v, j) => { CIDX[v] = CIDX[v] || ['p', i, j]; }));
   for (const [k, pr] of Object.entries(th.pups)) pr.forEach((v, j) => { CIDX[v] = CIDX[v] || ['pups', k, j]; });
+  for (const [k, pr] of Object.entries(th.pf)) pr.forEach((v, j) => { CIDX[v] = CIDX[v] || ['pf', k, j]; });
 }
 function themeColor(c) {
   const k = typeof c === 'string' && CIDX[c];
   if (!k) return c;
-  return k[0] === 'p' ? TH.p[k[1]][k[2]] : k[0] === 'pups' ? TH.pups[k[1]][k[2]] : TH[k[0]];
+  return k[0] === 'p' ? TH.p[k[1]][k[2]] : k[0] === 'pups' ? TH.pups[k[1]][k[2]] : k[0] === 'pf' ? TH.pf[k[1]][k[2]] : TH[k[0]];
 }
 function applyTheme(name, redraw = true) {
   themeName = THEMES[name] ? name : 'light'; TH = THEMES[themeName];
@@ -262,24 +289,29 @@ const MAX_BOUNCES = 3; // so oft prallt ein Schuss (auch der Laser) ab, beim nä
 const FIRE_CD = { n: 0.5, laser: 0.8, mine: 0.5, shotgun: 0.8, rocket: 0.8, drill: 0.6, cluster: 0.8 };
 
 // ================== Canvas-Skalierung ==================
-let K = 1, DPR = 1;
+// VX/VY: Versatz des 16:9-Spielfelds im Fenster (CSS-Pixel). Die Zeichenfläche füllt das ganze Fenster,
+// die Fläche neben dem Feld gehört zum Blatt, damit keine schwarzen Ränder entstehen.
+let K = 1, DPR = 1, VX = 0, VY = 0;
 const wallCv = document.createElement('canvas'), wctx = wallCv.getContext('2d');
 // Volle Auflösung des Monitors (kein Deckel bei 2×); nur oberhalb von 8K wird gebremst,
 // damit die Zeichenfläche den Grafikspeicher nicht sprengt
 const MAX_PIXELS = 7680 * 4320;
 function fitDPR() {
-  const dpr = window.devicePixelRatio || 1, k = Math.min(innerWidth / W, innerHeight / H);
-  const px = W * k * dpr * H * k * dpr;
+  const dpr = window.devicePixelRatio || 1;
+  const px = innerWidth * dpr * innerHeight * dpr;
   return px > MAX_PIXELS ? dpr * Math.sqrt(MAX_PIXELS / px) : dpr;
 }
-const canvasW = () => Math.round(W * Math.min(innerWidth / W, innerHeight / H) * fitDPR());
+const canvasW = () => Math.round(innerWidth * fitDPR());
 function resize() {
   DPR = fitDPR();
   K = Math.min(innerWidth / W, innerHeight / H);
-  cv.style.width = W * K + 'px'; cv.style.height = H * K + 'px';
-  cv.width = Math.round(W * K * DPR); cv.height = Math.round(H * K * DPR);
+  VX = (innerWidth - W * K) / 2; VY = (innerHeight - H * K) / 2;
+  cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
+  cv.width = Math.round(innerWidth * DPR); cv.height = Math.round(innerHeight * DPR);
   renderWalls();
 }
+// Das ganze Fenster in Spielkoordinaten (für Blatt und Schleier bis an den Rand)
+const view = () => ({ x: -VX / K, y: -VY / K, w: cv.width / DPR / K, h: cv.height / DPR / K });
 addEventListener('resize', resize);
 
 // ================== Vollbild ==================
@@ -306,6 +338,7 @@ addEventListener('keydown', e => {
   if (!lobbyOpen()) firstGesture();
   if (lobbyOpen()) { if (e.code === 'Escape') closeLobby(); return; }
   if (GAME_KEYS.has(e.code)) e.preventDefault();
+  if (e.code === 'Tab' && demo && state === 'play') e.preventDefault();   // Demo: Tab öffnet die Power-up-Leiste statt den Fokus zu wandern
   audioInit();
   if (!e.repeat) pressed.add(e.code);
   keys.add(e.code);
@@ -331,8 +364,9 @@ function padFor(i) {
 const dz = v => Math.abs(v) < 0.25 ? 0 : v;
 function getInput(i, dt) {
   if (net && net.role === 'host') {
-    if (i === 1) {
-      const r = net.remoteIn, f = r.fire > 0;
+    const r = net.remoteIns && net.remoteIns[i]; // Mitspieler auf diesem Platz
+    if (r) {
+      const f = r.fire > 0;
       if (f) r.fire--;
       return { thr: r.thr, rot: r.rot, fire: f };
     }
@@ -408,6 +442,7 @@ const SFX = {
   cluster: () => { noise(0.3, 0.35, 1500); tone(600, 0.2, 'square', 0.06, -400); },
   confuse: () => [700, 500, 700, 500].forEach((f, i) => tone(f, 0.1, 'triangle', 0.06, 0, i * 0.08)),
   ghost: () => tone(900, 0.5, 'sine', 0.08, -700),
+  fresser: () => { tone(110, 0.6, 'sawtooth', 0.09, -40); tone(70, 0.7, 'triangle', 0.08, 30, 0.1); noise(0.4, 0.2, 400); },
 };
 
 // ================== Karten ==================
@@ -548,8 +583,9 @@ function genMaze() {
 function renderWalls() {
   wallCv.width = cv.width; wallCv.height = cv.height;
   const c = wctx;
-  c.setTransform(K * DPR, 0, 0, K * DPR, 0, 0);
-  c.fillStyle = PAPER; c.fillRect(0, 0, W, H);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = PAPER; c.fillRect(0, 0, wallCv.width, wallCv.height);
+  c.setTransform(K * DPR, 0, 0, K * DPR, VX * DPR, VY * DPR);
   // Karopapier
   c.fillStyle = SHEET; c.fillRect(OX, OY, COLS * CS, ROWS * CS);
   c.strokeStyle = TH.grid; c.lineWidth = 1;
@@ -618,7 +654,7 @@ function traceRay(p, maxSeg, maxLen) {
     let best = { t: rem, type: 'end' };
     for (const w of walls) { const h = rayRect(x, y, dx, dy, w); if (h && h.t < best.t) best = { t: h.t, type: 'wall', ax: h.ax }; }
     for (const q of players) {
-      if (!q.alive || (q === p && seg === 0)) continue;
+      if (!q.alive || (q === p && seg === 0) || friendly(p, q)) continue;
       const t = rayCircle(x, y, dx, dy, q.x, q.y, TR);
       if (t !== null && t < best.t) best = { t, type: 'tank', q };
     }
@@ -635,40 +671,109 @@ function traceRay(p, maxSeg, maxLen) {
 // ================== Spielzustand ==================
 const MODES = {
   classic: { name: 'Klassisch',  target: 5,  unit: 'Punkte',    respawn: false, desc: 'Wer die Runde überlebt, punktet. Jede Runde eine neue Karte.',
-             descMany: 'Jeder Abschuss zählt, wer überlebt, bekommt einen Bonuspunkt.' },
-  hunt:    { name: 'Jagd',       target: 10, unit: 'Abschüsse', respawn: true,  desc: 'Nach 2 Sekunden wieder im Spiel – wer zuerst genug Abschüsse hat, gewinnt.' },
-  koth:    { name: 'Hügel',      target: 5,  unit: 'Punkte',    respawn: true,  desc: 'Halte die Zone in der Mitte allein – alle 4 Sekunden gibt es einen Punkt.' },
-  ctf:     { name: 'Fahnenraub', target: 3,  unit: 'Fahnen',    respawn: true,  desc: 'Klau die gegnerische Fahne und bring sie zu deiner Basis.' },
-  chaos:   { name: 'Chaos',      target: 5,  unit: 'Punkte',    respawn: false, desc: 'Power-ups regnen vom Himmel und jeder startet bewaffnet.' },
-  king:    { name: 'König',      target: 30, unit: 'Punkte',    respawn: true,  desc: 'Wer die Krone trägt, bekommt jede Sekunde einen Punkt. Wer den König abschießt, übernimmt sie.' },
+             descMany: 'Jeder Abschuss zählt, wer überlebt, bekommt einen Bonuspunkt.',
+             descTeam: 'Das Team, das zuletzt noch Panzer auf dem Feld hat, bekommt den Punkt.' },
+  hunt:    { name: 'Jagd',       target: 10, unit: 'Abschüsse', respawn: true,  desc: 'Nach 2 Sekunden wieder im Spiel – wer zuerst genug Abschüsse hat, gewinnt.',
+             descTeam: 'Nach 2 Sekunden wieder im Spiel – jeder Abschuss zählt fürs eigene Team.' },
+  koth:    { name: 'Hügel',      target: 5,  unit: 'Punkte',    respawn: true,  desc: 'Halte die Zone in der Mitte allein – alle 4 Sekunden gibt es einen Punkt.',
+             descTeam: 'Haltet die Zone in der Mitte mit eurem Team – ist nur euer Team darin, gibt es alle 4 Sekunden einen Punkt.' },
+  ctf:     { name: 'Fahnenraub', target: 3,  unit: 'Fahnen',    respawn: true,  desc: 'Klau die gegnerische Fahne und bring sie zu deiner Basis.',
+             descTeam: 'Klaut die gegnerische Fahne und bringt sie zu eurer Basis.' },
+  chaos:   { name: 'Chaos',      target: 5,  unit: 'Punkte',    respawn: false, desc: 'Power-ups regnen vom Himmel und jeder startet bewaffnet.',
+             descTeam: 'Power-ups regnen vom Himmel, jeder startet bewaffnet – das letzte Team auf dem Feld punktet.' },
+  king:    { name: 'König',      target: 30, unit: 'Punkte',    respawn: true,  desc: 'Wer die Krone trägt, bekommt jede Sekunde einen Punkt. Wer den König abschießt, übernimmt sie.',
+             descTeam: 'Wer die Krone trägt, sammelt jede Sekunde einen Punkt fürs Team. Wer den König abschießt, übernimmt sie.' },
 };
 const MODE_KEYS = Object.keys(MODES);
 let modeKey = 'classic';
 const MODE = () => MODES[modeKey];
 // Modustext; ab 3 Panzern gelten in Klassisch andere Punkte (n: im Spiel die echte, sonst die gewählte Anzahl)
-const modeDesc = (n = state === 'play' ? players.length : tankCount) => n > 2 && MODE().descMany || MODE().desc;
+const modeDesc = (n = state === 'play' ? players.length : tankCount) => teamMode && MODE().descTeam || n > 2 && MODE().descMany || MODE().desc;
 let players = [], bullets = [], mines = [], parts = [], rings = [], pups = [], beams = [], floats = [], flags = [];
 // König: crown = { holder: Spieler | null, x, y } (liegt frei, wenn holder null ist); sonst null
 let crown = null;
+// Tintenfresser: monster = { x, y, owner, t (Restzeit), stun (gelähmt), kx/ky (Rückstoß), target, path } oder null
+const FRESS_T = 30, FRESS_R = 18, FRESS_SPEED = 195, FRESS_SAFE = 250;
+// Demo-Balance: jagt 20 statt 30 s, ist nach dem ersten Opfer satt, ein Schuss lähmt ihn 1,5 statt 0,6 s
+const FRESS_DEMO = { t: 20, full: 1, stun: 1.5, conf: 1.5 };   // conf: so lange verwirrt ihn das Verwirrungsfeld
+const fressT = () => demo ? FRESS_DEMO.t : FRESS_T;
+let monster = null;
+// Klon (Demo): ein zweiter Panzer in der Farbe seines Besitzers fährt 30 s als Trupp neben ihm her und schießt mit,
+// wenn der Besitzer schießt. { owner, x, y, a, v, tread, cd, side, path, repath, alive }
+const KLON_T = 30, KLON_GAP = 46;
+let clones = [];
 let state = 'title', round = 0, target = 5, endT = 0, freezeT = 0, goT = 0, shake = 0, pupT = 0, time = 0;
 let paused = false, winner = -1, lastRoundWinner = -1, fwT = 0, shotId = 0, wallsDirty = false, zoneOwner = -1;
-// Online: net = { role: 'host'|'client', peer, conn, connected, remoteIn, ping, gotSnap }
+// Online: net = { role: 'host'|'client', peer, conn (Freund), guests (Gastgeber: Platz → Leitung), remoteIns (Platz → Eingabe), n, me (eigener Platz), connected, ping, gotSnap }
 let net = null, netRec = false, netEvents = [], notice = null;
 
 function mkPlayers() {
   // KI-Plätze: eigener Name, Farben bleiben über den Prototyp live (Theme-Wechsel)
-  const nAI = aiCtl.filter(Boolean).length;
+  players = Array.from({ length: tankCount }, (_, i) => ({ i, team: teamMode ? i % 2 : i, num: i + 1, def: null, score: 0, x: 0, y: 0, a: 0, alive: true }));
+  profilDefs();
+}
+// Namen und Farben je Platz (auch neu nach einer Profil-Nachricht, der Spielstand bleibt)
+function profilDefs() {
+  const nAI = aiCtl.filter(Boolean).length, pf = profilAn() ? platzProfile() : null;
   let k = 0;
-  players = Array.from({ length: tankCount }, (_, i) => {
-    const d = PDEF[i];
-    const def = isAI(i) ? Object.create(d, { name: { value: nAI > 1 ? 'Computer ' + (++k) : 'Computer', enumerable: true } }) : d;
-    return { i, team: i, num: i + 1, def, score: 0, x: 0, y: 0, a: 0, alive: true };
+  players.forEach((pl, i) => {
+    const d = PDEF[pl.team], ai = isAI(i), z = pf && pf[i];
+    const name = ai ? (nAI > 1 ? 'Computer ' + (++k) : 'Computer') : z && z.name ? z.name : d.name;
+    const props = { name: { value: name, enumerable: true } };
+    // eigene Farbe als Getter: folgt dem Hell/Dunkel-Wechsel; im Teamspiel gelten die Teamfarben
+    const f = z && !teamMode && TH.pf[z.farbe] ? z.farbe : null;
+    if (f) Object.assign(props, {
+      color: { get: () => TH.pf[f][0], enumerable: true }, ink: { get: () => TH.pf[f][1], enumerable: true },
+      rgb: { get: () => Profil.hexRgb(TH.pf[f][0]), enumerable: true } });
+    pl.def = ai || f || (z && z.name) ? Object.create(d, props) : d;
   });
+}
+// ---------- Demo: Profil (profil.js) ----------
+const PF = window.Profil || null;
+// Profilnamen und -farben gelten nur im Demo: lokal mit eigenem Profil, online wenn der Gastgeber sie verteilt hat
+const profilAn = () => !!(PF && demo && (net ? net.pf : PF.laden()));
+// je Platz { id, name (oder null), farbe }; lokal hat nur Platz 1 ein Profil, die anderen bekommen freie Farben
+function platzProfile() {
+  if (net) return net.pf || [];
+  const p = PF.laden(), f = PF.verteilen(Array.from({ length: tankCount }, (_, i) => i === 0 && p ? p.farbe : null), FARB_REIHE);
+  return f.map((farbe, i) => i === 0 && p ? { id: p.id, name: p.name, farbe } : { id: null, name: null, farbe });
+}
+// Gastgeber: Wünsche (eigener Sitz aus der Lobby, Profile der Mitspieler) auf verschiedene Farben verteilen und allen schicken
+function profileVerteilen() {
+  if (!net || net.role !== 'host') return;
+  if (!PF || !demo) { net.pf = null; return; }
+  const ich = PF.sitz(net.code) || PF.laden(), g = net.guests instanceof Map ? net.guests : new Map();
+  const w = Array.from({ length: tankCount }, (_, i) => i === 0 ? ich : g.get(i) && g.get(i).pf || null);
+  if (!w.some(Boolean)) { net.pf = null; return; }   // niemand hat ein Profil: alles wie bisher
+  const f = PF.verteilen(w.map(p => p ? p.farbe : null), FARB_REIHE);
+  net.pf = w.map((p, i) => ({ id: p ? p.id : null, name: p ? p.name : null, farbe: f[i] }));
+  netSend({ t: 'pf', l: net.pf.map(x => [x.name, x.farbe]) });
+}
+// Gastgeber, Partie entschieden: Sieger an die Abend-Wertung der Lobby (nur mit Sitz aus einer Demo-Lobby)
+function profilSieg() {
+  if (!PF || !net || net.role !== 'host' || !net.pf || !PF.ausLobby(net.code)) return;
+  const w = players[winner];
+  if (!w) return;
+  let sieger = [], text;
+  if (teamMode) {
+    const team = players.filter(p => p.team === w.team);
+    sieger = team.map(p => !isAI(p.i) && net.pf[p.i] && net.pf[p.i].id).filter(Boolean);
+    text = 'Team ' + PF.FARB_NAMEN[FARB_REIHE[w.team]] + ' (' + team.map(p => p.def.name).join(', ') + ')';
+  } else if (isAI(w.i)) text = 'Computer';
+  else { const z = net.pf[w.i]; if (z && z.id) sieger = [z.id]; text = w.def.name; }
+  PF.ergebnis(net.code, { spiel: 'rikoschett', sieger, text });
+  net.gemeldet = true;
+}
+// zurück in die Lobby ohne entschiedene Partie: „–“ (einmal je Spiel-Code)
+function profilAbbruch() {
+  if (!PF || !net || net.role !== 'host' || !net.pf || net.gemeldet || !PF.ausLobby(net.code)) return;
+  PF.ergebnis(net.code, { spiel: 'rikoschett', sieger: [], text: '–' });
+  net.gemeldet = true;
 }
 function resetPlayer(p, col, row, a) {
   Object.assign(p, {
     x: OX + col * CS + CS / 2, y: OY + row * CS + CS / 2, a, alive: true, cd: 0, cdMax: 1,
-    weapon: null, ammo: 0, shieldT: 0, speedT: 0, ghostT: 0, confT: 0, tread: 0, v: 0, flash: 0,
+    weapon: null, ammo: 0, shieldT: 0, speedT: 0, ghostT: 0, confT: 0, visT: 0, cloneT: 0, tread: 0, v: 0, flash: 0,
     protT: 0, respawnT: 0, hold: 0,
   });
 }
@@ -676,13 +781,21 @@ function resetPlayer(p, col, row, a) {
 function newGame(ai = vsAI) {
   goFullscreen(); // Spielstart kommt von Taste/Klick → Vollbild ist hier erlaubt
   vsAI = ai && !net;
-  if (modeKey === 'ctf') tankCount = 2;   // Fahnenraub gibt es nur zu zweit
-  aiCtl = Array.from({ length: tankCount }, (_, i) => i === 0 || (i === 1 && (!vsAI || net)) ? null : aiNew(i, aiLevel));
+  if (tankCount !== 4 && tankCount !== 6) teamMode = false;   // Teams nur bei 2 gegen 2 / 3 gegen 3
+  if (modeKey === 'ctf' && !teamMode) tankCount = 2;           // Fahnenraub: zu zweit oder im Team
+  if (net && net.n > 2) { // mehr als zwei Menschen: jeder braucht einen Panzer
+    tankCount = Math.max(tankCount, net.n);
+    if (modeKey === 'ctf' && !teamMode) { teamMode = true; tankCount = Math.max(4, tankCount); }
+    if (teamMode && tankCount !== 4 && tankCount !== 6) tankCount = 4;
+  }
+  aiCtl = Array.from({ length: tankCount }, (_, i) => i === 0 || (net ? (net.remoteIns ? !!net.remoteIns[i] : i === 1) : i === 1 && !vsAI) ? null : aiNew(i, aiLevel));
+  profileVerteilen();
   mkPlayers(); round = 0; winner = -1;
   newRound(); state = 'play'; paused = false; SFX.click();
 }
 // Startzellen [Spalte, Reihe, Winkel] für n Panzer; n = 2: gespiegelt wie immer
 function spawnCells(n) {
+  if (teamMode && n >= 4) return teamSpawnCells(n);
   if (n <= 2) { const [c, r] = spawnCell; return [[c, r, 0], [COLS - 1 - c, ROWS - 1 - r, Math.PI]].slice(0, n); }
   // 3 Panzer (ohne Burgen): Dreieck mit etwa gleichen Abständen; sonst Ecken zuerst, dann die Mitten der langen Seiten
   const want = n === 3 && curMap !== 'fort' ? [[0, 0], [COLS - 1, 0], [COLS / 2, ROWS - 1]]
@@ -705,17 +818,42 @@ function spawnCells(n) {
   }
   return out;
 }
+// Teamspiel: Blau (gerade Plätze) links, Rot (ungerade) gespiegelt rechts; Kapitäne bei Festungen in den Burgen
+function teamSpawnCells(n) {
+  const per = n / 2, taken = [], out = [];
+  const want = curMap === 'fort' ? [spawnCell, [0, ROWS - 1], [0, 0]] : [[0, 0], [0, ROWS - 1], [0, ROWS / 2]];
+  const free = (c, r) => !hitsWall(OX + c * CS + CS / 2, OY + r * CS + CS / 2, TR + 4) && taken.every(t => Math.hypot(t[0] - c, t[1] - r) >= 2);
+  for (let k = 0; k < per; k++) for (let t = 0; t < 2; t++) {
+    const w = t ? [COLS - 1 - want[k][0], ROWS - 1 - want[k][1]] : want[k];
+    let best = null, bd = 1e9;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      if (t ? c + 0.5 <= COLS / 2 : c + 0.5 >= COLS / 2) continue;   // eigene Hälfte
+      const d = Math.hypot(c - w[0], r - w[1]);
+      if (d < bd && free(c, r)) { bd = d; best = [c, r]; }
+    }
+    best = best || w;
+    taken.push(best);
+    out[k * 2 + t] = [best[0], best[1], Math.atan2(ROWS / 2 - 0.5 - best[1], COLS / 2 - 0.5 - best[0])];
+  }
+  return out;
+}
 const WEAPON_KEYS = Object.keys(PUPS).filter(k => PUPS[k].ammo);
 function newRound() {
   round++; genMaze();
   bullets = []; mines = []; pups = []; beams = []; floats = []; rings = []; parts = [];
   spawnCells(players.length).forEach(([c, r, a], i) => resetPlayer(players[i], c, r, a));
-  flags = modeKey === 'ctf' ? players.map(p => ({ i: p.i, hx: p.x, hy: p.y, x: p.x, y: p.y, carrier: null, home: true, dropT: 0 })) : [];
-  if (modeKey === 'chaos') for (const p of players) { p.weapon = WEAPON_KEYS[Math.random() * WEAPON_KEYS.length | 0]; p.ammo = PUPS[p.weapon].ammo; }
+  flags = modeKey === 'ctf' ? (teamMode ? [0, 1].map(t => captain(t)) : players).map(p => ({ i: flagSlot(p), hx: p.x, hy: p.y, x: p.x, y: p.y, carrier: null, home: true, dropT: 0 })) : [];
+  if (modeKey === 'chaos') {   // Chaos: jeder startet mit einer zufälligen Waffe (nur aus denen, die gerade im Spiel sind)
+    const wk = WEAPON_KEYS.filter(k => pupKeys().includes(k));
+    for (const p of players) { p.weapon = wk[Math.random() * wk.length | 0]; p.ammo = PUPS[p.weapon].ammo; }
+  }
   crown = modeKey === 'king' ? { holder: null, ...crownHome() } : null;
+  monster = null; clones = [];
   freezeT = 1.4; goT = 0; endT = 0; lastRoundWinner = -1; zoneOwner = -1;
   pupT = modeKey === 'chaos' ? 0.5 : rnd(2, 4);
 }
+// Teams mit lebenden Panzern (Teamspiel)
+function aliveTeams() { return [0, 1].filter(t => players.some(p => p.alive && p.team === t)); }
 // Wer das Ziel erreicht hat: der höchste Punktestand, bei Gleichstand der kleinere Platz
 function champion() {
   return players.filter(p => p.score >= target).sort((a, b) => b.score - a.score || a.i - b.i)[0];
@@ -724,10 +862,11 @@ function finishRound() {
   // Überlebensbonus nur, wenn das Spiel nicht schon mitten in der Runde entschieden wurde (checkWin)
   if (!MODE().respawn && !champion()) {
     const alive = players.filter(p => p.alive);
-    if (alive.length === 1) alive[0].score++;
+    if (teamMode) { if (aliveTeams().length === 1) scoreFor(alive[0]).score++; }
+    else if (alive.length === 1) alive[0].score++;
   }
   const champ = champion();
-  if (champ) { state = 'over'; winner = champ.i; fwT = 0; sfx('win'); }
+  if (champ) { state = 'over'; winner = champ.i; fwT = 0; sfx('win'); profilSieg(); }
   else newRound();
 }
 // Sieg steht fest, sobald jemand das Ziel erreicht (Modi mit Wiedereinstieg; Klassisch/Chaos ab 3 Panzern)
@@ -736,8 +875,8 @@ function checkWin() {
   if (champ && endT <= 0) { endT = 2.2; lastRoundWinner = champ.i; }
 }
 function respawn(p) {
-  let c, r, a = p.i === 0 ? 0 : Math.PI;
-  if (modeKey === 'ctf') { c = (flags[p.i].hx - OX) / CS | 0; r = (flags[p.i].hy - OY) / CS | 0; }
+  let c, r, a = flagSlot(p) === 0 ? 0 : Math.PI;
+  if (modeKey === 'ctf') { const fl = flags[flagSlot(p)]; c = (fl.hx - OX) / CS | 0; r = (fl.hy - OY) / CS | 0; }
   else if (players.length === 2) {
     // 2 Panzer: eigene Hälfte, möglichst weit weg vom Gegner (wie immer)
     const o = nearestEnemy(p);
@@ -749,11 +888,15 @@ function respawn(p) {
     }
   } else {
     // ab 3 Panzern: freie Zelle, deren nächster lebender Gegner am weitesten weg ist; Blick zur Feldmitte
+    // Teamspiel: nur die eigene Hälfte (Blau links, Rot rechts), nicht auf der Zelle eines lebenden Mitspielers
     const foes = enemies(p).filter(q => q.alive);
+    const allies = teamMode ? players.filter(q => q !== p && q.alive && q.team === p.team) : [];
     let best = -1;
     for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++) {
+      if (teamMode && (cc + 0.5 < COLS / 2) !== (p.team === 0)) continue;
       const x = OX + cc * CS + CS / 2, y = OY + rr * CS + CS / 2;
       if (hitsWall(x, y, TR + 4)) continue;
+      if (allies.some(q => Math.hypot(q.x - x, q.y - y) < CS)) continue;
       let d = foes.length ? Infinity : Math.random();   // niemand lebt: irgendeine freie Zelle
       for (const q of foes) d = Math.min(d, Math.hypot(q.x - x, q.y - y));
       if (d > best) { best = d; c = cc; r = rr; }
@@ -761,9 +904,11 @@ function respawn(p) {
     if (best < 0) { c = Math.random() * COLS | 0; r = Math.random() * ROWS | 0; }
     a = Math.atan2(ROWS / 2 - 0.5 - r, COLS / 2 - 0.5 - c);
   }
-  const keepScore = p.score;
+  // Hügel im Teamspiel: der Zonenfortschritt liegt auf dem Kapitän und gehört dem Team – sein Wiedereinstieg löscht ihn nicht
+  const keepScore = p.score, keepHold = p.hold;
   resetPlayer(p, c, r, a);
   p.score = keepScore; p.protT = 1.5;
+  if (teamMode && modeKey === 'koth') p.hold = keepHold;
   ring(p.x, p.y, 8, 0.5, p.def.color); burst(p.x, p.y, p.def.color, 20, 200, 0.5, 3);
   sfx('go');
 }
@@ -787,6 +932,226 @@ function crownFalls(p, by) {
   crown.holder = null; crown.x = p.x; crown.y = p.y;
   floatText(p.x, p.y - 44, 'Krone verloren', TH.warn);
 }
+// ---- Tintenfresser ----
+// Rufen: erscheint auf der freien Zelle, die am weitesten vom Rufer weg ist
+// Erscheint möglichst weit weg vom Rufer, aber nie auf oder dicht neben einem anderen Panzer (sonst frisst er sofort);
+// gibt es keine Zelle mit genug Abstand zu allen, die mit dem größten Abstand zum nächsten Panzer
+function summonFresser(p) {
+  let best = null, bd = -Infinity;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const x = OX + c * CS + CS / 2, y = OY + r * CS + CS / 2;
+    if (hitsWall(x, y, FRESS_R + 4)) continue;
+    const near = Math.min(Infinity, ...players.filter(q => q !== p && q.alive).map(q => Math.hypot(q.x - x, q.y - y)));
+    const d = near >= FRESS_SAFE ? 10000 + Math.hypot(x - p.x, y - p.y) : near;
+    if (d > bd) { bd = d; best = { x, y }; }
+  }
+  if (!best) return;
+  monster = { x: best.x, y: best.y, owner: p, t: fressT(), stun: 0, eaten: 0, kx: 0, ky: 0, target: null, path: null, retarget: 0 };
+  floatText(p.x, p.y - 34, PUPS.fresser.label, PUPS.fresser.ink);
+  burst(best.x, best.y, INK2, 40, 260, 0.8, 4); burst(best.x, best.y, PUPS.fresser.color, 12, 80, 1.6, 12);
+  ring(best.x, best.y, 12, 0.6, INK2); shake = Math.max(shake, 6); sfx('fresser');
+}
+// Treffer drängen ihn in Schussrichtung zurück und lähmen ihn kurz (Laser länger)
+function stunFresser(dx, dy, t) {
+  const s = Math.hypot(dx, dy) || 1;
+  monster.stun = Math.max(monster.stun, t); monster.kx = dx / s * 220; monster.ky = dy / s * 220;
+  burst(monster.x, monster.y, INK2, 14, 180, 0.4, 3); sfx('pop');
+}
+// Geht ein Strahl (Punktliste) dichter als r an (x, y) vorbei?
+function beamNear(pts, x, y, r) {
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy || 1;
+    const t = clamp(((x - ax) * vx + (y - ay) * vy) / l2, 0, 1);
+    if (Math.hypot(ax + vx * t - x, ay + vy * t - y) < r) return true;
+  }
+  return false;
+}
+function updFresser(dt) {
+  const m = monster;
+  if (!m) return;
+  m.kx = m.kx || 0; m.ky = m.ky || 0; m.retarget = m.retarget || 0; m.confT = m.confT || 0;   // auch für von außen gesetzte Fresser
+  m.t -= dt;
+  if (m.confT > 0) m.confT -= dt;
+  if (m.t <= 0) {
+    burst(m.x, m.y, INK2, 50, 300, 0.9, 4); burst(m.x, m.y, PUPS.fresser.color, 16, 60, 1.8, 14);
+    floatText(m.x, m.y - 30, 'zerlaufen', MUTED); sfx('pop'); monster = null; return;
+  }
+  if (m.stun > 0) {   // gelähmt: rutscht nur mit dem Rückstoß aus, frisst nicht
+    m.stun -= dt; m.x += m.kx * dt; m.y += m.ky * dt; m.kx *= Math.pow(0.02, dt); m.ky *= Math.pow(0.02, dt);
+    pushOut(m, FRESS_R); return;
+  }
+  navSync();
+  // Ziel: der Gegner des Rufers, der auf dem Weg durchs Labyrinth am nächsten ist (viermal pro Sekunde neu).
+  // Demo: einen Geist sieht er nicht und jagt ihn nicht (wer ihm trotzdem hineinfährt, wird gefressen)
+  const hidden = q => demo && q.ghostT > 0;
+  m.retarget -= dt;
+  if (m.retarget <= 0 || !m.target || !m.target.alive || hidden(m.target)) {
+    m.retarget = 0.25;
+    const g = bfs(cellOf(m.x, m.y), new Set());
+    let best = null, bd = Infinity;
+    for (const q of players) {
+      if (!q.alive || q === m.owner || friendly(m.owner, q) || hidden(q)) continue;
+      const d = g.dist[cellOf(q.x, q.y)] * CS + Math.hypot(q.x - m.x, q.y - m.y) * 0.01;
+      if (d < bd) { bd = d; best = q; }
+    }
+    m.target = best; m.path = best ? pathTo(g, cellOf(best.x, best.y)) : null;
+  }
+  const q = m.target;
+  if (q) {
+    // freie Bahn: direkt drauf zu, sonst zur Mitte der nächsten Zelle auf dem Weg
+    let tx = q.x, ty = q.y;
+    if (!aiCorridor(m.x, m.y, q.x, q.y) && m.path && m.path.length > 1) {
+      let k = 1;
+      if (Math.hypot(cellX(m.path[1]) - m.x, cellY(m.path[1]) - m.y) < 8 && m.path.length > 2) k = 2;
+      tx = cellX(m.path[k]); ty = cellY(m.path[k]);
+    }
+    const d = Math.hypot(tx - m.x, ty - m.y), st = Math.min(d, FRESS_SPEED * dt);
+    const dir = m.confT > 0 ? -1 : 1;   // verwirrt: läuft verkehrt herum, also vom Ziel weg
+    if (d > 0.01) { m.x += dir * (tx - m.x) / d * st; m.y += dir * (ty - m.y) / d * st; }
+    pushOut(m, FRESS_R);
+  }
+  // Fressen: jeder Gegner des Rufers, den er berührt (Schild und Schutz wirken wie bei Treffern)
+  for (const p of players) {
+    if (!p.alive || p === m.owner || friendly(m.owner, p)) continue;
+    if (Math.hypot(p.x - m.x, p.y - m.y) < FRESS_R + TR) {
+      const shielded = p.shieldT > 0 || p.protT > 0;
+      hit(p, m.owner);
+      if (monster && shielded) { m.stun = Math.max(m.stun, 0.8); m.kx = (m.x - p.x) * 4; m.ky = (m.y - p.y) * 4; }
+      else if (!p.alive) {
+        burst(p.x, p.y, INK2, 20, 120, 1, 6); m.retarget = 0;
+        m.eaten = (m.eaten || 0) + 1;
+        if (demo && m.eaten >= FRESS_DEMO.full) {   // Demo: satt – zerläuft sofort
+          burst(m.x, m.y, INK2, 50, 300, 0.9, 4); burst(m.x, m.y, PUPS.fresser.color, 16, 60, 1.8, 14);
+          floatText(m.x, m.y - 30, 'satt', PUPS.fresser.ink); sfx('pop'); monster = null; return;
+        }
+      }
+    }
+  }
+  if (Math.random() < dt * 12) parts.push({ x: m.x + rnd(-10, 10), y: m.y + rnd(-10, 10), vx: rnd(-15, 15), vy: rnd(-15, 15), life: 1.2, max: 1.2, color: INK2, size: rnd(3, 6) });
+}
+// Tintenfresser zeichnen: wabernder Tintenklecks mit Zähnen und Augen, Restzeit als Ring
+function drawFresser() {
+  const m = monster;
+  if (!m) return;
+  ctx.save(); ctx.translate(m.x, m.y);
+  const wob = n => FRESS_R + Math.sin(time * 5 + n * 1.7) * 2.5 + Math.sin(time * 9 + n * 0.9) * 1.5;
+  ctx.fillStyle = INK2; ctx.beginPath();
+  for (let k = 0; k <= 14; k++) { const a = k / 14 * 6.2832, r = wob(k); k ? ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r) : ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  ctx.closePath(); ctx.fill();
+  // Tropfen unten
+  for (const dx of [-8, 3, 10]) { ctx.beginPath(); ctx.arc(dx, FRESS_R + 2 + Math.sin(time * 4 + dx) * 2, 3, 0, 6.2832); ctx.fill(); }
+  // Blick zum Ziel
+  const q = m.target, ang = m.confT > 0 ? time * 12 : q ? Math.atan2(q.y - m.y, q.x - m.x) : 0, ex = Math.cos(ang) * 2.5, ey = Math.sin(ang) * 2.5;   // verwirrt: Augen kreisen
+  ctx.fillStyle = SHEET;
+  for (const sx of [-6, 6]) { ctx.beginPath(); ctx.arc(sx, -5, 4.2, 0, 6.2832); ctx.fill(); }
+  ctx.fillStyle = m.owner.def.color;
+  for (const sx of [-6, 6]) { ctx.beginPath(); ctx.arc(sx + ex, -5 + ey, 2, 0, 6.2832); ctx.fill(); }
+  // Zahnreihe, öffnet und schließt sich
+  const open = m.stun > 0 ? 1 : 3 + Math.abs(Math.sin(time * 8)) * 4;
+  ctx.fillStyle = SHEET; ctx.beginPath(); ctx.moveTo(-9, 5);
+  for (let k = 0; k <= 6; k++) ctx.lineTo(-9 + k * 3, 5 + (k % 2 ? open : 0));
+  ctx.lineTo(9, 5); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  if (m.confT > 0) {   // Verwirrt: kreisende Punkte über ihm wie bei Panzern
+    ctx.save(); ctx.fillStyle = PUPS.confuse.color;
+    for (let k = 0; k < 3; k++) { const a = time * 6 + k * 2.094; ctx.beginPath(); ctx.arc(m.x + Math.cos(a) * 18, m.y - 32 + Math.sin(a) * 5, 3, 0, 6.2832); ctx.fill(); }
+    ctx.restore();
+  }
+  // Restzeit
+  ctx.save(); ctx.strokeStyle = m.owner.def.color; ctx.lineWidth = 2; ctx.globalAlpha = 0.7;
+  ctx.beginPath(); ctx.arc(m.x, m.y, FRESS_R + 7, -Math.PI / 2, -Math.PI / 2 + Math.min(1, Math.max(0, m.t) / fressT()) * 6.2832); ctx.stroke(); ctx.restore();
+}
+// ---- Klon (Demo) ----
+// Formationsplatz: neben dem Besitzer (die Seite, auf der er erschienen ist); ist dort Wand, hinter ihm, sonst bei ihm
+function cloneSpot(c) {
+  const o = c.owner, side = c.side || 1;
+  const sx = o.x + Math.cos(o.a + side * Math.PI / 2) * KLON_GAP, sy = o.y + Math.sin(o.a + side * Math.PI / 2) * KLON_GAP;
+  if (!hitsWall(sx, sy, TR + 2) && clearLine(o.x, o.y, sx, sy)) return [sx, sy];
+  const bx = o.x - Math.cos(o.a) * KLON_GAP, by = o.y - Math.sin(o.a) * KLON_GAP;
+  if (!hitsWall(bx, by, TR + 2) && clearLine(o.x, o.y, bx, by)) return [bx, by];
+  return [o.x, o.y];
+}
+function summonClone(p) {
+  clones = clones.filter(c => c.owner !== p);
+  const c = { owner: p, x: p.x, y: p.y, a: p.a, v: 0, tread: 0, cd: 0, side: 1, path: null, repath: 0, alive: true };
+  for (const side of [1, -1]) {
+    c.side = side;
+    const [x, y] = cloneSpot(c);
+    if (x !== p.x || y !== p.y) { c.x = x; c.y = y; break; }
+  }
+  clones.push(c); p.cloneT = KLON_T;
+  floatText(p.x, p.y - 34, PUPS.klon.label, PUPS.klon.ink);
+  burst(c.x, c.y, p.def.color, 24, 200, 0.5, 3); ring(c.x, c.y, 10, 0.5, p.def.color); sfx('pickup');
+}
+function killClone(c, quiet = false) {
+  if (!c.alive) return;
+  c.alive = false; c.owner.cloneT = 0;
+  burst(c.x, c.y, c.owner.def.color, quiet ? 16 : 34, quiet ? 120 : 280, 0.6, 3);
+  if (!quiet) { ring(c.x, c.y, 12, 0.5, c.owner.def.color); sfx('pop'); }
+  clones = clones.filter(k => k !== c);
+}
+// Der Klon schießt, wenn sein Besitzer schießt: immer eine normale Kugel in seine eigene Richtung (Waffen nicht doppelt)
+function cloneShoot(c) {
+  if (c.cd > 0 || bullets.filter(b => b.kl === c).length >= 5) return;
+  const [sx, sy] = muzzle(c, 7);
+  const b = spawnBullet(c.owner, c.a, 'n', sx, sy);
+  b.kl = c; c.cd = FIRE_CD.n;
+  burst(sx, sy, c.owner.def.color, 5, 140, 0.2, 2);
+}
+function updClones(dt) {
+  for (const c of [...clones]) {
+    const o = c.owner;
+    if (!o.alive || !(o.cloneT > 0)) {   // Besitzer tot oder Zeit um: zerläuft
+      if (o.alive) floatText(c.x, c.y - 30, 'zerlaufen', MUTED);
+      killClone(c, true); continue;
+    }
+    c.cd -= dt;
+    const [tx, ty] = cloneSpot(c), d = Math.hypot(tx - c.x, ty - c.y), fast = o.speedT > 0;
+    let gx = tx, gy = ty;
+    if (d > 8 && !aiCorridor(c.x, c.y, tx, ty)) {   // um Wände herum: Weg durchs Labyrinth zur Zelle des Platzes
+      c.repath -= dt;
+      if (c.repath <= 0 || !c.path) { c.repath = 0.25; navSync(); c.path = pathTo(bfs(cellOf(c.x, c.y), new Set()), cellOf(tx, ty)); }
+      if (c.path && c.path.length > 1) {
+        let k = 1;
+        if (Math.hypot(cellX(c.path[1]) - c.x, cellY(c.path[1]) - c.y) < 10 && c.path.length > 2) k = 2;
+        gx = cellX(c.path[k]); gy = cellY(c.path[k]);
+      }
+    } else c.path = null;
+    let thr = 0, rot;
+    if (d < 8) rot = clamp(angDiff(o.a, c.a) / (3.3 * Math.max(dt, 1e-3)), -1, 1);   // in Position: in Blickrichtung des Besitzers
+    else {
+      const ad = angDiff(Math.atan2(gy - c.y, gx - c.x), c.a), aa = Math.abs(ad);
+      rot = clamp(ad / (3.3 * Math.max(dt, 1e-3) * (fast ? 1.25 : 1)), -1, 1);
+      thr = (aa < 0.3 ? 1 : aa < 0.9 ? 0.45 : 0) * Math.min(1, d / 40 + 0.25);
+    }
+    c.a += rot * 3.3 * dt * (fast ? 1.25 : 1);
+    c.v += (thr * 175 * (fast ? 1.6 : 1) - c.v) * Math.min(1, dt * 14);
+    const mv = c.v * dt, steps = Math.max(1, Math.ceil(Math.abs(mv) / 4));
+    for (let k = 0; k < steps; k++) { c.x += Math.cos(c.a) * mv / steps; c.y += Math.sin(c.a) * mv / steps; pushOut(c, TR); }
+    c.tread += Math.abs(mv) + Math.abs(rot) * dt * 40;
+    // nicht in Panzer oder andere Klone hineinfahren (nur der Klon weicht)
+    for (const q of [...players.filter(q => q.alive), ...clones.filter(k => k !== c && k.alive)]) {
+      const dx = c.x - q.x, dy = c.y - q.y, dd = Math.hypot(dx, dy);
+      if (dd >= TR * 2) continue;
+      const ux = dd > 0.01 ? dx / dd : 1, uy = dd > 0.01 ? dy / dd : 0;
+      c.x += ux * (TR * 2 - dd); c.y += uy * (TR * 2 - dd); pushOut(c, TR);
+    }
+  }
+}
+// Klon zeichnen: wie ein Panzer seines Besitzers (auch unsichtbar, wenn der ein Geist ist), mit gestricheltem Ring;
+// kurz vor Ablauf blinkt er
+function drawClones() {
+  for (const c of clones) {
+    const o = c.owner;
+    if (!c.alive || (o.cloneT < 2 && Math.sin(time * 20) < 0)) continue;
+    const look = { i: o.i, x: c.x, y: c.y, a: c.a, def: o.def, ghostT: o.ghostT, protT: 0, shieldT: 0, confT: 0 };
+    drawTank(look);
+    const al = o.ghostT > 0 ? ghostAlpha(o) : 1;
+    if (!al) continue;
+    ctx.save(); ctx.globalAlpha = 0.8 * al; ctx.strokeStyle = o.def.ink; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.arc(c.x, c.y, 22, 0, 6.2832); ctx.stroke(); ctx.restore();
+  }
+}
 function returnFlag(f) {
   f.carrier = null; f.home = true; f.x = f.hx; f.y = f.hy; f.dropT = 0;
   ring(f.hx, f.hy, 8, 0.4, players[f.i].def.color);
@@ -805,9 +1170,11 @@ function updMode(dt) {
   if (endT > 0) return;
   if (modeKey === 'koth') {
     const inZ = players.filter(p => p.alive && Math.hypot(p.x - ZONE.x, p.y - ZONE.y) < ZONE.r);
-    zoneOwner = inZ.length === 1 ? inZ[0].i : inZ.length > 1 ? NOBODY_SPECIAL : -1;
-    if (inZ.length === 1) {
-      const p = inZ[0];
+    // Teamspiel: die Zone gehört dem Team, wenn alle Lebenden darin zu ihm gehören; Fortschritt liegt auf dem Kapitän
+    const solo = teamMode ? (inZ.length && inZ.every(q => q.team === inZ[0].team) ? captain(inZ[0].team) : null) : (inZ.length === 1 ? inZ[0] : null);
+    zoneOwner = solo ? solo.i : inZ.length ? NOBODY_SPECIAL : -1;
+    if (solo) {
+      const p = solo;
       p.hold += dt;
       if (p.hold >= HOLD_T) {
         p.hold = 0; p.score++;
@@ -821,7 +1188,7 @@ function updMode(dt) {
     if (k) {
       crown.x = k.x; crown.y = k.y;
       k.hold += dt;
-      if (k.hold >= 1) { k.hold -= 1; k.score++; floatText(k.x, k.y - 44, '+1', k.def.color); checkWin(); }
+      if (k.hold >= 1) { k.hold -= 1; scoreFor(k).score++; floatText(k.x, k.y - 44, '+1', k.def.color); checkWin(); }
     } else {
       for (const p of players) if (p.alive && Math.hypot(p.x - crown.x, p.y - crown.y) < TR + 14) { takeCrown(p); break; }
     }
@@ -831,7 +1198,7 @@ function updMode(dt) {
       if (!f.home) { f.dropT -= dt; if (f.dropT <= 0) { returnFlag(f); continue; } }
       for (const p of players) {
         if (!p.alive || f.carrier || Math.hypot(p.x - f.x, p.y - f.y) > TR + 14) continue;
-        if (p.i !== f.i) {
+        if (flagSlot(p) !== f.i) {
           f.carrier = p; f.home = false;
           floatText(f.x, f.y - 30, 'Fahne geklaut', p.def.color); sfx('pickup');
         } else if (!f.home) {
@@ -841,9 +1208,9 @@ function updMode(dt) {
     }
     for (const p of players) {
       if (!p.alive) continue;
-      const loot = flags.find(f => f.carrier === p), own = flags[p.i];
+      const loot = flags.find(f => f.carrier === p), own = flags[flagSlot(p)];
       if (loot && own.home && Math.hypot(p.x - own.hx, p.y - own.hy) < 34) {
-        returnFlag(loot); p.score++;
+        returnFlag(loot); scoreFor(p).score++;
         floatText(p.x, p.y - 36, 'Erobert', p.def.color);
         burst(p.x, p.y, p.def.color, 60, 380, 0.9, 4); ring(p.x, p.y, 12, 0.6, p.def.color);
         shake = Math.max(shake, 8); sfx('win'); checkWin();
@@ -876,6 +1243,8 @@ function floatText(x, y, text, color) { rec(['f', r1(x), r1(y), text, color]); f
 
 // ================== Aktionen ==================
 const enemies = p => players.filter(q => q.team !== p.team);
+// Mitspieler im Team: Geschosse, Laser und Minen des anderen verschonen sich (der eigene Schuss trifft weiter)
+const friendly = (a, b) => teamMode && a !== b && a.team === b.team;
 function nearestEnemy(p, { alive = true, sight = false, from = p } = {}) {
   let best = null, bd = Infinity;
   for (const q of enemies(p)) {
@@ -916,16 +1285,23 @@ function muzzle(p, r) {
 }
 function fire(p) {
   const w = p.ammo > 0 ? p.weapon : null;
-  if (!w && bullets.filter(b => b.owner === p && b.kind === 'n' && !b.cl).length >= 5) { sfx('pop'); p.cd = 0.12; return; }
+  if (!w && bullets.filter(b => b.owner === p && b.kind === 'n' && !b.cl && !b.kl).length >= 5) { sfx('pop'); p.cd = 0.12; return; }
   if (w) { p.ammo--; if (p.ammo <= 0) { p.weapon = null; p.ammo = 0; } }
+  if (demo && p.ghostT > 0) {   // Demo-Geist: der Schuss verrät einen, die Unsichtbarkeit ist weg
+    p.ghostT = 0;
+    burst(p.x, p.y, PUPS.ghost.color, 18, 160, 0.5, 3); ring(p.x, p.y, 10, 0.4, PUPS.ghost.color);
+  }
   p.flash = 0.08; shotId++;
   p.cd = p.cdMax = FIRE_CD[w] || FIRE_CD.n;
+  for (const c of clones) if (c.owner === p && c.alive) cloneShoot(c);
   if (w === 'laser') {
     const r = traceRay(p, MAX_BOUNCES + 1, 2800);
     const pts = r.pts.map(q => [r1(q[0]), r1(q[1])]);
     rec(['L', pts]);
     beams.push({ pts, life: 0.5, color: PUPS.laser.color });
     for (const b of r.bounces) burst(b[0], b[1], PUPS.laser.color, 8, 220, 0.35, 2.5);
+    if (monster && beamNear(r.pts, monster.x, monster.y, FRESS_R + 4)) stunFresser(Math.cos(p.a), Math.sin(p.a), 3);
+    for (const c of clones) if (c.alive && !friendly(p, c.owner) && beamNear(r.pts, c.x, c.y, TR)) killClone(c);
     if (r.hit) hit(r.hit, p);
     shake = Math.max(shake, 7); sfx('laser');
     return;
@@ -966,7 +1342,10 @@ function hit(p, by = null) {
   ring(p.x, p.y, 10, 0.6, p.def.color);
   shake = 16; sfx('boom');
   awardKill(p, by);
-  if (!MODE().respawn) { if (endT <= 0 && players.filter(q => q.alive).length <= 1) endT = 2.2; return; }
+  if (!MODE().respawn) {
+    if (endT <= 0 && (teamMode ? aliveTeams().length <= 1 : players.filter(q => q.alive).length <= 1)) endT = 2.2;
+    return;
+  }
   // Modi mit Wiedereinstieg
   p.respawnT = 2;
   dropFlags(p);
@@ -987,6 +1366,15 @@ function awardKill(victim, by) {
   }
   if (mode !== 'hunt' && mode !== 'classic' && mode !== 'chaos') return;
   if (endT > 0 || !by) return;
+  if (teamMode) {   // Teamspiel: nur Jagd vergibt Abschusspunkte (Klassisch/Chaos: Überlebenspunkt in finishRound); alles über den Kapitän
+    if (mode !== 'hunt') return;
+    const cap = scoreFor(by);
+    if (by === victim) { if (cap.score <= 0) return; cap.score--; floatText(by.x, by.y - 34, '−1', by.def.color); }
+    else if (by.team !== victim.team) { cap.score++; floatText(by.alive ? by.x : victim.x, (by.alive ? by.y : victim.y) - 34, '+1', by.def.color); }
+    else return;
+    checkWin();
+    return;
+  }
   if (by === victim) {
     if (mode !== 'hunt' || by.score <= 0) return;
     by.score--; floatText(by.x, by.y - 34, '−1', by.def.color);
@@ -1003,7 +1391,7 @@ function explodeMine(m) {
   burst(m.x, m.y, PUPS.mine.color, 10, 60, 1.6, 12);
   ring(m.x, m.y, 10, 0.45, PUPS.mine.color);
   shake = Math.max(shake, 12); sfx('boom');
-  for (const p of players) if (p.alive && Math.hypot(p.x - m.x, p.y - m.y) < MINE_BLAST + TR) hit(p, m.owner);
+  for (const p of players) if (p.alive && !friendly(m.owner, p) && Math.hypot(p.x - m.x, p.y - m.y) < MINE_BLAST + TR) hit(p, m.owner);
   for (const b of bullets) if (!b.dead && Math.hypot(b.x - m.x, b.y - m.y) < MINE_BLAST) b.dead = true;
   for (const o of mines) if (!o.dead && Math.hypot(o.x - m.x, o.y - m.y) < MINE_BLAST) explodeMine(o);
 }
@@ -1051,11 +1439,17 @@ const AI_LEVELS = [
   { name: 'Extrem', react: 0.05, noise: 0,     bounces: MAX_BOUNCES, fireGap: 0.12, horizon: 1.1, dodgeAge: 0, lead: 1, verify: true, adapt: 0.3, greed: 1.3,
     fine: true, robust: true, intercept: true, fireOnMove: true, cover: true },
 ];
-const AI_PUP_VALUE = { laser: 1, rocket: 0.9, shield: 0.85, confuse: 0.75, triple: 0.7, cluster: 0.6, shotgun: 0.55, drill: 0.5, speed: 0.5, ghost: 0.45, mine: 0.45 };
+const AI_PUP_VALUE = { klon: 0.6, visier: 0.3, fresser: 0.95, laser: 1, rocket: 0.9, shield: 0.85, confuse: 0.75, triple: 0.7, cluster: 0.6, shotgun: 0.55, drill: 0.5, speed: 0.5, ghost: 0.45, mine: 0.45 };
 const AI_RAYS = 180, EV_DT = 0.025, BR = BK.n.r;
 let aiLevel = 1, vsAI = false, aiCtl = [null, null];
 const isAI = i => !!aiCtl[i];
 const aiDebug = new URLSearchParams(location.search).has('kidebug');
+// Demo: Neues kommt zuerst nur mit ?demo im Link oder „Demo: an“ im Menü ins Spiel, das normale Spiel bleibt gleich.
+// Online gilt, was der Gastgeber eingestellt hat (kommt im Schnappschuss als dm).
+const DEMO_URL = new URLSearchParams(location.search).has('demo');
+let demo = DEMO_URL;
+// Demo zum Ausprobieren: ?fresser im Link legt fast nur Tintenfresser aus, und das schnell hintereinander
+let fresserDemo = new URLSearchParams(location.search).has('fresser');
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const cellOf = (x, y) => clamp((y - OY) / CS | 0, 0, ROWS - 1) * COLS + clamp((x - OX) / CS | 0, 0, COLS - 1);
 const cellX = k => OX + (k % COLS) * CS + CS / 2, cellY = k => OY + (k / COLS | 0) * CS + CS / 2;
@@ -1206,7 +1600,7 @@ function aiPickShot(c, p, o, L, g, prev) {
       if (los) return { a: direct, tol: 0.25 };
       return aiFindShot(p, o, { segs: L.bounces + 1, len: 1200, spd: 260, lead: 0, hitR: 16 }, prev, L);
     default:
-      if (!w && bullets.filter(b => b.owner === p && b.kind === 'n' && !b.cl).length >= 5) return null;
+      if (!w && bullets.filter(b => b.owner === p && b.kind === 'n' && !b.cl && !b.kl).length >= 5) return null;
       return aiFindShot(p, o, { segs: L.bounces + 1, len: 1500, spd: BK.n.spd, lead: L.lead, hitR: 12 }, prev, L);
   }
 }
@@ -1217,7 +1611,7 @@ function aiPickShot(c, p, o, L, g, prev) {
 function aiTargetScore(p, q) {
   const d = Math.hypot(q.x - p.x, q.y - p.y);
   let s = 1000 / (d + 150);
-  if (q.ghostT > 0 && q.flash <= 0 && d >= 150) s *= 0.25;
+  if (q.ghostT > 0 && (demo ? d >= 60 : q.flash <= 0 && d >= 150)) s *= 0.25;
   else if (clearLine(p.x, p.y, q.x, q.y)) s *= 1.5;
   if (q.protT > 0) s *= 0.2;
   else if (q.shieldT > 0) s *= 0.5;
@@ -1250,14 +1644,14 @@ function aiSense(c, p, L) {
   if (t && t !== c.target) aiRetarget(c, p, t);
   const o = c.target;
   if (!o) { bb.vis = false; bb.shot = null; bb.drop = false; bb.goal = null; bb.path = null; return; }
-  // Das Spielfeld ist für beide offen sichtbar – nur der Geist versteckt den Gegner (dann nur aus der Nähe)
-  bb.vis = o.alive && (o.ghostT <= 0 || o.flash > 0 || Math.hypot(o.x - p.x, o.y - p.y) < 150);
+  // Das Spielfeld ist für beide offen sichtbar – nur der Geist versteckt den Gegner (dann nur aus der Nähe; Demo: erst, wenn er fast anstößt)
+  bb.vis = o.alive && (o.ghostT <= 0 || (demo ? Math.hypot(o.x - p.x, o.y - p.y) < 60 : o.flash > 0 || Math.hypot(o.x - p.x, o.y - p.y) < 150));
   if (bb.vis) { bb.ex = o.x; bb.ey = o.y; bb.ea = o.a; bb.ev = o.v; bb.seen = time; c.wander = -1; }
   const fresh = o.alive && time - bb.seen < 0.6;
   const foe = bb.vis ? o : { x: bb.ex, y: bb.ey, a: bb.ea, v: 0 };
   // Minen sperren Zellen für die Wegsuche (die eigene Zelle nie, sonst kommt sie nicht mehr weg)
   const me = cellOf(p.x, p.y), blocked = new Set();
-  for (const m of mines) for (let k = 0; k < COLS * ROWS; k++)
+  for (const m of mines) if (!friendly(m.owner, p)) for (let k = 0; k < COLS * ROWS; k++)
     if (k !== me && Math.hypot(cellX(k) - m.x, cellY(k) - m.y) < 62) blocked.add(k);
   const g = bfs(me, blocked);
   // Schuss suchen
@@ -1287,7 +1681,7 @@ function aiSense(c, p, L) {
       const uc = cellOf(u.x, u.y), du = g.dist[uc], def = PUPS[u.type];
       if (du === Infinity || u.life - u.age < du * 0.7 + 0.5) continue;
       if (def.ammo && p.weapon && p.ammo > 0) continue;
-      if ((u.type === 'shield' && p.shieldT > 2) || (u.type === 'speed' && p.speedT > 2) || (u.type === 'ghost' && p.ghostT > 2)) continue;
+      if ((u.type === 'shield' && p.shieldT > 2) || (u.type === 'speed' && p.speedT > 2) || (u.type === 'ghost' && p.ghostT > 2) || (u.type === 'visier' && p.visT > 2) || (u.type === 'klon' && p.cloneT > 2)) continue;
       const util = AI_PUP_VALUE[u.type] * L.greed * (du <= ge.dist[uc] + 1 ? 1 : 0.4) / (du + 1);
       if (util > bestU) { bestU = util; goal = { cell: uc, x: u.x, y: u.y, kind: 'pup' }; }
     }
@@ -1296,6 +1690,18 @@ function aiSense(c, p, L) {
       const uc = cellOf(crown.x, crown.y), du = g.dist[uc];
       if (du !== Infinity && 2 * L.greed / (du + 1) > bestU) goal = { cell: uc, x: crown.x, y: crown.y, kind: 'pup' };
     }
+  }
+  // Tintenfresser in der Nähe: weg von ihm, statt zu zielen (die eigene Wegsuche, Ziel = Zelle weit weg vom Fresser)
+  if (monster && monster.owner !== p && !friendly(monster.owner, p) && Math.hypot(monster.x - p.x, monster.y - p.y) < 320) {
+    const gm = bfs(cellOf(monster.x, monster.y), new Set());
+    let best = -Infinity, bc = me;
+    for (let k = 0; k < COLS * ROWS; k++) {
+      if (g.dist[k] > 4 || gm.dist[k] === Infinity) continue;
+      const sc = gm.dist[k] * 2 - g.dist[k] * 0.5 + Math.hypot(cellX(k) - monster.x, cellY(k) - monster.y) / CS;
+      if (sc > best) { best = sc; bc = k; }
+    }
+    goal = { cell: bc, x: cellX(bc), y: cellY(bc), kind: 'flucht' };
+    bb.shot = null;
   }
   bb.goal = goal;
   bb.path = goal ? (pathTo(g, goal.cell) || pathTo(bfs(me, new Set()), goal.cell)) : null;
@@ -1310,8 +1716,10 @@ function aiSteer(p, tx, ty, dt) {
 function aiFollow(c, p, dt) {
   const { path, goal } = c.bb;
   if (!goal) return { thr: 0, rot: 0 };
-  // Nicht in den Gegner hineinfahren – kurz vor ihm zu ihm drehen und Abstand gewinnen (z. B. alle 5 Kugeln unterwegs)
-  if (goal.kind === 'gegner' && Math.hypot(goal.x - p.x, goal.y - p.y) < 90 && clearLine(p.x, p.y, goal.x, goal.y))
+  // Nicht in den Gegner hineinfahren – kurz vor ihm zu ihm drehen und Abstand gewinnen (z. B. alle 5 Kugeln unterwegs).
+  // Nur, wenn sie ihn gerade sieht: Ist er weg (Geist, außer Sicht), fährt sie bis an die zuletzt bekannte Stelle,
+  // statt 90 px davor endlos vor- und zurückzusetzen
+  if (goal.kind === 'gegner' && c.bb.vis && Math.hypot(goal.x - p.x, goal.y - p.y) < 90 && clearLine(p.x, p.y, goal.x, goal.y))
     return { thr: -0.6, rot: aiTurn(p, angDiff(Math.atan2(goal.y - p.y, goal.x - p.x), p.a), dt) };
   let tx = goal.x, ty = goal.y;
   if (path && path.length > 1) {
@@ -1333,7 +1741,7 @@ function aiFollow(c, p, dt) {
 function aiBulletPaths(p, L, steps) {
   const out = [];
   for (const b of bullets) {
-    if (b.dead || b.age < L.dodgeAge) continue;
+    if (b.dead || b.age < L.dodgeAge || friendly(b.owner, p)) continue;
     const sp0 = Math.hypot(b.vx, b.vy);
     if (Math.hypot(b.x - p.x, b.y - p.y) > (Math.max(sp0, 330) + 300) * L.horizon + 40) continue;
     const q = { x: b.x, y: b.y, vx: b.vx, vy: b.vy, bn: b.bn || 0 }, pos = [];
@@ -1400,7 +1808,7 @@ function aiClearance(track, paths, mn) {
 function aiEvade(p, base, L, margin) {
   if (p.shieldT > 1.5) return null; // mit Schild geht sie lieber drauf
   const steps = Math.ceil(L.horizon / EV_DT), paths = aiBulletPaths(p, L, steps);
-  const mn = mines.filter(m => (m.armed || m.age > 0.6) && Math.hypot(m.x - p.x, m.y - p.y) < 220);
+  const mn = mines.filter(m => !friendly(m.owner, p) && (m.armed || m.age > 0.6) && Math.hypot(m.x - p.x, m.y - p.y) < 220);
   if (!paths.length && !mn.length) return null;
   if (aiClearance(aiSimTank(p, base.thr, base.rot, steps), paths, mn).min > margin) return null;
   let best = null;
@@ -1416,7 +1824,8 @@ function aiEvade(p, base, L, margin) {
 function aiNew(i, lvl) { return { i, lvl, round: -1 }; }
 function aiReset(c) {
   Object.assign(c, {
-    round, state: 'warten', stateT: 0, sense: 0, evT: 0, fireT: 0.4, shotSince: 0, shotSeen: -9, aimA: 0, noise: 0,
+    // sense versetzt je Platz: sonst denken alle Computer im selben Bild nach (alle 0,1 s eine Rechenspitze)
+    round, state: 'warten', stateT: 0, sense: (c.i % MAX_TANKS) / MAX_TANKS * 0.1, evT: 0, fireT: 0.4, shotSince: 0, shotSeen: -9, aimA: 0, noise: 0,
     evade: null, evadeUntil: 0, unstuckT: 0, unstuckRot: 1, stuckClock: 0, sx: 0, sy: 0, confAt: -1,
     weaponT: 0, lastWeapon: null, wander: -1, trans: 0, moveT: 0, aimClock: 0, volley: 0, target: null,
     bb: { ex: 0, ey: 0, ea: 0, ev: 0, seen: -9, vis: false, shot: null, drop: false, goal: null, path: null },
@@ -1503,7 +1912,7 @@ function updTank(p, dt) {
   p.tread += mv + Math.abs(inp.rot) * dt * 40;
   exhaustFx(p, dt);
   p.cd -= dt; p.flash -= dt;
-  for (const k of ['shieldT', 'speedT', 'ghostT', 'confT', 'protT']) if (p[k] > 0) p[k] -= dt;
+  for (const k of ['shieldT', 'speedT', 'ghostT', 'confT', 'visT', 'cloneT', 'protT']) if (p[k] > 0) p[k] -= dt;
   if (inp.fire && p.cd <= 0) fire(p);
   // Power-ups einsammeln
   for (let i = pups.length - 1; i >= 0; i--) {
@@ -1514,6 +1923,10 @@ function updTank(p, dt) {
     if (def.ammo) {
       p.weapon = u.type; p.ammo = def.ammo;
       floatText(u.x, u.y - 24, def.label, def.ink); sfx('pickup');
+    } else if (u.type === 'fresser') {
+      summonFresser(p);
+    } else if (u.type === 'klon') {
+      summonClone(p);
     } else if (u.type === 'confuse') {
       floatText(u.x, u.y - 24, def.label, def.ink);
       for (const o of enemies(p)) if (o.alive) {
@@ -1521,9 +1934,15 @@ function updTank(p, dt) {
         floatText(o.x, o.y - 34, 'Verwirrt', def.ink);
         burst(o.x, o.y, def.color, 30, 200, 0.7, 3); ring(o.x, o.y, 12, 0.5, def.color);
       }
+      // Demo: ein gegnerischer Tintenfresser wird kurz mitverwirrt und läuft so lange von seinem Ziel weg
+      if (demo && monster && monster.owner !== p && !friendly(p, monster.owner)) {
+        monster.confT = FRESS_DEMO.conf;
+        floatText(monster.x, monster.y - 34, 'Verwirrt', def.ink);
+        burst(monster.x, monster.y, def.color, 30, 200, 0.7, 3); ring(monster.x, monster.y, 12, 0.5, def.color);
+      }
       sfx('confuse');
     } else {
-      p[{ shield: 'shieldT', speed: 'speedT', ghost: 'ghostT' }[u.type]] = def.time;
+      p[{ shield: 'shieldT', speed: 'speedT', ghost: 'ghostT', visier: 'visT' }[u.type]] = u.type === 'ghost' && demo ? GHOST_DEMO.time : def.time;
       floatText(u.x, u.y - 24, def.label, def.ink);
       sfx(u.type === 'ghost' ? 'ghost' : 'pickup');
     }
@@ -1585,13 +2004,20 @@ function updBullets(dt) {
       if (b.dead) break;
       for (const p of players) {
         if (!p.alive || b.dead) continue;
-        if (p === b.owner && b.age < (b.kind === 'r' ? 0.5 : 0.15)) continue;
+        if (friendly(b.owner, p) || (p === b.owner && b.age < (b.kind === 'r' ? 0.5 : 0.15))) continue;
         const dx = p.x - b.x, dy = p.y - b.y, rr = TR + b.r;
         if (dx * dx + dy * dy < rr * rr) { b.dead = true; hit(p, b.owner); }
+      }
+      for (const c of clones) {
+        if (!c.alive || b.dead || friendly(b.owner, c.owner) || (b.kl === c && b.age < 0.15)) continue;
+        if (Math.hypot(c.x - b.x, c.y - b.y) < TR + b.r) { b.dead = true; killClone(c); }
       }
       for (const m of mines) {
         if (b.dead || m.dead) continue;
         if (Math.hypot(m.x - b.x, m.y - b.y) < MINE_R + b.r) { b.dead = true; explodeMine(m); }
+      }
+      if (monster && !b.dead && Math.hypot(monster.x - b.x, monster.y - b.y) < FRESS_R + b.r) {
+        b.dead = true; stunFresser(b.vx, b.vy, demo ? FRESS_DEMO.stun : 0.6);
       }
     }
     if (!b.dead && b.age > b.life) {
@@ -1620,7 +2046,7 @@ function updBullets(dt) {
     m.age += dt;
     if (!m.armed && m.age > 1) { m.armed = true; sfx('arm'); }
     if (!m.armed) continue;
-    for (const p of players) if (p.alive && Math.hypot(p.x - m.x, p.y - m.y) < TR + MINE_R + 4) { explodeMine(m); break; }
+    for (const p of players) if (p.alive && !friendly(m.owner, p) && Math.hypot(p.x - m.x, p.y - m.y) < TR + MINE_R + 4) { explodeMine(m); break; }
   }
   mines = mines.filter(m => !m.dead);
   bullets = bullets.filter(b => !b.dead);
@@ -1634,11 +2060,17 @@ function updPups(dt) {
   pupT -= dt;
   const chaos = modeKey === 'chaos';
   if (pupT <= 0 && pups.length < (chaos ? 9 : 4)) {
-    pupT = chaos ? rnd(1, 2.2) : rnd(5, 8);
+    pupT = fresserDemo ? rnd(2, 3) : chaos ? rnd(1, 2.2) : rnd(5, 8);
     for (let tries = 0; tries < 20; tries++) {
       const x = OX + (Math.random() * COLS | 0) * CS + CS / 2, y = OY + (Math.random() * ROWS | 0) * CS + CS / 2;
       if (players.some(p => Math.hypot(p.x - x, p.y - y) < 140) || pups.some(u => u.x === x && u.y === y)) continue;
-      pups.push({ x, y, type: PUP_KEYS[Math.random() * PUP_KEYS.length | 0], age: 0, life: 15 });
+      // Tintenfresser ist selten und nie doppelt (nicht, solange einer jagt oder schon einer herumliegt)
+      const pool = pupKeys();
+      let type = fresserDemo ? 'fresser' : pool[Math.random() * pool.length | 0];
+      if (type === 'klon' && Math.random() < 0.5) type = pool.filter(k => k !== 'klon' && k !== 'fresser')[Math.random() * (pool.length - 2) | 0];
+      if (type === 'fresser' && (monster || pups.some(u => u.type === 'fresser') || (!fresserDemo && Math.random() < 0.6)))
+        type = pool.filter(k => k !== 'fresser')[Math.random() * (pool.length - 1) | 0];
+      pups.push({ x, y, type, age: 0, life: 15 });
       ring(x, y, 5, 0.5, INK2);
       break;
     }
@@ -1699,12 +2131,14 @@ function simulate(dt) {
     updBullets(dt);
     updPups(dt);
     updMode(dt);
+    updFresser(dt);
+    updClones(dt);
   }
   if (endT > 0) {
     endT -= dt;
     if (endT < 1.4 && lastRoundWinner === -1) {
       const alive = players.filter(p => p.alive);
-      lastRoundWinner = alive.length === 1 ? alive[0].i : NOBODY_SPECIAL;
+      lastRoundWinner = teamMode ? (aliveTeams().length === 1 ? captain(alive[0].team).i : NOBODY_SPECIAL) : alive.length === 1 ? alive[0].i : NOBODY_SPECIAL;
     }
     if (endT <= 0) finishRound();
   }
@@ -1743,15 +2177,34 @@ function tankBody(p) {
     text(String(p.num), 0, 0.5, 12, SHEET, 700, 'center', MONO); c.restore();
   }
 }
+// Wer schaut auf diesen Bildschirm? Online der eigene Panzer (Host 0, Gäste ihr Platz), lokal nur, wenn genau ein Mensch spielt; sonst -1
+function viewerIdx() {
+  if (net) return net.role === 'host' ? 0 : net.me || 1;   // online: der eigene Platz (bis zu vier Spieler)
+  const hs = players.filter(p => !aiCtl[p.i]);
+  return hs.length === 1 ? hs[0].i : -1;
+}
+// Geist: fast unsichtbar (wabernder Hauch, blinkt kurz vor Ablauf).
+// Demo-Geist: für die anderen ganz unsichtbar, nur der eigene Bildschirm zeigt einen Hauch; kurz vor Ablauf blinkt er für alle
+const GHOST_DEMO = { time: 30, desc: 'Unsichtbar bis zum Schuss' };
+const pupDesc = k => !demo ? PUPS[k].desc : k === 'ghost' ? GHOST_DEMO.desc : k === 'fresser' ? 'Jagt 20 s, frisst nur einen' : PUPS[k].desc;
+function ghostAlpha(p) {
+  if (!demo) return p.ghostT < 1.5 && Math.sin(time * 25) > 0 ? 0.6 : 0.1 + Math.abs(Math.sin(time * 3)) * 0.07;
+  if (p.ghostT < 1.5) return Math.sin(time * 25) > 0 ? 0.6 : 0;
+  return p.i === viewerIdx() ? 0.18 + Math.abs(Math.sin(time * 3)) * 0.06 : 0;
+}
 function drawTank(p) {
   const ghost = p.ghostT > 0;
-  const base = (ghost ? (p.ghostT < 1.5 && Math.sin(time * 25) > 0 ? 0.6 : 0.1 + Math.abs(Math.sin(time * 3)) * 0.07) : 1)
+  const base = (ghost ? ghostAlpha(p) : 1)
     * (p.protT > 0 && Math.sin(time * 30) > 0 ? 0.35 : 1); // Schutz nach dem Wiedereinstieg blinkt
   ctx.save(); ctx.globalAlpha = base;
   // harter Schatten: die Figur liegt auf dem Blatt
   ctx.save(); ctx.translate(p.x + 2, p.y + 3); ctx.rotate(p.a); ctx.fillStyle = SHADOW;
   ctx.beginPath(); ctx.roundRect(-17, -15, 34, 30, 4); ctx.rect(4, -2.5, 21, 5); ctx.fill(); ctx.restore();
   ctx.translate(p.x, p.y);
+  if (teamMode && !aiCtl[p.i]) {   // Teamspiel: dezenter Tintenring unter Menschen, damit man sich unter gleichfarbigen Panzern findet
+    ctx.save(); ctx.strokeStyle = p.def.ink; ctx.globalAlpha = 0.55 * base; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.arc(0, 0, 23, 0, 6.2832); ctx.stroke(); ctx.restore();
+  }
   if (p.shieldT > 0) {
     const blink = p.shieldT < 2 ? (Math.sin(time * 30) > 0 ? 1 : 0.3) : 1;
     ctx.save();
@@ -1804,6 +2257,16 @@ function drawPupIcon(type, x, y, s, alpha = 1) {
       ctx.beginPath(); ctx.arc(0, -1, 6, Math.PI, 0); ctx.lineTo(6, 7); ctx.lineTo(4, 5); ctx.lineTo(2, 7); ctx.lineTo(0, 5);
       ctx.lineTo(-2, 7); ctx.lineTo(-4, 5); ctx.lineTo(-6, 7); ctx.closePath(); ctx.stroke();
       dot(-2.2, -1, 1.2); dot(2.2, -1, 1.2); break;
+    case 'klon':
+      ctx.strokeRect(-7, -6, 9, 8); ctx.fillRect(-2, -2, 9, 8); ctx.strokeRect(-2, -2, 9, 8); break;
+    case 'visier':
+      ctx.beginPath(); ctx.arc(0, 0, 6, 0, 6.2832); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(0, -3.5); ctx.moveTo(0, 3.5); ctx.lineTo(0, 9);
+      ctx.moveTo(-9, 0); ctx.lineTo(-3.5, 0); ctx.moveTo(3.5, 0); ctx.lineTo(9, 0); ctx.stroke(); dot(0, 0, 1.4); break;
+    case 'fresser':
+      ctx.beginPath(); ctx.arc(0, 0, 7, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = SHEET; dot(-2.5, -2, 1.6); dot(2.5, -2, 1.6);
+      line(-4, 3, -2, 5, 0, 3, 2, 5, 4, 3); ctx.strokeStyle = SHEET; ctx.lineWidth = 1.2; ctx.stroke(); break;
     case 'confuse':
       ctx.beginPath();
       for (let t = 0; t < 12.5; t += 0.3) { const r = t * 0.6; ctx.lineTo(Math.cos(t) * r, Math.sin(t) * r); }
@@ -1839,7 +2302,8 @@ function drawMines() {
     }
     ctx.fillStyle = PUPS.mine.color; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(0, 0, MINE_R, 0, 6.2832); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = m.armed ? (Math.sin(time * 9) > 0 ? TH.bad : INK2) : m.owner.def.color;
+    // Teamspiel: die Mine blinkt zwischen Teamfarbe des Besitzers und Rot – so erkennt man die der eigenen Seite
+    ctx.fillStyle = m.armed ? (Math.sin(time * 9) > 0 ? TH.bad : teamMode ? m.owner.def.color : INK2) : m.owner.def.color;
     ctx.beginPath(); ctx.arc(0, 0, 3, 0, 6.2832); ctx.fill();
     ctx.restore();
   }
@@ -1916,6 +2380,15 @@ function drawLaserAim() {
     const r = traceRay(p, 2, 700);
     ricochetLine(r.pts, r.bounces, 0.5, PUPS.laser.ink);
   }
+  // Zielvisier: die Bahn einer normalen Kugel bis zur ersten Wand (dort ein Punkt, kein Weiterzeichnen der Abpraller),
+  // in der Farbe des Panzers; ein Geist verrät sich damit nicht (nur der eigene Bildschirm zeigt sie), kurz vor Ablauf blinkt sie
+  for (const p of players) {
+    if (!p.alive || !(p.visT > 0) || p.weapon === 'laser' || freezeT > 0) continue;
+    if (p.ghostT > 0 && ghostAlpha(p) === 0) continue;
+    if (p.visT < 2 && Math.sin(time * 20) < 0) continue;
+    const r = traceRay(p, 1, BK.n.spd * BK.n.life);
+    ricochetLine(r.pts, r.bounces, 0.55, p.def.ink);
+  }
 }
 function drawFx() {
   ctx.save();
@@ -1967,23 +2440,71 @@ function drawHudMulti() {
       ex = x0 + 62 + textW(String(p.score), 18, 700, MONO);
     }
     // aktive Wirkungen als kleine Symbole
-    if (p.alive) for (const [k, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT']])
+    if (p.alive) for (const [k, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT'], ['visier', 'visT'], ['klon', 'cloneT']])
       if (p[f] > 0 && ex + 16 <= right + 4) { drawPupIcon(k, ex + 8, 48, 0.75); ex += 19; }
   }
-  const mid = (MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round) + ' · Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name + crownInfo();
+  drawHudMid();
+}
+// Mittellinie der Mehrspieler-Kopfzeile (y 84): Modus/Runde, Karte, Krone, Online-/Computer-Info, Zeitraffer
+function drawHudMid() {
+  const mid = (MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round) + ' · Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name + crownInfo() + (demo ? ' · Demo' : '');
   text(mid, W / 2, 84, 12, MUTED, 500);
   // Online-/Computer-Zeile rechts neben dem Mitteltext (links von „Zeitraffer“)
   let sx = W / 2 + textW(mid, 12, 500) / 2 + 18;
   if (net && net.connected) {
-    const me = net.role === 'host' ? 0 : 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
-    const t1 = 'Online · du bist ' + players[me].def.name;
+    const me = net.role === 'host' ? 0 : net.me || 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
+    const t1 = 'Online · du bist ' + (teamMode && !profilAn() ? 'Nummer ' + (me + 1) : players[me] ? players[me].def.name : PDEF[me].name); // im Team teilen sich mehrere einen Namen (ohne Profil)
     text(t1, sx, 84, 12, players[me].def.ink, 500, 'left');
     text('· ' + Math.round(net.ping) + ' ms', sx + textW(t1, 12, 500) + 8, 84, 12, pc, 500, 'left');
   } else if (aiCtl.some(Boolean)) text('Computer · ' + AI_LEVELS[aiCtl.find(Boolean).lvl].name, sx, 84, 12, players[aiCtl.findIndex(Boolean)].def.ink, 500, 'left');
   if (showTimeLapse()) text('Zeitraffer', W - 40, 84, 14, INK, 600, 'right');
 }
+// Teamspiel: links Team Blau, rechts Team Rot; je Block Teamname + Teampunkte (Kapitän), darunter ein Chip je Mitglied.
+// Rechts bleibt die obere Ecke (Theme-Knopf, in der Pause sichtbar) frei: Block endet bei W − 56.
+function drawHudTeams() {
+  const BW = 520, dots = target <= 10;
+  for (let t = 0; t < 2; t++) {
+    const left = t === 0, x0 = left ? 40 : W - 56 - BW, x1 = x0 + BW, cap = captain(t), d = cap.def;
+    const mem = players.filter(p => p.team === t), name = 'Team ' + TEAM_NAMES[t], al = left ? 'left' : 'right';
+    text(name, left ? x0 : x1, 20, 20, d.ink, 600, al);
+    const nw = textW(name, 20, 600) + 16;
+    if (dots) {
+      for (let k = 0; k < target; k++) {
+        const px = left ? x0 + nw + 6 + k * 13 : x1 - nw - 6 - k * 13;
+        ctx.beginPath(); ctx.arc(px, 21, 4.5, 0, 6.2832);
+        if (k < cap.score) { ctx.fillStyle = d.color; ctx.fill(); }
+        else { ctx.strokeStyle = TH.dot; ctx.lineWidth = 1.5; ctx.stroke(); }
+      }
+    } else {
+      const sc = String(cap.score), sw = textW(sc, 20, 700, MONO), tt = '/ ' + target;
+      if (left) { text(sc, x0 + nw, 21, 20, d.ink, 700, 'left', MONO); text(tt, x0 + nw + sw + 6, 22, 12, MUTED, 500, 'left'); }
+      else { text(sc, x1 - nw, 21, 20, d.ink, 700, 'right', MONO); text(tt, x1 - nw - sw - 6, 22, 12, MUTED, 500, 'right'); }
+    }
+    const cw = BW / mem.length;
+    mem.forEach((p, k) => {
+      const cx = x0 + k * cw, right = cx + cw - 10, dead = !p.alive, wait = dead && p.respawnT > 0;
+      ctx.save(); if (dead) ctx.globalAlpha = 0.6;
+      ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(cx + 12, 47, 11, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = p.def.ink; ctx.beginPath(); ctx.arc(cx + 12, 47, 8, 0, 6.2832); ctx.fill();
+      text(String(p.num), cx + 12, 47.5, 12, SHEET, 700, 'center', MONO);
+      text(p.def.name, cx + 30, 47, 14, dead ? MUTED : p.def.ink, 600, 'left');
+      ctx.restore();
+      if (wait) text('zurück in ' + p.respawnT.toFixed(1) + ' s', cx + 2, 67, 11, MUTED, 500, 'left');
+      if (!dead) {
+        if (p.weapon) {
+          if (p.ammo > 1) text('×' + p.ammo, right, 47, 12, PUPS[p.weapon].ink, 600, 'right');
+          drawPupIcon(p.weapon, right - (p.ammo > 1 ? textW('×' + p.ammo, 12, 600) + 12 : 8), 47, 0.8);
+        }
+        let ex = cx + 8;
+        for (const [kk, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT'], ['visier', 'visT'], ['klon', 'cloneT']])
+          if (p[f] > 0 && ex + 16 <= right + 4) { drawPupIcon(kk, ex + 8, 67, 0.75); ex += 19; }
+      }
+    });
+  }
+  drawHudMid();
+}
 function drawHud() {
-  if (players.length > 2) { drawHudMulti(); return; }
+  if (players.length > 2) { if (teamMode) drawHudTeams(); else drawHudMulti(); return; }
   for (const p of players) {
     const left = p.i === 0, x = left ? 40 : W - 40, al = left ? 'left' : 'right';
     text(p.def.name, x, 32, 20, p.def.ink, 600, al);
@@ -1997,7 +2518,7 @@ function drawHud() {
     const st = [];
     if (p.alive) {
       if (p.weapon) st.push([p.weapon, PUPS[p.weapon].label + (p.ammo > 1 ? ' ×' + p.ammo : '')]);
-      for (const [k, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT']])
+      for (const [k, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT'], ['visier', 'visT'], ['klon', 'cloneT']])
         if (p[f] > 0) st.push([k, Math.ceil(p[f]) + ' s']);
     }
     let ox = left ? x + target * 20 + 12 : x - target * 20 - 12;
@@ -2015,8 +2536,9 @@ function drawHud() {
   text('Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name + crownInfo(), W / 2, 56, 12, MUTED);
   if (showTimeLapse()) text('Zeitraffer', W / 2, 98, 14, INK, 600);
   if (net && net.connected) {
-    const me = net.role === 'host' ? 0 : 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
-    text('Online · du bist ' + PDEF[me].name, W / 2 - 4, 78, 12, PDEF[me].ink, 500, 'right');
+    const me = net.role === 'host' ? 0 : net.me || 1, pc = net.ping < 80 ? GO : net.ping < 160 ? TH.warn : TH.bad;
+    const ich = players[me] ? players[me].def : PDEF[me];
+    text('Online · du bist ' + ich.name, W / 2 - 4, 78, 12, ich.ink, 500, 'right');
     text('· ' + Math.round(net.ping) + ' ms', W / 2 + 4, 78, 12, pc, 500, 'left');
   } else if (aiCtl[1]) text('Computer · ' + AI_LEVELS[aiCtl[1].lvl].name, W / 2, 78, 12, PDEF[1].ink);
 }
@@ -2036,7 +2558,7 @@ function drawAiDebug() {
     text(c.state, p.x, p.y - 34, 12, INK, 600);
   }
 }
-function overlay(alpha = 0.6) { ctx.fillStyle = `rgba(${TH.scrim},${alpha})`; ctx.fillRect(0, 0, W, H); }
+function overlay(alpha = 0.6) { const v = view(); ctx.fillStyle = `rgba(${TH.scrim},${alpha})`; ctx.fillRect(v.x, v.y, v.w, v.h); }
 // Tastenkappe aus Papier mit Kante
 function capW(label, size) { return Math.max(Math.round(size * 2.4), Math.ceil(textW(label, size, 500, MONO)) + 16); }
 function keycap(label, cx, cy, w, h = 28, size = 12) {
@@ -2097,6 +2619,54 @@ function drawControls(i, cx, top) {
   text('Fahren und drehen', kx, top + 150, 13, TEXT2);
   text('Schießen', fx, top + 150, 13, TEXT2);
 }
+// ================== Demo: Power-ups setzen ==================
+// Nur im Demo-Modus während einer Runde (nicht beim Online-Freund, der rechnet nicht selbst): Tab öffnet oben
+// eine Leiste mit allen Power-ups. Eins anklicken, dann ein Feld – dort liegt es, bis jemand es aufsammelt;
+// liegt schon eins dort, wird es ersetzt. Offline steht das Spiel, solange die Leiste offen ist. Tab oder Esc
+// schließt sie. Absichtlich nirgends erwähnt: kein Hinweis im Menü, in der Hilfe oder im Power-up-Fenster.
+const sb = { open: false, pick: null };
+let mouseXY = null, lastClick = null;
+const SB_LIFE = 9999;   // gesetzte Power-ups verfallen nicht
+const sbAllowed = () => demo && state === 'play' && !(net && net.role === 'client');
+function cellAt(x, y) {
+  const c = Math.floor((x - OX) / CS), r = Math.floor((y - OY) / CS);
+  return c < 0 || r < 0 || c >= COLS || r >= ROWS ? null : [OX + c * CS + CS / 2, OY + r * CS + CS / 2];
+}
+function sbPlace(x, y) {
+  const c = cellAt(x, y);
+  if (!c || !sb.pick || !PUPS[sb.pick] || hitsWall(c[0], c[1], 10)) return false;
+  pups = pups.filter(u => !(u.x === c[0] && u.y === c[1]));
+  // age 0.25: sofort ganz sichtbar (das Einblenden hängt am Alter, und offline steht das Spiel gerade)
+  pups.push({ x: c[0], y: c[1], type: sb.pick, age: 0.25, life: SB_LIFE });
+  ring(c[0], c[1], 5, 0.5, INK2); SFX.click();
+  return true;
+}
+function drawSandbox() {
+  if (!sb.open || !sbAllowed()) return;
+  // Vorschau: das gewählte Power-up halb durchsichtig auf dem Feld unter der Maus
+  if (sb.pick && mouseXY) {
+    const c = cellAt(mouseXY[0], mouseXY[1]);
+    if (c && !hitsWall(c[0], c[1], 10)) pupToken(sb.pick, c[0], c[1], 28, 0.45);
+  }
+  const ks = PUP_KEYS, step = 46, w = ks.length * step + 32, h = 86, L = W / 2 - w / 2, top = 6;
+  ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.roundRect(L, top + 4, w, h, 14); ctx.fill();
+  ctx.fillStyle = TH.paper; ctx.strokeStyle = LINE; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect(L + 0.5, top + 0.5, w - 1, h - 1, 14); ctx.fill(); ctx.stroke();
+  ks.forEach((k, j) => {
+    const x = L + 16 + step / 2 + j * step, y = top + 34, code = 'SbPick:' + k;
+    if (sb.pick === k || hoverCode === code) {
+      ctx.fillStyle = TH.hover; ctx.beginPath(); ctx.roundRect(x - 21, y - 21, 42, 42, 8); ctx.fill();
+      if (sb.pick === k) { ctx.strokeStyle = PUPS[k].color; ctx.lineWidth = 2; ctx.stroke(); }
+    }
+    pupToken(k, x, y, 28);
+    hot(x - 22, y - 22, 44, 44, code);
+  });
+  const shown = hoverCode && hoverCode.startsWith('SbPick:') ? hoverCode.slice(7) : sb.pick;
+  if (shown && PUPS[shown]) text(PUPS[shown].label, W / 2, top + 70, 13, PUPS[shown].ink, 600);
+  hot(L, top, w, h, 'Noop');                       // Klick in die Leiste neben ein Power-up: nichts setzen
+  hot(OX, OY, COLS * CS, ROWS * CS, 'SbField');
+}
+
 // ================== Klickflächen und Fenster ==================
 // Hotspots tragen Aktionscodes; ein Klick legt den Code in `pressed`, handleMeta wertet ihn aus.
 let hotspots = [], hoverCode = null, menu = null; // menu: null | 'controls' | 'pups'
@@ -2114,7 +2684,9 @@ function stepBtn(x, y, dir, code) {
 function drawMenu() {
   hotspots = [];
   overlay(0.7);
-  const L = W / 2 - 416, top = menu === 'controls' ? 164 : 188, w = 832, h = menu === 'controls' ? 392 : 344;
+  // Power-up-Fenster: drei Spalten, so viele Zeilen wie nötig (im Demo-Modus kommen Einträge dazu), senkrecht mittig
+  const keysShown = pupKeys(), hP = 152 + Math.ceil(keysShown.length / 3) * 64;
+  const L = W / 2 - 416, top = menu === 'controls' ? 164 : (H - hP) / 2, w = 832, h = menu === 'controls' ? 392 : hP;
   hot(0, 0, W, H, 'Close');
   ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.roundRect(L, top + 4, w, h, 16); ctx.fill();
   ctx.fillStyle = TH.paper; ctx.strokeStyle = LINE; ctx.lineWidth = 1;
@@ -2134,11 +2706,11 @@ function drawMenu() {
     text('Gamepads gehen auch: linker Stick fährt, A schießt, Start pausiert', W / 2, top + 332, 13, TEXT2);
     text('Online steuert jeder mit WASD oder den Pfeilen und schießt mit Leertaste oder Enter', W / 2, top + 360, 13, MUTED);
   } else {
-    PUP_KEYS.forEach((k, j) => {
-      const x = L + 32 + 13 + (j % 4) * 196, y = top + 104 + (j / 4 | 0) * 64;
+    keysShown.forEach((k, j) => {
+      const x = L + 32 + 13 + (j % 3) * 262, y = top + 104 + (j / 3 | 0) * 64;
       pupToken(k, x, y, 30);
       text(PUPS[k].label, x + 26, y - 8, 14, PUPS[k].ink, 600, 'left');
-      text(PUPS[k].desc, x + 26, y + 11, 12, TEXT2, 400, 'left');
+      text(pupDesc(k), x + 26, y + 11, 12, TEXT2, 400, 'left');
     });
     text('Waffen gelten für ein paar Schüsse, Effekte für ein paar Sekunden. Sie erscheinen zufällig auf dem Feld.', W / 2, top + h - 32, 13, MUTED);
   }
@@ -2199,10 +2771,11 @@ function noteSetting(x, y, keys, label, value, prev, next) {
 function drawTitle() {
   hotspots = [];
   // ein ganzes, leeres Blatt statt des Labyrinths
-  ctx.fillStyle = SHEET; ctx.fillRect(0, 0, W, H);
+  const v = view(), x1 = v.x + v.w, y1 = v.y + v.h;
+  ctx.fillStyle = SHEET; ctx.fillRect(v.x, v.y, v.w, v.h);
   ctx.strokeStyle = TH.grid; ctx.lineWidth = 1; ctx.beginPath();
-  for (let x = 0; x <= W; x += 25) { ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, H); }
-  for (let y = 0; y <= H; y += 25) { ctx.moveTo(0, y + .5); ctx.lineTo(W, y + .5); }
+  for (let x = Math.floor(v.x / 25) * 25; x <= x1; x += 25) { ctx.moveTo(x + .5, v.y); ctx.lineTo(x + .5, y1); }
+  for (let y = Math.floor(v.y / 25) * 25; y <= y1; y += 25) { ctx.moveTo(v.x, y + .5); ctx.lineTo(x1, y + .5); }
   ctx.stroke();
 
   ctx.save(); ctx.translate(90, 110); ctx.rotate(-0.05); display('Rikoschett', 0, 0, 140, INK, 'left'); ctx.restore();
@@ -2265,14 +2838,14 @@ function drawTitle() {
   x = noteSetting(x, 612, [], 'Modus', MODE().name, 'ModePrev', 'ModeNext') + 36;
   x = noteSetting(x, 612, [], 'Karte', MAPS[mapKind].name, 'MapPrev', 'MapNext') + 36;
   x = noteSetting(x, 612, [], 'Ziel', target + ' ' + MODE().unit, 'GoalDown', 'GoalUp') + 36;
-  x = noteSetting(x, 612, [], 'Panzer', String(tankCount), 'TankPrev', 'TankNext') + 36;
+  x = noteSetting(x, 612, [], 'Panzer', tankLabel(), 'TankPrev', 'TankNext') + 36;
   noteSetting(x, 612, [], 'Computer', AI_LEVELS[aiLevel].name, 'AiPrev', 'AiNext');
   text(modeDesc(), 96, 648, 13, MUTED, 400, 'left');
 
   keyHints([{ keys: ['↑', '↓'], label: 'wählen' }, { keys: ['Leertaste'], label: 'los' }], 96, 690, 12, MUTED, 500, 'left');
   hintSpots(keyHints([
-    { label: 'Steuerung' }, { label: 'Power-ups' }, { label: muted ? 'Ton an' : 'Ton aus' },
-  ], W - 96, 690, 13, TEXT2, 500, 'right'), 690, ['ShowControls', 'ShowPups', 'Sound']);
+    { label: demo ? 'Demo: an' : 'Demo: aus' }, { label: 'Steuerung' }, { label: 'Power-ups' }, { label: muted ? 'Ton an' : 'Ton aus' },
+  ], W - 96, 690, 13, TEXT2, 500, 'right'), 690, ['Demo', 'ShowControls', 'ShowPups', 'Sound']);
 
   if (menu) drawMenu();
   if (net && net.role === 'client' && net.connected) {
@@ -2376,23 +2949,27 @@ function render() {
   if (wallCv.width !== cv.width || wallCv.height !== cv.height) renderWalls();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
+  if (sx || sy) { ctx.fillStyle = PAPER; ctx.fillRect(0, 0, cv.width, cv.height); } // beim Wackeln keine Lücke am Rand
   ctx.drawImage(wallCv, sx * K * DPR, sy * K * DPR);
-  ctx.setTransform(K * DPR, 0, 0, K * DPR, sx * K * DPR, sy * K * DPR);
+  ctx.setTransform(K * DPR, 0, 0, K * DPR, (VX + sx * K) * DPR, (VY + sy * K) * DPR);
   if (state !== 'title') {
     drawModeBack();
     drawPups();
     drawMines();
     drawLaserAim();
+    drawClones();
     for (const p of players) if (p.alive) drawTank(p);
     drawReload();
     drawFlags();
     drawCrown();
+    drawFresser();
     drawAiDebug();
     drawBullets(); drawBeams(); drawFx();
   } else drawFx();
-  ctx.setTransform(K * DPR, 0, 0, K * DPR, 0, 0);
+  ctx.setTransform(K * DPR, 0, 0, K * DPR, VX * DPR, VY * DPR);
   if (state === 'title') { drawTitle(); drawNotice(); return; }
   drawHud();
+  drawSandbox();
   if (state === 'play') {
     // Ansagen nur ohne Pause, sonst scheinen sie durch die Pause-Ebene
     if (!paused && freezeT > 0) {
@@ -2413,7 +2990,8 @@ function render() {
       if (lastRoundWinner === NOBODY_SPECIAL) display('Unentschieden', W / 2, H / 2, 64, INK);
       else {
         const p = players[lastRoundWinner].def;
-        display(MODE().respawn ? p.name + ' gewinnt' : 'Punkt für ' + p.name, W / 2, H / 2, 64, p.ink);
+        const who = teamMode ? 'Team ' + TEAM_NAMES[players[lastRoundWinner].team] : p.name;
+        display(MODE().respawn ? who + ' gewinnt' : 'Punkt für ' + who, W / 2, H / 2, 64, p.ink);
       }
     }
     if (paused) {
@@ -2428,7 +3006,26 @@ function render() {
     overlay(0.82);
     const p = players[winner].def, multi = players.length > 2;
     let hy = H / 2 + 128;
-    if (!multi) {
+    if (teamMode && multi) { // Teamsieger groß, darunter beide Teams mit Mitgliedern und Teampunkten
+      const wt = players[winner].team;
+      display('Team ' + TEAM_NAMES[wt], W / 2, H / 2 - 196, 88, p.ink);
+      display('gewinnt', W / 2, H / 2 - 124, 48, INK);
+      const y0 = H / 2 - 62, per = players.length / 2;
+      for (let t = 0; t < 2; t++) {
+        const d = players[t].def, win = t === wt, L = W / 2 + (t ? 30 : -330), R = L + 300;
+        text('Team ' + TEAM_NAMES[t], L, y0, 24, win ? d.ink : INK2, win ? 700 : 500, 'left');
+        text(String(players[t].score), R, y0, 28, win ? INK : TEXT2, win ? 700 : 500, 'right', MONO);
+        ctx.strokeStyle = d.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(L, y0 + 22); ctx.lineTo(R, y0 + 22); ctx.stroke();
+        players.filter(q => q.team === t).forEach((q, k) => {
+          const y = y0 + 48 + k * 30;
+          ctx.fillStyle = q.def.color; ctx.beginPath(); ctx.arc(L + 12, y, 11, 0, 6.2832); ctx.fill();
+          ctx.fillStyle = q.def.ink; ctx.beginPath(); ctx.arc(L + 12, y, 8, 0, 6.2832); ctx.fill();
+          text(String(q.num), L + 12, y + 0.5, 12, SHEET, 700, 'center', MONO);
+          text(q.def.name, L + 34, y, 17, win ? INK : INK2, win ? 600 : 500, 'left');
+        });
+      }
+      hy = y0 + 48 + (per - 1) * 30 + 52;
+    } else if (!multi) {
       display(p.name, W / 2, H / 2 - 80, 104, p.ink);
       display('gewinnt', W / 2, H / 2 + 4, 56, INK);
       text(players[0].score + ' : ' + players[1].score, W / 2, H / 2 + 64, 28, INK, 500, 'center', MONO);
@@ -2447,32 +3044,42 @@ function render() {
       });
       hy = H / 2 - 66 + players.length * 32 + 24;
     }
+    // online: weiterspielen (Revanche) oder zusammen zurück in die Lobby
+    const lobbyHint = net && net.connected ? [{ keys: ['L'], label: 'Zur Lobby', color: INK, weight: 600 }] : [];
     hintSpots(keyHints([
       { keys: ['Leertaste'], label: 'Revanche', color: INK, weight: 600 },
+      ...lobbyHint,
       { keys: ['Esc'], label: net ? 'Verlassen' : 'Menü' },
-    ], W / 2, hy, 16), hy, ['Space', 'Escape']);
+    ], W / 2, hy, 16), hy, ['Space', ...(lobbyHint.length ? ['KeyL'] : []), 'Escape']);
     hintSpots(keyHints([{ label: '‹ Alle Spiele' }], W / 2, hy + 44, 14, TEXT2, 500), hy + 44, ['GameMenu']);
   }
 }
 
 // ================== Hauptschleife ==================
 function setTarget(v) { target = clamp(v, 1, 30); SFX.click(); }
-let tankChoice = 2;   // zuletzt außerhalb von Fahnenraub gewählte Panzerzahl
+let tankChoice = [2, false];   // zuletzt außerhalb von Fahnenraub gewählte Panzerwahl [Anzahl, Teams]
 function cycleMode(d) {
   const was = modeKey;
-  if (was !== 'ctf') tankChoice = tankCount;
+  if (was !== 'ctf') tankChoice = [tankCount, teamMode];
   modeKey = MODE_KEYS[(MODE_KEYS.indexOf(modeKey) + d + MODE_KEYS.length) % MODE_KEYS.length];
   target = MODE().target; SFX.click();
-  if (modeKey === 'ctf') tankCount = 2;                 // Fahnenraub gibt es nur zu zweit
-  else if (was === 'ctf') tankCount = tankChoice;       // beim Verlassen die vorherige Wahl zurück
+  if (modeKey === 'ctf') { if (!teamMode) tankCount = 2; }   // Fahnenraub: zu zweit oder im Team
+  else if (was === 'ctf' && !teamMode) [tankCount, teamMode] = tankChoice; // beim Verlassen die vorherige Wahl zurück – eine Teamwahl bleibt (gilt in jedem Modus)
   genMaze(); // Hügel braucht eine freie Mitte – Vorschau im Hintergrund passend neu bauen
 }
-function setTanks(n) { tankCount = modeKey === 'ctf' ? 2 : clamp(n, 2, MAX_TANKS); SFX.click(); }
+// Panzerwahl blättern (d = ±1); bei Fahnenraub nur 2 und die Teamaufstellungen
+function stepTanks(d) {
+  const opts = modeKey === 'ctf' ? TANK_OPTS.filter(([n, t]) => n === 2 || t) : TANK_OPTS;
+  let i = opts.findIndex(([n, t]) => n === tankCount && t === teamMode);
+  if (i < 0) i = d > 0 ? -1 : 0;
+  [tankCount, teamMode] = opts[(i + d + opts.length) % opts.length]; SFX.click();
+}
 function cycleMap(d) {
   mapKind = MAP_KEYS[(MAP_KEYS.indexOf(mapKind) + d + MAP_KEYS.length) % MAP_KEYS.length];
   SFX.click(); genMaze();
 }
 function handleMeta() {
+  if (sb.open && (!sbAllowed() || paused)) sb.open = false;   // Runde vorbei, Pause, Menü: Leiste zu
   if (pressed.has('KeyM')) { muted = !muted; if (!muted) SFX.click(); }
   if (pressed.has('ThemeToggle')) { toggleTheme(); SFX.click(); }
   // zurück zur Spieleauswahl (Titel, Pause, Spielende); online vorher sauber abmelden
@@ -2490,14 +3097,16 @@ function handleMeta() {
     if (pressed.has('ShowControls')) { menu = 'controls'; SFX.click(); return; }
     if (pressed.has('ShowPups')) { menu = 'pups'; SFX.click(); return; }
     if (pressed.has('Sound')) { muted = !muted; if (!muted) SFX.click(); }
+    // Demo an/aus: gilt auch online, wenn man danach ein Spiel eröffnet (der Freund übernimmt es)
+    if (pressed.has('Demo')) { demo = !demo; SFX.click(); }
     if (pressed.has('ModePrev')) cycleMode(-1);
     if (pressed.has('ModeNext')) cycleMode(1);
     if (pressed.has('MapPrev')) cycleMap(-1);
     if (pressed.has('MapNext')) cycleMap(1);
     if (pressed.has('GoalDown')) setTarget(target - 1);
     if (pressed.has('GoalUp')) setTarget(target + 1);
-    if (pressed.has('TankPrev')) setTanks(tankCount - 1);
-    if (pressed.has('TankNext')) setTanks(tankCount + 1);
+    if (pressed.has('TankPrev')) stepTanks(-1);
+    if (pressed.has('TankNext')) stepTanks(1);
     if (pressed.has('AiPrev')) aiStep(-1);
     if (pressed.has('AiNext')) aiStep(1);
     // Tastatur nur fürs Wesentliche: Spielart wählen und starten
@@ -2507,18 +3116,26 @@ function handleMeta() {
     for (let i = 0; i < n; i++) if (pressed.has('Opt' + i)) return runOpt(i);
     if (startPressed()) return runOpt(menuSel);
   } else if (state === 'play') {
+    if (pressed.has('Tab') && sbAllowed() && !paused) { sb.open = !sb.open; SFX.click(); }
+    if (sb.open) {
+      for (const c of pressed) if (c.startsWith('SbPick:')) { sb.pick = c.slice(7); SFX.click(); }
+      if (pressed.has('SbField') && lastClick) sbPlace(lastClick[0], lastClick[1]);
+      if (pressed.has('Escape')) { sb.open = false; SFX.click(); return; }   // Esc schließt nur die Leiste, keine Pause
+    }
     if (pressed.has('Escape') || pressed.has('KeyP') || pads.some(p => p.edge(9))) {
       if (client) netSend({ t: 'pause' }); else { paused = !paused; SFX.click(); }
     }
     if (paused && pressed.has('KeyQ')) { if (net) leaveOnline(); else { state = 'title'; paused = false; genMaze(); } }
   } else if (state === 'over') {
+    if (net && net.toLobby) return; // schon auf dem Weg in die Lobby
     if (startPressed()) { if (client) netSend({ t: 'rematch' }); else newGame(); }
+    else if (pressed.has('KeyL') && net && net.connected) toLobby();
     else if (pressed.has('Escape')) { if (net) leaveOnline(); else { state = 'title'; genMaze(); } }
   }
 }
 
 // ================== Online (PeerJS / WebRTC) ==================
-const PEER_PREFIX = 'rikoschett-v3-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const PEER_PREFIX = 'rikoschett-v5-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const $ = id => document.getElementById(id);
 const lobbyOpen = () => !$('lobby').hidden;
 function setStatus(t) { $('lobbyStatus').textContent = t; }
@@ -2536,50 +3153,104 @@ function teardown() {
   if (!net) return;
   const n = net; net = null;
   try { n.conn && n.conn.close(); } catch (e) {}
+  if (n.guests) n.guests.forEach(c => { try { c.close(); } catch (e) {} });
   try { n.peer && n.peer.destroy(); } catch (e) {}
 }
 function leaveOnline(msg) {
-  if (net && net.conn && net.connected) { try { net.conn.send({ t: 'bye' }); } catch (e) {} }
+  if (net && net.connected) netSend({ t: 'bye' });
+  if (net && net.menuTeam !== undefined) teamMode = net.menuTeam;   // Teamwahl des Gastgebers verlässt das Menü des Freundes nicht
+  if (net && net.menuDemo !== undefined) demo = net.menuDemo;   // ebenso die Demo-Einstellung
+  if (net && net.menu) ({ tankCount, teamMode } = net.menu);           // und umgekehrt: der Gastgeber findet sein Menü wieder, wie er es gewählt hat
   teardown();
+  $('btnGoNow').hidden = true;
   state = 'title'; paused = false; mkPlayers(); genMaze();
   bullets = []; pups = []; beams = []; parts = []; rings = []; floats = [];
   if (msg) notice = { text: msg, t: 5 };
 }
+// Zurück in die Lobby (nach einer Runde): alle gehen hin; der Gastgeber öffnet sie unter dem Spiel-Code, die anderen treten dort bei
+function toLobby(fromFriend = false) {
+  if (!net || net.toLobby || !net.connected) return;
+  net.toLobby = true;
+  const host = net.role === 'host';
+  if (host || !fromFriend) netSend({ t: 'lobby' }); // der Gastgeber gibt es an alle weiter
+  const many = host ? net.n > 2 : players.filter((_, i) => !isAI(i)).length > 2;
+  notice = { text: fromFriend && !many ? 'Dein Freund geht zurück in die Lobby…' : 'Zurück in die Lobby…', t: 5 };
+  if (host) profilAbbruch();
+  const href = new URL('spiele.html?' + (host ? 'lobbyhost=' : 'lobby=') + net.code + (demo ? '&demo' : ''), location.href).href;
+  setTimeout(() => { location.href = href; }, fromFriend && !host ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
+}
+const sendTo = (c, m) => { try { c.send(m); } catch (e) {} };
+// Gastgeber: an alle Mitspieler; Freund: an den Gastgeber
 function netSend(m) {
-  if (net && net.conn && net.connected) { try { net.conn.send(m); } catch (e) {} }
+  if (!net) return;
+  if (net.role === 'host') { if (net.guests) net.guests.forEach(c => sendTo(c, m)); }
+  else if (net.conn && net.connected) sendTo(net.conn, m);
 }
 function genCode() { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[Math.random() * CODE_CHARS.length | 0]; return s; }
+// Freund: Leitung zum Gastgeber (Daten hört er schon ab dem Aufbau mit, siehe joinGame)
 function wireConn(c) {
-  c.on('data', onNetData);
-  c.on('close', () => { if (net && net.conn === c) leaveOnline('Die Verbindung zu deinem Freund wurde getrennt'); });
-  c.on('error', () => { if (net && net.conn === c) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
+  c.on('close', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Die Verbindung zu deinem Freund wurde getrennt'); });
+  c.on('error', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
 }
-// fixed: Code aus dem Startmenü (spiele.html), sonst ein neuer
-function hostGame(fixed) {
+// Gastgeber vor dem Start: wer ist da; bei mehr als zwei geht es auch früher los
+function hostWaiting() {
+  const n = net.n, have = net.guests.size + 1;
+  setStatus(n === 2 ? 'Warte auf deinen Freund…' : 'Warte auf deine Freunde… ' + have + ' von ' + n + ' da');
+  $('btnGoNow').hidden = !(n > 2 && have >= 2);
+}
+// alle da (oder früher gestartet): Plätze lückenlos durchnummerieren, dann los
+function startHosted() {
+  const me = net, list = [...me.guests.values()];
+  me.guests = new Map(); me.remoteIns = {};
+  list.forEach((c, i) => { c.slot = i + 1; me.guests.set(i + 1, c); me.remoteIns[i + 1] = { thr: 0, rot: 0, fire: 0 }; sendTo(c, { t: 'you', slot: i + 1 }); });
+  me.n = list.length + 1; me.started = true;
+  if (!me.menu) me.menu = { tankCount, teamMode }; // eigene Menüwahl merken: online wird sie für mehr Spieler angepasst
+  $('lobby').hidden = true; $('btnGoNow').hidden = true;
+  notice = null; newGame(); netSend({ t: 'm', w: walls });
+}
+// ein Mitspieler ist weg: vor dem Start wird der Platz frei, im Spiel übernimmt der Computer
+function guestGone(slot) {
+  const me = net;
+  if (!me || !me.guests.has(slot)) return;
+  me.guests.delete(slot); delete me.remoteIns[slot]; if (me.pings) delete me.pings[slot];
+  me.connected = me.guests.size > 0;
+  if (!me.started) { hostWaiting(); return; }
+  if (!me.guests.size) return leaveOnline('Dein Freund hat das Spiel verlassen');
+  if (players[slot]) aiCtl[slot] = aiNew(slot, aiLevel);
+  notice = { text: (players[slot] ? players[slot].def.name : 'Ein Spieler') + ' hat das Spiel verlassen – der Computer übernimmt', t: 6 };
+}
+// fixed: Code aus dem Startmenü (spiele.html), sonst ein neuer; n: so viele Spieler erwartet der Gastgeber (aus der Lobby), sonst zwei
+function hostGame(fixed, n) {
   if (!window.Peer) return setStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.');
   teardown();
   const code = typeof fixed === 'string' && fixed.length === 5 ? fixed : genCode();
   setStatus('Erstelle Spiel…');
   const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
-  const me = net = { role: 'host', peer, conn: null, connected: false, remoteIn: { thr: 0, rot: 0, fire: 0 }, ping: 0, code };
+  const me = net = { role: 'host', peer, guests: new Map(), remoteIns: {}, n: Number.isInteger(n) && n >= 2 && n <= 4 ? n : 2,
+    connected: false, started: false, ping: 0, code };
   peer.on('open', () => {
     if (net !== me) return;
     $('lobbyMain').hidden = true; $('lobbyWait').hidden = false; $('codeOut').textContent = code;
     $('btnLink').hidden = !/^https?:$/.test(location.protocol);
-    setStatus('Warte auf deinen Freund…');
+    hostWaiting();
   });
   peer.on('connection', c => {
-    if (net !== me || me.conn) { c.on('open', () => c.close()); return; }
-    me.conn = c;
+    if (net !== me) { c.on('open', () => c.close()); return; }
+    c.on('data', m => { if (net === me && c.slot) onNetData(m, c); });
     c.on('open', () => {
       if (net !== me) return;
-      me.connected = true; $('lobby').hidden = true; wireConn(c);
-      notice = null; newGame(); netSend({ t: 'm', w: walls });
+      if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); return; }
+      let slot = 1; while (me.guests.has(slot)) slot++;
+      c.slot = slot; me.guests.set(slot, c); me.remoteIns[slot] = { thr: 0, rot: 0, fire: 0 }; me.connected = true;
+      sendTo(c, { t: 'you', slot });
+      if (me.guests.size === me.n - 1) startHosted(); else hostWaiting();
     });
+    const gone = () => { if (net === me && c.slot && me.guests.get(c.slot) === c && !me.toLobby) guestGone(c.slot); };
+    c.on('close', gone); c.on('error', gone);
   });
   peer.on('error', e => {
     if (net !== me) return;
-    if (e.type === 'unavailable-id') { hostGame(); return; }
+    if (e.type === 'unavailable-id') { hostGame(undefined, me.n); return; }
     if (me.connected) return;
     setStatus('Fehler beim Erstellen (' + e.type + '). Bitte nochmal versuchen.');
     teardown(); $('lobbyMain').hidden = false; $('lobbyWait').hidden = true;
@@ -2595,7 +3266,7 @@ function joinGame(patient) {
   teardown();
   setStatus('Verbinde mit ' + code + '…');
   const peer = new Peer({ debug: 0 });
-  const me = net = { role: 'client', peer, conn: null, connected: false, ping: 0, gotSnap: false, code };
+  const me = net = { role: 'client', peer, conn: null, connected: false, ping: 0, gotSnap: false, code, me: 1 };
   const fail = msg => {
     if (net !== me || me.connected) return;
     teardown();
@@ -2608,50 +3279,83 @@ function joinGame(patient) {
     if (net !== me) return;
     const c = peer.connect(PEER_PREFIX + code, { reliable: true });
     me.conn = c;
+    // gleich mithören: der Gastgeber schickt den Platz, sobald die Leitung bei ihm offen ist – das kann vor unserem „open“ sein
+    c.on('data', m => { if (net === me) onNetData(m, c); });
     c.on('open', () => {
       if (net !== me) return;
       me.connected = true; $('lobby').hidden = true; wireConn(c);
-      notice = null; mkPlayers(); state = 'title';
+      if (PF && DEMO_URL) sendTo(c, { t: 'pf', p: PF.sitz(code) || PF.laden() }); // Demo: Name und Farbe an den Gastgeber
+      notice = null;
+      if (!me.gotSnap) { mkPlayers(); state = 'title'; } // erste Spielstände können schon vor „open“ da sein
     });
   });
   peer.on('error', e => fail(e.type === 'peer-unavailable' ? 'Kein Spiel mit dem Code ' + code + ' gefunden' : 'Verbindungsfehler (' + e.type + ')'));
 }
-function onNetData(m) {
+// c: die Leitung, über die die Nachricht kam (beim Gastgeber: welcher Mitspieler)
+function onNetData(m, c) {
   if (!net || !m || typeof m !== 'object') return;
+  const host = net.role === 'host';
   switch (m.t) {
-    case 'ping': netSend({ t: 'pong', ts: m.ts }); break;
-    case 'pong': net.ping = net.ping ? net.ping * 0.7 + (performance.now() - m.ts) * 0.3 : performance.now() - m.ts; break;
-    case 'bye': leaveOnline('Dein Freund hat das Spiel verlassen'); break;
+    case 'ping': if (c) sendTo(c, { t: 'pong', ts: m.ts }); break;
+    case 'pong': { // je Mitspieler getrennt; der Gastgeber zeigt die langsamste Leitung
+      const d = performance.now() - m.ts, k = host && c && c.slot ? c.slot : 0, pings = net.pings = net.pings || {};
+      pings[k] = pings[k] ? pings[k] * 0.7 + d * 0.3 : d;
+      net.ping = Math.max(...Object.values(pings)); break;
+    }
+    case 'bye':
+      if (net.toLobby) break;
+      if (host) { if (c && c.slot) guestGone(c.slot); }
+      else leaveOnline('Dein Freund hat das Spiel verlassen');
+      break;
+    case 'lobby': if (net.connected) toLobby(true); break; // immer folgen: die anderen sind schon auf dem Weg in die Lobby
     // Host empfängt
-    case 'in':
-      if (net.role !== 'host') break;
-      net.remoteIn.thr = clamp(+m.thr || 0, -1, 1); net.remoteIn.rot = clamp(+m.rot || 0, -1, 1);
-      net.remoteIn.fire = Math.min(3, net.remoteIn.fire + (m.f ? 1 : 0));
+    case 'in': {
+      const r = host && c && net.remoteIns[c.slot];
+      if (!r) break;
+      r.thr = clamp(+m.thr || 0, -1, 1); r.rot = clamp(+m.rot || 0, -1, 1);
+      r.fire = Math.min(3, r.fire + (m.f ? 1 : 0));
       // Host-Tab im Hintergrund: requestAnimationFrame pausiert, also treiben die Client-Eingaben die Simulation
       if (document.hidden) step(performance.now(), false);
       break;
-    case 'pause': if (net.role === 'host' && state === 'play') { paused = !paused; SFX.click(); } break;
-    case 'rematch': if (net.role === 'host' && state === 'over') newGame(); break;
+    }
+    case 'pause': if (host && state === 'play') { paused = !paused; SFX.click(); } break;
+    case 'rematch': if (host && state === 'over') newGame(); break;
+    // Demo: Freund → Gastgeber sein Profil; Gastgeber → alle Namen und Farben je Platz
+    case 'pf':
+      if (!PF) break;
+      if (host) {
+        if (!c || !c.slot) break;
+        c.pf = PF.pruefen(m.p);
+        if (net.started && demo) { profileVerteilen(); profilDefs(); }   // kam nach dem Start an
+      } else if (Array.isArray(m.l) && m.l.length <= MAX_TANKS) {
+        net.pf = m.l.map(x => Array.isArray(x) && PF.FARBEN.includes(x[1]) ? { id: null, name: PF.name(x[0]) || null, farbe: x[1] } : null);
+        profilDefs();
+      }
+      break;
     // Client empfängt
+    case 'you': if (!host && Number.isInteger(m.slot) && m.slot >= 1 && m.slot < MAX_TANKS) net.me = m.slot; break;
+    case 'full': if (!host) leaveOnline('Das Spiel ist schon voll oder läuft schon'); break;
     case 'm':
-      if (net.role !== 'client' || !Array.isArray(m.w)) break;
+      if (host || !Array.isArray(m.w)) break;
       walls = m.w; renderWalls();
       // k = nur eine Wand wurde zerstört, sonst neue Runde
       if (!m.k) { bullets = []; mines = []; pups = []; beams = []; parts = []; rings = []; floats = []; }
       break;
-    case 's': if (net.role === 'client') applySnap(m); break;
+    case 's': if (!host) applySnap(m); break;
   }
 }
 function sendSnap() {
   const m = {
     t: 's', st: state, pa: paused ? 1 : 0, rd: round, tg: target, fz: r1(freezeT), go: r1(goT), en: r1(endT),
     lw: lastRoundWinner, wn: winner, sh: r1(shake), gm: modeKey, mp: curMap, zo: zoneOwner,
-    n: players.length, ai: players.map((_, i) => isAI(i) ? '1' : '0').join(''), tl: timeScale() > 1 ? 1 : 0,
+    n: players.length, tm: teamMode ? 1 : 0, dm: demo ? 1 : 0, ai: players.map((_, i) => isAI(i) ? '1' : '0').join(''), tl: timeScale() > 1 ? 1 : 0,
     P: players.map(p => [r1(p.x), r1(p.y), Math.round(p.a * 1000) / 1000, p.alive ? 1 : 0, r1(p.shieldT || 0), p.weapon || '',
       p.ammo || 0, r1(p.speedT || 0), r1(p.tread || 0), p.flash > 0 ? 1 : 0, p.score, r1(p.v || 0), r1(p.ghostT || 0), r1(p.confT || 0),
-      r1(p.respawnT || 0), r1(p.protT || 0), r1(p.hold || 0), r1(Math.max(0, p.cd || 0)), r1(p.cdMax || 1)]),
+      r1(p.respawnT || 0), r1(p.protT || 0), r1(p.hold || 0), r1(Math.max(0, p.cd || 0)), r1(p.cdMax || 1), r1(p.visT || 0), r1(p.cloneT || 0)]),
     F: flags.map(f => [r1(f.x), r1(f.y), f.carrier ? f.carrier.i : -1, f.home ? 1 : 0, r1(f.dropT), r1(f.hx), r1(f.hy)]),
     K: crown ? [crown.holder ? crown.holder.i : -1, r1(crown.x), r1(crown.y)] : null,
+    C: clones.filter(c => c.alive).map(c => [r1(c.x), r1(c.y), Math.round(c.a * 1000) / 1000, c.owner.i]),
+    X: monster ? [r1(monster.x), r1(monster.y), monster.owner.i, r1(monster.t), monster.stun > 0 ? 1 : 0, monster.confT > 0 ? 1 : 0] : null,
     B: bullets.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.age), r1(b.life), b.owner.i, b.kind]),
     M: mines.map(m => [r1(m.x), r1(m.y), m.owner.i, m.armed ? 1 : 0]),
     U: pups.map(u => [u.x, u.y, u.type, r1(u.age), u.life]),
@@ -2667,9 +3371,16 @@ function applySnap(m) {
   // Platzanzahl und KI-Plätze kommen vom Host; nur gültige Werte (2…MAX_TANKS, je Platz '0'/'1') werden übernommen
   const nOk = Number.isInteger(m.n) && m.n >= 2 && m.n <= MAX_TANKS && typeof m.ai === 'string' && m.ai.length === m.n && /^[01]+$/.test(m.ai);
   const n = nOk ? m.n : players.length;
-  if (nOk && (players.length !== n || m.ai !== players.map((_, i) => isAI(i) ? '1' : '0').join(''))) {
+  // Teammodus kommt ebenfalls vom Host (nur exakt 0/1); mkPlayers() liest teamMode für Teams und Farben
+  const tmOk = m.tm === 0 || m.tm === 1, tmNew = tmOk ? m.tm === 1 : teamMode;
+  if (m.dm === 0 || m.dm === 1) {   // Demo-Regeln des Gastgebers gelten auch beim Freund; die eigene Wahl wird gemerkt
+    if (net.menuDemo === undefined) net.menuDemo = demo;
+    demo = m.dm === 1;
+  }
+  if (nOk && (players.length !== n || tmNew !== teamMode || m.ai !== players.map((_, i) => isAI(i) ? '1' : '0').join(''))) {
     const t0 = tankCount;
-    tankCount = n; aiCtl = Array.from(m.ai, c => c === '1' ? { lvl: 0, remote: true } : null); mkPlayers(); tankCount = t0;
+    if (tmNew !== teamMode && net && net.menuTeam === undefined) net.menuTeam = teamMode;   // eigene Menüwahl merken, leaveOnline stellt sie wieder her
+    teamMode = tmNew; tankCount = n; aiCtl = Array.from(m.ai, c => c === '1' ? { lvl: 0, remote: true } : null); mkPlayers(); tankCount = t0;
   } else if (!players.length) mkPlayers();
   // Index aus dem Netz: nur ganze Zahlen 0 … Plätze − 1, alles andere ist ungültig (−1)
   const idx = v => Number.isInteger(v) && v >= 0 && v < players.length ? v : -1;
@@ -2684,12 +3395,18 @@ function applySnap(m) {
   (Array.isArray(m.P) ? m.P : []).slice(0, players.length).forEach((a, i) => Object.assign(players[i], {
     x: a[0], y: a[1], a: a[2], alive: !!a[3], shieldT: a[4], weapon: has(PUPS, a[5]) ? a[5] : null, ammo: a[6], speedT: a[7],
     tread: a[8], flash: a[9] ? 1 : 0, score: a[10], v: a[11], ghostT: a[12] || 0, confT: a[13] || 0,
-    respawnT: a[14] || 0, protT: a[15] || 0, hold: a[16] || 0, cd: a[17] || 0, cdMax: a[18] || 1,
+    respawnT: a[14] || 0, protT: a[15] || 0, hold: a[16] || 0, cd: a[17] || 0, cdMax: a[18] || 1, visT: +a[19] || 0, cloneT: +a[20] || 0,
   }));
+  // Klone: Besitzer muss ein gültiger Platz sein, Lage und Winkel endliche Zahlen
+  clones = (Array.isArray(m.C) ? m.C : []).filter(c => Array.isArray(c) && idx(c[3]) >= 0 && [c[0], c[1], c[2]].every(Number.isFinite))
+    .map(c => ({ owner: players[c[3]], x: c[0], y: c[1], a: c[2], v: 0, tread: 0, cd: 0, alive: true }));
   flags = (m.F || []).slice(0, 2).map((a, i) => ({ i, x: a[0], y: a[1], carrier: idx(a[2]) >= 0 ? players[a[2]] : null, home: !!a[3], dropT: a[4], hx: a[5], hy: a[6] }));
   // König: Träger-Index wie alle anderen prüfen, Lage nur als endliche Zahlen übernehmen
   const K = Array.isArray(m.K) ? m.K : null, kx = K && +K[1], ky = K && +K[2];
   crown = K && Number.isFinite(kx) && Number.isFinite(ky) ? { holder: players[idx(K[0])] || null, x: kx, y: ky } : null;
+  // Tintenfresser: Rufer-Index prüfen, Lage und Restzeit nur als endliche Zahlen
+  const X = Array.isArray(m.X) ? m.X : null, mx = X && +X[0], my = X && +X[1], mo = X && players[idx(X[2])], mt = X && +X[3];
+  monster = X && mo && Number.isFinite(mx) && Number.isFinite(my) && Number.isFinite(mt) ? { x: mx, y: my, owner: mo, t: mt, stun: X[4] ? 1 : 0, confT: X[5] ? 1 : 0 } : null;
   bullets = (m.B || []).filter(a => has(BK, a[7]) && idx(a[6]) >= 0).map(a => {
     const owner = players[a[6]], kind = a[7];
     const color = kind === 'r' ? PUPS.rocket.color : kind === 'd' ? PUPS.drill.color : kind === 'c' ? PUPS.cluster.color : owner.def.color;
@@ -2716,7 +3433,8 @@ function netTick(dt, now) {
     netSend({ t: 'in', thr: inp.thr, rot: inp.rot, f: inp.fire ? 1 : 0 });
   }
 }
-$('btnHost').onclick = hostGame;
+$('btnHost').onclick = () => hostGame();
+$('btnGoNow').onclick = () => { if (net && net.role === 'host' && !net.started && net.guests.size) startHosted(); };
 $('btnJoin').onclick = joinGame;
 $('btnBack').onclick = closeLobby;
 $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') joinGame(); });
@@ -2736,7 +3454,7 @@ $('btnLink').onclick = () => copyText(inviteLink(), 'Link kopiert – schick ihn
   history.replaceState(null, '', location.pathname);
   const code = (j || h).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   openLobby();
-  const run = h ? () => hostGame(code) : () => { joinPatience = Date.now() + 300000; joinGame(true); };
+  const run = h ? () => hostGame(code, +q.get('n')) : () => { joinPatience = Date.now() + 300000; joinGame(true); };
   if (!h) { $('codeIn').value = code; if (code.length !== 5) return; }
   if (window.Peer) run();
   else addEventListener('load', () => { if (window.Peer) run(); else setStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.'); });
@@ -2770,13 +3488,14 @@ function step(now, draw) {
     if (state === 'play') {
       if (!paused) { if (freezeT <= 0) { for (const p of players) if (p.alive) exhaustFx(p, dt); trailFx(dt); } updFx(dt); }
     } else ambient(dt);
-  } else if (state === 'play') { if (!paused) update(dt); }
+  } else if (state === 'play') { if (!paused && !(sb.open && !net)) update(dt); }   // offline steht das Spiel bei offener Demo-Leiste
   else ambient(dt);
   if (notice) notice.t -= dt;
   netTick(dt, now);
   if (draw) render();
   pressed.clear();
 }
+addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) netSend({ t: 'bye' }); });
 // Client-Tab geht in den Hintergrund: Eingabe beim Host nullen, sonst fährt sein Panzer mit der letzten Taste weiter
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && net && net.role === 'client') netSend({ t: 'in', thr: 0, rot: 0, f: 0 });
@@ -2784,15 +3503,15 @@ document.addEventListener('visibilitychange', () => {
 mkPlayers(); genMaze(); resize();
 if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', e => { if (!storedTheme()) applyTheme(e.matches ? 'dark' : 'light'); });
 // Titel-Kacheln mit der Maus: Klick löst dieselbe Taste aus wie die Tastatur
-function canvasPos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / K, (e.clientY - r.top) / K]; }
+function canvasPos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - VX) / K, (e.clientY - r.top - VY) / K]; }
 function hotspotAt(e) {
-  if (lobbyOpen() || !(state === 'title' || state === 'over' || (state === 'play' && paused))) return null;
+  if (lobbyOpen() || !(state === 'title' || state === 'over' || (state === 'play' && (paused || sb.open)))) return null;
   const [x, y] = canvasPos(e);
   return hotspots.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
 }
-cv.addEventListener('mousemove', e => { const h = hotspotAt(e), live = h && h.code !== 'Noop'; hoverCode = live ? h.code : null; cv.style.cursor = live ? 'pointer' : ''; });
-cv.addEventListener('mouseleave', () => { hoverCode = null; cv.style.cursor = ''; });
-cv.addEventListener('click', e => { const h = hotspotAt(e); if (h) { audioInit(); pressed.add(h.code); } });
+cv.addEventListener('mousemove', e => { mouseXY = canvasPos(e); const h = hotspotAt(e), live = h && h.code !== 'Noop'; hoverCode = live ? h.code : null; cv.style.cursor = live ? 'pointer' : ''; });
+cv.addEventListener('mouseleave', () => { mouseXY = null; hoverCode = null; cv.style.cursor = ''; });
+cv.addEventListener('click', e => { const h = hotspotAt(e); if (h) { audioInit(); lastClick = canvasPos(e); pressed.add(h.code); } });
 // Canvas lädt Webfonts nicht von selbst nach, also explizit anfordern
 if (document.fonts) Promise.all([`400 64px ${HAND}`, `400 16px ${UI}`, `500 16px ${UI}`, `600 16px ${UI}`, `500 16px ${MONO}`]
   .map(f => document.fonts.load(f).catch(() => {}))).then(() => renderWalls());

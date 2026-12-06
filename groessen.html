@@ -1,0 +1,1260 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Größen schätzen</title>
+<meta name="description" content="Eins steht im echten Maßstab da, das andere ziehst du auf seine wahre Größe. Allein oder zu zweit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=JetBrains+Mono:wght@500&family=Mali:wght@400;600&display=swap" rel="stylesheet">
+<script>
+  // Hell/Dunkel gilt für alle Spiele: gemeinsame Wahl in 'spiele-theme', sonst System (vor dem Zeichnen, damit nichts aufblitzt)
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<style>
+  :root{
+    --desk:#e4dccd; --sheet:#fbf8f1; --paper:#f3eee3;
+    --ink:#1f1b16; --text-2:#5e554a; --muted:#6f665a;
+    --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24); --grid:rgba(31,111,134,.09);
+    --ref:#4a433b;
+    --p1:#1f6f86; --p1-soft:rgba(31,111,134,.30); --p2:#d0553a; --p2-soft:rgba(208,85,58,.28); --p3:#4d7a2a; --p3-soft:rgba(77,122,42,.30); --p4:#7a4a8c; --p4-soft:rgba(122,74,140,.30);
+    --shadow-1:rgba(31,27,22,.06); --shadow-2:rgba(31,27,22,.12);
+    --ease:cubic-bezier(.22,1,.36,1);
+    --ui:'Mali',system-ui,sans-serif; --brush:'Caveat Brush','Mali',cursive; --mono:'JetBrains Mono',ui-monospace,monospace;
+    color-scheme:light;
+  }
+  /* Dunkel: Tafel und Kreide, wie in Rikoschett */
+  :root[data-theme="dark"]{
+    --desk:#111312; --sheet:#222624; --paper:#1a1d1b;
+    --ink:#ece9e1; --text-2:#aeaa9f; --muted:#959186;
+    --line:rgba(236,233,225,.10); --line-strong:rgba(236,233,225,.22); --grid:rgba(79,179,207,.08);
+    --ref:#c9c5bb;
+    --p1:#4fb3cf; --p1-soft:rgba(79,179,207,.32); --p2:#f07a5c; --p2-soft:rgba(240,122,92,.30); --p3:#8cc65a; --p3-soft:rgba(140,198,90,.30); --p4:#c08ad6; --p4-soft:rgba(192,138,214,.30);
+    --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45);
+    color-scheme:dark;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:var(--sheet);color:var(--ink);font:400 16px/24px var(--ui);min-height:100vh;padding:0}
+  [hidden]{display:none !important}
+
+  /* Das Blatt füllt das ganze Fenster, ohne Ränder (wie Rikoschett) */
+  .sheet{display:flex;flex-direction:column;width:100%;min-height:100vh;min-height:100dvh;padding:16px 28px 24px;
+    background:var(--sheet)}
+  #start,#end{width:min(860px,100%);margin:0 auto}
+
+  .top{display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding:0 44px 14px 0;margin-bottom:20px;border-bottom:1.5px dashed var(--line-strong)}
+  .top a{padding:2px 4px;margin-left:-4px;border-radius:6px;font:500 15px/24px var(--ui);
+    color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
+  .top a:hover{color:var(--ink)}
+  .score{display:flex;gap:16px;font:500 15px/24px var(--mono);color:var(--text-2)}
+  .score b{font-weight:500;color:var(--ink)}
+  .score .s1 b{color:var(--p1)} .score .s2 b{color:var(--p2)} .score .s3 b{color:var(--p3)} .score .s4 b{color:var(--p4)}
+
+  /* Kleiner Hell/Dunkel-Knopf oben rechts, auf jeder Seite gleich (Startmenü, Formklau, Rikoschett) */
+  .theme-toggle{position:fixed;top:8px;right:8px;z-index:20;width:36px;height:36px;padding:0;border-radius:50%;
+    display:grid;place-items:center;cursor:pointer;color:var(--text-2);background:var(--sheet);
+    border:1px solid var(--line-strong);box-shadow:0 1px 2px var(--shadow-1);
+    transition:color .15s var(--ease),transform .12s var(--ease)}
+  .theme-toggle:hover{color:var(--ink)}
+  .theme-toggle:active{transform:scale(.94)}
+  .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .theme-toggle svg{width:18px;height:18px;display:block}
+
+  h1{margin:0;font:400 46px/48px var(--brush)}
+  .lead{margin:8px 0 24px;color:var(--text-2);font-size:17px;line-height:26px;max-width:54ch}
+
+  button.btn{font:600 16px/20px var(--ui);color:var(--sheet);background:var(--ink);border:1px solid var(--ink);
+    border-radius:8px;height:48px;padding:0 24px;cursor:pointer;
+    transition:opacity .15s var(--ease),transform .12s var(--ease)}
+  button.btn:hover{opacity:.88}
+  button.btn:active{transform:scale(.98)}
+  button.step{width:48px;height:48px;padding:0;border-radius:8px;cursor:pointer;font:600 22px/1 var(--ui);
+    color:var(--ink);background:transparent;border:1px solid var(--line-strong);transition:background-color .15s var(--ease)}
+  button.step:hover{background:var(--paper)}
+  button:focus-visible,a:focus-visible,.stage:focus-visible{outline:2px solid var(--p1);outline-offset:3px}
+  kbd{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 6px;
+    font:600 13px/1 var(--ui);color:var(--text-2);background:var(--paper);
+    border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:5px}
+  .btn kbd{margin-left:10px;color:var(--sheet);background:transparent;border-color:color-mix(in srgb,var(--sheet) 40%,transparent)}
+  .btn.secondary kbd{color:var(--text-2);border-color:var(--line-strong)}
+
+  /* ---------- Start ---------- */
+  .pick{display:inline-flex;padding:4px;gap:4px;border-radius:10px;background:var(--paper);border:1px solid var(--line);margin-bottom:24px}
+  .pick label{position:relative;cursor:pointer}
+  .pick input{position:absolute;opacity:0;width:1px;height:1px}
+  .pick span{display:block;padding:6px 18px;border-radius:7px;font-weight:600;font-size:15px;line-height:24px;color:var(--text-2);
+    transition:background-color .15s var(--ease),color .15s var(--ease)}
+  .pick label:hover span{color:var(--ink)}
+  .pick input:checked+span{background:var(--ink);color:var(--sheet)}
+  .pick input:focus-visible+span{outline:2px solid var(--p1);outline-offset:2px}
+  .how{margin:28px 0 0;padding:0;list-style:none;color:var(--text-2);font-size:15px;line-height:23px}
+  .how li{display:flex;gap:10px;margin-top:6px}
+  .how li::before{content:'–';color:var(--muted)}
+  .best{margin:16px 0 0;font-size:15px;color:var(--text-2)}
+
+  /* ---------- Runde ---------- */
+  .meta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;margin:0 0 6px;font-size:15px;color:var(--text-2)}
+  .meta .who{font-weight:600;color:var(--c,var(--ink))}
+  .meta .peek{color:var(--muted);font-size:14px}
+  .task{margin:0 0 16px;font:600 22px/30px var(--ui);letter-spacing:-.01em;text-wrap:balance}
+  .task .ref{color:var(--ref)}
+  .task .tar{color:var(--c,var(--ink))}
+
+  /* Bühne: Karopapier, Boden, zwei Silhouetten nebeneinander */
+  .stage{position:relative;border-radius:6px;border:1px solid var(--line);overflow:hidden;
+    background-color:var(--paper);
+    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:24px 24px;background-position:-1px -1px;
+    touch-action:none;user-select:none}
+  [data-drag=ref],[data-drag=tar]{cursor:grab}
+  [data-drag=size]{cursor:nwse-resize}
+  .stage.dragging,.stage.dragging *{cursor:grabbing}
+  .knob,.knob-ring{pointer-events:none}
+  .stage svg{position:absolute;inset:0;display:block;width:100%;height:100%}
+
+  /* Runde: Aufgabe oben, Bühne über die volle Breite und Höhe, Knöpfe und Auflösung als Leiste darunter.
+     Die Leiste hat eine feste Höhe, damit die Bühne zwischen Schätzen und Auflösung nicht springt. */
+  #play{flex:1;min-height:0;display:flex;flex-direction:column}
+  #play .task{margin-bottom:12px}
+  #play .stage{flex:1;min-height:320px}
+  .play-side{min-height:96px;padding-top:14px}
+  #guessUi{display:flex;align-items:center;gap:20px}
+  #guessUi .keys{flex:1;margin:0}
+  #guessUi .actions,#revealUi .actions{margin:0}
+  #guessUi .grow{display:none}
+  #revealUi{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px}
+  #revealUi .lines{display:flex;flex-wrap:wrap;gap:12px 32px;margin:0}
+  #revealUi .lines li{padding:0;border:0}
+  #revealUi .lines .verdict{font-size:24px;line-height:26px}
+  #revealUi .facts{flex:1;margin:0}
+  @media (max-width:900px){
+    /* hochkant ist die Breite der Engpass: etwa quadratisch bleiben, sonst werden breite Dinge kleiner */
+    #play .stage{flex:none;height:min(calc(100dvh - 270px),100vw,680px);min-height:300px}
+    .play-side{min-height:0}
+    #guessUi,#revealUi{display:block}
+    #guessUi .keys{margin:10px 0 0}
+    #guessUi .grow{display:block}
+    #guessUi .actions,#revealUi .actions{margin-top:16px}
+    #revealUi .lines{display:block;margin-top:8px}
+    #revealUi .lines li{padding:8px 0}
+    #revealUi .lines li+li{border-top:1px solid var(--line)}
+    #revealUi .facts{margin:8px 0 0}
+  }
+  .ground{stroke:var(--ink);stroke-width:2}
+  .guide{stroke:var(--ref);stroke-width:1.25;stroke-dasharray:2 5;opacity:.6}
+  .item path{vector-effect:non-scaling-stroke;stroke-linejoin:round}
+  .item.ref{fill:var(--ref)}
+  .item.live{fill:var(--c)}
+  .item.guess{fill:var(--cs);stroke:var(--c);stroke-width:1.5}
+  .item.truth{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-dasharray:6 4}
+  .knob{fill:var(--sheet);stroke:var(--c);stroke-width:3}
+  .knob-ring{fill:none;stroke:var(--c);stroke-width:1.5;opacity:.35}
+  .stage text{font:500 14px var(--mono);fill:var(--ink)}
+  .stage text.who-tag{font:600 12px var(--ui);fill:var(--sheet)}
+  .pill{fill:var(--ink)}
+  @media (prefers-reduced-motion:no-preference){
+    .item.truth{animation:fade .5s var(--ease) both}
+    .item.guess{animation:fade .3s var(--ease) both}
+  }
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+
+  .keys{margin:10px 0 0;font-size:14px;line-height:28px;color:var(--muted)}
+  .keys kbd{margin:0 2px}
+  .actions{display:flex;align-items:center;gap:12px;margin-top:20px;flex-wrap:wrap}
+  .actions .grow{flex:1}
+
+  /* ---------- Auflösung ---------- */
+  .lines{margin:20px 0 0;padding:0;list-style:none}
+  .lines li{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:baseline;padding:8px 0}
+  .lines li+li{border-top:1px solid var(--line)}
+  .lines .who{font-weight:600;color:var(--c)}
+  .lines .how-far{color:var(--text-2);font-size:15px}
+  .lines .pts{font:500 18px/24px var(--mono);color:var(--c)}
+  .lines .verdict{grid-column:1/-1;font:400 26px/28px var(--brush);color:var(--ink)}
+  .facts{margin:8px 0 0;color:var(--text-2);font-size:15px;line-height:23px}
+  .facts b{font-weight:600;color:var(--ink)}
+
+  /* ---------- Ende ---------- */
+  .final{margin:8px 0 24px;font:400 34px/40px var(--brush)}
+  table{width:100%;border-collapse:collapse;font-size:15px;line-height:22px}
+  th{text-align:left;font-weight:600;color:var(--text-2);font-size:13px;padding:0 8px 8px 0;border-bottom:1px solid var(--line-strong)}
+  td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+  td.num,th.num{text-align:right;font-family:var(--mono);font-size:14px;white-space:nowrap}
+  td.c1{color:var(--p1)} td.c2{color:var(--p2)} td.c3{color:var(--p3)} td.c4{color:var(--p4)}
+  td .sub{color:var(--text-2);font-size:13px}
+  tfoot td{font-weight:600;border-bottom:0;padding-top:12px}
+
+  /* Bewertung: eine Karte pro Spieler */
+  .ratings{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:0 0 32px}
+  .rating{padding:20px 20px 18px;border-radius:6px;background:var(--paper);border:1px solid var(--line)}
+  .rating .who{margin:0;font-size:14px;line-height:20px;font-weight:600;color:var(--c)}
+  .stars{display:flex;gap:4px;margin:10px 0 6px}
+  .stars svg{width:30px;height:30px;overflow:visible}
+  .stars .on{fill:var(--c)}
+  .stars .off{fill:none;stroke:var(--line-strong);stroke-width:1.5}
+  .rank{margin:0;font:400 36px/40px var(--brush)}
+  .comment{margin:4px 0 16px;color:var(--text-2);font-size:15px;line-height:23px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:0;padding-top:14px;border-top:1.5px dashed var(--line-strong)}
+  .stats dt{font-size:13px;line-height:18px;color:var(--text-2)}
+  .stats dd{margin:2px 0 0;font-weight:600;font-size:15px;line-height:21px}
+  @media (prefers-reduced-motion:no-preference){
+    .stars .on{transform-box:fill-box;transform-origin:center;animation:star .45s var(--ease) both;animation-delay:calc(var(--i) * 110ms + 150ms)}
+  }
+  @keyframes star{0%{opacity:0;transform:scale(.3) rotate(-30deg)}70%{opacity:1;transform:scale(1.15)}100%{transform:none}}
+
+  /* ---------- Online zu zweit ---------- */
+  .online{margin:0 0 8px;padding:20px 0 0;border-top:1.5px dashed var(--line-strong)}
+  .on-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+  .online h3{margin:0 0 4px;font:600 17px/24px var(--ui)}
+  .online p{margin:0 0 14px;color:var(--text-2);font-size:15px;line-height:23px}
+  .online input[type=text]{min-width:0;height:48px;box-sizing:border-box;padding:0 12px;border-radius:8px;outline:none;
+    color:var(--ink);background:var(--paper);border:1px solid var(--line-strong);font:400 14px var(--ui)}
+  .online input[type=text]:focus{border-color:var(--ink)}
+  .online input:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .code-row{display:flex;gap:8px}
+  .code-row input{flex:1}
+  #codeIn{font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;text-align:center}
+  #codeIn::placeholder{color:var(--muted);letter-spacing:.3em}
+  .online .code{margin:4px 0 12px;font:500 40px/48px var(--mono);letter-spacing:.2em;color:var(--ink)}
+  #link{display:block;width:100%;margin-bottom:4px}
+  button.btn.secondary{color:var(--ink);background:transparent;border-color:var(--line-strong)}
+  button.btn.secondary:hover{opacity:1;background:var(--paper)}
+  button.btn.quiet{color:var(--text-2);background:transparent;border-color:transparent;padding:0 8px}
+  button.btn.quiet:hover{opacity:1;color:var(--ink)}
+  .net-status{margin:12px 0 0;min-height:23px;color:var(--text-2);font-size:15px;line-height:23px}
+  .net-status:empty{display:none}
+  .end-note{margin:-12px 0 20px;color:var(--text-2);font-size:15px}
+  .end-note:empty{display:none}
+  .net-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .net-row .net-status{margin:12px 0 0}
+  .net-row #btnStop,.net-row #btnGoNow{margin-top:12px;height:36px}
+
+  @media (max-width:640px){
+    .on-cols{grid-template-columns:minmax(0,1fr);gap:24px}
+    .sheet{padding:12px 14px 20px}
+    h1{font-size:40px;line-height:44px}
+    .task{font-size:19px;line-height:26px}
+    .keys,.hide-sm{display:none}
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
+  integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<script src="profil.js"></script>
+</head>
+<body>
+<main class="sheet">
+  <div class="top">
+    <a href="spiele.html">‹ Alle Spiele</a>
+    <div class="score" id="score" aria-live="polite"></div>
+  </div>
+
+  <!-- Start -->
+  <section id="start">
+    <h1>Größen schätzen</h1>
+    <p class="lead">Links steht etwas in echter Größe, rechts etwas anderes. Zieh das rechte so groß, wie es im Vergleich wirklich ist.</p>
+    <div class="pick" role="radiogroup" aria-label="Spieler">
+      <label><input type="radio" name="mode" value="1" checked><span>Allein</span></label>
+      <label><input type="radio" name="mode" value="2"><span>Zu zweit</span></label>
+      <label><input type="radio" name="mode" value="online"><span>Online</span></label>
+    </div>
+    <div class="online" id="online" hidden>
+      <div class="on-cols" id="onStart">
+        <div>
+          <h3>Spiel erstellen</h3>
+          <p>Du bekommst einen Code und einen Link für deinen Freund.</p>
+          <button class="btn" id="btnHost" type="button">Spiel erstellen</button>
+        </div>
+        <div>
+          <h3>Code bekommen?</h3>
+          <p>Gib den Code deines Freundes ein.</p>
+          <form class="code-row" id="joinForm">
+            <input type="text" id="codeIn" maxlength="5" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Code deines Freundes">
+            <button class="btn">Beitreten</button>
+          </form>
+        </div>
+      </div>
+      <div id="onWait" hidden>
+        <h3>Schick deinem Freund den Code oder den Link</h3>
+        <p class="code" id="codeOut"></p>
+        <input type="text" id="link" readonly aria-label="Link zum Spiel">
+        <div class="actions">
+          <button class="btn secondary" id="btnCopy" type="button">Link kopieren</button>
+          <button class="btn secondary" id="btnShare" type="button" hidden>Teilen</button>
+          <button class="btn quiet" id="btnCancel" type="button">Abbrechen</button>
+        </div>
+      </div>
+      <div class="net-row"><p class="net-status" id="netStatus" aria-live="polite"></p><button class="btn quiet" id="btnStop" type="button" hidden>Abbrechen</button><button class="btn" id="btnGoNow" type="button" hidden>Jetzt starten</button></div>
+    </div>
+    <div id="goWrap"><button class="btn" id="go">Los geht’s<kbd class="hide-sm">Enter</kbd></button></div>
+    <ul class="how">
+      <li>8 Runden: Menschen, Tiere, Bauwerke, Fahrzeuge und Kleinkram.</li>
+      <li>Beide Dinge lassen sich frei verschieben, auch übereinander. Am runden Griff ziehst du die Größe.</li>
+      <li>Genau getroffen gibt 100 Punkte, wer dreimal so groß oder klein zieht, bekommt keine.</li>
+      <li id="howTwo" hidden>Zu zweit zieht ihr nacheinander. Wer nicht dran ist, schaut weg.</li>
+      <li id="howOnline" hidden>Online schätzt ihr gleichzeitig, jeder auf seinem Gerät. Aufgedeckt wird, wenn beide festgelegt haben.</li>
+    </ul>
+    <p class="best" id="best" hidden></p>
+  </section>
+
+  <!-- Runde -->
+  <section id="play" hidden>
+    <div class="play-head">
+      <div class="meta"><span id="round" style="white-space:nowrap"></span><span id="turn"></span></div>
+      <h2 class="task" id="task"></h2>
+    </div>
+
+    <div class="stage" id="stage" tabindex="0" role="slider" aria-label="Größe einstellen">
+      <svg id="svg" viewBox="0 0 800 420" aria-hidden="true"></svg>
+    </div>
+
+    <div class="play-side">
+    <div id="guessUi">
+      <p class="keys">Beide Dinge lassen sich verschieben, der runde Griff ändert die Größe · <kbd>←</kbd><kbd>→</kbd> kleiner/größer, mit <kbd>Shift</kbd> schneller · <kbd>Enter</kbd> festlegen</p>
+      <div class="actions">
+        <button class="step" id="minus" aria-label="Kleiner">−</button>
+        <button class="step" id="plus" aria-label="Größer">+</button>
+        <span class="grow"></span>
+        <button class="btn" id="lock">Festlegen</button>
+      </div>
+    </div>
+
+    <div id="revealUi" hidden>
+      <ul class="lines" id="lines"></ul>
+      <p class="facts" id="facts"></p>
+      <div class="actions"><button class="btn" id="next">Weiter<kbd class="hide-sm">Enter</kbd></button></div>
+    </div>
+    </div>
+  </section>
+
+  <!-- Ende -->
+  <section id="end" hidden>
+    <h1>Fertig!</h1>
+    <p class="final" id="final"></p>
+    <p class="end-note" id="endNote" aria-live="polite"></p>
+    <div class="ratings" id="ratings"></div>
+    <table>
+      <thead id="sumHead"></thead>
+      <tbody id="sumBody"></tbody>
+      <tfoot id="sumFoot"></tfoot>
+    </table>
+    <div class="actions"><button class="btn" id="again">Nochmal<kbd class="hide-sm">Enter</kbd></button><button class="btn secondary" id="toLobby" type="button" hidden>Zur Lobby<kbd class="hide-sm">L</kbd></button></div>
+  </section>
+</main>
+
+<script src="groessen-dinge.js"></script>
+<script>
+// Die Dinge (Name, echtes Maß, Silhouette) stehen in groessen-dinge.js
+const ITEMS = window.GROESSEN_DINGE;
+
+const ROUNDS = 8;
+const ZERO_AT = 3;               // so viel-mal daneben gibt 0 Punkte
+// Bühne in viewBox-Einheiten: die Höhe ist fest, die Breite folgt der Form der Bühne im Fenster,
+// damit die ganze Fläche genutzt wird (breiter Bildschirm = mehr Platz nebeneinander)
+const VB = { w: 800, h: 420, ground: 372, left: 44, gap: 64, right: 28, top: 28 };
+function fitStage() {
+  const st = $('stage'), w = st.clientWidth, h = st.clientHeight;
+  VB.w = w && h ? Math.round(Math.min(1800, Math.max(320, VB.h * w / h))) : 800;
+  VB.left = VB.w < 700 ? 24 : 44; VB.gap = VB.w < 700 ? 40 : 64;
+  $('svg').setAttribute('viewBox', `0 0 ${VB.w} ${VB.h}`);
+}
+const PLAYERS = [
+  { name: 'Spieler 1', short: '1', c: 'var(--p1)', cs: 'var(--p1-soft)', cls: 'c1' },
+  { name: 'Spieler 2', short: '2', c: 'var(--p2)', cs: 'var(--p2-soft)', cls: 'c2' },
+  { name: 'Spieler 3', short: '3', c: 'var(--p3)', cs: 'var(--p3-soft)', cls: 'c3' },
+  { name: 'Spieler 4', short: '4', c: 'var(--p4)', cs: 'var(--p4-soft)', cls: 'c4' },
+];
+const SOLO = { name: 'Du', short: 'Du', c: 'var(--p2)', cs: 'var(--p2-soft)', cls: 'c2' };
+
+// ---------- Demo: Profil (profil.js) – Name und Farbe je Platz ----------
+const PF = window.Profil || null;
+let DEMO = new URLSearchParams(location.search).has('demo');
+// Töne je Farbschlüssel; die ersten vier sind die heutigen --p1…--p4
+const PF_TOENE = {
+  light: { blau: '#1f6f86', rot: '#d0553a', gruen: '#4d7a2a', lila: '#7a4a8c', orange: '#d98612', pink: '#cc4f8a', gelb: '#a89000', braun: '#8a5a3b' },
+  dark:  { blau: '#4fb3cf', rot: '#f07a5c', gruen: '#8cc65a', lila: '#c08ad6', orange: '#f0a040', pink: '#f28cba', gelb: '#e6d25a', braun: '#c4946a' }
+};
+const FARB_REIHE = ['blau', 'rot', 'gruen', 'lila', 'orange', 'pink', 'gelb', 'braun'];
+let pfFarben = [];     // Farbschlüssel je Platz (null = heutige Platzfarbe)
+let pfPlaetze = null;  // je Platz { id, name|null, farbe }; null = ohne Profil
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// setzt --p{n} und --p{n}-soft je Platz; null nimmt die Farbe aus dem CSS (heute)
+function profilFarben(farben) {
+  pfFarben = farben.slice(0, 4);
+  const th = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', st = document.documentElement.style;
+  for (let i = 0; i < 4; i++) {
+    const k = pfFarben[i], v = '--p' + (i + 1);
+    if (k && PF_TOENE[th][k]) {
+      st.setProperty(v, PF_TOENE[th][k]);
+      st.setProperty(v + '-soft', 'rgba(' + PF.hexRgb(PF_TOENE[th][k]) + (th === 'dark' ? ',.32)' : ',.30)'));
+    } else { st.removeProperty(v); st.removeProperty(v + '-soft'); }
+  }
+}
+new MutationObserver(() => profilFarben(pfFarben)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+// Namen und Farben für den Modus: allein Profilfarbe (über --p2), zu zweit Platz 1 = Profil, online vom Gastgeber
+function profilAnwenden() {
+  const p = PF && DEMO ? PF.laden() : null;
+  if (!PF || !DEMO) pfPlaetze = null;
+  else if (mode === 'online') pfPlaetze = net && net.pf || null;
+  else if (!p) pfPlaetze = null;
+  else if (mode === 1) pfPlaetze = [null, { id: p.id, name: null, farbe: p.farbe }];
+  else { const f = PF.verteilen([p.farbe, null], FARB_REIHE); pfPlaetze = [{ id: p.id, name: p.name, farbe: f[0] }, { id: null, name: null, farbe: f[1] }]; }
+  profilFarben(pfPlaetze ? pfPlaetze.map(x => x && x.farbe) : []);
+}
+// Gastgeber: Wünsche (eigener Sitz aus der Lobby, Profile der Mitspieler) auf verschiedene Farben verteilen
+function profilFuerStart() {
+  net.pf = null;
+  if (!PF || !DEMO) return null;
+  const w = Array.from({ length: net.n }, (_, i) => i === 0 ? PF.sitz(net.code) || PF.laden() : net.guests.get(i) && net.guests.get(i).pf || null);
+  if (!w.some(Boolean)) return null;
+  const f = PF.verteilen(w.map(x => x ? x.farbe : null), FARB_REIHE);
+  net.pf = w.map((x, i) => ({ id: x ? x.id : null, name: x ? x.name : null, farbe: f[i] }));
+  return net.pf.map(x => [x.name, x.farbe]);
+}
+// Freund: Namen und Farben aus „start“ prüfen und übernehmen
+function profilAusStart(l) {
+  net.pf = Array.isArray(l) && l.length <= 4 && PF
+    ? l.map(x => Array.isArray(x) && PF.FARBEN.includes(x[1]) ? { id: null, name: PF.name(x[0]) || null, farbe: x[1] } : null) : null;
+  if (net.pf && !net.pf.some(Boolean)) net.pf = null;
+  profilAnwenden();
+}
+// Gastgeber am Ende: eindeutiger Erster an die Abend-Wertung (nur mit Sitz aus einer Demo-Lobby), Gleichstand „–“
+function profilErgebnis() {
+  if (!PF || !net || net.role !== 'host' || mode !== 'online' || !net.pf || !PF.ausLobby(net.code)) return;
+  const cols = onlineCols(), top = Math.max(...cols.map(p => totals[p])), first = cols.filter(p => totals[p] === top);
+  let sieger = [], text = '–';
+  if (first.length === 1) { const z = net.pf[first[0]]; text = z && z.name ? z.name : 'Spieler ' + (first[0] + 1); if (z && z.id) sieger = [z.id]; }
+  PF.ergebnis(net.code, { spiel: 'groessen', sieger, text });
+  net.gemeldet = true;
+}
+// zurück in die Lobby ohne Ergebnis: „–“
+function profilAbbruch() {
+  if (!PF || !net || net.role !== 'host' || !net.pf || net.gemeldet || !PF.ausLobby(net.code)) return;
+  PF.ergebnis(net.code, { spiel: 'groessen', sieger: [], text: '–' });
+  net.gemeldet = true;
+}
+
+const $ = id => document.getElementById(id);
+const fmtNum = (n, sig) => n.toLocaleString('de-DE', { maximumSignificantDigits: sig });
+const rand = (a, b) => a + Math.random() * (b - a);
+const NS = 'http://www.w3.org/2000/svg';
+
+function fmt(m, sig = 6) {
+  if (m < 0.1) return fmtNum(m * 1e3, sig) + ' mm';
+  if (m < 1) return fmtNum(m * 100, sig) + ' cm';
+  if (m < 1e4) return fmtNum(m, sig) + ' m';
+  return fmtNum(m / 1e3, sig) + ' km';
+}
+const measure = (it, m, sig) => it.word === 'Durchmesser' ? 'Ø ' + fmt(m, sig) : fmt(m, sig) + ' ' + it.word;
+
+function score(guess, truth) {
+  const f = Math.max(guess / truth, truth / guess);
+  return Math.max(0, Math.round(100 * (1 - Math.log(f) / Math.log(ZERO_AT))));
+}
+function verdict(guess, truth) {
+  const f = Math.max(guess / truth, truth / guess);
+  if (f < 1.04) return 'Volltreffer!';
+  if (f < 1.12) return 'Sehr nah dran';
+  if (f < 1.3) return 'Ordentlich';
+  if (f < 1.8) return 'Daneben';
+  return 'Weit weg';
+}
+function howFar(guess, truth) {
+  const r = guess / truth;
+  if (Math.abs(r - 1) < 0.01) return 'genau richtig';
+  if (r >= 2) return fmtNum(r, 2) + '-mal zu groß';
+  if (r <= 0.5) return fmtNum(1 / r, 2) + '-mal zu klein';
+  return Math.round(Math.abs(r - 1) * 100) + ' % zu ' + (r > 1 ? 'groß' : 'klein');
+}
+
+// Umrisse einmal messen: Pfade in ein unsichtbares SVG, getBBox in Pfad-Einheiten
+(function measureAll() {
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('style', 'position:absolute;width:0;height:0;visibility:hidden');
+  document.body.appendChild(svg);
+  for (const it of ITEMS) {
+    const g = document.createElementNS(NS, 'g');
+    g.innerHTML = it.d.map(d => `<path d="${d}"/>`).join('');
+    svg.appendChild(g);
+    const b = g.getBBox();
+    it.bb = { x: b.x, y: b.y, w: b.width, h: b.height };
+    it.mpu = it.size / (it.dim === 'w' ? b.width : b.height);   // Meter pro Pfad-Einheit
+    it.wm = b.width * it.mpu; it.hm = b.height * it.mpu;          // echte Breite und Höhe
+    it.big = Math.max(it.wm, it.hm);
+  }
+  svg.remove();
+})();
+
+// ---------- Zustand ----------
+let mode = 1, deck = [], round = 0, totals = [0, 0], history = [];
+let cur = null;   // { ref, tar, P, ax, kTrue, kMin, kMax, kStart, order, step, guesses, phase }
+let k = 1;        // aktueller Maßstab der rechten Silhouette (Pixel pro Pfad-Einheit)
+let pos = null;   // { ref:{x,y}, tar:{x,y} }: linke Unterkante der beiden Silhouetten, frei verschiebbar
+let drag = null;  // laufendes Ziehen: verschieben (ref/tar) oder Größe (size)
+
+// online: Spieler 0 ist der Gastgeber, dann die anderen; die Namen aus Sicht des eigenen Geräts
+const whoHeute = p => mode === 1 ? SOLO
+  : mode === 'online' ? { ...PLAYERS[p], name: p === net.me ? 'Du' : net.n > 2 ? 'Spieler ' + (p + 1) : 'Dein Freund', short: p === net.me ? 'Du' : net.n > 2 ? String(p + 1) : 'F' }
+  : PLAYERS[p];
+// mit Profil: Profilname statt „Spieler 1“/„Dein Freund“; man selbst bleibt online „Du“
+const who = p => {
+  const w = whoHeute(p), z = pfPlaetze && pfPlaetze[p];
+  return z && z.name && mode !== 1 && !(mode === 'online' && p === net.me) ? { ...w, name: z.name } : w;
+};
+const guessMeters = kk => cur.tar.size * kk / cur.kTrue;
+
+function show(id) { for (const s of ['start', 'play', 'end']) $(s).hidden = s !== id; }
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// Paare, die gut nebeneinander passen: das Größere ist 1,25- bis 10-mal so groß wie das Kleinere
+function buildDeck() {
+  const out = [];
+  for (const tar of shuffle(ITEMS.slice())) {
+    const refs = ITEMS.filter(r => r !== tar && (q => q >= 1.25 && q <= 10)(Math.max(r.big, tar.big) / Math.min(r.big, tar.big)));
+    if (refs.length) out.push([refs[Math.floor(Math.random() * refs.length)], tar]);
+    if (out.length === ROUNDS) break;
+  }
+  return out;
+}
+
+function startGame() {
+  const v = document.querySelector('input[name=mode]:checked').value;
+  if (v === 'online') return; // online startet der Gastgeber, sobald der Freund da ist
+  stopOnline();
+  mode = +v;
+  try { localStorage.setItem('groessen-mode', mode); } catch (e) {}
+  deck = buildDeck();
+  round = 0; totals = [0, 0]; history = [];
+  profilAnwenden();
+  show('play');
+  startRound();
+}
+
+function startRound() {
+  const [ref, tar] = deck[round];
+  fitStage();
+  const roomW = VB.w - VB.left - VB.gap - VB.right, roomH = VB.ground - VB.top;
+  // Pixel pro Meter: beide passen in echter Größe, rechts bleibt Platz für das 1,6-Fache; etwas Zufall, damit der Rahmen nichts verrät
+  const pr = mode === 'online' ? onlineParams[round].pr : rand(0.8, 1);
+  const P = pr * Math.min(roomW / (ref.wm + 1.6 * tar.wm), roomH / Math.max(ref.hm, 1.6 * tar.hm));
+  const ax = VB.left + ref.wm * P + VB.gap;
+  const kTrue = P * tar.mpu;
+  const kMax = Math.min((VB.w - VB.right - ax) / tar.bb.w, roomH / tar.bb.h);
+  const kMin = Math.max(kTrue / 8, 3 / Math.max(tar.bb.w, tar.bb.h));
+  // Start deutlich daneben, mal zu klein, mal zu groß
+  const sf = mode === 'online' ? onlineParams[round].sf : (Math.random() < 0.5 ? rand(0.4, 0.7) : rand(1.35, 1.7));
+  const kStart = Math.min(kMax, kTrue * sf);
+  cur = { ref, tar, P, ax, kTrue, kMin, kMax, kStart,
+    order: mode === 1 ? [0] : mode === 'online' ? [net.me] : (round % 2 ? [1, 0] : [0, 1]),
+    step: 0, guesses: [null, null, null, null], phase: 'guess' };
+  k = kStart;
+  resetPos();
+  $('round').textContent = 'Runde ' + (round + 1) + ' von ' + ROUNDS;
+  $('guessUi').hidden = false; $('revealUi').hidden = true;
+  $('stage').classList.remove('done');
+  render();
+  $('stage').focus({ preventScroll: true });
+}
+
+const currentPlayer = () => cur.order[cur.step];
+const refK = () => cur.P * cur.ref.mpu;
+// Ausgangsstellung: beide auf dem Boden, Vergleichsding links
+function resetPos() { pos = { ref: { x: VB.left, y: VB.ground }, tar: { x: cur.ax, y: VB.ground } }; }
+// im Bild halten; nahe am Boden rastet das Ding auf dem Boden ein
+function keepInside(which) {
+  const it = cur[which], kk = which === 'ref' ? refK() : k, p = pos[which];
+  const w = it.bb.w * kk, h = it.bb.h * kk;
+  if (VB.ground - p.y < 10) p.y = VB.ground;
+  p.x = Math.min(Math.max(p.x, 0), Math.max(0, VB.w - w));
+  p.y = Math.min(Math.max(p.y, Math.min(h + 12, VB.ground)), VB.ground);   // oben Luft, damit der Griff sichtbar bleibt
+}
+
+// Fenster oder Bühne hat die Größe geändert: neu einpassen, damit nie leere Streifen neben dem Bild bleiben.
+// Alle Maßstäbe wachsen oder schrumpfen mit demselben Faktor, Schätzungen bleiben also im Verhältnis zur echten Größe.
+function relayout() {
+  if (!cur || $('play').hidden || drag) return;
+  const { ref, tar } = cur;
+  const base = () => Math.min((VB.w - VB.left - VB.gap - VB.right) / (ref.wm + 1.6 * tar.wm), (VB.ground - VB.top) / Math.max(ref.hm, 1.6 * tar.hm));
+  const oldW = VB.w, oldBase = base();
+  fitStage();
+  if (VB.w === oldW) return;
+  const f = base() / oldBase;
+  cur.P *= f; cur.kTrue *= f; cur.kMin *= f; cur.kStart *= f; k *= f;
+  cur.guesses = cur.guesses.map(g => g == null ? g : g * f);
+  cur.ax = VB.left + ref.wm * cur.P + VB.gap;
+  cur.kMax = Math.min((VB.w - VB.right - cur.ax) / tar.bb.w, (VB.ground - VB.top) / tar.bb.h);
+  k = Math.min(k, cur.kMax);
+  for (const which of ['ref', 'tar']) { pos[which].x *= VB.w / oldW; keepInside(which); }
+  render();
+}
+let relayoutQueued = false;
+new ResizeObserver(() => {
+  if (relayoutQueued) return;
+  relayoutQueued = true;
+  requestAnimationFrame(() => { relayoutQueued = false; relayout(); });
+}).observe(document.getElementById('stage'));
+
+// Silhouette mit der Unterkante ihres Umrisses bei y (sonst auf dem Boden), linke Kante bei x
+function itemG(it, x, kk, cls, style = '', y = VB.ground, dragAs = '') {
+  const b = it.bb;
+  return `<g class="item ${cls}" style="${style}"${dragAs ? ` data-drag="${dragAs}"` : ''} fill-rule="${it.rule || 'nonzero'}" transform="translate(${x} ${y}) scale(${kk}) translate(${-b.x} ${-(b.y + b.h)})">${it.d.map(d => `<path d="${d}"/>`).join('')}</g>`;
+}
+
+function render() {
+  const { ref, tar, P, ax } = cur;
+  const guessing = cur.phase !== 'reveal'; // auch beim Warten (online) bleibt die eigene Schätzung stehen
+  const pl = who(currentPlayer());
+  $('play').style.setProperty('--c', guessing ? pl.c : 'var(--ink)');
+
+  // Aufgabe und wer dran ist
+  $('task').innerHTML = `<span class="ref">${ref.name}</span> in echter Größe – wie groß ist <span class="tar">${tar.name}</span> daneben?`;
+  if (guessing && mode === 2) {
+    const other = who(1 - currentPlayer());
+    $('turn').innerHTML = `<span class="who">${esc(pl.name)} ist dran</span> <span class="peek">· ${esc(cur.step ? other.name + ' hat schon festgelegt' : other.name + ', schau weg!')}</span>`;
+  } else $('turn').textContent = mode === 'online' && cur.phase === 'wait' ? 'Festgelegt. ' + waitText() : mode === 'online' && net && net.note ? net.note : '';
+
+  // beim Schätzen frei verschoben, in der Auflösung wieder nebeneinander auf dem Boden
+  const rp = guessing ? pos.ref : { x: VB.left, y: VB.ground };
+  const rk = refK();
+  const refTop = rp.y - ref.bb.h * rk;
+  let s = `<line class="guide" x1="0" x2="${VB.w}" y1="${refTop}" y2="${refTop}"/>`;
+  s += `<line class="ground" x1="0" x2="${VB.w}" y1="${VB.ground}" y2="${VB.ground}"/>`;
+  s += itemG(ref, rp.x, rk, 'ref', '', rp.y, guessing ? 'ref' : '');
+
+  if (guessing) {
+    const tp = pos.tar;
+    s += itemG(tar, tp.x, k, 'live', '', tp.y, 'tar');
+    const cx = tp.x + tar.bb.w * k, cy = tp.y - tar.bb.h * k;
+    s += `<circle class="knob-ring" cx="${cx}" cy="${cy}" r="16"/><circle class="knob" cx="${cx}" cy="${cy}" r="8"/>`;
+    s += `<circle data-drag="size" cx="${cx}" cy="${cy}" r="24" fill="transparent"/>`;
+  } else {
+    // Auflösung: Schätzungen halbdurchsichtig, die echte Größe gestrichelt darüber
+    for (const p of cur.order) {
+      const w = who(p), kk = cur.guesses[p];
+      s += itemG(tar, ax, kk, 'guess', `--c:${w.c};--cs:${w.cs}`);
+      if (mode === 2 || many()) { // Namensschild, sobald mehrere Schätzungen übereinanderliegen können
+        const x = ax + tar.bb.w * kk, y = VB.ground - tar.bb.h * kk;
+        s += `<g style="--c:${w.c}"><circle cx="${x}" cy="${y}" r="10" fill="var(--c)"/><text class="who-tag" x="${x}" y="${y + 4}" text-anchor="middle">${w.short}</text></g>`;
+      }
+    }
+    s += itemG(tar, ax, cur.kTrue, 'truth');
+    const label = measure(tar, tar.size);
+    const tx = Math.min(ax + tar.bb.w * cur.kTrue / 2, VB.w - 90), ty = Math.max(VB.ground - tar.bb.h * cur.kTrue - 14, 22);
+    const tw = label.length * 8.6 + 20;
+    s += `<rect class="pill" x="${tx - tw / 2}" y="${ty - 16}" width="${tw}" height="24" rx="6"/><text x="${tx}" y="${ty + 1}" text-anchor="middle" style="fill:var(--sheet)">${label}</text>`;
+  }
+  $('svg').innerHTML = s;
+
+  const st = $('stage');
+  st.setAttribute('aria-valuetext', guessing ? 'Größe ' + Math.round(k / cur.kMax * 100) + ' %' : measure(tar, tar.size));
+  st.setAttribute('aria-disabled', String(!guessing));
+  $('lock').textContent = cur.phase === 'wait' ? 'Festgelegt' : mode === 2 && cur.step === 0 ? 'Festlegen, dann weitergeben' : 'Festlegen';
+  $('lock').disabled = cur.phase === 'wait';
+  renderScore();
+}
+
+function renderScore() {
+  const el = $('score');
+  if (!$('start').hidden) { el.innerHTML = ''; return; }
+  el.innerHTML = mode === 1
+    ? `<span class="s2">Punkte <b>${totals[0]}</b></span>`
+    : mode === 'online' ? onlineCols().map(p => `<span class="s${p + 1}">${esc(who(p).name)}: <b>${totals[p]}</b></span>`).join('')
+    : pfPlaetze ? [0, 1].map(p => `<span class="s${p + 1}">${esc(who(p).name)}: <b>${totals[p]}</b></span>`).join('')
+    : `<span class="s1">1: <b>${totals[0]}</b></span><span class="s2">2: <b>${totals[1]}</b></span>`;
+}
+
+// ---------- Eingabe ----------
+function setK(nk) {
+  if (!cur || cur.phase !== 'guess') return;
+  k = Math.min(cur.kMax, Math.max(cur.kMin, nk));
+  keepInside('tar');
+  render();
+}
+function lockIn() {
+  if (mode === 'online') return onlineLock();
+  if (cur.phase !== 'guess') return;
+  cur.guesses[currentPlayer()] = k;
+  if (cur.step < cur.order.length - 1) {
+    cur.step++; k = cur.kStart; resetPos();     // der Nächste fängt beim selben Start an
+    render();
+    $('stage').focus({ preventScroll: true });
+    return;
+  }
+  reveal();
+}
+
+function reveal() {
+  cur.phase = 'reveal';
+  const { tar, ref } = cur;
+  const row = { ref, tar, guesses: [], pts: [] };
+  let lines = '';
+  for (const p of cur.order) {
+    const g = guessMeters(cur.guesses[p]), pts = score(g, tar.size), w = who(p);
+    totals[p] += pts; row.guesses[p] = g; row.pts[p] = pts;
+    lines += `<li style="--c:${w.c}">
+      <span class="verdict">${verdict(g, tar.size)}</span>
+      <span class="who">${esc(w.name)}</span>
+      <span class="how-far">${measure(tar, g, 2)} · ${howFar(g, tar.size)}</span>
+      <span class="pts">+${pts}</span></li>`;
+  }
+  history.push(row);
+  $('lines').innerHTML = lines;
+  $('facts').innerHTML = `<b>${tar.name}:</b> ${measure(tar, tar.size)} · <b>${ref.name}:</b> ${measure(ref, ref.size)}`;
+  $('guessUi').hidden = true; $('revealUi').hidden = false;
+  $('stage').classList.add('done');
+  $('next').textContent = round === ROUNDS - 1 ? 'Ergebnis' : 'Weiter';
+  $('next').disabled = false;
+  render();
+  $('next').focus({ preventScroll: true });
+}
+
+function next() {
+  if (mode === 'online') return onlineReady();
+  round++; if (round < ROUNDS) startRound(); else finish();
+}
+
+// ---------- Bewertung am Ende ----------
+// Stufen nach dem Anteil der möglichen Punkte: [ab %, Sterne, Titel, Kommentar]
+const RANKS = [
+  [90, 5, 'Lebendes Maßband', 'Du hast ein Lineal im Auge – kaum etwas bringt dich aus dem Maß.'],
+  [75, 4, 'Augenmaß-Profi', 'Fast immer nah dran. Mit dir braucht man keinen Zollstock.'],
+  [60, 3, 'Gutes Gespür', 'Meistens im richtigen Bereich, nur ab und zu verschätzt.'],
+  [40, 2, 'Pi mal Daumen', 'Die Richtung stimmt oft, die Größe noch nicht ganz.'],
+  [20, 1, 'Alles relativ', 'Größen sind nicht deine Stärke – noch nicht.'],
+  [0, 0, 'Maßlos', 'Hier lag vieles ganz woanders. Noch eine Runde?'],
+];
+const STAR = 'M12 1.8l3.1 6.4 7 1-5.1 4.9 1.2 7-6.2-3.3-6.2 3.3 1.2-7L1.9 9.2l7-1z';
+
+function rating(p) {
+  const rows = history.map(h => ({ name: h.tar.name, r: h.guesses[p] / h.tar.size }));
+  const logs = rows.map(x => Math.log(x.r));
+  const pct = totals[p] / (ROUNDS * 100) * 100;
+  const [, stars, title, comment] = RANKS.find(r => pct >= r[0]);
+  // typische Abweichung und Neigung über das geometrische Mittel, damit zu groß und zu klein gleich zählen
+  const off = Math.exp(logs.reduce((a, b) => a + Math.abs(b), 0) / rows.length) - 1;
+  const bias = Math.exp(logs.reduce((a, b) => a + b, 0) / rows.length);
+  const tendency = bias > 1.08 ? 'eher zu groß' : bias < 1 / 1.08 ? 'eher zu klein' : 'ausgeglichen';
+  const byErr = rows.slice().sort((a, b) => Math.abs(Math.log(a.r)) - Math.abs(Math.log(b.r)));
+  const best = byErr[0], worst = byErr[byErr.length - 1];
+  const w = who(p);
+  const starSvg = Array.from({ length: 5 }, (_, i) =>
+    `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="${i < stars ? 'on' : 'off'}" style="--i:${i}" d="${STAR}"/></svg>`).join('');
+  return `<div class="rating" style="--c:${w.c}">
+    <p class="who">${mode === 1 ? 'Deine Bewertung' : esc(w.name) + ' · ' + totals[p] + ' Punkte'}</p>
+    <div class="stars" role="img" aria-label="${stars} von 5 Sternen">${starSvg}</div>
+    <h2 class="rank">${title}</h2>
+    <p class="comment">${comment}</p>
+    <dl class="stats">
+      <div><dt>Im Schnitt daneben</dt><dd>${off < 1 ? Math.round(off * 100) + ' %' : fmtNum(1 + off, 2) + '-fach'}</dd></div>
+      <div><dt>Du schätzt</dt><dd>${tendency}</dd></div>
+      <div><dt>Bester Treffer</dt><dd>${best.name}<br><span style="font-weight:400;color:var(--text-2)">${howFar(best.r, 1)}</span></dd></div>
+      <div><dt>Größter Ausrutscher</dt><dd>${worst.name}<br><span style="font-weight:400;color:var(--text-2)">${howFar(worst.r, 1)}</span></dd></div>
+    </dl>
+  </div>`;
+}
+
+function getBest() { try { return +localStorage.getItem('groessen-best') || 0; } catch (e) { return 0; } }
+
+function finish() {
+  show('end');
+  if (mode === 1) {
+    const best = getBest(), isBest = totals[0] > best;
+    if (isBest) try { localStorage.setItem('groessen-best', totals[0]); } catch (e) {}
+    $('final').textContent = `${totals[0]} von ${ROUNDS * 100} Punkten` + (isBest && best > 0 ? ' – neuer Rekord!' : '');
+  } else if (mode === 'online' && onlineCols().length === 2 && !many()) {
+    const a = totals[net.me], b = totals[onlineCols()[1]];
+    $('final').textContent = a === b ? `Unentschieden, ${a} zu ${b}!` : a > b ? `Du hast gewonnen, ${a} zu ${b}!` : `${who(onlineCols()[1]).name === 'Dein Freund' ? 'Dein Freund' : who(onlineCols()[1]).name} hat gewonnen, ${b} zu ${a}!`;
+  } else if (mode === 'online') { // mehr als zwei: wer hat die meisten Punkte
+    const ranked = onlineCols().sort((x, y) => totals[y] - totals[x]), top = totals[ranked[0]], first = ranked.filter(p => totals[p] === top);
+    $('final').textContent = first.length > 1 ? `Unentschieden an der Spitze, ${top} Punkte!`
+      : first[0] === net.me ? `Du hast gewonnen, ${top} Punkte!` : `${who(first[0]).name} gewinnt mit ${top} Punkten, du hast ${totals[net.me]}.`;
+  } else {
+    const [a, b] = totals;
+    $('final').textContent = a === b ? `Unentschieden, ${a} zu ${b}!` : `${who(a > b ? 0 : 1).name} gewinnt, ${Math.max(a, b)} zu ${Math.min(a, b)}!`;
+  }
+  if (mode === 'online') profilErgebnis();
+  const cols = mode === 1 ? [0] : mode === 'online' ? onlineCols() : [0, 1];
+  $('ratings').innerHTML = cols.map(rating).join('');
+  $('sumHead').innerHTML = `<tr><th>Ding</th><th class="num">Richtig</th>${cols.map(p =>
+    `<th class="num">${mode === 1 ? 'Dein Wert' : esc(who(p).name)}</th>`).join('')}</tr>`;
+  $('sumBody').innerHTML = history.map(h => `<tr><td>${h.tar.name}<br><span class="sub">neben ${h.ref.name}</span></td><td class="num">${fmt(h.tar.size)}</td>${cols.map(p =>
+    `<td class="num ${who(p).cls}">${fmt(h.guesses[p], 2)}<br>+${h.pts[p]}</td>`).join('')}</tr>`).join('');
+  $('sumFoot').innerHTML = `<tr><td>Gesamt</td><td></td>${cols.map(p => `<td class="num ${who(p).cls}">${totals[p]}</td>`).join('')}</tr>`;
+  renderScore();
+  $('again').disabled = false; $('again').firstChild.textContent = 'Nochmal'; $('endNote').textContent = mode === 'online' && net && net.note ? net.note : '';
+  $('toLobby').hidden = mode !== 'online'; $('toLobby').disabled = false; // online: weiterspielen oder zusammen zurück in die Lobby
+  $('again').focus({ preventScroll: true });
+}
+
+function toStart() {
+  show('start');
+  const best = getBest();
+  $('best').hidden = !best;
+  $('best').textContent = 'Dein Rekord allein: ' + best + ' Punkte';
+  renderScore();
+}
+
+// Ziehen: an einer Silhouette verschiebt sie, am runden Griff ändert sich die Größe
+const stage = $('stage');
+const svgPt = e => new DOMPoint(e.clientX, e.clientY).matrixTransform($('svg').getScreenCTM().inverse());
+stage.addEventListener('pointerdown', e => {
+  if (!cur || cur.phase !== 'guess') return;
+  const hit = e.target.closest('[data-drag]');
+  if (!hit) return;
+  e.preventDefault();
+  stage.setPointerCapture(e.pointerId);
+  stage.focus({ preventScroll: true });
+  const pt = svgPt(e), which = hit.dataset.drag;
+  drag = which === 'size'
+    ? { which, ax: pos.tar.x, ay: pos.tar.y }                       // Ecke folgt dem Zeiger, linke Unterkante bleibt
+    : { which, dx: pt.x - pos[which].x, dy: pt.y - pos[which].y };  // Griffpunkt bleibt unter dem Zeiger
+  stage.classList.add('dragging');
+});
+stage.addEventListener('pointermove', e => {
+  if (!drag || !stage.hasPointerCapture(e.pointerId)) return;
+  const pt = svgPt(e);
+  if (drag.which === 'size') {
+    const { w, h } = cur.tar.bb;
+    setK(((pt.x - drag.ax) * w + (drag.ay - pt.y) * h) / (w * w + h * h));
+  } else {
+    pos[drag.which].x = pt.x - drag.dx; pos[drag.which].y = pt.y - drag.dy;
+    keepInside(drag.which);
+    render();
+  }
+});
+const endDrag = () => { drag = null; stage.classList.remove('dragging'); };
+stage.addEventListener('pointerup', endDrag);
+stage.addEventListener('pointercancel', endDrag);
+stage.addEventListener('wheel', e => {
+  if (!cur || cur.phase !== 'guess') return;
+  e.preventDefault();
+  setK(k * (e.deltaY < 0 ? 1.03 : 1 / 1.03));
+}, { passive: false });
+
+$('go').onclick = startGame;
+$('lock').onclick = lockIn;
+$('next').onclick = next;
+const again = () => net && net.toLobby ? undefined : mode !== 'online' ? toStart() : net && net.gone ? leaveOnline('') : onlineAgain();
+$('again').onclick = again;
+$('plus').onclick = () => setK(k * 1.02);
+$('minus').onclick = () => setK(k / 1.02);
+
+function syncMode() {
+  const v = document.querySelector('input[name=mode]:checked').value;
+  $('howTwo').hidden = v !== '2'; $('howOnline').hidden = v !== 'online';
+  $('online').hidden = v !== 'online'; $('goWrap').hidden = v === 'online';
+}
+function selectMode(v) { document.querySelector(`input[name=mode][value="${v}"]`).checked = true; syncMode(); if (v !== 'online') stopOnline(); }
+document.querySelectorAll('input[name=mode]').forEach(i => i.addEventListener('change', () => { syncMode(); if (i.value !== 'online') stopOnline(); }));
+try {
+  const m = localStorage.getItem('groessen-mode');
+  const el = document.querySelector(`input[name=mode][value="${m}"]`);
+  if (el) { el.checked = true; syncMode(); }
+} catch (e) {}
+
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const onButton = e.target.tagName === 'BUTTON' || e.target.tagName === 'A';
+  if (!$('start').hidden) {
+    if (e.target.type === 'text') return; // Code tippen
+    if (e.key === '1' || e.key === '2' || e.key === '3') selectMode(e.key === '3' ? 'online' : e.key);
+    if (e.key === 'Enter' && !onButton) { e.preventDefault(); startGame(); }
+    return;
+  }
+  if (!$('end').hidden) {
+    if (e.key === 'Enter' && !onButton) { e.preventDefault(); again(); }
+    if (e.key.toLowerCase() === 'l' && !$('toLobby').hidden) toLobby();
+    return;
+  }
+  if (cur.phase === 'wait') return;
+  if (cur.phase === 'guess') {
+    const f = e.shiftKey ? 1.1 : 1.015;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === '+') { e.preventDefault(); setK(k * f); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === '-') { e.preventDefault(); setK(k / f); }
+    else if ((e.key === 'Enter' || e.key === ' ') && !onButton) { e.preventDefault(); lockIn(); }
+  } else if ((e.key === 'Enter' || e.key === ' ') && !onButton) { e.preventDefault(); next(); }
+});
+
+// ---------- Online zu zweit (PeerJS) ----------
+// Der Gastgeber entscheidet: er mischt die Runden und deckt auf. Über die Leitung gehen keine Pixel,
+// nur Namen der Dinge, Zufallswerte (pr, sf) und Schätzungen als Anteil der echten Größe (q = k / kTrue).
+const PEER_PREFIX = 'groessen-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let net = null;          // { role: 'host'|'guest', me: 0|1, code, peer, conn, connected, opened }
+let joinPatience = 0;    // per Link: so lange auf den Gastgeber warten (Zeitpunkt)
+let onlineParams = null; // je Runde { pr, sf } vom Gastgeber
+const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), n => CODE_CHARS[n % CODE_CHARS.length]).join('');
+const shareUrl = c => (/\.github\.io$/.test(location.hostname) ? new URL('groessen.html', location.href).href
+  : 'https://sertywin.github.io/rikoschett/groessen.html') + '?join=' + c;
+const netStatus = t => { $('netStatus').textContent = t; };
+const noPeer = () => netStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?');
+function onlineView(v) { $('onStart').hidden = v !== 'start'; $('onWait').hidden = v !== 'wait'; }
+// Gastgeber: an alle Mitspieler; Freund: an den Gastgeber
+const sendTo = (c, m) => { try { c.send(m); } catch (e) {} };
+function netSend(m) {
+  if (!net) return;
+  if (net.role === 'host') net.guests.forEach(c => sendTo(c, m));
+  else if (net.conn && net.connected) sendTo(net.conn, m);
+}
+function teardownNet() {
+  const n = net; net = null;
+  if (!n) return;
+  try { n.conn && n.conn.close(); } catch (e) {}
+  if (n.guests) n.guests.forEach(c => { try { c.close(); } catch (e) {} });
+  try { n.peer && n.peer.destroy(); } catch (e) {}
+}
+const many = () => !!(net && net.n > 2);
+const waitText = () => many() ? 'Warte auf die anderen…' : 'Warte auf deinen Freund…';
+// Spalten aus Sicht des eigenen Geräts: ich zuerst, dann alle, die noch dabei sind
+const onlineCols = () => [net.me, ...Array.from({ length: net.n }, (_, i) => i).filter(i => i !== net.me && net.present.has(i))];
+// Online-Sitzung still beenden (Moduswechsel, „Abbrechen“ beim Beitreten), ohne den Bildschirm zu wechseln
+function stopOnline() {
+  if (!net && !joinPatience) return; // zwischen zwei Beitrittsversuchen ist net kurz leer, das Warten läuft aber noch
+  if (net && net.connected) netSend({ t: 'bye' });
+  teardownNet(); joinPatience = 0;
+  onlineView('start'); netStatus(''); $('btnStop').hidden = true; $('btnGoNow').hidden = true;
+}
+function leaveOnline(msg = '') {
+  if (net && net.connected) netSend({ t: 'bye' });
+  teardownNet(); joinPatience = 0; $('btnStop').hidden = true; $('btnGoNow').hidden = true;
+  if (mode === 'online') mode = 2;
+  selectMode('online'); onlineView('start'); toStart(); netStatus(msg);
+}
+// Das Spiel kann nicht weitergehen (Gastgeber allein übrig, oder der Gastgeber ist weg)
+function friendLeft(msg = 'Dein Freund hat das Spiel verlassen.') {
+  if (net && net.toLobby) return; // wir gehen ohnehin alle in die Lobby
+  if (mode === 'online' && !$('end').hidden) { // Ergebnis zu Ende lesen lassen, die Leitung ist aber zu
+    const n = net;
+    try { n.conn && n.conn.close(); } catch (e) {}
+    if (n.guests) n.guests.forEach(c => { try { c.close(); } catch (e) {} });
+    try { n.peer && n.peer.destroy(); } catch (e) {}
+    n.connected = false; n.gone = true;
+    $('endNote').textContent = msg;
+    $('again').disabled = false; $('again').firstChild.textContent = 'Zum Start'; $('toLobby').hidden = true;
+    return;
+  }
+  leaveOnline(msg);
+}
+// ein Mitspieler ist weg, die anderen spielen weiter
+function playerLeft(slot) {
+  net.present.delete(slot);
+  net.note = who(slot).name + ' hat das Spiel verlassen.';
+  if (!$('end').hidden) $('endNote').textContent = net.note;
+  if (cur && !$('play').hidden) render();
+}
+// Freund: Leitung zum Gastgeber (Daten hört er schon ab dem Aufbau mit, siehe joinOnline)
+function wireNet(c) {
+  const gone = () => { if (net && net.conn === c && net.connected) friendLeft(many() ? 'Der Gastgeber hat das Spiel verlassen.' : 'Dein Freund hat das Spiel verlassen.'); };
+  c.on('close', gone); c.on('error', gone);
+}
+const okQ = q => Number.isFinite(q) && q > 1 / 64 && q < 64;
+function onNetData(m) {
+  if (!net || net.role !== 'guest' || !m || typeof m !== 'object') return;
+  switch (m.t) {
+    case 'hello': if (!net.connected) { net.connected = true; $('btnStop').hidden = true; const c = net.conn, hi = () => sendTo(c, PF && DEMO ? { t: 'hi', p: PF.sitz(net.code) || PF.laden() } : { t: 'hi' }); c.open ? hi() : c.once('open', hi); netStatus('Verbunden – gleich geht es los…'); } break; // Antwort erst, wenn unsere Seite offen ist
+    case 'full': leaveOnline('Das Spiel ist schon voll oder läuft schon.'); break;
+    case 'bye': if (net.connected) friendLeft(many() ? 'Der Gastgeber hat das Spiel verlassen.' : 'Dein Freund hat das Spiel verlassen.'); break;
+    case 'start': if (net.connected) acceptStart(m); break;
+    // aufgedeckt wird erst, wenn alle festgelegt haben: Schätzungen aller (null = nicht mehr dabei)
+    case 'reveal':
+      if (m.r !== round || !cur || cur.phase !== 'wait' || !Array.isArray(m.q) || m.q.length !== net.n
+        || !m.q.every(q => q === null || okQ(q)) || !okQ(m.q[net.me])) break;
+      onlineReveal(m.q); break;
+    case 'go': if (m.r === round && cur && cur.phase === 'reveal') advance(); break;
+    case 'left': if (Number.isInteger(m.slot) && net.present && net.present.has(m.slot) && m.slot !== net.me) playerLeft(m.slot); break;
+    case 'lobby': if (net.connected) toLobby(true); break; // immer folgen: die anderen sind schon auf dem Weg in die Lobby
+  }
+}
+// Gastgeber: Nachrichten eines Mitspielers (c.slot = sein Platz, sobald er den Gruß beantwortet hat)
+function onHostData(c, m) {
+  if (!net || net.role !== 'host' || !m || typeof m !== 'object') return;
+  const me = net;
+  switch (m.t) {
+    case 'hi': {
+      if (c.slot) break;
+      if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); break; }
+      let slot = 1; while (me.guests.has(slot)) slot++;
+      c.slot = slot; me.guests.set(slot, c); me.connected = true;
+      c.pf = PF && DEMO ? PF.pruefen(m.p) : null;
+      if (me.guests.size === me.n - 1) beginHost(); else hostWaiting();
+      break;
+    }
+    case 'lock':
+      if (!c.slot || !me.started || !Number.isInteger(m.r) || !okQ(m.q)) break;
+      (otherQ[m.r] = otherQ[m.r] || {})[c.slot] = m.q; maybeReveal(); break;
+    case 'ready': if (c.slot && Number.isInteger(m.r)) { (readyBy[m.r] = readyBy[m.r] || new Set()).add(c.slot); maybeAdvance(); } break;
+    case 'again': if (c.slot) { againBy.add(c.slot); maybeAgain(); } break;
+    case 'lobby': toLobby(true); break; // weitergeben an alle
+    case 'bye': if (c.slot) guestGone(c.slot); break;
+  }
+}
+// Gastgeber vor dem Start: wer ist da; bei mehr als zwei geht es auch früher los
+function hostWaiting() {
+  const n = net.n, have = net.guests.size + 1;
+  netStatus(n === 2 ? 'Warte auf deinen Freund…' : 'Warte auf deine Freunde… ' + have + ' von ' + n + ' da');
+  $('btnGoNow').hidden = !(n > 2 && have >= 2);
+}
+function guestGone(slot) {
+  const me = net;
+  if (!me || !me.guests.has(slot)) return;
+  me.guests.delete(slot);
+  if (!me.started) { me.connected = me.guests.size > 0; hostWaiting(); return; }
+  me.connected = me.guests.size > 0;
+  netSend({ t: 'left', slot });
+  if (me.guests.size === 0) return friendLeft(many() ? 'Alle anderen haben das Spiel verlassen.' : 'Dein Freund hat das Spiel verlassen.');
+  playerLeft(slot);
+  maybeReveal(); maybeAdvance(); maybeAgain();
+}
+// Zurück in die Lobby: alle gehen hin; der Gastgeber öffnet sie unter dem Spiel-Code, die anderen treten dort bei
+function toLobby(fromFriend = false) {
+  if (!net || net.toLobby || !net.connected) return;
+  net.toLobby = true;
+  if (net.role === 'host' || !fromFriend) netSend({ t: 'lobby' }); // der Gastgeber gibt es an alle weiter
+  $('toLobby').disabled = true; $('again').disabled = true;
+  $('endNote').textContent = fromFriend && !many() ? 'Dein Freund geht zurück in die Lobby…' : 'Zurück in die Lobby…';
+  if (net.role === 'host') profilAbbruch();
+  const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : ''), location.href).href;
+  setTimeout(() => { location.href = href; }, fromFriend && net.role !== 'host' ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
+}
+// Gastgeber: Plätze durchnummerieren, Runden mischen, an alle schicken, selbst anfangen
+function beginHost() {
+  const me = net, list = [...me.guests.values()];
+  me.guests = new Map(list.map((c, i) => { c.slot = i + 1; return [i + 1, c]; }));
+  me.n = list.length + 1; $('btnGoNow').hidden = true;
+  const d = buildDeck();
+  const params = d.map(() => ({ pr: rand(0.8, 1), sf: Math.random() < 0.5 ? rand(0.4, 0.7) : rand(1.35, 1.7) }));
+  const deckNames = d.map(([ref, tar]) => [ref.name, tar.name]);
+  const pf = profilFuerStart();
+  me.guests.forEach((c, slot) => sendTo(c, Object.assign({ t: 'start', deck: deckNames, params, n: me.n, you: slot }, pf ? { pf } : null)));
+  startOnlineGame(d, params);
+}
+// Freund: nur gültige Runden annehmen (Namen aus der eigenen Liste, Zahlen im erlaubten Bereich)
+function acceptStart(m) {
+  const byName = n => ITEMS.find(it => it.name === n);
+  const bad = () => leaveOnline('Euer Spiel passt nicht zusammen – vermutlich eine ältere Version. Bitte ladet alle die Seite neu.');
+  if (!Array.isArray(m.deck) || !Array.isArray(m.params) || m.deck.length !== ROUNDS || m.params.length !== ROUNDS) return bad();
+  if (!Number.isInteger(m.n) || m.n < 2 || m.n > 4 || !Number.isInteger(m.you) || m.you < 1 || m.you >= m.n) return bad();
+  const d = m.deck.map(pair => Array.isArray(pair) ? [byName(pair[0]), byName(pair[1])] : []);
+  const okP = q => q && Number.isFinite(q.pr) && q.pr >= 0.5 && q.pr <= 1 && Number.isFinite(q.sf) && q.sf >= 0.2 && q.sf <= 2;
+  if (!d.every(pair => pair[0] && pair[1]) || !m.params.every(okP)) return bad();
+  net.me = m.you; net.n = m.n;
+  net.pf = null;
+  if (DEMO && m.pf) profilAusStart(m.pf.length === m.n ? m.pf : null);
+  startOnlineGame(d, m.params.map(q => ({ pr: q.pr, sf: q.sf })));
+}
+// je Runde: Schätzungen und „Weiter“ der anderen (beim Gastgeber, nach Runde, damit nichts durcheinanderkommt)
+let otherQ = {}, readyBy = {}, againBy = new Set(), meReady = false, meAgain = false;
+function onlineLock() {
+  if (!cur || cur.phase !== 'guess') return;
+  const q = k / cur.kTrue;
+  cur.phase = 'wait'; cur.myQ = q;
+  render();
+  if (net.role === 'host') maybeReveal(); else netSend({ t: 'lock', r: round, q });
+}
+function maybeReveal() {
+  if (!net || net.role !== 'host' || !cur || cur.phase !== 'wait') return;
+  const got = otherQ[round] || {};
+  if (![...net.present].every(s => s === 0 || got[s] !== undefined)) return;
+  const q = Array.from({ length: net.n }, (_, s) => s === 0 ? cur.myQ : net.present.has(s) ? got[s] : null);
+  netSend({ t: 'reveal', r: round, q });
+  onlineReveal(q);
+}
+function onlineReveal(q) {
+  cur.guesses = q.map(x => x === null ? null : x * cur.kTrue); // in den eigenen Maßstab umgerechnet
+  cur.order = [net.me, ...q.map((x, i) => i).filter(i => i !== net.me && q[i] !== null)];
+  meReady = false;
+  reveal();
+}
+function onlineReady() {
+  if (!cur || cur.phase !== 'reveal' || meReady) return;
+  meReady = true;
+  $('next').disabled = true; $('next').textContent = waitText();
+  if (net.role === 'host') { (readyBy[round] = readyBy[round] || new Set()).add(0); maybeAdvance(); }
+  else netSend({ t: 'ready', r: round });
+}
+function maybeAdvance() {
+  if (!net || net.role !== 'host' || !cur || cur.phase !== 'reveal') return;
+  const set = readyBy[round];
+  if (!set || ![...net.present].every(s => set.has(s))) return;
+  netSend({ t: 'go', r: round });
+  advance();
+}
+function advance() {
+  meReady = false; net.note = '';
+  round++; if (round < ROUNDS) startRound(); else finish();
+}
+// Nochmal: wenn alle wollen, mischt der Gastgeber neu
+function onlineAgain() {
+  if (meAgain) return;
+  meAgain = true;
+  $('again').disabled = true; $('again').firstChild.textContent = waitText();
+  if (net.role === 'host') { againBy.add(0); maybeAgain(); } else netSend({ t: 'again' });
+}
+function maybeAgain() {
+  if (!net || net.role !== 'host' || !net.started || $('end').hidden) return;
+  if ([...net.present].every(s => againBy.has(s))) beginHost();
+}
+
+function startOnlineGame(d, params) {
+  otherQ = {}; readyBy = {}; againBy = new Set(); meReady = false; meAgain = false;
+  net.started = true; net.note = ''; net.present = new Set(Array.from({ length: net.n }, (_, i) => i));
+  mode = 'online'; deck = d; onlineParams = params;
+  round = 0; totals = Array(net.n).fill(0); history = [];
+  profilAnwenden();
+  netStatus('');
+  show('play');
+  startRound();
+}
+
+// n: so viele Spieler erwartet der Gastgeber (aus der Lobby), sonst zwei
+function hostOnline(fixed, n) {
+  if (!window.Peer) return noPeer();
+  teardownNet();
+  const code = typeof fixed === 'string' && /^[A-Z0-9]{5}$/.test(fixed) ? fixed : newCode();
+  netStatus('Spiel wird erstellt…');
+  const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
+  const me = net = { role: 'host', me: 0, n: Number.isInteger(n) && n >= 2 && n <= 4 ? n : 2, code, peer, guests: new Map(), connected: false, started: false };
+  peer.on('open', () => {
+    if (net !== me) return;
+    $('codeOut').textContent = code; $('link').value = shareUrl(code);
+    $('btnShare').hidden = !navigator.share;
+    onlineView('wait'); hostWaiting();
+  });
+  peer.on('connection', c => {
+    if (net !== me) { c.on('open', () => setTimeout(() => c.close(), 500)); return; }
+    // verbunden erst, wenn der Mitspieler den Gruß beantwortet: eine halb offene Leitung belegt keinen Platz
+    c.on('data', m => { if (net === me) onHostData(c, m); });
+    c.on('open', () => {
+      if (net !== me) return;
+      if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); return; }
+      sendTo(c, { t: 'hello' });
+    });
+    const gone = () => { if (net === me && c.slot && me.guests.get(c.slot) === c) guestGone(c.slot); };
+    c.on('close', gone); c.on('error', gone);
+  });
+  peer.on('error', e => {
+    if (net !== me) return;
+    if (e.type === 'unavailable-id') { hostOnline(undefined, me.n); return; }
+    if (me.connected) return;
+    teardownNet(); onlineView('start');
+    netStatus('Das Spiel konnte nicht erstellt werden (' + e.type + '). Bitte nochmal versuchen.');
+  });
+}
+
+// patient: per Link gekommen – warten, bis der Gastgeber das Spiel geöffnet hat (bis joinPatience)
+function joinOnline(code, patient) {
+  if (patient !== true) joinPatience = 0;
+  if (!window.Peer) return noPeer();
+  teardownNet();
+  netStatus('Verbinde mit ' + code + '…'); $('btnStop').hidden = false;
+  const peer = new Peer({ debug: 0 });
+  const me = net = { role: 'guest', me: 1, n: 2, code, peer, conn: null, connected: false, opened: false };
+  const fail = msg => {
+    if (net !== me || me.connected) return;
+    teardownNet();
+    if (Date.now() >= joinPatience) { onlineView('start'); netStatus(msg); $('btnStop').hidden = true; return; }
+    netStatus('Dein Freund hat das Spiel noch nicht geöffnet – warte auf ihn…');
+    setTimeout(() => { if (!net && Date.now() < joinPatience) joinOnline(code, true); }, 2500);
+  };
+  setTimeout(() => { if (!me.opened) fail('Keine Verbindung. Stimmt der Code? Ist das Spiel noch offen?'); }, patient === true ? 8000 : 15000);
+  peer.on('open', () => {
+    if (net !== me) return;
+    const c = peer.connect(PEER_PREFIX + code, { reliable: true });
+    me.conn = c;
+    // gleich mithören: der Gruß des Gastgebers kann vor unserem „open“ ankommen
+    c.on('data', m => { if (net === me) onNetData(m); });
+    c.on('open', () => {
+      if (net !== me) return;
+      me.opened = true; wireNet(c);
+      setTimeout(() => { if (net === me && !me.connected) { me.opened = false; fail('Keine Antwort vom Spiel. Bitte nochmal versuchen.'); } }, 15000);
+    });
+  });
+  peer.on('error', e => fail(e.type === 'peer-unavailable' ? 'Kein Spiel mit dem Code ' + code + ' gefunden.' : 'Verbindungsfehler (' + e.type + ').'));
+}
+
+$('btnHost').onclick = () => hostOnline();
+$('btnGoNow').onclick = () => { if (net && net.role === 'host' && !net.started && net.guests.size) beginHost(); };
+$('toLobby').onclick = () => toLobby();
+$('btnCancel').onclick = () => leaveOnline('');
+$('btnStop').onclick = () => stopOnline();
+$('btnCopy').onclick = () => {
+  const t = $('link').value;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
+    .then(() => netStatus('Link kopiert. Schick ihn deinem Freund.'),
+          () => { $('link').select(); netStatus('Kopieren hat nicht geklappt. Der Link ist markiert, kopiere ihn mit Strg+C.'); });
+};
+$('btnShare').onclick = () => navigator.share({ title: 'Größen schätzen', text: 'Schätz mit mir Größen! Code: ' + net.code, url: $('link').value }).catch(() => {});
+$('link').addEventListener('focus', e => e.target.select());
+$('codeIn').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
+$('joinForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const c = $('codeIn').value;
+  if (c.length !== 5) { netStatus('Der Code hat 5 Zeichen.'); $('codeIn').focus(); return; }
+  joinOnline(c);
+});
+addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) netSend({ t: 'bye' }); });
+// Aus der Lobby oder per Link: ?host=CODE eröffnet mit genau diesem Code, ?join=CODE tritt bei (wartet bis zu 5 Minuten)
+(() => {
+  const q = new URLSearchParams(location.search), j = q.get('join'), h = q.get('host');
+  if (!j && !h) return;
+  window.history.replaceState(null, '', location.pathname + (DEMO ? '?demo' : '')); // „history“ ist hier der Rundenverlauf; Demo bleibt
+  const code = (j || h).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  selectMode('online');
+  if (h) { hostOnline(code, +q.get('n')); return; }
+  $('codeIn').value = code;
+  if (code.length !== 5) return;
+  joinPatience = Date.now() + 300000;
+  joinOnline(code, true);
+})();
+
+// ---------- Hell/Dunkel: eine Wahl für alle Spiele ----------
+const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+function storedTheme() {
+  let t = null;
+  try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
+  return t === 'dark' || t === 'light' ? t : null;
+}
+const preferredTheme = () => storedTheme() || (darkQuery && darkQuery.matches ? 'dark' : 'light');
+const applyTheme = t => { document.documentElement.setAttribute('data-theme', t); profilFarben(pfFarben); }; // Profilfarben gleich im neuen Ton
+function toggleTheme() {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('spiele-theme', next); } catch (e) {}
+  applyTheme(next);
+}
+// in einem anderen Spiel umgeschaltet (anderer Tab, oder per Zurück-Taste wiederhergestellte Seite)
+addEventListener('storage', e => { if (e.key === 'spiele-theme') applyTheme(preferredTheme()); });
+addEventListener('pageshow', () => applyTheme(preferredTheme()));
+if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', () => { if (!storedTheme()) applyTheme(preferredTheme()); });
+
+// Kleiner Hell/Dunkel-Knopf oben rechts: Mond = Dunkel einschalten, Sonne = Hell einschalten.
+// Folgt data-theme auf <html>, also auch Umschaltungen aus anderen Tabs.
+(() => {
+  const svg = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const MOON = svg('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>');
+  const SUN = svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/>');
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'theme-toggle';
+  const sync = () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const label = dark ? 'Hellmodus einschalten' : 'Dunkelmodus einschalten';
+    b.innerHTML = dark ? SUN : MOON; b.setAttribute('aria-label', label); b.title = label;
+  };
+  // blur: sonst löst die Leertaste im Spiel den Knopf noch einmal aus
+  b.addEventListener('click', () => { toggleTheme(); b.blur(); });
+  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  document.body.appendChild(b); sync();
+})();
+
+toStart();
+</script>
+</body>
+</html>

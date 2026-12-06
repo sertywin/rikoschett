@@ -234,18 +234,19 @@ test('Mehrspieler-HUD zeigt Online-Zeile (Rolle, Ping) und Computer-Stufe', () =
   } finally { G(`net = window.__net0`); }
 });
 
-test('TankNext/TankPrev blättern 2–6 und klemmen', () => {
-  G(`state='title'; modeKey='classic'; tankCount=2`);
-  for (let k = 0; k < 6; k++) G(`pressed.add('TankNext'); handleMeta(); pressed.clear()`);
-  eq(G(`tankCount`), 6);
+test('TankNext/TankPrev blättern 2–6, dann die Teamaufstellungen', () => {
+  G(`state='title'; modeKey='classic'; teamMode=false; tankCount=2`);
+  for (let k = 0; k < 4; k++) G(`pressed.add('TankNext'); handleMeta(); pressed.clear()`);
+  eq(G(`tankCount`), 6); eq(G(`teamMode`), false);
   G(`pressed.add('TankPrev'); handleMeta(); pressed.clear()`); eq(G(`tankCount`), 5);
+  G(`teamMode=false; tankCount=2`);
 });
-test('Fahnenraub nie mit > 2 Panzern', () => {
-  G(`state='title'; tankCount=5; modeKey='hunt'`);
+test('Fahnenraub: ohne Teams nie mehr als 2 Panzer', () => {
+  G(`state='title'; teamMode=false; tankCount=5; modeKey='hunt'`);
   for (let k = 0; k < 5; k++) { G(`pressed.add('ModeNext'); handleMeta(); pressed.clear()`);
     if (G(`modeKey`) === 'ctf') eq(G(`tankCount`), 2); }
-  G(`modeKey='ctf'; pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankCount`), 2);
-  G(`modeKey='ctf'; tankCount=4; newGame(false)`); eq(G(`players.length`), 2);
+  G(`modeKey='ctf'; teamMode=false; tankCount=2; pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankLabel()`), '2 gegen 2');
+  G(`modeKey='ctf'; teamMode=false; tankCount=4; newGame(false)`); eq(G(`players.length`), 2);
 });
 
 // ---- Task 7: Online mit bis zu 6 Panzern ----
@@ -314,6 +315,22 @@ test('Dauerlauf: alle Modi × Karten mit 6 KI je 30 s', () => {
       } catch (e) { fails.push(mk + '/' + map + ': ' + (e && e.message)); }
     }
   }
+  ok(fails.length === 0, fails.join(' | '));
+});
+test('Dauerlauf Teams: alle Modi × Karten, 2 gegen 2 und 3 gegen 3 nur mit KI je 20 s', () => {
+  const fails = [];
+  try {
+    for (const n of [4, 6]) for (const mk of ['classic', 'hunt', 'koth', 'ctf', 'chaos', 'king']) {
+      for (const map of ['maze', 'mirror', 'pillars', 'fort', 'rooms']) {
+        try {
+          G(`modeKey='${mk}'; mapKind='${map}'; target=999; teamMode=true; tankCount=${n}; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,1))`);
+          sim(20);
+          const st = G(`state`);
+          if (st !== 'play') fails.push(n + '/' + mk + '/' + map + ': state=' + st);
+        } catch (e) { fails.push(n + '/' + mk + '/' + map + ': ' + (e && e.message)); }
+      }
+    }
+  } finally { G(`teamMode=false; tankCount=2; mapKind='maze'; modeKey='classic'`); }
   ok(fails.length === 0, fails.join(' | '));
 });
 
@@ -437,9 +454,12 @@ test('König: Ziel erreicht → Spiel vorbei, König gewinnt', () => {
   sim(3); eq(G(`state`), 'over'); eq(G(`winner`), 2);
 });
 test('König: Computer holen eine freie Krone', () => {
-  G(`modeKey='king'; mapKind='rooms'; target=999; tankCount=4; newGame(true); aiCtl=players.map((p,i)=>aiNew(i,1))`);
-  sim(20);
-  ok(G(`crown.holder !== null || players.some(p => p.score > 0)`), 'nach 20 s hat niemand die Krone geholt');
+  // offenes Feld, ein Computer-Panzer 2 Zellen von der Krone; die anderen stehen weit weg, still und unsichtbar (Geist), damit er nicht zielt, sondern zur Krone fährt
+  KING(3, `aiCtl[0]=aiNew(0,1); Object.assign(players[0], {x: crown.x - 2*CS, y: crown.y, a: 0});
+    Object.assign(players[1], {x: OX+30, y: OY+30, ghostT: 99}); Object.assign(players[2], {x: OX+COLS*CS-30, y: OY+ROWS*CS-30, ghostT: 99})`);
+  ok(G(`crown.holder === null`), 'Krone muss anfangs frei sein');
+  sim(6);
+  ok(G(`crown.holder !== null || players.some(p => p.score > 0)`), 'nach 6 s hat der nahe Computer die Krone nicht geholt');
 });
 test('König: Computer nehmen bevorzugt den König ins Visier', () => {
   KING(3, `Object.assign(players[0], {x: 640, y: 400}); Object.assign(players[1], {x: 440, y: 400}); Object.assign(players[2], {x: 840, y: 400});
@@ -461,4 +481,749 @@ test('König online: Schnappschuss überträgt Träger und Lage der Krone', () =
     G(SNAP_CLIENT(4, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.K[0] = 17`));
     ok(G(`crown.holder === null`), 'ungültiger Träger-Index wurde übernommen');
   } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+
+test('Teams: 3 gegen 3 – Teams, Farben, Namen', () => {
+  G(`modeKey='classic'; teamMode=true; tankCount=6; newGame(true)`);
+  eq(G(`players.map(p=>p.team).join('')`), '010101');
+  eq(new Set(G(`players.filter(p=>p.team===0).map(p=>p.def.color)`)).size, 1);
+  ok(G(`players[2].def.color === players[0].def.color && players[3].def.color === players[1].def.color`), 'Teamfarben');
+  eq(G(`players.map(p=>p.def.name).join('|')`), 'Spieler 1|Computer 1|Computer 2|Computer 3|Computer 4|Computer 5');
+  G(`teamMode=false; tankCount=2`);
+});
+test('Teams: Startplätze – Blau links, Rot rechts, frei', () => {
+  for (const m of ['maze','mirror','pillars','fort','rooms']) for (const n of [4, 6]) {
+    G(`teamMode=true; tankCount=${n}; mapKind='${m}'; modeKey='classic'; newGame(true)`);
+    const ps = G(`players.map(p=>[p.x, p.team, hitsWall(p.x,p.y,TR)])`), mid = G(`OX + COLS*CS/2`);
+    ok(ps.every(([x, t, w]) => !w && (t === 0 ? x < mid : x > mid)), m + '/' + n);
+  }
+  G(`teamMode=false; tankCount=2; mapKind='maze'`);
+});
+test('Teams: Menü blättert 2…6, 2 gegen 2, 3 gegen 3; Fahnenraub nur 2 / Teams', () => {
+  G(`state='title'; modeKey='classic'; teamMode=false; tankCount=6`);
+  G(`pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankLabel()`), '2 gegen 2');
+  G(`pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankLabel()`), '3 gegen 3');
+  G(`pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankLabel()`), '2');
+  G(`modeKey='ctf'; teamMode=false; tankCount=2; pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankLabel()`), '2 gegen 2');
+  G(`pressed.add('TankNext'); handleMeta(); pressed.clear()`); eq(G(`tankLabel()`), '3 gegen 3');
+  G(`modeKey='ctf'; teamMode=true; tankCount=6; newGame(false)`); eq(G(`players.length`), 6);
+  G(`modeKey='ctf'; teamMode=false; tankCount=5; newGame(false)`); eq(G(`players.length`), 2);
+  G(`modeKey='classic'; teamMode=false; tankCount=2; state='title'`);
+});
+test('Teams: Theme-Wechsel und Rückkehr zu jeder gegen jeden', () => {
+  G(`teamMode=true; tankCount=4; modeKey='classic'; newGame(true); applyTheme('dark')`);
+  ok(G(`players[2].def.color === players[0].def.color`), 'dunkel: Teamfarbe');
+  G(`applyTheme('light'); teamMode=false; tankCount=4; newGame(true)`);
+  eq(G(`players.map(p=>p.team).join('')`), '0123'); eq(new Set(G(`players.map(p=>p.def.color)`)).size, 4);
+  G(`tankCount=2`);
+});
+
+test('Teams: Kugel eines Mitspielers fliegt durch, eigene trifft', () => {   // Review Focus 4
+  G(`teamMode=true; tankCount=4; modeKey='hunt'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null);
+     walls=walls.filter(w=>w.border); Object.assign(players[2],{x:640,y:400,protT:0,shieldT:0}); Object.assign(players[0],{x:300,y:200});
+     shotId++; const b=spawnBullet(players[0], 0, 'n', 600, 400); b.age=1`); sim(0.3);
+  ok(G(`players[2].alive`), 'Mitspieler getroffen');
+  G(`shotId++; const b2=spawnBullet(players[2], 0, 'n', 600, 400); b2.age=1`); sim(0.3);
+  ok(!G(`players[2].alive`), 'eigene Kugel trifft nicht');
+});
+test('Teams: Laser und Minen verschonen Mitspieler', () => {
+  G(`teamMode=true; tankCount=4; modeKey='hunt'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null); walls=walls.filter(w=>w.border);
+     Object.assign(players[0],{x:200,y:400,a:0}); Object.assign(players[2],{x:500,y:400,protT:0}); Object.assign(players[1],{x:800,y:400,protT:0,shieldT:0});
+     players[0].weapon='laser'; players[0].ammo=1; players[0].cd=0; pressed.add('Space'); update(1/60); pressed.clear()`);
+  ok(G(`players[2].alive && !players[1].alive`), 'Laser: Mitspieler verschont, Gegner getroffen');
+  G(`newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null); Object.assign(players[2],{x:600,y:400,protT:0}); Object.assign(players[1],{x:640,y:400,protT:0,shieldT:0});
+     const m={x:620,y:400,owner:players[0],age:2,armed:true}; mines.push(m); explodeMine(m)`);
+  ok(G(`players[2].alive && !players[1].alive`), 'Mine: Mitspieler verschont');
+});
+test('Ohne Teams treffen Kugeln weiterhin jeden', () => {
+  G(`teamMode=false; tankCount=4; modeKey='hunt'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null); walls=walls.filter(w=>w.border);
+     Object.assign(players[2],{x:640,y:400,protT:0,shieldT:0}); shotId++; const b=spawnBullet(players[0], 0, 'n', 600, 400); b.age=1`); sim(0.3);
+  ok(!G(`players[2].alive`), 'Treffer fehlt ohne Teams');
+});
+
+// ---- Teams: Punkte in allen Modi ----
+test('Teams Klassisch: Team mit Überlebenden bekommt den Punkt', () => {
+  G(`teamMode=true; tankCount=4; modeKey='classic'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  G(`hit(players[1], players[0]); hit(players[0], players[3])`);   // Blau: noch Platz 2, Rot: noch Platz 3
+  ok(G(`endT <= 0`), 'Runde endet zu früh');
+  G(`hit(players[3], players[2])`); sim(3);
+  eq(G(`captain(0).score + ':' + captain(1).score`), '1:0');
+});
+test('Teams Jagd: Abschuss zählt fürs Team, auch wenn der Kapitän tot ist', () => {   // Review Focus 3
+  G(`teamMode=true; tankCount=4; modeKey='hunt'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  G(`hit(players[0], players[1]); hit(players[3], players[2])`);
+  eq(G(`captain(0).score + ':' + captain(1).score`), '1:1');
+});
+test('Teams Hügel: zwei aus einem Team in der Zone = Fortschritt, gemischt = umkämpft', () => {
+  G(`teamMode=true; tankCount=4; modeKey='koth'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null);
+     Object.assign(players[0],{x:ZONE.x-15,y:ZONE.y}); Object.assign(players[2],{x:ZONE.x+15,y:ZONE.y})`); sim(4.2);
+  eq(G(`captain(0).score`), 1);
+  G(`Object.assign(players[1],{x:ZONE.x,y:ZONE.y+20})`); sim(0.2); eq(G(`zoneOwner`), 99);
+});
+test('Teams König: Sekunden des Königs zählen fürs Team', () => {
+  G(`teamMode=true; tankCount=4; modeKey='king'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null);
+     Object.assign(players[3],{x:crown.x,y:crown.y})`); sim(2.1);
+  ok(G(`captain(1).score`) >= 2, 'Team Rot hat keine Punkte'); eq(G(`players[3].score`), 0);
+});
+test('Teams Fahnenraub: Mitspieler erobert die gegnerische Fahne für sein Team', () => {
+  G(`teamMode=true; tankCount=4; modeKey='ctf'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  eq(G(`flags.length`), 2);
+  G(`Object.assign(players[2],{x:flags[1].x,y:flags[1].y})`); sim(0.1);
+  ok(G(`flags[1].carrier === players[2]`), 'Fahne nicht geklaut');
+  G(`Object.assign(players[2],{x:flags[0].hx,y:flags[0].hy})`); sim(0.1);
+  eq(G(`captain(0).score`), 1);
+});
+test('Teams: Kopfzeile zeigt Team Blau und Team Rot mit Teampunkten', () => {
+  const t = textsOf(`teamMode=true; tankCount=6; modeKey='hunt'; target=15; newGame(true); captain(0).score=9; captain(1).score=11; render()`);
+  ok(t.some(s => s.includes('Blau')) && t.some(s => s.includes('Rot')), 'Teamnamen fehlen');
+  ok(t.includes('9') && t.includes('11'), 'Teampunkte 9 / 11 fehlen: ' + t.join('|'));
+  eq(t.filter(s => s === '/ 15').length, 2, 'Ziel „/ 15“ je Team');
+  G(`target=5`);
+});
+test('Teams: Rundenbanner und Endbildschirm nennen das Team', () => {
+  const t1 = textsOf(`teamMode=true; tankCount=4; modeKey='classic'; newGame(true); freezeT=0; lastRoundWinner=1; endT=1; render()`);
+  ok(t1.some(s => s.includes('Rot')), 'Banner ohne Team');
+  const t2 = textsOf(`state='over'; winner=0; render()`);
+  ok(t2.some(s => s.includes('Blau')), 'Endbildschirm ohne Team');
+});
+
+// ---- Task 5 (Teams): Online ----
+test('Teams online: Freund baut 3 gegen 3 mit Teams und Teamfarben auf', () => {
+  try {
+    G(SNAP_HOST(`modeKey='hunt'; teamMode=true; tankCount=6; newGame(false); freezeT=0`));
+    G(SNAP_CLIENT(2));
+    ok(G(`teamMode`), 'teamMode fehlt beim Freund');
+    eq(G(`players.map(p=>p.team).join('')`), '010101');
+    ok(G(`players[4].def.color === players[0].def.color`), 'Teamfarbe beim Freund');
+  } finally { G(`teamMode=false; netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+test('Teams online: Freund mit lokalem teamMode=true übernimmt Nicht-Team-Schnappschuss', () => {
+  try {
+    G(SNAP_HOST(`teamMode=false; modeKey='classic'; tankCount=3; newGame(false); freezeT=0`));
+    G(SNAP_CLIENT(2, `teamMode=true`));
+    eq(G(`teamMode`), false);
+    eq(G(`players.map(p=>p.team).join('')`), '012');
+  } finally { G(`teamMode=false; netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+test('Teams online: ungültiges tm wird ignoriert', () => {
+  try {
+    for (const bad of [`'x'`, `2`, `'1'`]) {
+      G(SNAP_HOST(`teamMode=false; modeKey='classic'; tankCount=3; newGame(false); freezeT=0`));
+      G(SNAP_CLIENT(3, `teamMode=true; window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.tm=${bad}`));
+      eq(G(`teamMode`), true, 'tm=' + bad);
+    }
+  } finally { G(`teamMode=false; netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+
+// ---- Task 5 Fix: Menüwahl des Freundes bleibt erhalten ----
+const FRIEND_LEAVES = (menuTeam, menuCount, snapMod = '') => `try { net={role:'client',connected:true,conn:{send(){},close(){}},gotSnap:false}; players=players.slice(0,2);
+  teamMode=${menuTeam}; tankCount=${menuCount}; ${snapMod}; applySnap(window.__cap); }
+  catch (e) { net=window.__n0; throw e; }`;
+test('Teams online: Freund verlässt 3 gegen 3, lokale Wahl (2, ohne Teams) bleibt', () => {
+  try {
+    G(SNAP_HOST(`modeKey='hunt'; teamMode=true; tankCount=6; newGame(false); freezeT=0`));
+    G(FRIEND_LEAVES(false, 2));
+    ok(G(`teamMode`), 'während des Spiels zeigt der Freund das Team des Gastgebers');
+    G(`leaveOnline()`);
+    eq(G(`teamMode`), false); eq(G(`tankCount`), 2); eq(G(`tankLabel()`), '2');
+  } finally { G(`teamMode=false; netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+test('Teams online: nach dem Verlassen startet der Freund (4 Panzer) kein Teamspiel', () => {
+  try {
+    G(SNAP_HOST(`modeKey='hunt'; teamMode=true; tankCount=6; newGame(false); freezeT=0`));
+    G(FRIEND_LEAVES(false, 4));
+    G(`leaveOnline()`);
+    G(`modeKey='classic'; newGame(false)`);
+    eq(G(`players.map(p=>p.team).join('')`), '0123');
+  } finally { G(`teamMode=false; tankCount=2; netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+test('Teams online: gültiges tm bei ungültigem n/ai ändert nichts', () => {
+  try {
+    G(SNAP_HOST(`teamMode=false; modeKey='classic'; tankCount=4; newGame(false); freezeT=0`));
+    G(SNAP_CLIENT(4, `teamMode=true; window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.tm=0; window.__cap.n=99; window.__cap.ai='zz'`));
+    eq(G(`teamMode`), true); eq(G(`players.length`), 4);
+  } finally { G(`teamMode=false; netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+
+// ---- Task 6 (Teams): Wiedereinstieg Fahnenraub, Hügel-Fortschritt ----
+test('Teams Fahnenraub: Mitspieler steigt an der Basis seines Teams wieder ein', () => {
+  G(`teamMode=true; tankCount=4; modeKey='ctf'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  eq(G(`players[2].team`), 0);
+  G(`Object.assign(players[2],{x:flags[1].x,y:flags[1].y}); players[2].protT=0; players[2].shieldT=0; hit(players[2], players[1])`);
+  ok(!G(`players[2].alive`), 'Mitspieler lebt noch');
+  sim(8);
+  ok(G(`players[2].alive`), 'kein Wiedereinstieg');
+  eq(G(`[(players[2].x-OX)/CS|0, (players[2].y-OY)/CS|0]`), G(`[(flags[0].hx-OX)/CS|0, (flags[0].hy-OY)/CS|0]`), 'nicht an der Blau-Basis');
+  G(`teamMode=false; tankCount=2; modeKey='classic'`);
+});
+test('Teams Hügel: Zonenfortschritt des Teams überlebt den Tod des Kapitäns', () => {
+  G(`teamMode=true; tankCount=4; modeKey='koth'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null); walls=walls.filter(w=>w.border);
+     Object.assign(players[0],{x:ZONE.x,y:ZONE.y})`); sim(2);
+  const before = G(`captain(0).hold`);
+  ok(before >= 1.9 && before < 4, 'Fortschritt vor dem Tod: ' + before);
+  G(`players[0].protT=0; players[0].shieldT=0; hit(players[0], players[1])`);
+  ok(!G(`players[0].alive`), 'Kapitän lebt noch');
+  sim(8);
+  ok(G(`players[0].alive`), 'kein Wiedereinstieg');
+  ok(G(`Math.hypot(players[0].x-ZONE.x, players[0].y-ZONE.y) >= ZONE.r`), 'Wiedereinstieg mitten in der Zone');
+  const after = G(`captain(0).hold`);
+  ok(after >= before, 'Fortschritt verloren: ' + before + ' → ' + after);
+  eq(G(`captain(0).score`), 0);
+  G(`Object.assign(players[0],{x:ZONE.x,y:ZONE.y})`); sim(2.5);
+  eq(G(`captain(0).score`), 1, 'Team Blau punktet nach der Restzeit');
+  G(`teamMode=false; tankCount=2; modeKey='classic'`);
+});
+
+// ---- Teams: Abschluss-Fixes ----
+test('Teams Regeltexte: Menü und Hügel-Rundenstart zeigen Teamtexte', () => {
+  G(`state='title'; teamMode=true; tankCount=4; modeKey='classic'`);
+  let tx = textsOf(`render();`).join('|');
+  ok(tx.includes('zuletzt noch Panzer auf dem Feld'), 'Teamtext Klassisch fehlt');
+  ok(!tx.includes('Jeder Abschuss zählt'), 'FFA-Text im Teammenü');
+  G(`teamMode=false; tankCount=4`);
+  ok(textsOf(`render();`).join('|').includes('Jeder Abschuss zählt'), 'FFA-Text fehlt ohne Teams');
+  G(`teamMode=true; tankCount=4; modeKey='koth'; target=99; newGame(true)`);
+  tx = textsOf(`render();`).join('|');
+  ok(tx.includes('mit eurem Team') && !tx.includes('allein'), 'Hügel-Teamtext im Spiel: ' + tx);
+  G(`teamMode=false; tankCount=2; modeKey='classic'; state='title'`);
+});
+test('Teams Fahnenraub: Teamwahl bleibt beim Moduswechsel', () => {
+  G(`state='title'; teamMode=false; tankCount=2; modeKey='koth'; tankChoice=[2,false]`);
+  G(`cycleMode(1)`); eq(G(`modeKey`), 'ctf');
+  G(`teamMode=true; tankCount=6`);
+  G(`cycleMode(1)`); G(`cycleMode(1)`); eq(G(`modeKey`), 'king');
+  eq(G(`tankLabel()`), '3 gegen 3');
+  // ohne Teamwahl in Fahnenraub: die alte Wahl (5) kommt zurück
+  G(`modeKey='koth'; teamMode=false; tankCount=5; cycleMode(1)`); eq(G(`tankCount`), 2);
+  G(`cycleMode(1)`); eq(G(`tankCount`), 5);
+  G(`teamMode=false; tankCount=2; modeKey='classic'`);
+});
+test('Teams Wiedereinstieg: eigene Hälfte', () => {
+  G(`teamMode=true; tankCount=6; modeKey='hunt'; target=99; newGame(true); freezeT=0; aiCtl=aiCtl.map(()=>null)`);
+  for (let k = 0; k < 12; k++) {
+    const i = [0, 2, 4, 1, 3, 5][k % 6];
+    G(`respawn(players[${i}])`);
+    const left = G(`players[${i}].x < OX + COLS * CS / 2`);
+    eq(left, i % 2 === 0, 'Platz ' + i + ' falsche Hälfte');
+  }
+  G(`teamMode=false; tankCount=2; modeKey='classic'`);
+});
+test('Teams Rendern: 3 gegen 3 mit Minen ohne Fehler', () => {
+  G(`teamMode=true; tankCount=6; modeKey='classic'; target=99; newGame(true); freezeT=0; aiCtl=players.map((p,i)=>i<2?null:aiNew(i,1));
+     mines.push({x:players[0].x+40,y:players[0].y,owner:players[0],armed:true},{x:players[1].x+40,y:players[1].y,owner:players[1],armed:true})`);
+  G(`render()`); G(`render()`);
+  G(`teamMode=false; tankCount=2; modeKey='classic'`);
+});
+
+
+// ---- Tintenfresser ----
+// Jagd mit 3 Panzern ohne KI und ohne Innenwände; danach lassen sich Panzer und Fresser gezielt setzen
+const FRESS = (n = 3, extra = '') => G(`modeKey='hunt'; teamMode=false; mapKind='pillars'; target=99; tankCount=${n}; newGame(true);
+  aiCtl=aiCtl.map(()=>null); freezeT=0; walls=walls.filter(w=>w.border); renderWalls(); ${extra}`);
+test('Tintenfresser: Power-up ruft ihn weit weg vom Rufer, für 30 s', () => {
+  FRESS(3, `Object.assign(players[0],{x:200,y:400}); pups=[{x:200,y:400,type:'fresser',age:1,life:15}]`);
+  sim(0.05);
+  ok(G(`!!monster && monster.owner === players[0]`), 'kein Fresser');
+  ok(G(`Math.hypot(monster.x-players[0].x, monster.y-players[0].y) > 4*CS`), 'zu nah am Rufer');
+  ok(G(`monster.t > 29 && monster.t <= 30`), 'Dauer stimmt nicht');
+  ok(!G(`hitsWall(monster.x, monster.y, FRESS_R)`), 'in der Wand');
+});
+test('Tintenfresser: jagt und frisst den nächsten Gegner, der Punkt geht an den Rufer', () => {
+  FRESS(3, `Object.assign(players[0],{x:150,y:150}); Object.assign(players[1],{x:700,y:400,protT:0,shieldT:0}); Object.assign(players[2],{x:1150,y:650,protT:0});
+    monster = { x: 900, y: 400, owner: players[0], t: 30, stun: 0 }`);
+  sim(1.6);   // nach ~1 s gefressen; in der Jagd nach 2 s wieder im Spiel, daher nicht länger warten
+  ok(!G(`players[1].alive`), 'Gegner nicht gefressen');
+  eq(G(`players[0].score`), 1);
+  ok(G(`players[0].alive`), 'Rufer gefressen');
+});
+test('Tintenfresser: Rufer und Mitspieler bleiben verschont', () => {
+  try {
+    G(`modeKey='hunt'; teamMode=true; mapKind='pillars'; target=99; tankCount=4; newGame(true); aiCtl=aiCtl.map(()=>null); freezeT=0;
+       walls=walls.filter(w=>w.border); renderWalls();
+       Object.assign(players[0],{x:640,y:400,protT:0}); Object.assign(players[2],{x:670,y:420,protT:0});
+       Object.assign(players[1],{x:150,y:150}); Object.assign(players[3],{x:1150,y:650});
+       monster = { x: 650, y: 405, owner: players[0], t: 30, stun: 0 }`);
+    sim(0.2);
+    ok(G(`players[0].alive && players[2].alive`), 'Rufer oder Mitspieler gefressen');
+  } finally { G(`teamMode=false`); }
+});
+test('Tintenfresser: eine Kugel drängt ihn zurück und verschwindet', () => {
+  FRESS(3, `Object.assign(players[1],{x:300,y:400,protT:0,shieldT:0}); Object.assign(players[0],{x:150,y:150}); Object.assign(players[2],{x:1150,y:650});
+    monster = { x: 600, y: 400, owner: players[0], t: 30, stun: 0 }; shotId++; const b = spawnBullet(players[1], 0, 'n', 540, 400); b.age = 1`);
+  sim(0.2);
+  ok(G(`monster.stun > 0`), 'nicht zurückgedrängt');
+  eq(G(`bullets.length`), 0);
+  const x0 = G(`monster.x`); sim(0.3);
+  ok(G(`monster.x`) >= x0 - 1, 'läuft trotz Treffer weiter aufs Ziel zu');
+});
+test('Tintenfresser: der Laser lähmt ihn länger', () => {
+  FRESS(3, `Object.assign(players[1],{x:300,y:400,a:0,protT:0}); players[1].weapon='laser'; players[1].ammo=1; players[1].cd=0;
+    Object.assign(players[0],{x:150,y:150}); Object.assign(players[2],{x:1150,y:650});
+    monster = { x: 700, y: 400, owner: players[0], t: 30, stun: 0 }; fire(players[1])`);
+  ok(G(`monster.stun >= 2`), 'Laser lähmt nicht');
+});
+test('Tintenfresser: nach Ablauf der Zeit ist er weg', () => {
+  FRESS(3, `Object.assign(players[0],{x:150,y:150}); Object.assign(players[1],{x:150,y:650,protT:99}); Object.assign(players[2],{x:300,y:650,protT:99});
+    monster = { x: 1100, y: 150, owner: players[0], t: 1, stun: 0 }`);
+  sim(1.2);
+  ok(G(`monster === null`), 'noch da');
+});
+test('Tintenfresser: Computer fliehen vor ihm', () => {
+  FRESS(3, `aiCtl[1] = aiNew(1, 1); Object.assign(players[1],{x:640,y:400}); Object.assign(players[0],{x:150,y:150,ghostT:99}); Object.assign(players[2],{x:150,y:650,ghostT:99});
+    monster = { x: 800, y: 400, owner: players[0], t: 30, stun: 99 }`);
+  const d0 = G(`Math.hypot(monster.x-players[1].x, monster.y-players[1].y)`);
+  sim(1.5);
+  const d1 = G(`Math.hypot(monster.x-players[1].x, monster.y-players[1].y)`);
+  ok(d1 > d0 + 60, 'flieht nicht: ' + Math.round(d0) + ' → ' + Math.round(d1));
+});
+test('Tintenfresser online: Schnappschuss überträgt ihn, ein ungültiger Rufer wird verworfen', () => {
+  try {
+    G(SNAP_HOST(`modeKey='hunt'; teamMode=false; tankCount=3; newGame(false); freezeT=0; monster = { x: 500, y: 300, owner: players[2], t: 12.5, stun: 0 }`));
+    G(SNAP_CLIENT(3));
+    ok(G(`!!monster && monster.owner === players[2] && monster.x === 500 && monster.y === 300`), 'nicht übertragen');
+    G(SNAP_HOST(`monster = { x: 500, y: 300, owner: players[1], t: 5, stun: 0 }`));
+    G(SNAP_CLIENT(3, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.X[2] = 42`));
+    ok(G(`monster === null`), 'ungültiger Rufer übernommen');
+  } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+test('Tintenfresser: Dauerlauf mit 6 Computern in allen Modi', () => {
+  const fails = [];
+  for (const mk of ['classic', 'hunt', 'koth', 'ctf', 'chaos', 'king']) {
+    try {
+      G(`modeKey='${mk}'; teamMode=false; mapKind='maze'; target=999; tankCount=6; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,1)); freezeT=0; summonFresser(players[0])`);
+      sim(20);
+      if (G(`state`) !== 'play') fails.push(mk + ': state=' + G(`state`));
+    } catch (e) { fails.push(mk + ': ' + (e && e.message)); }
+  }
+  ok(fails.length === 0, fails.join(' | '));
+});
+test('Tintenfresser-Demo (?fresser): legt schnell Tintenfresser aus, ohne Demo bleibt er selten', () => {
+  try {
+    FRESS(2, `fresserDemo = true; pups = []; pupT = 0; Object.assign(players[0],{x:150,y:150}); Object.assign(players[1],{x:1100,y:600})`);
+    G(`updPups(0.01)`);
+    eq(G(`pups.map(u => u.type)`), ['fresser']);
+    ok(G(`pupT >= 2 && pupT <= 3`), 'Abstand zu lang: ' + G(`pupT`));
+    G(`pupT = 0; updPups(0.01)`);
+    ok(G(`pups.filter(u => u.type === 'fresser').length === 1`), 'zwei Tintenfresser auf dem Feld');
+    G(`fresserDemo = false; let n = 0; for (let i = 0; i < 400; i++) { pups = []; monster = null; pupT = 0; updPups(0.01); if (pups[0] && pups[0].type === 'fresser') n++; } window.__fn = n`);
+    ok(G(`window.__fn < 40`), 'ohne Demo zu häufig: ' + G(`window.__fn`) + ' von 400');
+  } finally { G(`fresserDemo = false`); }
+});
+// ---- Geist (Demo ?demo): unsichtbar bis zum Schuss ----
+const GHOST_SETUP = `modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=aiCtl.map(()=>null); freezeT=0; walls=walls.filter(w=>w.border); renderWalls();
+     Object.assign(players[0],{x:300,y:360}); Object.assign(players[1],{x:1000,y:360}); pups=[{x:300,y:360,type:'ghost',age:0,life:15}]`;
+test('Geist ohne Demo: wie bisher 8 s, Schießen beendet ihn nicht', () => {
+  G(`demo = false; ` + GHOST_SETUP);
+  sim(0.1);
+  ok(G(`players[0].ghostT > 7 && players[0].ghostT <= 8`), 'Geist nicht 8 s: ' + G(`players[0].ghostT`));
+  G(`players[0].cd = 0; fire(players[0])`);
+  ok(G(`players[0].ghostT > 7`), 'Schuss beendet den Geist ohne Demo');
+  ok(G(`ghostAlpha(players[0]) > 0`), 'ohne Demo ganz unsichtbar');
+  eq(G(`pupDesc('ghost')`), 'Fast unsichtbar');
+});
+test('Demo-Geist: hält 30 s, der erste Schuss beendet ihn', () => {
+  try {
+    G(`demo = true; ` + GHOST_SETUP);
+    sim(0.1);
+    ok(G(`players[0].ghostT > 29`), 'Geist nicht 30 s: ' + G(`players[0].ghostT`));
+    G(`players[0].cd = 0; fire(players[0])`);
+    eq(G(`players[0].ghostT`), 0, 'Schuss beendet den Geist nicht');
+    eq(G(`pupDesc('ghost')`), 'Unsichtbar bis zum Schuss');
+  } finally { G(`demo = false`); }
+});
+test('Demo-Geist: für die anderen ganz unsichtbar, nur der eigene Bildschirm zeigt einen Hauch', () => {
+  try {
+    G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=3; newGame(true); aiCtl=[null, aiNew(1,1), aiNew(2,1)]; players[0].ghostT=10; players[1].ghostT=10`);
+    ok(G(`ghostAlpha(players[0]) > 0.1`), 'allein gegen Computer: sich selbst nicht sehen');
+    eq(G(`ghostAlpha(players[1])`), 0, 'Computer-Geist sichtbar');
+    G(`aiCtl=[null, null, aiNew(2,1)]`);
+    eq(G(`ghostAlpha(players[0])`), 0, 'zu zweit an einem Bildschirm: Geist sichtbar');
+    G(`window.__n0 = net; net = { role: 'client' }`);
+    ok(G(`ghostAlpha(players[1]) > 0.1 && ghostAlpha(players[0]) === 0`), 'online: falscher Panzer zu sehen');
+    G(`net = window.__n0; players[1].ghostT = 1; time = 0.05`);
+    ok(G(`ghostAlpha(players[1]) > 0.5`), 'kurz vor Ablauf blinkt er nicht');
+  } finally { G(`demo = false; net = window.__n0 === undefined ? net : window.__n0`); }
+});
+test('Demo-Geist: Computer sehen ihn erst, wenn er fast anstößt (ohne Demo schon aus 150 px)', () => {
+  try {
+    pickSetup([[300, 360], [420, 360], [1100, 100], [1100, 600]]);
+    G(`players[2].alive = false; players[3].alive = false; players[1].ghostT = 10; c.target = players[1]`);
+    G(`demo = false; aiSense(c, players[0], AI_LEVELS[1])`);
+    eq(G(`c.bb.vis`), true, 'ohne Demo: sieht den Geist auf 120 px nicht');
+    G(`demo = true; aiSense(c, players[0], AI_LEVELS[1])`);
+    eq(G(`c.bb.vis`), false, 'Demo: sieht den Geist auf 120 px');
+    G(`players[1].x = 345; aiSense(c, players[0], AI_LEVELS[1])`);
+    eq(G(`c.bb.vis`), true, 'Demo: sieht ihn auch beim Anstoßen nicht');
+  } finally { G(`demo = false`); }
+});
+test('Demo online: der Freund übernimmt die Demo-Einstellung des Gastgebers und verliert sie beim Verlassen', () => {
+  try {
+    G(`demo = true`);
+    G(SNAP_HOST(`modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0`));
+    G(`demo = false`);
+    G(SNAP_CLIENT(2));
+    eq(G(`demo`), true, 'Demo nicht übernommen');
+    G(`net = { role: 'client', menuDemo: false }; leaveOnline()`);
+    eq(G(`demo`), false, 'Demo bleibt nach dem Verlassen');
+  } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false`); }
+});
+test('Demo im Menü: „Demo: an“ schaltet um, und ein eröffnetes Online-Spiel schickt es dem Freund', () => {
+  try {
+    G(`leaveOnline(); demo = false; state = 'title'; menu = null; pressed.add('Demo'); handleMeta(); pressed.clear()`);
+    eq(G(`demo`), true, 'Menü schaltet Demo nicht ein');
+    G(SNAP_HOST(`modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0`));
+    eq(G(`window.__cap.dm`), 1, 'Gastgeber schickt Demo nicht');
+    G(`netSend=window.__s; net=window.__n0; state = 'title'; pressed.add('Demo'); handleMeta(); pressed.clear()`);
+    eq(G(`demo`), false, 'Menü schaltet Demo nicht aus');
+  } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false; state = 'title'`); }
+});
+test('Demo-Geist: der Tintenfresser sieht ihn nicht und jagt einen anderen (ohne Demo jagt er ihn)', () => {
+  try {
+    const setup = `Object.assign(players[1],{x:500,y:360,ghostT:20}); Object.assign(players[2],{x:1100,y:600,ghostT:0}); Object.assign(players[0],{x:150,y:150});
+      monster = { x: 300, y: 360, owner: players[0], t: 30, stun: 0 }`;
+    FRESS(3, `demo = true; ` + setup);
+    sim(0.3);
+    eq(G(`monster.target && monster.target.i`), 2, 'Demo: jagt den Geist');
+    G(`players[2].ghostT = 20; monster.retarget = 0`);
+    sim(0.3);
+    eq(G(`monster.target`), null, 'Demo: jagt einen Geist, obwohl alle unsichtbar sind');
+    FRESS(3, `demo = false; ` + setup);
+    sim(0.3);
+    eq(G(`monster.target && monster.target.i`), 1, 'ohne Demo: jagt den nächsten (Geist) nicht');
+  } finally { G(`demo = false`); }
+});
+test('Tintenfresser erscheint nie auf oder dicht neben einem Panzer', () => {
+  const bad = G(`(() => { const bad = []; for (let t = 0; t < 20; t++) { modeKey='hunt'; teamMode=false; mapKind=['maze','rooms','pillars'][t%3]; tankCount=[2,4,6][t%3]; newGame(true); freezeT=0; summonFresser(players[0]);
+    const d = Math.min(...players.slice(1).map(p => Math.hypot(p.x - monster.x, p.y - monster.y))); if (d < FRESS_SAFE) bad.push(Math.round(d)); } return bad; })()`);
+  eq(bad, [], 'zu nah an einem Panzer');
+});
+test('Demo-Tintenfresser: 20 s, ein Schuss lähmt 1,5 s, nach dem ersten Opfer satt (ohne Demo: 30 s, 0,6 s, frisst weiter)', () => {
+  try {
+    const three = `Object.assign(players[0],{x:150,y:150}); for (const i of [1,2,3]) Object.assign(players[i],{x:640,y:400,protT:0,shieldT:0,ghostT:0});
+      monster = { x: 640, y: 400, owner: players[0], t: 15, stun: 0 }`;
+    FRESS(4, `demo = true; summonFresser(players[0])`);
+    eq(G(`monster.t`), 20, 'Demo: nicht 20 s');
+    FRESS(4, `demo = true; summonFresser(players[0]); bullets = []`);
+    G(`spawnBullet(players[1], 0, 'n', monster.x - 10, monster.y); updBullets(1/60)`);
+    ok(G(`monster.stun > 1.4`), 'Demo: Schuss lähmt nicht 1,5 s: ' + G(`monster.stun`));
+    FRESS(4, `demo = true; ` + three);
+    sim(0.05);
+    eq(G(`monster`), null, 'Demo: nach dem ersten Opfer nicht satt');
+    eq(G(`players.filter(p => !p.alive).length`), 1, 'Demo: frisst mehr als einen');
+    FRESS(4, `demo = false; ` + three);
+    sim(0.05);
+    ok(G(`monster !== null && monster.eaten === 3`), 'ohne Demo: hört nach 3 auf');
+    FRESS(4, `demo = false; summonFresser(players[0])`);
+    eq(G(`monster.t`), 30, 'ohne Demo: nicht 30 s');
+  } finally { G(`demo = false`); }
+});
+test('KI zittert nicht vor einem Geist: fährt zur letzten bekannten Stelle, statt bei 90 px vor- und zurückzusetzen', () => {
+  try {
+    G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); freezeT=0; pups=[]; pupT=999; walls=walls.filter(w=>w.border); renderWalls();
+       aiCtl=[null, aiNew(1,1)]; navSync(); Object.assign(players[0],{x:675,y:400,ghostT:20,protT:99}); Object.assign(players[1],{x:590,y:400,a:0});
+       aiReset(aiCtl[1]); Object.assign(aiCtl[1], { target: players[0], wander: -1 }); Object.assign(aiCtl[1].bb, { ex: 675, ey: 400, seen: time - 1 });
+       window.__fl = 0; window.__ls = 0; window.__near = 999; window.__o = aiThink;
+       aiThink = (cc, dt) => { const r = window.__o(cc, dt); if (cc.i === 1) { const s = Math.sign(r.thr); if (s && window.__ls && s !== window.__ls) window.__fl++; if (s) window.__ls = s;
+         window.__near = Math.min(window.__near, Math.hypot(players[0].x - players[1].x, players[0].y - players[1].y)); } return r; }`);
+    G(`for (let k = 0; k < 120; k++) { players[0].ghostT = 20; players[0].protT = 99; pupT = 999; time += 1/60; update(1/60); }`);
+    ok(G(`window.__fl`) <= 2, 'Vor/Zurück-Wechsel in 2 s: ' + G(`window.__fl`));
+    ok(G(`window.__near`) < 60, 'fährt nicht zur letzten bekannten Stelle: ' + Math.round(G(`window.__near`)));
+  } finally { G(`aiThink = window.__o || aiThink; demo = false`); }
+});
+// ---- Zielvisier (Demo) ----
+test('Zielvisier: nur im Demo-Modus auf dem Feld und im Power-up-Fenster', () => {
+  try {
+    G(`demo = false`);
+    ok(G(`!pupKeys().includes('visier')`), 'ohne Demo im Fenster');
+    G(`modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); freezeT=0; window.__seen = new Set(); for (let i = 0; i < 400; i++) { pups = []; monster = null; pupT = 0; updPups(0.01); if (pups[0]) window.__seen.add(pups[0].type); }`);
+    ok(G(`!window.__seen.has('visier')`), 'ohne Demo ausgelegt');
+    G(`demo = true; window.__seen = new Set(); for (let i = 0; i < 400; i++) { pups = []; monster = null; pupT = 0; updPups(0.01); if (pups[0]) window.__seen.add(pups[0].type); }`);
+    ok(G(`window.__seen.has('visier') && pupKeys().includes('visier')`), 'Demo: nie ausgelegt');
+  } finally { G(`demo = false`); }
+});
+test('Zielvisier: hält 20 s und zeigt die Schussbahn bis zur ersten Wand; ein Demo-Geist verrät sich damit nicht', () => {
+  try {
+    G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=[null, null]; freezeT=0; walls=walls.filter(w=>w.border); renderWalls();
+       Object.assign(players[0],{x:300,y:360,a:0}); Object.assign(players[1],{x:1000,y:150}); pups=[{x:300,y:360,type:'visier',age:0,life:15}]`);
+    sim(0.1);
+    ok(G(`players[0].visT > 19.8 && players[0].visT <= 20`), 'nicht 20 s: ' + G(`players[0].visT`));
+    G(`window.__rl = []; window.__orl = ricochetLine; ricochetLine = (pts, b, a, c) => window.__rl.push({ pts: pts.length, b: b.length, endX: pts[pts.length - 1][0] }); drawLaserAim()`);
+    eq(G(`window.__rl.length`), 1, 'keine Bahn gezeichnet');
+    // Nach rechts gezielt: ein Stück Linie bis zur rechten Randwand, dort ein Punkt, kein Abpraller dahinter
+    eq(G(`window.__rl[0].pts`), 2, 'Bahn geht über die erste Wand hinaus');
+    eq(G(`window.__rl[0].b`), 1, 'kein Punkt an der Wand');
+    ok(G(`window.__rl[0].endX > 1100`), 'Bahn endet nicht an der rechten Wand: ' + G(`window.__rl[0].endX`));
+    G(`aiCtl = [null, null]; players[0].ghostT = 10; window.__rl = []; drawLaserAim()`);
+    eq(G(`window.__rl.length`), 0, 'Geist verrät sich mit dem Visier');
+    G(`players[0].ghostT = 0; players[0].visT = 0; window.__rl = []; drawLaserAim()`);
+    eq(G(`window.__rl.length`), 0, 'Bahn nach Ablauf noch da');
+  } finally { G(`ricochetLine = window.__orl || ricochetLine; demo = false`); }
+});
+test('Zielvisier online: der Schnappschuss überträgt die Restzeit', () => {
+  try {
+    G(SNAP_HOST(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0; players[1].visT = 12.5`));
+    G(SNAP_CLIENT(2));
+    eq(G(`players[1].visT`), 12.5);
+  } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false`); }
+});
+// ---- Klon (Demo) ----
+const KLON = (extra = '') => G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=[null, null]; freezeT=0; pups=[]; pupT=999;
+  walls=walls.filter(w=>w.border); renderWalls(); navSync(); Object.assign(players[0],{x:400,y:400,a:0}); Object.assign(players[1],{x:1100,y:150,a:Math.PI}); ${extra}`);
+test('Klon: nur im Demo-Modus, erscheint neben dem Besitzer und hält 30 s', () => {
+  try {
+    G(`demo = false`); ok(G(`!pupKeys().includes('klon')`), 'ohne Demo im Fenster');
+    KLON(`pups=[{x:400,y:400,type:'klon',age:0,life:15}]`);
+    G(`time += 1/60; update(1/60)`);
+    eq(G(`clones.length`), 1, 'kein Klon');
+    ok(G(`players[0].cloneT > 29.9 && players[0].cloneT <= 30`), 'nicht 30 s: ' + G(`players[0].cloneT`));
+    const d = G(`Math.hypot(clones[0].x - players[0].x, clones[0].y - players[0].y)`);
+    ok(d > 30 && d < 60, 'nicht neben dem Besitzer: ' + Math.round(d));
+  } finally { G(`demo = false`); }
+});
+test('Klon: fährt als Trupp mit und richtet sich nach dem Besitzer aus', () => {
+  try {
+    KLON(`summonClone(players[0])`);
+    // Besitzer fährt 2 s nach rechts unten (eingesetzt statt Tastatur), der Klon soll dranbleiben
+    G(`for (let k = 0; k < 120; k++) { players[0].a = 0.4; players[0].x += 140/60 * Math.cos(0.4); players[0].y += 140/60 * Math.sin(0.4); time += 1/60; update(1/60); }`);
+    const d = G(`Math.hypot(clones[0].x - players[0].x, clones[0].y - players[0].y)`);
+    ok(d < 90, 'Klon bleibt zurück: ' + Math.round(d));
+    G(`for (let k = 0; k < 90; k++) { time += 1/60; update(1/60); }`);
+    ok(G(`Math.abs(angDiff(clones[0].a, players[0].a)) < 0.15`), 'nicht ausgerichtet: ' + G(`clones[0].a`));
+  } finally { G(`demo = false`); }
+});
+test('Klon: schießt mit, wenn der Besitzer schießt; sein Abschuss zählt für den Besitzer', () => {
+  try {
+    KLON(`summonClone(players[0]); for (let k = 0; k < 60; k++) { time += 1/60; update(1/60); } bullets = []`);
+    G(`players[0].cd = 0; fire(players[0])`);
+    eq(G(`bullets.filter(b => b.kl).length`), 1, 'Klon schießt nicht mit');
+    eq(G(`bullets.filter(b => b.kl)[0].owner === players[0]`), true, 'Kugel gehört nicht dem Besitzer');
+    // Gegner direkt vor den Klon stellen, Klon schießt: Punkt für den Besitzer
+    G(`bullets = []; const c = clones[0]; Object.assign(players[1], { x: c.x + Math.cos(c.a) * 80, y: c.y + Math.sin(c.a) * 80, protT: 0, shieldT: 0 }); c.cd = 0; players[0].cd = 0; players[0].a += Math.PI; fire(players[0]);
+       for (let k = 0; k < 40; k++) { time += 1/60; update(1/60); }`);
+    eq(G(`players[0].score`), 1, 'Abschuss zählt nicht für den Besitzer');
+  } finally { G(`demo = false`); }
+});
+test('Klon: ein Treffer zerstört nur ihn; stirbt der Besitzer oder läuft die Zeit ab, verschwindet er', () => {
+  try {
+    KLON(`summonClone(players[0]); bullets = []`);
+    G(`const c = clones[0]; spawnBullet(players[1], 0, 'n', c.x - 12, c.y); updBullets(1/60)`);
+    eq(G(`clones.length`), 0, 'Treffer zerstört den Klon nicht');
+    eq(G(`players[0].alive`), true);
+    KLON(`summonClone(players[0]); players[0].protT = 0; players[0].shieldT = 0; hit(players[0], players[1]); time += 1/60; update(1/60)`);
+    eq(G(`clones.length`), 0, 'Klon bleibt nach dem Tod des Besitzers');
+    KLON(`summonClone(players[0]); players[0].cloneT = 0.01; time += 1/60; update(1/60); time += 1/60; update(1/60)`);
+    eq(G(`clones.length`), 0, 'Klon bleibt nach Ablauf');
+  } finally { G(`demo = false`); }
+});
+test('Klon online: Schnappschuss überträgt ihn, ungültige Besitzer werden verworfen; Zeichnen ohne Fehler', () => {
+  try {
+    G(SNAP_HOST(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0; summonClone(players[1])`));
+    G(SNAP_CLIENT(2));
+    ok(G(`clones.length === 1 && clones[0].owner === players[1]`), 'nicht übertragen');
+    G(`render()`);
+    G(SNAP_HOST(`summonClone(players[1])`));
+    G(SNAP_CLIENT(2, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.C[0][3] = 7`));
+    eq(G(`clones.length`), 0, 'ungültiger Besitzer übernommen');
+  } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false; clones = []`); }
+});
+test('Klon: Dauerlauf mit 6 Computern, alle mit Klon, in allen Modi', () => {
+  const fails = [];
+  try {
+    for (const mk of ['classic', 'hunt', 'koth', 'ctf', 'chaos', 'king']) {
+      try {
+        G(`demo = true; modeKey='${mk}'; teamMode=false; mapKind='maze'; target=999; tankCount=6; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,1)); freezeT=0; players.forEach(p => summonClone(p))`);
+        sim(12);
+        G(`render()`);
+        if (G(`state`) !== 'play') fails.push(mk + ': state=' + G(`state`));
+      } catch (e) { fails.push(mk + ': ' + (e && e.message)); }
+    }
+  } finally { G(`demo = false`); }
+  ok(fails.length === 0, fails.join(' | '));
+});
+test('Demo: Minen und 3-fach sind herausgenommen (liegen nicht aus, nicht im Fenster, nicht im Chaos); ohne Demo wie bisher', () => {
+  try {
+    const roll = `window.__seen = new Set(); for (let i = 0; i < 600; i++) { pups = []; monster = null; pupT = 0; updPups(0.01); if (pups[0]) window.__seen.add(pups[0].type); }
+      modeKey='chaos'; newGame(true); for (let r = 0; r < 40; r++) { newRound(); players.forEach(p => window.__seen.add('chaos:' + p.weapon)); }`;
+    G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=6; newGame(true); freezeT=0; ` + roll);
+    ok(G(`!pupKeys().includes('mine') && !pupKeys().includes('triple')`), 'Demo: noch im Fenster');
+    ok(G(`!window.__seen.has('mine') && !window.__seen.has('triple')`), 'Demo: liegen noch aus');
+    ok(G(`!window.__seen.has('chaos:mine') && !window.__seen.has('chaos:triple')`), 'Demo: im Chaos noch dabei');
+    ok(G(`typeof PUPS.mine === 'object' && typeof PUPS.triple === 'object'`), 'gelöscht statt herausgenommen');
+    G(`demo = false; modeKey='hunt'; newGame(true); freezeT=0; ` + roll);
+    ok(G(`pupKeys().includes('mine') && pupKeys().includes('triple') && window.__seen.has('mine') && window.__seen.has('triple')`), 'ohne Demo fehlen sie');
+  } finally { G(`demo = false; modeKey = 'classic'`); }
+});
+test('Demo: Verwirrung verwirrt auch den gegnerischen Tintenfresser 1,5 s, er läuft dann vom Ziel weg (ohne Demo nicht)', () => {
+  try {
+    const setup = `Object.assign(players[0],{x:150,y:150}); Object.assign(players[1],{x:600,y:400,protT:0}); Object.assign(players[2],{x:1100,y:650});
+      monster = { x: 800, y: 400, owner: players[0], t: 15, stun: 0 }; pups = [{ x: 1100, y: 650, type: 'confuse', age: 0, life: 15 }]`;
+    FRESS(3, `demo = true; ` + setup);
+    G(`time += 1/60; update(1/60)`);
+    ok(G(`monster.confT > 1.4 && monster.confT <= 1.5`), 'nicht 1,5 s verwirrt: ' + G(`monster.confT`));
+    const d0 = G(`Math.hypot(monster.x - players[1].x, monster.y - players[1].y)`);
+    sim(0.6);
+    const d1 = G(`Math.hypot(monster.x - players[1].x, monster.y - players[1].y)`);
+    ok(d1 > d0 + 40, 'läuft verwirrt nicht weg: ' + Math.round(d0) + ' → ' + Math.round(d1));
+    sim(1.2);
+    eq(G(`monster.confT <= 0`), true, 'bleibt länger als 1,5 s verwirrt');
+    G(`window.__tg = monster.target`);
+    const d2 = G(`Math.hypot(monster.x - window.__tg.x, monster.y - window.__tg.y)`);
+    sim(0.3);
+    ok(G(`Math.hypot(monster.x - window.__tg.x, monster.y - window.__tg.y)`) < d2 - 20, 'jagt danach nicht wieder');
+    // der eigene Rufer verwirrt seinen Fresser nicht
+    FRESS(3, `demo = true; ` + setup + `; pups = [{ x: 150, y: 150, type: 'confuse', age: 0, life: 15 }]`);
+    G(`time += 1/60; update(1/60)`);
+    ok(G(`!(monster.confT > 0)`), 'eigener Fresser verwirrt');
+    FRESS(3, `demo = false; ` + setup);
+    G(`time += 1/60; update(1/60)`);
+    ok(G(`!(monster.confT > 0)`), 'ohne Demo verwirrt');
+  } finally { G(`demo = false`); }
+});
+
+// ---------- Demo: Power-ups per Tab setzen (versteckt) ----------
+const SB_SETUP = `modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=[null, null]; freezeT=0; paused=false; pups=[]; sb.open=false; sb.pick=null`;
+const KEY = code => G(`pressed.add('${code}'); handleMeta(); pressed.clear()`);
+test('Demo-Leiste: Tab öffnet sie nur im Demo-Modus während einer Runde', () => {
+  try {
+    G(`demo = false; ` + SB_SETUP); KEY('Tab');
+    ok(G(`!sb.open`), 'ohne Demo offen');
+    G(`demo = true; ` + SB_SETUP); KEY('Tab');
+    ok(G(`sb.open`), 'mit Demo nicht offen');
+    KEY('Tab'); ok(G(`!sb.open`), 'zweites Tab schließt nicht');
+    G(`state = 'title'`); KEY('Tab'); ok(G(`!sb.open`), 'im Titelmenü offen');
+  } finally { G(`demo = false; sb.open = false; state = 'title'`); }
+});
+test('Demo-Leiste: Power-up wählen und aufs Feld setzen; gleiches Feld ersetzt; außerhalb abgelehnt; verfällt nicht', () => {
+  try {
+    G(`demo = true; ` + SB_SETUP); KEY('Tab');
+    G(`lastClick = [OX + 3 * CS + 30, OY + 2 * CS + 70]`);
+    KEY('SbField'); eq(G(`pups.length`), 0, 'ohne Wahl gesetzt');
+    KEY('SbPick:laser'); eq(G(`sb.pick`), 'laser');
+    KEY('SbField');
+    eq(G(`pups.length`), 1, 'nicht gesetzt');
+    eq(G(`[pups[0].x, pups[0].y, pups[0].type]`), G(`[OX + 3 * CS + CS / 2, OY + 2 * CS + CS / 2, 'laser']`), 'nicht in der Zellmitte');
+    KEY('SbPick:rocket'); KEY('SbField');
+    eq(G(`pups.length`), 1, 'zweites auf demselben Feld');
+    eq(G(`pups[0].type`), 'rocket', 'nicht ersetzt');
+    ok(!G(`sbPlace(10, 10)`), 'außerhalb des Feldes gesetzt');
+    // gesetzte verfallen nicht wie zufällige (15 s)
+    KEY('Tab'); sim(20);
+    ok(G(`pups.some(u => u.type === 'rocket')`), 'gesetztes Power-up nach 20 s verschwunden');
+  } finally { G(`demo = false; sb.open = false; state = 'title'`); }
+});
+test('Demo-Leiste: offline steht das Spiel, Esc schließt nur die Leiste (keine Pause)', () => {
+  try {
+    G(`demo = true; ` + SB_SETUP); KEY('Tab');
+    G(`players[0].x = 300; players[0].y = 360; window.__ft = pupT`);
+    G(`step(performance.now() + 500, false); step(performance.now() + 1000, false)`);
+    eq(G(`pupT`), G(`window.__ft`), 'Spiel läuft bei offener Leiste weiter');
+    KEY('Escape');
+    ok(G(`!sb.open`), 'Esc schließt die Leiste nicht');
+    ok(G(`!paused`), 'Esc hat pausiert');
+    G(`paused = true`); KEY('Tab'); ok(G(`!sb.open`), 'in der Pause offen');
+  } finally { G(`demo = false; sb.open = false; paused = false; state = 'title'`); }
+});
+test('Demo-Leiste: nirgends erwähnt (Power-up-Fenster und Steuerung nennen Tab nicht)', () => {
+  try {
+    G(`window.__txt = []; window.__ot = text; text = (t, ...a) => { window.__txt.push(String(t)); return window.__ot(t, ...a); }; window.__kc = keycap; keycap = (l, ...a) => { window.__txt.push(String(l)); return window.__kc(l, ...a); }`);
+    G(`demo = true; state = 'title'; menu = 'pups'; drawMenu(); menu = 'controls'; drawMenu(); menu = null; drawTitle()`);
+    ok(!G(`window.__txt.some(t => /\bTab\b|setzen|platzier/i.test(t))`), 'Hinweis gefunden: ' + G(`window.__txt.filter(t => /\bTab\b|setzen|platzier/i.test(t)).join(' | ')`));
+  } finally { G(`text = window.__ot || text; keycap = window.__kc || keycap; demo = false; menu = null`); }
+});
+test('KI: 6 Computer denken nicht alle im selben Bild nach (verteilt die Rechenlast)', () => {
+  try {
+    G(`modeKey='hunt'; teamMode=false; mapKind='maze'; target=999; tankCount=6; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,2)); freezeT=0;
+       window.__os = aiSense; window.__mx = 0; window.__cnt = 0; aiSense = (c, p, L) => { window.__cnt++; return window.__os(c, p, L); };
+       for (let f = 0; f < 240; f++) { window.__cnt = 0; time += 1/60; update(1/60); window.__mx = Math.max(window.__mx, window.__cnt); }`);
+    ok(G(`window.__mx`) <= 2, 'so viele Computer denken im selben Bild: ' + G(`window.__mx`));
+  } finally { G(`aiSense = window.__os || aiSense`); }
+});
+test('Demo-Geist online zu viert: der Gast auf Platz 3 sieht seinen eigenen Geist, nicht den von Platz 2', () => {
+  try {
+    G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=4; newGame(false); players[1].ghostT = 10; players[2].ghostT = 10;
+       window.__n0 = net; net = { role: 'client', me: 2 }`);
+    ok(G(`ghostAlpha(players[2]) > 0.1 && ghostAlpha(players[1]) === 0`), 'falscher Panzer zu sehen');
+  } finally { G(`net = window.__n0 === undefined ? net : window.__n0; demo = false`); }
+});
+
+// ---------- Demo: Profil (Name, Farbe) und Abend-Wertung ----------
+test('Profil: Speicher leeren', () => { speicherLeeren(); G(`demo = false; net = null`); });
+test('Profil: ohne Demo heißen und färben sich Panzer wie heute', () => {
+  G(`localStorage.setItem('spiele-profil', JSON.stringify({id:'aaaaaaaaaaaa',name:'Robin',farbe:'lila'})); demo=false; teamMode=false; modeKey='classic'; tankCount=2; newGame(true)`);
+  eq(G(`players.map(p=>p.def.name).join('|')`), 'Spieler 1|Computer');
+  eq(G(`players[0].def.color`), G(`TH.p[0][0]`));
+});
+test('Profil: allein gegen Computer – Name und Farbe, Computer nimmt eine andere', () => {
+  G(`demo=true; tankCount=4; newGame(true)`);
+  eq(G(`players[0].def.name`), 'Robin'); eq(G(`players[0].def.color`), G(`TH.pf.lila[0]`));
+  eq(G(`players[0].def.ink`), G(`TH.pf.lila[1]`)); eq(G(`players[0].def.rgb`), G(`Profil.hexRgb(TH.pf.lila[0])`));
+  eq(G(`new Set(players.map(p=>p.def.color)).size`), 4);
+  eq(G(`players[1].def.name`), 'Computer 1');
+  eq(G(`PDEF[0].name`), 'Spieler 1', 'PDEF bleibt unverändert');
+});
+test('Profil: Hell/Dunkel wechselt den Ton der Profilfarbe', () => {
+  try {
+    G(`applyTheme('dark')`); eq(G(`players[0].def.color`), G(`THEMES.dark.pf.lila[0]`));
+    eq(G(`players[1].def.color`), G(`THEMES.dark.pf.rot[0]`));
+  } finally { G(`applyTheme('light')`); }
+  eq(G(`players[0].def.color`), G(`THEMES.light.pf.lila[0]`));
+});
+test('Profil: Teammodus behält Teamfarben, Name bleibt', () => {
+  try {
+    G(`tankCount=4; teamMode=true; newGame(true)`);
+    eq(G(`players[0].def.color`), G(`TH.p[0][0]`)); eq(G(`players[0].def.name`), 'Robin');
+    eq(G(`players[2].def.color`), G(`TH.p[0][0]`));
+  } finally { G(`teamMode=false`); }
+});
+test('Profil: Farbtöne heutig, lesbar, unterscheidbar', () => {
+  for (const th of ['light','dark']) {
+    eq(G(`FARB_REIHE.slice(0,6).map(k=>THEMES.${th}.pf[k])`), G(`THEMES.${th}.p`));
+    const t = G(`THEMES.${th}.pf`), bg = G(`THEMES.${th}.paper`);
+    // Schrift (ink): 3,0 – die heutigen Töne von Orange und Pink (hell) liegen darunter nicht, bleiben aber Hex-genau
+    for (const k of G('Profil.FARBEN')) { ok(kontrast(t[k][0], bg) >= 2.2, th + ' ' + k); ok(kontrast(t[k][1], bg) >= 3, th + ' ' + k + ' ink'); }
+    const ks = G('Profil.FARBEN');
+    for (const a of ks) for (const b of ks) if (a < b) ok(abstand(t[a][0], t[b][0]) >= 20, th + ' ' + a + '/' + b);
+  }
+});
+test('Profil online: Gastgeber verteilt Namen und Farben je Platz', () => {
+  G(`net={role:'host', n:2, code:'ABCDE', guests:new Map([[1,{slot:1, pf:{id:'bbbbbbbbbbbb',name:'Max',farbe:'lila'}, send(m){ if (m.t === 'pf') window.__pfm = m; }}]]), remoteIns:{1:{thr:0,rot:0,fire:0}}, connected:true, started:true}; tankCount=2; newGame()`);
+  eq(G(`net.pf.map(x=>x&&x.name)`), ['Robin','Max']);
+  ok(G(`net.pf[0].farbe !== net.pf[1].farbe`));   // beide wollten Lila: Gastgeber behält, Max bekommt eine freie
+  eq(G(`players.map(p=>p.def.name)`), ['Robin','Max']);
+  eq(G(`window.__pfm.t + ':' + JSON.stringify(window.__pfm.l)`), 'pf:[["Robin","lila"],["Max","rot"]]');
+});
+test('Profil online: Sieg wird nur mit Sitz gemeldet, Abbruch nur ohne Meldung', () => {
+  G(`winner=0; profilSieg()`);
+  eq(G(`Profil.ergebnisseHolen('ABCDE').length`), 0, 'ohne Sitz keine Meldung');
+  G(`Profil.setzeSitz('ABCDE', Profil.laden()); winner=0; profilSieg()`);
+  const e = G(`Profil.ergebnisseHolen('ABCDE')`);
+  eq(e.map(x=>x.text), ['Robin']); eq(e[0].sieger, ['aaaaaaaaaaaa']);
+  G(`profilAbbruch()`); eq(G(`Profil.ergebnisseHolen('ABCDE').length`), 0, 'nach einem Sieg kein –');
+  G(`net.gemeldet = false; profilAbbruch(); profilAbbruch()`);
+  eq(G(`Profil.ergebnisseHolen('ABCDE').map(x=>x.text)`), ['–']);
+});
+test('Profil online: Computer-Sieg und Team-Sieg', () => {
+  G(`winner=1; aiCtl[1]=aiNew(1,1); profilSieg(); aiCtl[1]=null`);
+  eq(G(`Profil.ergebnisseHolen('ABCDE').map(x=>x.text + '|' + x.sieger.length)`), ['Computer|0']);
+  try {
+    G(`tankCount=4; teamMode=true; newGame(); winner=2; profilSieg()`);
+    const e = G(`Profil.ergebnisseHolen('ABCDE')`);
+    eq(e.map(x=>x.text), ['Team Blau (Robin, Computer 1)']); eq(e[0].sieger, ['aaaaaaaaaaaa']);
+  } finally { G(`teamMode=false; tankCount=2`); }
+});
+test('Profil online: Freund übernimmt Namen und Farben vom Gastgeber', () => {
+  G(`net={role:'client', me:1, code:'ABCDE', connected:true}; tankCount=2; aiCtl=[null,null]; demo=true; mkPlayers();
+     onNetData({t:'pf', l:[['Robin','lila'],['<b>Max</b>','rot']]})`);
+  eq(G(`players.map(p=>p.def.name)`), ['Robin','<b>Max</b>']);
+  eq(G(`players[1].def.color`), G(`TH.pf.rot[0]`));
+  G(`onNetData({t:'pf', l:[['X','tuerkis'], 5]})`);
+  eq(G(`players.map(p=>p.def.name)`), ['Spieler 1','Spieler 2']);
+});
+test('Profil: aufräumen', () => { G(`net = null; demo = false; teamMode = false; tankCount = 2; state = 'title'`); speicherLeeren(); });
+test('Fix: Gastgeber ohne Profil meldet den Sieg des Freundes', () => {
+  speicherLeeren();
+  G(`demo = true; net={role:'host', n:2, code:'HHHHH', guests:new Map([[1,{slot:1, pf:{id:'bbbbbbbbbbbb',name:'Max',farbe:'lila'}, send(){}}]]), remoteIns:{1:{thr:0,rot:0,fire:0}}, connected:true, started:true}; tankCount=2; newGame()`);
+  G(`Profil.setzeLobbyspiel('HHHHH'); winner = 1; profilSieg()`);
+  eq(G(`Profil.ergebnisseHolen('HHHHH').map(e => e.text)`), ['Max']);
+  G(`net = null; demo = false; state = 'title'`); speicherLeeren();
 });
