@@ -84,20 +84,6 @@
     background-size:20px 20px,20px 20px,4px 4px,4px 4px;background-position:-1px -1px}
   /* Hakenschlag liegt auf Punktrasterpapier */
   .sheet.hakenschlag{background-image:radial-gradient(var(--line-strong) 1.2px,transparent 1.6px);background-size:18px 18px;background-position:-9px -9px}
-  /* Querschläger liegt auf einem linierten Punkteblock mit rotem Randstrich */
-  .sheet.querschlaeger{background-image:
-      linear-gradient(90deg,transparent 20px,var(--margin) 20px,var(--margin) 22px,transparent 22px),
-      repeating-linear-gradient(to bottom,transparent 0,transparent 27px,var(--rule) 27px,var(--rule) 28px)}
-  .querschlaeger h2{font:400 34px/40px var(--marker);letter-spacing:.03em}
-  .scene.qs .linie{stroke:var(--line-strong);stroke-width:1.5}
-  .scene.qs .kopf{stroke:var(--ink);stroke-width:2.5}
-  .scene.qs .kopftext{font:400 15px var(--marker);fill:var(--ink);letter-spacing:.08em}
-  .scene.qs .karte{fill:var(--sheet);stroke:var(--ink);stroke-width:1.5}
-  .scene.qs .wert{font:600 11px var(--ui);fill:var(--ink)}
-  .scene.qs .summe{font:400 22px var(--brush);fill:var(--ink)}
-  .scene.qs .bahn{fill:none;stroke:var(--hot);stroke-width:2.5;stroke-dasharray:6 5;stroke-linecap:round}
-  .scene.qs .flug{fill:var(--sheet);stroke:var(--hot);stroke-width:2}
-  .scene.qs .treffer{stroke:var(--hot);stroke-width:3.5;stroke-linecap:round}
 
   .scene{display:block;width:100%;height:auto;margin:0 0 20px;overflow:visible}
 
@@ -578,38 +564,6 @@
         <div class="go"><span>Hakenschlag starten</span><kbd>H</kbd></div>
       </a>
     </li>
-    <li hidden>
-      <a class="sheet querschlaeger" href="querschlaeger.html" data-key="q">
-        <svg class="scene qs" viewBox="0 0 320 200" role="img" aria-label="Ein Punkteblock mit drei Zeilen: unten wird eine Karte gestrichelt in die mittlere Zeile geschossen, die rot durchgestrichen ist">
-          <text class="kopftext" x="30" y="24">QUERSCHLÄGER</text>
-          <path class="kopf" d="M30 34H300"/>
-          <!-- Zeile 1: Lena, 17 -->
-          <circle cx="40" cy="58" r="5" fill="var(--p1)"/>
-          <rect class="karte" x="96" y="44" width="20" height="28" rx="3"/><text class="wert" x="101" y="62">10</text>
-          <rect class="karte" x="122" y="44" width="20" height="28" rx="3"/><text class="wert" x="129" y="62">7</text>
-          <text class="summe" x="262" y="66">17</text>
-          <path class="linie" d="M30 82H300"/>
-          <!-- Zeile 2: Tom, getroffen -->
-          <circle cx="40" cy="106" r="5" fill="var(--p3)"/>
-          <rect class="karte" x="96" y="92" width="20" height="28" rx="3"/><text class="wert" x="102" y="110">K</text>
-          <rect class="karte" x="122" y="92" width="20" height="28" rx="3"/><text class="wert" x="129" y="110">9</text>
-          <rect class="flug" x="148" y="92" width="20" height="28" rx="3" transform="rotate(-8 158 106)"/><text class="wert" x="155" y="110" fill="var(--hot)">4</text>
-          <text class="summe" x="262" y="114">23</text>
-          <path class="treffer" d="M58 108L292 100"/>
-          <path class="linie" d="M30 130H300"/>
-          <!-- Zeile 3: du, schießt die 4 -->
-          <circle cx="40" cy="154" r="5" fill="var(--p2)"/>
-          <rect class="karte" x="96" y="140" width="20" height="28" rx="3"/><text class="wert" x="102" y="158">8</text>
-          <rect class="karte" x="122" y="140" width="20" height="28" rx="3"/><text class="wert" x="129" y="158">6</text>
-          <text class="summe" x="262" y="162">14</text>
-          <path class="bahn" d="M146 154C196 152 206 130 170 120"/>
-          <path class="linie" d="M30 178H300"/>
-        </svg>
-        <h2>Querschläger</h2>
-        <p>Blackjack mit Messer im Rücken: Alle spielen gegen den Dealer, aber jeder schießt einem anderen seine niedrigste Karte zu. Allein, an einem Gerät oder online bis vier.</p>
-        <div class="go"><span>Querschläger starten</span><kbd>Q</kbd></div>
-      </a>
-    </li>
   </ul>
 
   <aside class="zettel" id="zettel" aria-label="Heute Abend" hidden></aside>
@@ -717,8 +671,6 @@
     rikoschett: { name: 'Rikoschett',      dir: './',           page: 'index.html',    key: 'r', online: true, max: 4 },
     groessen:   { name: 'Größen schätzen', dir: './',           page: 'groessen.html', key: 'g', online: true, max: 4 },
     hakenschlag: { name: 'Hakenschlag',    dir: './',           page: 'hakenschlag.html', key: 'h', online: true, max: 4 },
-    // demo: nur mit Demo im Startmenü und in der Lobby
-    querschlaeger: { name: 'Querschläger', dir: './',           page: 'querschlaeger.html', key: 'q', online: true, max: 4, demo: true },
   };
   const $ = id => document.getElementById(id);
   const playUrl = (g, q) => new URL(GAMES[g].dir + GAMES[g].page + '?' + q, location.href).href;
@@ -1345,7 +1297,7 @@
 
   // Tastatur: F startet Formklau, R startet Rikoschett, G startet Größen schätzen, H startet Hakenschlag (in der Lobby: abstimmen), Pfeiltasten wechseln das Blatt
   const sheets = [...document.querySelectorAll('.sheet')];
-  // Blätter, die gerade zu sehen sind (Querschläger nur in der Demo)
+  // Blätter, die gerade zu sehen sind (Spiele mit demo: true nur in der Demo)
   const sichtbareBlaetter = () => sheets.filter(s => !(s.closest('li') && s.closest('li').hidden));
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.invite, .profil')) return;
@@ -1575,7 +1527,6 @@
   const MARKEN = {
     formklau: '1–2 an einem Gerät · online zu zweit', rikoschett: '1–2 an einem Gerät · online bis 4',
     groessen: '1–2 an einem Gerät · online bis 4', hakenschlag: 'allein gegen Computer · online bis 6',
-    querschlaeger: 'allein gegen Bots · an einem Gerät · online bis 4',
   };
   sheets.forEach(a => {
     const m = document.createElement('p'); m.className = 'marken'; m.textContent = MARKEN[gameOf(a)] || '';
