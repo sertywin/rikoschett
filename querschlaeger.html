@@ -1,0 +1,1078 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Querschläger</title>
+<meta name="description" content="Blackjack mit Messer im Rücken: Alle spielen gegen den Dealer, aber jeder darf einem anderen seine niedrigste Karte zuschießen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=JetBrains+Mono:wght@500&family=Mali:wght@400;600&family=Permanent+Marker&display=swap" rel="stylesheet">
+<script>
+  // Hell/Dunkel gilt für alle Spiele: gemeinsame Wahl in 'spiele-theme', sonst System (vor dem Zeichnen, damit nichts aufblitzt)
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<style>
+  :root{
+    --desk:#e4dccd; --sheet:#fbf8f1; --paper:#f3eee3;
+    --ink:#1f1b16; --text-2:#5e554a; --muted:#6f665a;
+    --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24);
+    --rule:rgba(31,111,134,.16); --margin:rgba(208,85,58,.45); --hot:#b8321c; --hot-soft:rgba(184,50,28,.12);
+    --card:#fffdf8; --card-red:#c2412b;
+    --p1:#1f6f86; --p2:#d0553a; --p3:#4d7a2a; --p4:#7a4a8c;
+    --shadow-1:rgba(31,27,22,.06); --shadow-2:rgba(31,27,22,.12);
+    --ease:cubic-bezier(.22,1,.36,1);
+    --ui:'Mali',system-ui,sans-serif; --marker:'Permanent Marker','Mali',cursive; --brush:'Caveat Brush','Mali',cursive; --mono:'JetBrains Mono',ui-monospace,monospace;
+    color-scheme:light;
+  }
+  /* Dunkel: Tafel und Kreide, wie in den anderen Spielen */
+  :root[data-theme="dark"]{
+    --desk:#111312; --sheet:#222624; --paper:#1a1d1b;
+    --ink:#ece9e1; --text-2:#aeaa9f; --muted:#959186;
+    --line:rgba(236,233,225,.10); --line-strong:rgba(236,233,225,.22);
+    --rule:rgba(79,179,207,.14); --margin:rgba(240,122,92,.45); --hot:#f07a5c; --hot-soft:rgba(240,122,92,.16);
+    --card:#2c312e; --card-red:#f08a70;
+    --p1:#4fb3cf; --p2:#f07a5c; --p3:#8cc65a; --p4:#c08ad6;
+    --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45);
+    color-scheme:dark;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:var(--sheet);color:var(--ink);font:400 16px/24px var(--ui);min-height:100vh}
+  [hidden]{display:none !important}
+
+  .sheet{display:flex;flex-direction:column;width:100%;min-height:100vh;min-height:100dvh;padding:16px 28px 24px;background:var(--sheet)}
+  #start,#tisch{width:min(900px,100%);margin:0 auto}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding:0 44px 14px 0;margin-bottom:20px;border-bottom:1.5px dashed var(--line-strong)}
+  .top a{padding:2px 4px;margin-left:-4px;border-radius:6px;font:500 15px/24px var(--ui);color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
+  .top a:hover{color:var(--ink)}
+  .top .stand{font:500 14px/24px var(--mono);color:var(--text-2)}
+
+  .theme-toggle{position:fixed;top:8px;right:8px;z-index:20;width:36px;height:36px;padding:0;border-radius:50%;
+    display:grid;place-items:center;cursor:pointer;color:var(--text-2);background:var(--sheet);
+    border:1px solid var(--line-strong);box-shadow:0 1px 2px var(--shadow-1);
+    transition:color .15s var(--ease),transform .12s var(--ease)}
+  .theme-toggle:hover{color:var(--ink)}
+  .theme-toggle:active{transform:scale(.94)}
+  .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .theme-toggle svg{width:18px;height:18px;display:block}
+
+  h1{margin:0;font:400 44px/48px var(--marker);letter-spacing:.01em}
+  .lead{margin:8px 0 24px;color:var(--text-2);font-size:17px;line-height:26px;max-width:58ch}
+
+  button.btn{font:600 16px/20px var(--ui);color:var(--sheet);background:var(--ink);border:1px solid var(--ink);
+    border-radius:8px;height:48px;padding:0 24px;cursor:pointer;transition:opacity .15s var(--ease),transform .12s var(--ease)}
+  button.btn:hover{opacity:.88}
+  button.btn:active{transform:scale(.98)}
+  button.btn:disabled{opacity:.4;cursor:default}
+  button.btn.secondary{color:var(--ink);background:transparent;border-color:var(--line-strong)}
+  button.btn.secondary:hover{opacity:1;background:var(--paper)}
+  button:focus-visible,a:focus-visible{outline:2px solid var(--p1);outline-offset:3px}
+  kbd{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 6px;
+    font:600 13px/1 var(--ui);color:var(--text-2);background:var(--paper);border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:5px}
+  .btn kbd{margin-left:10px;color:var(--sheet);background:transparent;border-color:color-mix(in srgb,var(--sheet) 40%,transparent)}
+  .btn.secondary kbd{color:var(--text-2);border-color:var(--line-strong)}
+
+  /* ---------- Start ---------- */
+  .pick{display:inline-flex;padding:4px;gap:4px;border-radius:10px;background:var(--paper);border:1px solid var(--line);margin-bottom:20px;flex-wrap:wrap}
+  .pick label{position:relative;cursor:pointer}
+  .pick input{position:absolute;opacity:0;width:1px;height:1px}
+  .pick span{display:block;padding:6px 18px;border-radius:7px;font-weight:600;font-size:15px;line-height:24px;color:var(--text-2);
+    transition:background-color .15s var(--ease),color .15s var(--ease)}
+  .pick label:hover span{color:var(--ink)}
+  .pick input:checked+span{background:var(--ink);color:var(--sheet)}
+  .pick input:focus-visible+span{outline:2px solid var(--p1);outline-offset:2px}
+  .pick input:disabled+span{opacity:.45;cursor:default}
+  .optionen{display:flex;flex-wrap:wrap;gap:12px 28px;margin:0 0 24px}
+  .optionen label{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;color:var(--text-2)}
+  .optionen select{font:600 15px/24px var(--ui);color:var(--ink);background:var(--paper);border:1px solid var(--line-strong);border-radius:8px;padding:6px 10px}
+  .hinweis{margin:-8px 0 20px;color:var(--muted);font-size:15px}
+  .how{margin:28px 0 0;padding:0;list-style:none;color:var(--text-2);font-size:15px;line-height:23px;max-width:70ch}
+  .how li{display:flex;gap:10px;margin-top:6px}
+  .how li::before{content:'–';color:var(--muted)}
+
+  /* ---------- Spielblock: liniertes Papier, gedruckte Kopfzeile, roter Randstrich ---------- */
+  .block{position:relative;border:1px solid var(--line-strong);border-radius:6px;padding:0 16px 10px 64px;
+    background-color:var(--paper);
+    background-image:linear-gradient(90deg,transparent 46px,var(--margin) 46px,var(--margin) 48px,transparent 48px),
+      repeating-linear-gradient(to bottom,transparent 0,transparent 31px,var(--rule) 31px,var(--rule) 32px);
+    box-shadow:0 1px 0 var(--line),0 10px 28px var(--shadow-1)}
+  .block .kopf{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 0 10px;
+    border-bottom:2px solid var(--ink);margin-bottom:2px}
+  .block .kopf b{font:400 22px/28px var(--marker);letter-spacing:.06em}
+  .block .kopf span{font:500 13px/20px var(--mono);color:var(--text-2);text-transform:uppercase;letter-spacing:.08em}
+  .zeile{display:grid;grid-template-columns:150px minmax(0,1fr) 72px 270px;align-items:center;gap:12px;
+    min-height:76px;padding:8px 6px;border-bottom:1.5px solid var(--line-strong);position:relative}
+  .zeile.dealer{border-bottom:4px double var(--ink)}
+  .zeile.ich{background:color-mix(in srgb,var(--c,var(--p1)) 9%,transparent);border-radius:8px}
+  .zeile .name{font:600 15px/20px var(--ui);color:var(--c,var(--ink));display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .zeile .name::before{content:'';flex:none;width:11px;height:11px;border-radius:50%;background:var(--c,var(--ink))}
+  .zeile.dealer .name::before{display:none}
+  .zeile .chips{font:500 12px/18px var(--mono);color:var(--text-2)}
+  .zeile .delta{font:400 22px/24px var(--brush);margin-left:6px}
+  .zeile .delta.plus{color:var(--p3)} .zeile .delta.minus{color:var(--hot)}
+  .zeile .summe{font:400 32px/1 var(--brush);text-align:center;white-space:nowrap}
+  .zeile.getroffen .karten,.zeile.getroffen .summe{text-decoration:line-through;text-decoration-color:var(--hot);text-decoration-thickness:3px}
+  .zeile.getroffen::after{content:'';position:absolute;left:150px;right:280px;top:50%;height:3px;background:var(--hot);border-radius:2px;transform:rotate(-2deg);animation:strich .45s var(--ease) both}
+  @keyframes strich{from{transform:scaleX(0) rotate(-2deg);transform-origin:left}to{transform:scaleX(1) rotate(-2deg);transform-origin:left}}
+  .zeile.raus{opacity:.5}
+  .karten{display:flex;align-items:center;min-height:58px}
+  .k{display:inline-grid;place-items:center;flex:none;width:40px;height:56px;border-radius:6px;background:var(--card);
+    border:1.5px solid var(--ink);font:600 17px/1 var(--ui);color:var(--ink);box-shadow:0 1px 0 var(--line-strong);position:relative;margin-right:-8px}
+  .k small{position:absolute;bottom:4px;font-size:12px;line-height:1}
+  .k.rot{color:var(--card-red)}
+  .k.zu{background:repeating-linear-gradient(45deg,var(--paper) 0 6px,color-mix(in srgb,var(--ink) 10%,var(--paper)) 6px 12px)}
+  .k.waffe{outline:3px solid var(--hot);outline-offset:2px;z-index:2}
+  .k.neu{animation:rein .35s var(--ease) both}
+  .k.geflogen{outline:3px dashed var(--hot);outline-offset:2px;animation:flug .6s var(--ease) both}
+  @keyframes rein{from{opacity:0;transform:translateY(-14px) rotate(-6deg)}}
+  @keyframes flug{from{opacity:0;transform:translateX(-120px) rotate(-20deg)}}
+  .aktion{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;color:var(--text-2)}
+  .aktion .status{font-weight:600}
+  .aktion .status.heiss{color:var(--hot)}
+  .chip{font:600 14px/1 var(--ui);height:34px;min-width:40px;padding:0 10px;border-radius:17px;cursor:pointer;
+    color:var(--ink);background:var(--sheet);border:1.5px solid var(--line-strong);transition:background-color .12s var(--ease),border-color .12s var(--ease)}
+  .chip:hover{border-color:var(--ink)}
+  .chip.an{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+  .chip.voll{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+  .chip:disabled{opacity:.4;cursor:default}
+  .ziel{font:600 13px/1 var(--ui);height:32px;padding:0 12px;border-radius:16px;cursor:pointer;color:var(--ink);
+    background:var(--sheet);border:2px dashed var(--ink)}
+  .ziel.trifft{border-color:var(--hot);color:var(--hot)}
+  .ziel.gewaehlt{border-style:solid;background:var(--hot);border-color:var(--hot);color:#fff}
+  .gefahr{flex-basis:100%;font:600 12px/16px var(--ui);color:var(--hot)}
+  .munition{flex-basis:100%;font:500 12px/16px var(--mono);color:var(--text-2)}
+  .uhr{font:500 13px/16px var(--mono);color:var(--hot)}
+
+  /* Online (wie Größen schätzen) */
+  .online{margin:0 0 8px;padding:20px 0 0;border-top:1.5px dashed var(--line-strong)}
+  .on-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+  .online h3{margin:0 0 4px;font:600 17px/24px var(--ui)}
+  .online p{margin:0 0 14px;color:var(--text-2);font-size:15px;line-height:23px}
+  .online input[type=text]{min-width:0;height:48px;padding:0 12px;border-radius:8px;outline:none;
+    font:500 18px/24px var(--mono);color:var(--ink);background:var(--paper);border:1px solid var(--line-strong)}
+  .online input[type=text]:focus{border-color:var(--ink)}
+  .code-row{display:flex;gap:8px}
+  .code-row input{flex:1;letter-spacing:.2em;text-transform:uppercase}
+  .online .code{margin:4px 0 12px;font:500 40px/48px var(--mono);letter-spacing:.2em;color:var(--ink)}
+  #link{display:block;width:100%;margin-bottom:4px;font-size:14px !important}
+  button.btn.quiet{color:var(--text-2);background:transparent;border-color:transparent;padding:0 8px}
+  button.btn.quiet:hover{opacity:1;color:var(--ink)}
+  .net-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+  .net-status{margin:0;min-height:23px;color:var(--text-2);font-size:15px;line-height:23px}
+  .net-status:empty{display:none}
+  #endeNotiz{margin:0 0 12px;color:var(--text-2)}
+  #endeNotiz:empty{display:none}
+  @media (max-width:720px){ .on-cols{grid-template-columns:1fr;gap:20px} }
+
+  /* Weitergeben an einem Gerät: deckt den ganzen Tisch ab */
+  .uebergabe{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:24px;background:var(--sheet);
+    background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,var(--rule) 31px,var(--rule) 32px)}
+  .uebergabe > div{text-align:center;max-width:420px}
+  .uebergabe p{margin:0 0 6px;font:400 34px/40px var(--brush)}
+  .uebergabe small{display:block;margin-bottom:22px;color:var(--text-2);font-size:15px}
+
+  /* Ende */
+  #ende{margin-top:20px;padding:18px 20px;border:1.5px dashed var(--line-strong);border-radius:10px}
+  #ende h2{margin:0 0 8px;font:400 34px/40px var(--brush)}
+  #ende ol{margin:0 0 16px;padding-left:22px}
+  #ende li{font-weight:600}
+  #ende .sieger{display:inline-block;padding:0 8px;border:2.5px solid var(--hot);border-radius:50% 45% 55% 50%;transform:rotate(-2deg)}
+  .actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+  @media (max-width:720px){
+    .sheet{padding:12px 12px 20px}
+    .block{padding:0 8px 8px 30px;background-image:linear-gradient(90deg,transparent 18px,var(--margin) 18px,var(--margin) 20px,transparent 20px),
+      repeating-linear-gradient(to bottom,transparent 0,transparent 31px,var(--rule) 31px,var(--rule) 32px)}
+    .zeile{grid-template-columns:minmax(0,1fr) 56px;grid-template-areas:"wer summe" "karten summe" "aktion aktion";gap:4px 8px}
+    .zeile .wer{grid-area:wer} .zeile .karten{grid-area:karten} .zeile .summe{grid-area:summe} .zeile .aktion{grid-area:aktion}
+    .zeile.getroffen::after{left:0;right:60px}
+    .k{width:32px;height:46px;font-size:15px;margin-right:-10px}
+    .zeile{grid-template-columns:minmax(0,1fr) 72px}
+    .zeile .summe{font-size:26px}
+    .block .kopf{flex-wrap:wrap}
+    .hide-sm{display:none}
+  }
+</style>
+<script src="querschlaeger-regeln.js"></script>
+<script src="profil.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+<main class="sheet">
+  <div class="top">
+    <a href="spiele.html">‹ Alle Spiele</a>
+    <div class="stand" id="stand" aria-live="polite"></div>
+  </div>
+
+  <!-- Start -->
+  <section id="start">
+    <h1>Querschläger</h1>
+    <p class="lead">Blackjack mit Messer im Rücken: Alle spielen gegen den Dealer, aber nach dem Ziehen schießt jeder einem anderen seine niedrigste Karte zu. Wer über 21 kommt, verliert seinen Einsatz.</p>
+    <div class="pick" role="radiogroup" aria-label="Wie gespielt wird">
+      <label><input type="radio" name="modus" value="allein" checked><span>Allein gegen Bots</span></label>
+      <label><input type="radio" name="modus" value="geraet"><span>An einem Gerät</span></label>
+      <label><input type="radio" name="modus" value="online"><span>Online</span></label>
+    </div>
+    <div class="optionen" id="optAllein">
+      <label>Bots <select id="bots"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
+      <label>Stärke <select id="staerke"><option value="einfach">einfach</option><option value="schwer" selected>schwer</option></select></label>
+    </div>
+    <div class="optionen" id="optGeraet" hidden>
+      <label>Menschen <select id="menschen"><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select></label>
+      <label>Bots dazu <select id="botsGeraet"><option value="0" selected>0</option><option value="1">1</option><option value="2">2</option></select></label>
+      <label>Stärke <select id="staerkeGeraet"><option value="einfach">einfach</option><option value="schwer" selected>schwer</option></select></label>
+    </div>
+    <p class="hinweis" id="hinweisGeraet" hidden>Höchstens 4 Plätze. Vor der Sabotage gebt ihr das Gerät reihum weiter, damit keiner sieht, auf wen der andere zielt.</p>
+    <div class="online" id="online" hidden>
+      <div class="on-cols" id="onStart">
+        <div>
+          <h3>Spiel erstellen</h3>
+          <p>Du bekommst einen Code und einen Link für bis zu drei Freunde.</p>
+          <button class="btn" id="btnHost" type="button">Spiel erstellen</button>
+        </div>
+        <div>
+          <h3>Code bekommen?</h3>
+          <p>Gib den Code deines Freundes ein.</p>
+          <form class="code-row" id="joinForm">
+            <input type="text" id="codeIn" maxlength="5" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Code deines Freundes">
+            <button class="btn">Beitreten</button>
+          </form>
+        </div>
+      </div>
+      <div id="onWait" hidden>
+        <h3>Schick deinen Freunden den Code oder den Link</h3>
+        <p class="code" id="codeOut"></p>
+        <input type="text" id="link" readonly aria-label="Link zum Spiel">
+        <div class="optionen" style="margin:16px 0 0">
+          <label>Bots dazu <select id="onBots"><option value="auto" selected>automatisch</option><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></label>
+          <label>Stärke <select id="onStaerke"><option value="einfach">einfach</option><option value="schwer" selected>schwer</option></select></label>
+        </div>
+        <p class="hinweis" style="margin:8px 0 0">Automatisch: zu zweit spielt ein Bot mit, sonst keiner. Höchstens 4 Plätze.</p>
+        <div class="actions" style="margin-top:16px">
+          <button class="btn secondary" id="btnCopy" type="button">Link kopieren</button>
+          <button class="btn secondary" id="btnShare" type="button" hidden>Teilen</button>
+          <button class="btn quiet" id="btnCancel" type="button">Abbrechen</button>
+        </div>
+      </div>
+      <div class="net-row"><p class="net-status" id="netStatus" aria-live="polite"></p><button class="btn quiet" id="btnStop" type="button" hidden>Abbrechen</button><button class="btn" id="btnGoNow" type="button" hidden>Jetzt starten</button></div>
+    </div>
+    <div id="goWrap"><button class="btn" id="los" type="button">Los geht’s<kbd class="hide-sm">Enter</kbd></button></div>
+    <ul class="how">
+      <li>Jeder setzt 5 bis 25 Chips und bekommt zwei Karten. Wer genau 21 hat, hat Blackjack.</li>
+      <li>Alle ziehen gleichzeitig: Karte oder Stehen, bis keiner mehr will.</li>
+      <li>Dann schießt jeder verdeckt einem anderen seine niedrigste Karte zu. Kommt der über 21, bekommst du so viel, wie du gesetzt hast.</li>
+      <li>Zum Schluss zieht der Dealer bis 17. Nach 10 Runden gewinnt, wer die meisten Chips hat.</li>
+    </ul>
+  </section>
+
+  <!-- Tisch -->
+  <section id="tisch" hidden>
+    <div class="block" id="block"></div>
+    <div id="ende" hidden>
+      <h2 id="endeTitel"></h2>
+      <ol id="endeListe"></ol>
+      <p id="endeNotiz"></p>
+      <div class="actions"><button class="btn" id="again" type="button">Nochmal<kbd class="hide-sm">Enter</kbd></button><button class="btn secondary" id="toLobby" type="button" hidden>Zur Lobby<kbd class="hide-sm">L</kbd></button></div>
+    </div>
+  </section>
+</main>
+<div class="uebergabe" id="uebergabe" hidden>
+  <div><p id="uebergabeText"></p><small>Nicht hinschauen – gleich wird verdeckt gezielt.</small>
+  <button class="btn" id="bereit" type="button">Bereit<kbd class="hide-sm">Enter</kbd></button></div>
+</div>
+
+<script>
+const Q = globalThis.Querschlaeger;
+const PF = window.Profil || null;
+let DEMO = new URLSearchParams(location.search).has('demo');
+let TEMPO = 1;       // Faktor für alle Animationsdauern; 0 = alles sofort (Tests)
+let T = null;        // der Tisch, siehe starte()
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const spaeter = (ms, f) => { if (TEMPO === 0) f(); else setTimeout(f, ms * TEMPO); };
+const zufallsSeed = () => (window.crypto && crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random() * 2 ** 32));
+const MENSCH = ['du', 'mensch', 'gast'];
+// Töne je Farbschlüssel des Profils, wie in den anderen Spielen
+const PF_TOENE = {
+  light: { blau: '#1f6f86', rot: '#d0553a', gruen: '#4d7a2a', lila: '#7a4a8c', orange: '#d98612', pink: '#cc4f8a', gelb: '#a89000', braun: '#8a5a3b' },
+  dark:  { blau: '#4fb3cf', rot: '#f07a5c', gruen: '#8cc65a', lila: '#c08ad6', orange: '#f0a040', pink: '#f28cba', gelb: '#e6d25a', braun: '#c4946a' }
+};
+const FARB_REIHE = ['blau', 'rot', 'gruen', 'lila', 'orange', 'pink', 'gelb', 'braun'];
+const thema = () => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+// Profil (nur in der Demo): Platz 0 bekommt Name (an einem Gerät) und Farbe, die anderen freie Farben
+function profilVerteilen(plaetze) {
+  const pr = PF && DEMO ? PF.laden() : null;
+  if (!pr) return;
+  if (plaetze[0].art === 'mensch') { plaetze[0].name = pr.name || plaetze[0].name; plaetze[0].id = pr.id; }
+  if (plaetze[0].art === 'du') plaetze[0].id = pr.id;
+  const f = PF.verteilen(plaetze.map((p, i) => (i === 0 ? pr.farbe : null)), FARB_REIHE);
+  plaetze.forEach((p, i) => { p.farbe = f[i] || null; });
+}
+const istMensch = p => MENSCH.includes(p.art);
+
+// ---------- Tisch aufbauen ----------
+// T = { modus, plaetze[{ name, farbe, art, bot, id }], ich, z (nur Gastgeber/offline), s (Sicht), wahl[], gewaehlt[],
+//       frist, uebergabe, vorbei, letzteEinsaetze[], optionen, auswahl{einsatz[], ziel}, getroffen:Set, markiert, chipsVorher[], dealerZeigen }
+function starte({ modus = 'allein', menschen = 1, bots = 2, staerke = 'schwer', seed } = {}) {
+  const plaetze = [];
+  if (modus === 'allein') plaetze.push({ name: 'Du', farbe: null, art: 'du', bot: null, id: null });
+  else for (let i = 0; i < menschen; i++) plaetze.push({ name: 'Spieler ' + (i + 1), farbe: null, art: 'mensch', bot: null, id: null });
+  for (let i = 0; i < bots; i++) plaetze.push({ name: 'Bot ' + (i + 1), farbe: null, art: 'bot', bot: staerke, id: null });
+  if (plaetze.length < 2 || plaetze.length > 4) throw new Error('Querschläger: 2 bis 4 Plätze');
+  profilVerteilen(plaetze);
+  tischAufbauen(plaetze, modus, modus === 'allein' ? 0 : null, { modus, menschen, bots, staerke }, seed);
+}
+// gemeinsamer Aufbau für offline und den Gastgeber online
+function tischAufbauen(plaetze, modus, ich, optionen, seed) {
+  const z = Q.neuesSpiel({ spieler: plaetze.map(p => ({ name: p.name, bot: p.art === 'bot' ? p.bot : null })), seed: seed == null ? zufallsSeed() : seed });
+  T = leererTisch(modus, plaetze, ich);
+  T.z = z; T.s = Q.sicht(z); T.optionen = optionen; T.chipsVorher = z.spieler.map(s => s.chips);
+  $('start').hidden = true; $('tisch').hidden = false; $('ende').hidden = true; $('endeNotiz').textContent = '';
+  fortsetzen();
+}
+function leererTisch(modus, plaetze, ich) {
+  return {
+    modus, plaetze, ich, z: null, s: null, wahl: [], gewaehlt: [], frist: null, fristEnde: null, uebergabe: null, vorbei: false,
+    letzteEinsaetze: plaetze.map(() => 10), optionen: null, schritt: 0,
+    auswahl: { einsatz: plaetze.map(() => 10), ziel: null }, getroffen: new Set(), markiert: {}, geflogen: {}, chipsVorher: [], dealerZeigen: null, busy: false,
+    aufgedeckt: false
+  };
+}
+
+function nochmal() {
+  if (!T) return;
+  if (T.modus === 'online') return onlineNochmal();
+  const o = T.optionen;
+  starte({ modus: o.modus, menschen: o.menschen, bots: o.bots, staerke: o.staerke });
+}
+
+// Für Tests: einen fertigen Regel-Zustand übernehmen
+function ladeZustand(z) {
+  T.z = z; T.s = Q.sicht(z); T.wahl = []; T.gewaehlt = []; T.vorbei = false; T.getroffen = new Set(); T.markiert = {};
+  T.chipsVorher = z.spieler.map(s => s.chips + s.einsatz); T.dealerZeigen = null; T.auswahl.ziel = null;
+  $('ende').hidden = true;
+  fortsetzen();
+}
+
+// ---------- Wer entscheidet gerade? ----------
+// Plätze, die in der laufenden Phase eine Entscheidung treffen (Menschen und Bots)
+function entscheider(s) {
+  if (!s) return [];
+  const idx = s.spieler.map((_, i) => i);
+  if (s.phase === 'einsatz') return idx.filter(i => s.spieler[i].chips > 0);
+  if (s.phase === 'ziehen') return idx.filter(i => s.spieler[i].status === 'aktiv');
+  if (s.phase === 'sabotage') return idx.filter(i => Q.erlaubteZiele(s, i).length > 0);
+  return [];
+}
+// Steuert dieses Gerät den Platz?
+function steuert(i) {
+  const p = T && T.plaetze[i];
+  if (!p) return false;
+  if (T.modus === 'online') return i === T.ich && istMensch(p);
+  if (!(p.art === 'du' || p.art === 'mensch')) return false;
+  // an einem Gerät zielt in der Sabotage nur, wer das Gerät gerade hat und „Bereit“ gedrückt hat
+  if (T.modus === 'geraet' && T.s.phase === 'sabotage') return T.uebergabe === i && T.aufgedeckt;
+  return true;
+}
+const offeneMenschen = () => entscheider(T.s).filter(i => istMensch(T.plaetze[i]) && !T.gewaehlt[i]);
+// Aus wessen Sicht zeigt der Block Munition, Ziele und Gefahr?
+const blick = () => (T.ich != null ? T.ich : T.aufgedeckt ? T.uebergabe : null);
+function bereit() {
+  if (!T || T.uebergabe == null || T.aufgedeckt) return;
+  T.aufgedeckt = true; T.auswahl.ziel = null;
+  render();
+}
+
+// ---------- Entscheidungen ----------
+function gueltig(s, i, wert) {
+  if (s.phase === 'einsatz') return Number.isFinite(Number(wert));
+  if (s.phase === 'ziehen') return wert === true || wert === false;
+  if (s.phase === 'sabotage') return wert === null || Q.erlaubteZiele(s, i).includes(wert);
+  return false;
+}
+function waehle(platz, wert) {
+  if (!T || T.vorbei || T.busy) return;
+  if (!steuert(platz)) return;
+  if (!T.z) return gastWahl(platz, wert);
+  nimmWahl(platz, wert);
+}
+function nimmWahl(platz, wert) {
+  if (!entscheider(T.s).includes(platz) || !istMensch(T.plaetze[platz]) || !gueltig(T.s, platz, wert)) return;
+  T.wahl[platz] = T.s.phase === 'einsatz' ? Number(wert) : wert;
+  T.gewaehlt[platz] = true;
+  if (T.s.phase === 'sabotage' && platz === blick()) T.auswahl.ziel = null; // die Wahl eines anderen lässt die eigene Auswahl stehen
+  if (!offeneMenschen().length) aufloesen(); else fortsetzen();
+}
+
+// Bots entscheiden, Kernfunktion der Phase, Ereignisse abspielen
+function aufloesen() {
+  if (!T || T.vorbei || !T.z) return;
+  fristLoeschen();
+  const z = T.z, s = Q.sicht(z), phase = z.phase, alle = f => T.plaetze.map((p, i) => f(p, i));
+  const bot = p => Q.BOTS[p.bot] || Q.BOTS.einfach;
+  const vonWahl = (i, sonst) => (T.gewaehlt[i] ? T.wahl[i] : sonst());
+  let r;
+  if (phase === 'einsatz') {
+    T.chipsVorher = z.spieler.map(x => x.chips);
+    const einsaetze = alle((p, i) => vonWahl(i, () => (p.art === 'bot' ? bot(p).einsatz(s, i) : T.letzteEinsaetze[i])));
+    r = Q.setzen(z, einsaetze);
+    r.z.spieler.forEach((x, i) => { if (x.einsatz > 0) T.letzteEinsaetze[i] = x.einsatz; });
+    T.getroffen = new Set();
+  } else if (phase === 'ziehen') {
+    r = Q.ziehen(z, alle((p, i) => z.spieler[i].status === 'aktiv' && vonWahl(i, () => (p.art === 'bot' ? bot(p).ziehen(s, i) : false))));
+  } else if (phase === 'sabotage') {
+    const ziele = alle((p, i) => (Q.erlaubteZiele(s, i).length ? vonWahl(i, () => (p.art === 'bot' ? bot(p).ziel(s, i) : null)) : null));
+    r = Q.sabotage(z, ziele, alle((p, i) => (ziele[i] == null || p.art !== 'bot' ? null : bot(p).karte(s, i, ziele[i]))));
+  } else if (phase === 'abrechnen') {
+    r = Q.abrechnen(z);
+  } else return;
+  T.wahl = []; T.gewaehlt = []; T.auswahl.ziel = null;
+  anwenden(r, phase);
+}
+
+// neuen Zustand übernehmen und die Ereignisse sichtbar machen
+function anwenden(r, phase) {
+  const vorher = T.s;
+  T.schritt++;
+  T.z = r.z; T.s = Q.sicht(r.z);
+  T.markiert = {};
+  T.s.spieler.forEach((x, i) => { const alt = phase === 'einsatz' ? 0 : vorher.spieler[i].hand.length; if (x.hand.length > alt) T.markiert[i] = alt; });
+  T.geflogen = {};
+  for (const e of r.ereignisse) {
+    if (e.t === 'treffer') T.getroffen.add(e.an);
+    if (e.t === 'schuss') T.geflogen[e.an] = (T.geflogen[e.an] || 0) + 1;
+  }
+  if (phase === 'abrechnen') return dealerAufdecken(() => weiterNach(0));
+  T.dealerZeigen = null;
+  const ms = { einsatz: 600, ziehen: 500, sabotage: 1400 }[phase] || 0;
+  T.busy = TEMPO !== 0 && ms > 0; // vor dem Zeichnen: während der Animation gibt es keine Knöpfe (auch nicht bei den Gästen)
+  render();
+  weiterNach(ms);
+}
+function weiterNach(ms) {
+  T.busy = TEMPO !== 0 && ms > 0;
+  spaeter(ms, () => { T.busy = false; T.markiert = {}; T.geflogen = {}; fortsetzen(); });
+}
+// Dealer deckt auf und zieht Karte für Karte
+function dealerAufdecken(dann) {
+  T.dealerZeigen = Math.min(2, T.s.dealer.hand.length);
+  T.busy = TEMPO !== 0;
+  const schritt = () => {
+    render();
+    if (T.dealerZeigen < T.s.dealer.hand.length) { T.dealerZeigen++; spaeter(550, schritt); }
+    else spaeter(900, () => { T.dealerZeigen = null; dann(); });
+  };
+  spaeter(500, schritt);
+}
+
+// nach jedem Schritt: Ende? Muss ein Mensch entscheiden? Sonst gleich weiter.
+function fortsetzen() {
+  if (!T) return;
+  pruefeEnde();
+  if (T.vorbei) { fristLoeschen(); render(); zeigeEnde(); profilErgebnis(); return; }
+  if (T.z && !offeneMenschen().length) { aufloesen(); return; }
+  if (T.modus === 'geraet' && T.s.phase === 'sabotage') {
+    const offen = offeneMenschen();
+    if (!offen.includes(T.uebergabe)) { T.uebergabe = offen[0]; T.aufgedeckt = false; T.auswahl.ziel = null; }
+  } else { T.uebergabe = null; T.aufgedeckt = false; }
+  fristSetzen();
+  render();
+}
+function pruefeEnde() {
+  if (!T.z) return;
+  if (T.z.phase === 'ende') T.vorbei = true;
+  // kein Mensch hat mehr Chips: sofort Schluss, niemand muss Bots zusehen
+  else if (T.z.phase === 'einsatz' && T.z.runde > 0 && !T.plaetze.some((p, i) => istMensch(p) && T.z.spieler[i].chips > 0)) T.vorbei = true;
+}
+
+// ---------- Anzeige ----------
+const RANG = { 1: 'A', 11: 'B', 12: 'D', 13: 'K' };
+const FARBE = ['♠', '♥', '♦', '♣'];
+function karteHtml(c, extra = '') {
+  if (!c) return '<span class="k zu"></span>';
+  const rot = c.f === 1 || c.f === 2 ? ' rot' : '';
+  return `<span class="k${rot}${extra}">${RANG[c.r] || c.r}<small>${FARBE[c.f] || ''}</small></span>`;
+}
+const farbVar = i => { const f = T.plaetze[i].farbe; return f && PF_TOENE[thema()][f] ? PF_TOENE[thema()][f] : `var(--p${(i % 4) + 1})`; };
+// online heißt der eigene Platz „Du“; allein sowieso
+const istDu = i => (T.modus === 'online' ? i === T.ich : T.plaetze[i].art === 'du');
+const anzeigeName = i => (istDu(i) ? 'Du' : T.plaetze[i].name);
+const NAMEN_STATUS = { steht: 'steht', bust: 'über 21', blackjack: 'Blackjack!', raus: 'raus' };
+
+function render() {
+  if (!T) return;
+  const s = T.s, ich = blick(), phase = s.phase;
+  // in der Einsatzphase steht schon die kommende Runde oben
+  const runde = Math.min(s.regeln.runden, Math.max(1, phase === 'einsatz' && !T.vorbei ? s.runde + 1 : s.runde));
+  $('stand').textContent = 'Runde ' + runde + '/' + s.regeln.runden;
+  const phasenText = { einsatz: 'Einsätze', ziehen: 'Ziehen', sabotage: 'Sabotage', abrechnen: 'Abrechnung', ende: 'Ende' }[phase] || '';
+  let h = `<div class="kopf"><b>QUERSCHLÄGER</b><span>Runde ${runde}/${s.regeln.runden} · ${T.vorbei ? 'Ende' : phasenText}</span></div>`;
+  h += dealerZeile(s);
+  s.spieler.forEach((sp, i) => { h += spielerZeile(s, sp, i, ich); });
+  $('block').innerHTML = h;
+  verdrahten();
+  if (net && net.role === 'host' && net.started && T.z) senden();
+  const decke = T.modus === 'geraet' && !T.vorbei && T.s.phase === 'sabotage' && T.uebergabe != null && !T.aufgedeckt;
+  $('uebergabe').hidden = !decke;
+  if (decke) $('uebergabeText').textContent = 'Gib das Gerät an ' + T.plaetze[T.uebergabe].name;
+}
+
+function dealerZeile(s) {
+  const d = s.dealer, n = T.dealerZeigen == null ? d.hand.length : T.dealerZeigen;
+  const zeige = d.hand.slice(0, n);
+  let karten = zeige.map((c, j) => karteHtml(c, j >= 2 && T.dealerZeigen != null && j === n - 1 ? ' neu' : '')).join('');
+  let summe = '', status = 'zieht bis 17';
+  if (d.offen) { summe = d.hand.length ? Q.wert(zeige).summe : ''; if (summe > 21) status = 'über 21'; }
+  else if (d.hand.length) { summe = Q.wert([d.hand[0]]).summe + ' + ?'; }
+  return `<div class="zeile dealer"><div class="wer"><div class="name">Dealer</div></div><div class="karten">${karten}</div>`
+    + `<div class="summe">${summe}</div><div class="aktion"><span class="status">${status}</span></div></div>`;
+}
+
+function spielerZeile(s, sp, i, ich) {
+  const p = T.plaetze[i], klassen = ['zeile'];
+  if (i === ich) klassen.push('ich');
+  if (T.getroffen.has(i)) klassen.push('getroffen');
+  if (sp.status === 'raus') klassen.push('raus');
+  const waffe = s.phase === 'sabotage' && i === ich && Q.erlaubteZiele(s, i).length ? Q.niedrigste(sp.hand) : -1;
+  const neuAb = T.markiert[i], geflogen = T.geflogen && T.geflogen[i] || 0;
+  const karten = sp.hand.map((c, j) => karteHtml(c,
+    (j === waffe ? ' waffe' : '') + (neuAb != null && j >= neuAb ? ' neu' : '') + (geflogen && j >= sp.hand.length - geflogen ? ' geflogen' : ''))).join('');
+  const summe = sp.hand.length ? Q.wert(sp.hand).summe : '';
+  let delta = '';
+  if (s.phase === 'einsatz' && s.runde > 0 && !T.vorbei || T.vorbei) {
+    const d = sp.chips - (T.chipsVorher[i] ?? sp.chips);
+    if (d) delta = `<span class="delta ${d > 0 ? 'plus' : 'minus'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>`;
+  }
+  const einsatz = sp.einsatz ? 'Einsatz ' + sp.einsatz + ' · ' : '';
+  return `<div class="${klassen.join(' ')}" data-platz="${i}" style="--c:${farbVar(i)}">`
+    + `<div class="wer"><div class="name">${esc(anzeigeName(i))}</div><div class="chips">${einsatz}${sp.chips}${delta}</div></div>`
+    + `<div class="karten">${karten}</div><div class="summe">${summe}</div>`
+    + `<div class="aktion">${aktion(s, sp, i, ich)}</div></div>`;
+}
+
+function statusText(s, sp, i) {
+  if (T.vorbei) return '';
+  const p = T.plaetze[i];
+  const entscheidet = entscheider(s).includes(i);
+  if (s.phase === 'einsatz') return entscheidet ? (T.gewaehlt[i] ? '✓ gesetzt' : 'setzt …') : (sp.chips <= 0 ? 'raus' : '');
+  if (s.phase === 'ziehen' && sp.status === 'aktiv') return T.gewaehlt[i] ? 'fertig' : 'überlegt …';
+  if (s.phase === 'sabotage' && entscheidet) return T.gewaehlt[i] ? 'hat gewählt' : 'überlegt …';
+  return NAMEN_STATUS[sp.status] || '';
+}
+
+function aktion(s, sp, i, ich) {
+  const darf = !T.vorbei && !T.busy && steuert(i) && entscheider(s).includes(i) && !T.gewaehlt[i];
+  const hier = [];
+  if (s.phase === 'einsatz' && darf && (T.modus !== 'geraet' || true)) {
+    const sel = T.auswahl.einsatz[i];
+    for (const b of [5, 10, 15, 20, 25]) hier.push(`<button type="button" class="chip${b === sel ? ' an' : ''}" data-einsatz="${b}" data-p="${i}"${b > sp.chips && sp.chips >= 5 ? ' disabled' : ''}>${b}</button>`);
+    hier.push(`<button type="button" class="chip voll setzen" data-p="${i}">Setzen</button>`);
+    hier.push(uhrHtml());
+    return hier.join('');
+  }
+  if (s.phase === 'ziehen' && darf) {
+    return `<button type="button" class="chip voll karte" data-p="${i}">Karte</button><button type="button" class="chip stehen" data-p="${i}">Stehen</button>` + uhrHtml();
+  }
+  if (s.phase === 'sabotage' && i === ich && darf) {
+    const z = T.auswahl.ziel, w = sp.hand[Q.niedrigste(sp.hand)];
+    hier.push(`<button type="button" class="chip voll schiessen" data-p="${i}"${z == null ? ' disabled' : ''}>${z == null ? 'Ziel wählen' : 'Auf ' + esc(T.plaetze[z].name) + ' schießen'}</button>`);
+    hier.push(`<button type="button" class="chip passen" data-p="${i}">Passen</button>`);
+    hier.push(`<span class="munition">Munition: ${RANG[w.r] || w.r}${FARBE[w.f]}</span>`);
+    hier.push(uhrHtml());
+    return hier.join('');
+  }
+  // fremde Zeile in der Sabotage: Ziel-Knopf und Gefahr aus Sicht von „ich“
+  if (s.phase === 'sabotage' && ich != null && i !== ich && !T.vorbei) {
+    const meineZiele = steuert(ich) && entscheider(s).includes(ich) && !T.gewaehlt[ich] && !T.busy ? Q.erlaubteZiele(s, ich) : [];
+    if (meineZiele.includes(i)) {
+      const tr = Q.trifft(s, ich, i), an = T.auswahl.ziel === i;
+      hier.push(`<button type="button" class="ziel${tr ? ' trifft' : ''}${an ? ' gewaehlt' : ''}" data-ziel="${i}" data-p="${ich}">◎ ${tr ? 'trifft!' : 'daneben'}</button>`);
+    }
+    const st = statusText(s, sp, i);
+    if (st && !meineZiele.includes(i)) hier.push(`<span class="status">${st}</span>`);
+    else if (st && T.gewaehlt[i]) hier.push(`<span class="status">${st}</span>`);
+    if (Q.erlaubteZiele(s, i).includes(ich) && Q.trifft(s, i, ich)) {
+      const w = sp.hand[Q.niedrigste(sp.hand)];
+      hier.push(`<span class="gefahr">⚠ Munition ${RANG[w.r] || Math.min(w.r, 10)} trifft dich</span>`);
+    }
+    return hier.join('');
+  }
+  const st = statusText(s, sp, i);
+  return st ? `<span class="status${sp.status === 'bust' ? ' heiss' : ''}">${st}</span>` : '';
+}
+
+function verdrahten() {
+  const b = $('block');
+  b.querySelectorAll('[data-einsatz]').forEach(el => el.onclick = () => { T.auswahl.einsatz[+el.dataset.p] = +el.dataset.einsatz; render(); });
+  b.querySelectorAll('.setzen').forEach(el => el.onclick = () => waehle(+el.dataset.p, T.auswahl.einsatz[+el.dataset.p]));
+  b.querySelectorAll('.karte').forEach(el => el.onclick = () => waehle(+el.dataset.p, true));
+  b.querySelectorAll('.stehen').forEach(el => el.onclick = () => waehle(+el.dataset.p, false));
+  b.querySelectorAll('.ziel').forEach(el => el.onclick = () => { T.auswahl.ziel = +el.dataset.ziel; render(); });
+  b.querySelectorAll('.schiessen').forEach(el => el.onclick = () => { if (T.auswahl.ziel != null) waehle(+el.dataset.p, T.auswahl.ziel); });
+  b.querySelectorAll('.passen').forEach(el => el.onclick = () => waehle(+el.dataset.p, null));
+}
+
+function zeigeEnde() {
+  const s = T.s, sieger = Q.sieger(s);
+  const namen = sieger.map(anzeigeName);
+  $('endeTitel').textContent = sieger.length > 1 ? 'Gleichstand: ' + namen.join(' & ') : (istDu(sieger[0]) ? 'Du gewinnst!' : namen[0] + ' gewinnt!');
+  const reihe = s.spieler.map((x, i) => i).sort((a, b) => s.spieler[b].chips - s.spieler[a].chips);
+  $('endeListe').innerHTML = reihe.map(i => `<li>${sieger.includes(i) ? '<span class="sieger">' : '<span>'}${esc(anzeigeName(i))} – ${s.spieler[i].chips} Chips</span></li>`).join('');
+  const online = T.modus === 'online' && net && net.connected;
+  $('toLobby').hidden = !online; $('toLobby').disabled = false;
+  if (!(net && net.gone)) { $('again').disabled = false; $('again').firstChild.textContent = 'Nochmal'; }
+  $('ende').hidden = false;
+}
+
+// ---------- Start ----------
+function modusWahl() { return document.querySelector('input[name=modus]:checked').value; }
+function startKlick() {
+  const m = modusWahl();
+  if (m === 'allein') starte({ modus: 'allein', bots: +$('bots').value, staerke: $('staerke').value });
+  if (m === 'geraet') { const n = +$('menschen').value; starte({ modus: 'geraet', menschen: n, bots: Math.min(+$('botsGeraet').value, 4 - n), staerke: $('staerkeGeraet').value }); }
+}
+function zeigeStart(m) {
+  if (m) { const r = document.querySelector(`input[name=modus][value=${m}]`); if (r) r.checked = true; }
+  $('tisch').hidden = true; $('start').hidden = false; $('uebergabe').hidden = true;
+  modusAnzeigen();
+}
+function modusAnzeigen() {
+  const m = modusWahl();
+  $('optAllein').hidden = m !== 'allein'; $('optGeraet').hidden = $('hinweisGeraet').hidden = m !== 'geraet';
+  $('online').hidden = m !== 'online'; $('goWrap').hidden = m === 'online';
+  if (m !== 'online') stopOnline();
+  const n = +$('menschen').value;
+  [...$('botsGeraet').options].forEach(o => { o.disabled = +o.value > 4 - n; });
+  if (+$('botsGeraet').value > 4 - n) $('botsGeraet').value = String(4 - n);
+}
+document.querySelectorAll('input[name=modus]').forEach(r => r.addEventListener('change', modusAnzeigen));
+$('menschen').addEventListener('change', modusAnzeigen);
+$('bereit').onclick = bereit;
+new MutationObserver(() => { if (T && !$('tisch').hidden) render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+$('los').onclick = startKlick;
+$('again').onclick = nochmal;
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!$('start').hidden && e.key === 'Enter' && modusWahl() !== 'online' && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); startKlick(); }
+  else if (T && T.vorbei && !$('ende').hidden && e.key.toLowerCase() === 'l' && !$('toLobby').hidden) toLobby();
+  else if (T && T.vorbei && !$('ende').hidden && e.key === 'Enter') { e.preventDefault(); nochmal(); }
+  else if (T && !T.vorbei && !$('tisch').hidden) spielTaste(e);
+});
+// Tasten im Spiel: Setzen 1–5 und Enter, Ziehen K/S, Sabotage 1–3, Enter, P; an einem Gerät Enter = Bereit
+function spielTaste(e) {
+  const k = e.key.toLowerCase(), s = T.s;
+  if (!$('uebergabe').hidden) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bereit(); } return; }
+  const offen = offeneMenschen().filter(steuert);
+  const ich = blick() != null && offen.includes(blick()) ? blick() : offen[0];
+  if (ich == null || T.busy) return;
+  if (s.phase === 'einsatz') {
+    if (k >= '1' && k <= '5') { T.auswahl.einsatz[ich] = 5 * Number(k); render(); }
+    else if (e.key === 'Enter') { e.preventDefault(); waehle(ich, T.auswahl.einsatz[ich]); }
+  } else if (s.phase === 'ziehen') {
+    if (k === 'k') waehle(ich, true); else if (k === 's') waehle(ich, false);
+  } else if (s.phase === 'sabotage') {
+    const ziele = Q.erlaubteZiele(s, ich);
+    if (k >= '1' && k <= '3' && ziele[Number(k) - 1] != null) { T.auswahl.ziel = ziele[Number(k) - 1]; render(); }
+    else if (e.key === 'Enter' && T.auswahl.ziel != null) { e.preventDefault(); waehle(ich, T.auswahl.ziel); }
+    else if (k === 'p') waehle(ich, null);
+  }
+}
+
+// ---------- Uhr (nur online) ----------
+// Der Gastgeber schickt die Restzeit; jedes Gerät rechnet sie mit der eigenen Uhr weiter
+function uhrHtml() { return T && T.fristEnde ? `<span class="uhr">noch ${uhrSek()} s</span>` : ''; }
+const uhrSek = () => Math.max(0, Math.ceil((T.fristEnde - Date.now()) / 1000));
+setInterval(() => { if (T && T.fristEnde) document.querySelectorAll('#block .uhr').forEach(u => { u.textContent = 'noch ' + uhrSek() + ' s'; }); }, 250);
+let FRIST = 20000, fristTimer = null;
+{ const f = Number(new URLSearchParams(location.search).get('frist')); if (DEMO && f >= 500) FRIST = f; }
+function fristSetzen() {
+  if (!T || T.modus !== 'online' || !net || net.role !== 'host' || !T.z || T.vorbei) return;
+  if (!offeneMenschen().length) return;
+  if (T.fristSchritt === T.schritt && T.frist) return;
+  fristLoeschen();
+  T.fristSchritt = T.schritt; T.frist = T.fristEnde = Date.now() + FRIST;
+  const id = T.schritt;
+  fristTimer = setTimeout(() => fristAbgelaufen(id), FRIST);
+}
+function fristLoeschen() { clearTimeout(fristTimer); fristTimer = null; if (T) { T.frist = T.fristEnde = null; } }
+// Zeit um: Setzen = letzter Einsatz, Ziehen = Stehen, Sabotage = Passen
+function fristAbgelaufen(id) {
+  if (!T || T.schritt !== id || T.vorbei || !T.z) return;
+  const phase = T.z.phase;
+  for (const i of offeneMenschen()) { T.wahl[i] = phase === 'einsatz' ? T.letzteEinsaetze[i] : phase === 'ziehen' ? false : null; T.gewaehlt[i] = true; }
+  aufloesen();
+}
+
+// ---------- Online (PeerJS): der Gastgeber rechnet, die Gäste bekommen nur ihre Sicht ----------
+const PEER_PREFIX = 'querschlaeger-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let net = null;          // { role, me, n, code, peer, guests: Map<platz, conn>, conn, connected, started, lobby, gemeldet, again:Set }
+let joinPatience = 0;
+const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), n => CODE_CHARS[n % CODE_CHARS.length]).join('');
+const shareUrl = c => (/\.github\.io$/.test(location.hostname) ? new URL('querschlaeger.html', location.href).href
+  : 'https://sertywin.github.io/rikoschett/querschlaeger.html') + '?join=' + c + (DEMO ? '&demo' : '');
+const netStatus = t => { $('netStatus').textContent = t; };
+const noPeer = () => netStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?');
+function onlineView(v) { $('onStart').hidden = v !== 'start'; $('onWait').hidden = v !== 'wait'; }
+const sendTo = (c, m) => { try { c.send(m); } catch (e) {} };
+function netSend(m) {
+  if (!net) return;
+  if (net.role === 'host') net.guests.forEach(c => sendTo(c, m));
+  else if (net.conn && net.connected) sendTo(net.conn, m);
+}
+function teardownNet() {
+  const n = net; net = null;
+  if (!n) return;
+  try { n.conn && n.conn.close(); } catch (e) {}
+  if (n.guests) n.guests.forEach(c => { try { c.close(); } catch (e) {} });
+  try { n.peer && n.peer.destroy(); } catch (e) {}
+}
+function stopOnline() {
+  if (!net && !joinPatience) return;
+  if (net && net.connected) netSend({ t: 'bye' });
+  teardownNet(); joinPatience = 0;
+  onlineView('start'); netStatus(''); $('btnStop').hidden = true; $('btnGoNow').hidden = true;
+}
+function leaveOnline(msg = '') {
+  if (net && net.connected) netSend({ t: 'bye' });
+  teardownNet(); joinPatience = 0; fristLoeschen(); T = null;
+  $('btnStop').hidden = true; $('btnGoNow').hidden = true;
+  zeigeStart('online'); onlineView('start'); netStatus(msg);
+}
+// der Gastgeber ist weg: am Ende das Ergebnis stehen lassen, sonst zurück zum Start
+function hostWeg(msg = 'Der Gastgeber hat das Spiel verlassen.') {
+  if (net && net.toLobby) return;
+  if (T && T.vorbei && !$('ende').hidden) {
+    teardownNet(); net = { gone: true };
+    $('endeNotiz').textContent = msg; $('toLobby').hidden = true;
+    $('again').disabled = false; $('again').firstChild.textContent = 'Zum Start';
+    $('again').onclick = () => { net = null; $('again').onclick = nochmal; leaveOnline(''); };
+    return;
+  }
+  leaveOnline(msg);
+}
+
+// Gastgeber: jedem Gast seine Sicht schicken (ohne Schuh, Zufall, verdeckte Dealerkarte und ohne die Ziele der anderen)
+function senden() {
+  const rest = T.frist ? Math.max(0, T.frist - Date.now()) : null;
+  const gemeinsam = {
+    t: 'zustand', s: Q.sicht(T.z), plaetze: T.plaetze.map(p => ({ name: p.name, farbe: p.farbe, art: p.art })), gewaehlt: T.plaetze.map((_, i) => !!T.gewaehlt[i]),
+    rest, schritt: T.schritt, busy: !!T.busy, vorbei: T.vorbei, markiert: T.markiert, geflogen: T.geflogen || {}, getroffen: [...T.getroffen],
+    dealerZeigen: T.dealerZeigen, chipsVorher: T.chipsVorher
+  };
+  net.guests.forEach((c, platz) => sendTo(c, Object.assign({ platz }, gemeinsam)));
+}
+// Gast: alles vom Gastgeber erst prüfen – nur ganze Zahlen, gültige Karten und feste Werte kommen auf die Seite
+const ganz = (x, min, max) => (Number.isInteger(x) && x >= min && x <= max ? x : null);
+const PHASEN = ['einsatz', 'ziehen', 'sabotage', 'abrechnen', 'ende'], STATUS = ['aktiv', 'steht', 'bust', 'blackjack', 'raus'], ARTEN = ['du', 'mensch', 'gast', 'bot'];
+function saubereKarte(c) {
+  if (c === null) return null;
+  const r = c && ganz(c.r, 1, 13), f = c && ganz(c.f, 0, 3);
+  return r == null || f == null ? undefined : { r, f };
+}
+function saubereHand(h, verdecktErlaubt) {
+  if (!Array.isArray(h) || h.length > 14) return null;
+  const k = h.map(saubereKarte);
+  return k.some(c => c === undefined || (c === null && !verdecktErlaubt)) ? null : k;
+}
+function saubereSicht(s, n) {
+  if (!s || typeof s !== 'object' || !PHASEN.includes(s.phase) || ganz(s.runde, 0, 1000) == null) return null;
+  const runden = s.regeln && ganz(s.regeln.runden, 1, 1000);
+  if (runden == null || !s.dealer || !Array.isArray(s.spieler) || s.spieler.length !== n) return null;
+  const dHand = saubereHand(s.dealer.hand, true);
+  if (!dHand) return null;
+  const spieler = s.spieler.map(x => {
+    const chips = x && ganz(x.chips, 0, 1e6), einsatz = x && ganz(x.einsatz, 0, 1e6), hand = x && saubereHand(x.hand, false);
+    return chips == null || einsatz == null || !hand || !STATUS.includes(x.status) ? null : { name: String(x.name || '').slice(0, 40), chips, einsatz, hand, status: x.status };
+  });
+  if (spieler.includes(null)) return null;
+  return { runde: s.runde, phase: s.phase, regeln: Object.assign({}, Q.REGELN, { runden }), dealer: { hand: dHand, offen: s.dealer.offen === true }, spieler };
+}
+const zahlenObjekt = o => { const e = {}; if (o && typeof o === 'object') for (const k of Object.keys(o)) { const i = ganz(+k, 0, 3), v = ganz(o[k], 0, 20); if (i != null && v != null) e[i] = v; } return e; };
+// Gast: Zustand vom Gastgeber übernehmen
+function zustandAnnehmen(m) {
+  if (!m || !Array.isArray(m.plaetze) || m.plaetze.length < 2 || m.plaetze.length > 4 || ganz(m.platz, 0, m.plaetze.length - 1) == null) return;
+  const sicht = saubereSicht(m.s, m.plaetze.length);
+  if (!sicht) return;
+  m = Object.assign({}, m, {
+    s: sicht,
+    plaetze: m.plaetze.map(p => ({ name: String(p && p.name || '').slice(0, 40), farbe: p && FARB_REIHE.includes(p.farbe) ? p.farbe : null, art: p && ARTEN.includes(p.art) ? p.art : 'bot' })),
+    gewaehlt: sicht.spieler.map((_, i) => !!(Array.isArray(m.gewaehlt) && m.gewaehlt[i] === true)),
+    schritt: ganz(m.schritt, 0, 1e7) || 0, rest: typeof m.rest === 'number' && m.rest >= 0 && m.rest <= 600000 ? m.rest : null,
+    markiert: zahlenObjekt(m.markiert), geflogen: zahlenObjekt(m.geflogen),
+    getroffen: Array.isArray(m.getroffen) ? m.getroffen.map(i => ganz(i, 0, 3)).filter(i => i != null) : [],
+    dealerZeigen: ganz(m.dealerZeigen, 0, 14), chipsVorher: sicht.spieler.map((_, i) => (Array.isArray(m.chipsVorher) ? ganz(m.chipsVorher[i], 0, 1e6) : null))
+  });
+  if (!T || T.modus !== 'online') T = leererTisch('online', m.plaetze, m.platz);
+  if (T.schritt !== m.schritt) T.auswahl.ziel = null;
+  T.plaetze = m.plaetze; T.ich = m.platz; T.s = m.s; T.gewaehlt = m.gewaehlt; T.schritt = m.schritt; T.busy = !!m.busy;
+  T.markiert = m.markiert || {}; T.geflogen = m.geflogen || {}; T.getroffen = new Set(m.getroffen || []);
+  T.dealerZeigen = m.dealerZeigen; T.chipsVorher = m.chipsVorher || [];
+  T.fristEnde = m.rest == null ? null : Date.now() + m.rest;
+  const warVorbei = T.vorbei; T.vorbei = !!m.vorbei;
+  $('start').hidden = true; $('tisch').hidden = false;
+  if (!T.vorbei) { $('ende').hidden = true; $('endeNotiz').textContent = ''; }
+  render();
+  if (T.vorbei && !warVorbei) zeigeEnde();
+}
+// Gast: eigene Wahl an den Gastgeber
+function gastWahl(platz, wert) {
+  if (!net || net.role !== 'guest' || !entscheider(T.s).includes(platz) || T.gewaehlt[platz] || !gueltig(T.s, platz, wert)) return;
+  netSend({ t: 'wahl', runde: T.s.runde, phase: T.s.phase, schritt: T.schritt, wert });
+  T.gewaehlt[platz] = true; T.auswahl.ziel = null;
+  render();
+}
+
+function wireNet(c) {
+  const gone = () => { if (net && net.conn === c && net.connected) hostWeg(); };
+  c.on('close', gone); c.on('error', gone);
+}
+function onNetData(m) {
+  if (!net || net.role !== 'guest' || !m || typeof m !== 'object') return;
+  switch (m.t) {
+    case 'hello': if (!net.connected) { net.connected = true; $('btnStop').hidden = true; const c = net.conn, hi = () => sendTo(c, PF && DEMO ? { t: 'hi', p: PF.sitz(net.code) || PF.laden() } : { t: 'hi' }); c.open ? hi() : c.once('open', hi); netStatus('Verbunden – gleich geht es los…'); } break;
+    case 'full': leaveOnline('Das Spiel ist schon voll oder läuft schon.'); break;
+    case 'bye': if (net.connected) hostWeg(); break;
+    case 'zustand': if (net.connected) zustandAnnehmen(m); break;
+    case 'lobby': if (net.connected) toLobby(true); break;
+  }
+}
+function onHostData(c, m) {
+  if (!net || net.role !== 'host' || !m || typeof m !== 'object') return;
+  const me = net;
+  switch (m.t) {
+    case 'hi': {
+      if (c.slot) break;
+      if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); break; }
+      let slot = 1; while (me.guests.has(slot)) slot++;
+      c.slot = slot; me.guests.set(slot, c); me.connected = true;
+      c.pf = PF && DEMO ? PF.pruefen(m.p) : null;
+      if (me.guests.size === me.n - 1) beginHost(); else hostWaiting();
+      break;
+    }
+    case 'wahl':
+      if (!c.slot || !me.started || !T || !T.z || T.vorbei || T.busy) break;
+      if (m.runde !== T.z.runde || m.phase !== T.z.phase || m.schritt !== T.schritt) break; // verspätet: ignorieren
+      if (T.plaetze[c.slot] && T.plaetze[c.slot].art === 'gast') nimmWahl(c.slot, m.wert);
+      break;
+    case 'again': if (c.slot) { me.again.add(c.slot); vielleichtNochmal(); } break;
+    case 'lobby': if (c.slot) toLobby(true); break;
+    case 'bye': if (c.slot) guestGone(c.slot); break;
+  }
+}
+function hostWaiting() {
+  const have = net.guests.size + 1;
+  netStatus(net.lobby ? 'Warte auf die anderen… ' + have + ' von ' + net.n + ' da' : have === 1 ? 'Warte auf deine Freunde…' : have + ' Spieler da – du kannst jetzt starten.');
+  // aus der Lobby startet es von selbst, wenn alle da sind; ab drei Erwarteten auch früher, falls einer nicht kommt
+  $('btnGoNow').hidden = net.lobby ? !(net.n > 2 && have >= 2) : have < 2;
+}
+// ein Gast ist weg: vor dem Start ist der Platz frei, im Spiel übernimmt ein einfacher Bot
+function guestGone(slot) {
+  const me = net;
+  if (!me || !me.guests.has(slot)) return;
+  me.guests.delete(slot);
+  me.connected = me.guests.size > 0 || me.started;
+  if (!me.started) { hostWaiting(); return; }
+  me.again.delete(slot);
+  if (!T || !T.plaetze[slot]) return;
+  const p = T.plaetze[slot], name = p.name;
+  if (p.art === 'gast') Object.assign(p, { art: 'bot', bot: 'einfach', name: name + ' (Bot)', uebernommen: true });
+  if (T.vorbei) { $('endeNotiz').textContent = name + ' hat das Spiel verlassen.'; vielleichtNochmal(); render(); return; }
+  if (!T.busy) fortsetzen(); else render();
+}
+// Gastgeber: Plätze festlegen (Gastgeber, Gäste, Bots) und losspielen
+function beginHost() {
+  const me = net, list = [...me.guests.values()];
+  me.guests = new Map(list.map((c, i) => { c.slot = i + 1; return [i + 1, c]; }));
+  me.started = true; me.again = new Set(); $('btnGoNow').hidden = true; netStatus('');
+  const menschen = list.length + 1;
+  const wahl = me.lobby ? 'auto' : $('onBots').value;
+  const bots = Math.min(4 - menschen, wahl === 'auto' ? (menschen === 2 ? 1 : 0) : +wahl);
+  const staerke = me.lobby ? 'schwer' : $('onStaerke').value;
+  const ich = PF && DEMO ? PF.sitz(me.code) || PF.laden() : null;
+  const plaetze = [{ name: (ich && ich.name) || 'Spieler 1', farbe: null, art: 'du', bot: null, id: ich ? ich.id : null }];
+  list.forEach((c, i) => plaetze.push({ name: (c.pf && c.pf.name) || 'Spieler ' + (i + 2), farbe: null, art: 'gast', bot: null, id: c.pf ? c.pf.id : null }));
+  for (let i = 0; i < bots; i++) plaetze.push({ name: 'Bot ' + (i + 1), farbe: null, art: 'bot', bot: staerke, id: null });
+  if (PF && DEMO) {
+    const wunsch = plaetze.map((p, i) => (i === 0 ? ich && ich.farbe : p.art === 'gast' ? list[i - 1].pf && list[i - 1].pf.farbe : null) || null);
+    const f = PF.verteilen(wunsch, FARB_REIHE);
+    plaetze.forEach((p, i) => { p.farbe = f[i] || null; });
+  }
+  tischAufbauen(plaetze, 'online', 0, { modus: 'online' });
+}
+// Nochmal online: wenn alle Menschen wollen, mischt der Gastgeber neu (gleiche Plätze, auch übernommene Bots)
+function onlineNochmal() {
+  if (!net || net.gone) return;
+  $('again').disabled = true; $('again').firstChild.textContent = 'Warte auf die anderen…';
+  if (net.role === 'host') { net.again.add(0); vielleichtNochmal(); } else netSend({ t: 'again' });
+}
+function vielleichtNochmal() {
+  if (!net || net.role !== 'host' || !T || !T.vorbei || !net.again.has(0)) return;
+  if (![...net.guests.keys()].every(s => net.again.has(s))) return;
+  net.again = new Set(); net.gemeldet = false;
+  tischAufbauen(T.plaetze.map(p => Object.assign({}, p)), 'online', 0, { modus: 'online' });
+}
+// Zurück in die Lobby: alle gehen hin; der Gastgeber öffnet sie unter dem Spiel-Code
+function toLobby(fromFriend = false) {
+  if (!net || net.toLobby || !net.connected) return;
+  net.toLobby = true;
+  if (net.role === 'host' || !fromFriend) netSend({ t: 'lobby' });
+  $('toLobby').disabled = true; $('again').disabled = true;
+  if (net.role === 'host') profilAbbruch();
+  const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : ''), location.href).href;
+  setTimeout(() => { location.href = href; }, fromFriend && net.role !== 'host' ? 0 : 250);
+}
+// Abend-Wertung (nur Gastgeber, nur aus einer Demo-Lobby): Bots und übernommene Plätze zählen niemandem
+function profilErgebnis() {
+  if (!PF || !DEMO || !net || net.role !== 'host' || !T || T.modus !== 'online' || !T.z || net.gemeldet || !PF.ausLobby(net.code)) return;
+  const sieger = Q.sieger(T.z);
+  const ids = sieger.filter(i => istMensch(T.plaetze[i]) && !T.plaetze[i].uebernommen).map(i => T.plaetze[i].id).filter(Boolean);
+  PF.ergebnis(net.code, { spiel: 'querschlaeger', sieger: ids, text: sieger.map(i => T.plaetze[i].name).join(' & ') });
+  net.gemeldet = true;
+}
+function profilAbbruch() {
+  if (!PF || !DEMO || !net || net.role !== 'host' || net.gemeldet || !PF.ausLobby(net.code)) return;
+  PF.ergebnis(net.code, { spiel: 'querschlaeger', sieger: [], text: '–' });
+  net.gemeldet = true;
+}
+
+// lobby = aus der Lobby (?host=CODE&n=N): startet sofort, wenn alle da sind; sonst bis zu 4 Menschen und „Jetzt starten“
+function hostOnline(fixed, n, lobby = false) {
+  if (!window.Peer) return noPeer();
+  teardownNet();
+  const code = typeof fixed === 'string' && /^[A-Z0-9]{5}$/.test(fixed) ? fixed : newCode();
+  netStatus('Spiel wird erstellt…');
+  const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
+  const me = net = { role: 'host', me: 0, n: lobby && Number.isInteger(n) && n >= 2 && n <= 4 ? n : 4, code, peer, guests: new Map(), connected: false, started: false, lobby, gemeldet: false, again: new Set() };
+  peer.on('open', () => {
+    if (net !== me) return;
+    $('codeOut').textContent = code; $('link').value = shareUrl(code);
+    $('btnShare').hidden = !navigator.share;
+    onlineView(lobby ? 'none' : 'wait'); hostWaiting();
+  });
+  peer.on('connection', c => {
+    if (net !== me) { c.on('open', () => setTimeout(() => c.close(), 500)); return; }
+    c.on('data', m => { if (net === me) onHostData(c, m); });
+    c.on('open', () => {
+      if (net !== me) return;
+      if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); return; }
+      sendTo(c, { t: 'hello' });
+    });
+    const gone = () => { if (net === me && c.slot && me.guests.get(c.slot) === c) guestGone(c.slot); };
+    c.on('close', gone); c.on('error', gone);
+  });
+  peer.on('error', e => {
+    if (net !== me) return;
+    if (e.type === 'unavailable-id') {
+      // aus der Lobby warten die anderen auf genau diesen Code: nicht still wechseln, sondern melden
+      if (lobby) { teardownNet(); onlineView('start'); netStatus('Das Spiel ' + code + ' ist schon offen – vermutlich in einem anderen Tab. Bitte geht zurück in die Lobby und startet neu.'); return; }
+      hostOnline(undefined, me.n, lobby); return;
+    }
+    if (me.connected) return;
+    teardownNet(); onlineView('start');
+    netStatus('Das Spiel konnte nicht erstellt werden (' + e.type + '). Bitte nochmal versuchen.');
+  });
+}
+function joinOnline(code, patient) {
+  if (patient !== true) joinPatience = 0;
+  if (!window.Peer) return noPeer();
+  teardownNet();
+  netStatus('Verbinde mit ' + code + '…'); $('btnStop').hidden = false;
+  onlineView('none');
+  const peer = new Peer({ debug: 0 });
+  const me = net = { role: 'guest', me: 1, code, peer, conn: null, connected: false, opened: false };
+  const fail = msg => {
+    if (net !== me || me.connected) return;
+    teardownNet();
+    if (Date.now() >= joinPatience) { onlineView('start'); netStatus(msg); $('btnStop').hidden = true; return; }
+    netStatus('Der Gastgeber hat das Spiel noch nicht geöffnet – warte auf ihn…');
+    setTimeout(() => { if (!net && Date.now() < joinPatience) joinOnline(code, true); }, 2500);
+  };
+  setTimeout(() => { if (!me.opened) fail('Keine Verbindung. Stimmt der Code? Ist das Spiel noch offen?'); }, patient === true ? 8000 : 15000);
+  peer.on('open', () => {
+    if (net !== me) return;
+    const c = peer.connect(PEER_PREFIX + code, { reliable: true });
+    me.conn = c;
+    c.on('data', m => { if (net === me) onNetData(m); });
+    c.on('open', () => {
+      if (net !== me) return;
+      me.opened = true; wireNet(c);
+      setTimeout(() => { if (net === me && !me.connected) { me.opened = false; fail('Keine Antwort vom Spiel. Bitte nochmal versuchen.'); } }, 15000);
+    });
+  });
+  peer.on('error', e => fail(e.type === 'peer-unavailable' ? 'Kein Spiel mit dem Code ' + code + ' gefunden.' : 'Verbindungsfehler (' + e.type + ').'));
+}
+
+$('btnHost').onclick = () => hostOnline();
+$('btnGoNow').onclick = () => { if (net && net.role === 'host' && !net.started && net.guests.size) beginHost(); };
+$('toLobby').onclick = () => toLobby();
+$('btnCancel').onclick = () => leaveOnline('');
+$('btnStop').onclick = () => stopOnline();
+$('btnCopy').onclick = () => {
+  const t = $('link').value;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
+    .then(() => netStatus('Link kopiert. Schick ihn deinen Freunden.'),
+          () => { $('link').select(); netStatus('Kopieren hat nicht geklappt. Der Link ist markiert, kopiere ihn mit Strg+C.'); });
+};
+$('btnShare').onclick = () => navigator.share({ title: 'Querschläger', text: 'Spiel Querschläger mit mir! Code: ' + net.code, url: $('link').value }).catch(() => {});
+$('link').addEventListener('focus', e => e.target.select());
+$('codeIn').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
+$('joinForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const c = $('codeIn').value;
+  if (c.length !== 5) { netStatus('Der Code hat 5 Zeichen.'); $('codeIn').focus(); return; }
+  joinOnline(c);
+});
+addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) netSend({ t: 'bye' }); });
+// Aus der Lobby oder per Link: ?host=CODE[&n=N] eröffnet mit genau diesem Code, ?join=CODE tritt bei (wartet bis zu 5 Minuten)
+(() => {
+  const q = new URLSearchParams(location.search), j = q.get('join'), h = q.get('host');
+  if (!j && !h) return;
+  const rest = [DEMO ? 'demo' : '', q.get('frist') ? 'frist=' + encodeURIComponent(q.get('frist')) : ''].filter(Boolean).join('&');
+  window.history.replaceState(null, '', location.pathname + (rest ? '?' + rest : ''));
+  const code = (j || h).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  zeigeStart('online');
+  if (h) { hostOnline(code, +q.get('n') || 2, true); return; }
+  $('codeIn').value = code;
+  if (code.length !== 5) return;
+  joinPatience = Date.now() + 300000;
+  joinOnline(code, true);
+})();
+
+// ---------- Hell/Dunkel ----------
+const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+const storedTheme = () => { try { const t = localStorage.getItem('spiele-theme'); return t === 'light' || t === 'dark' ? t : null; } catch (e) { return null; } };
+const preferredTheme = () => storedTheme() || (darkQuery && darkQuery.matches ? 'dark' : 'light');
+const applyTheme = t => { document.documentElement.setAttribute('data-theme', t); };
+function toggleTheme() {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('spiele-theme', next); } catch (e) {}
+  applyTheme(next);
+}
+addEventListener('storage', e => { if (e.key === 'spiele-theme') applyTheme(preferredTheme()); });
+addEventListener('pageshow', () => applyTheme(preferredTheme()));
+if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', () => { if (!storedTheme()) applyTheme(preferredTheme()); });
+(() => {
+  const svg = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const MOON = svg('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>');
+  const SUN = svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/>');
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'theme-toggle';
+  const sync = () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const label = dark ? 'Hellmodus einschalten' : 'Dunkelmodus einschalten';
+    b.innerHTML = dark ? SUN : MOON; b.setAttribute('aria-label', label); b.title = label;
+  };
+  b.addEventListener('click', () => { toggleTheme(); b.blur(); });
+  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  document.body.appendChild(b); sync();
+})();
+</script>
+</body>
+</html>
