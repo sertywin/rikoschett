@@ -1807,17 +1807,24 @@ function aiClearance(track, paths, mn) {
   return { min, first };
 }
 // margin: ab diesem Abstand gilt die eigentliche Absicht als sicher (beim Ausweichen größer → Hysterese)
-function aiEvade(p, base, L, margin) {
+// aimA (Extrem, fireOnMove): unter den fast gleich sicheren Manövern das, das in Schussrichtung dreht
+function aiEvade(p, base, L, margin, aimA) {
   if (p.shieldT > 1.5) return null; // mit Schild geht sie lieber drauf
   const steps = Math.ceil(L.horizon / EV_DT), paths = aiBulletPaths(p, L, steps);
   const mn = mines.filter(m => !friendly(m.owner, p) && (m.armed || m.age > 0.6) && Math.hypot(m.x - p.x, m.y - p.y) < 220);
   if (!paths.length && !mn.length) return null;
   if (aiClearance(aiSimTank(p, base.thr, base.rot, steps), paths, mn).min > margin) return null;
   let best = null;
+  const all = [];
   for (const thr of [1, -1, 0]) for (const rot of [-1, 0, 1]) {
     const s = aiClearance(aiSimTank(p, thr, rot, steps), paths, mn);
     const v = s.first >= 0 ? -1000 + s.first : Math.min(s.min, 40) + (thr === Math.sign(base.thr) ? 3 : 0);
+    all.push({ thr, rot, v });
     if (!best || v > best.v) best = { thr, rot, v };
+  }
+  if (L.fireOnMove && aimA !== undefined && best.v >= 0) {
+    const want = Math.sign(angDiff(aimA, p.a)), turn = all.filter(m => m.rot === want && m.v >= best.v - 2);
+    if (turn.length) best = turn.reduce((x, y) => y.v > x.v ? y : x);
   }
   return best;
 }
@@ -1869,6 +1876,17 @@ function aiIntercept(p, L) {
   return best;
 }
 
+// Trifft der Lauf, so wie er gerade steht, das Ziel o? Nur normale Kugeln (auch 3-fach, max. 5 unterwegs) und Laser –
+// nie Minen, Schrot, Streubombe usw. im Vorbeifahren; aiTrace verwirft Schüsse, die zuerst die KI selbst treffen.
+function aiShotNow(p, o, L) {
+  const w = p.ammo > 0 ? p.weapon : null;
+  if (!o.alive || (w && w !== 'triple' && w !== 'laser')) return false;
+  if (!w && bullets.filter(b => b.owner === p && b.kind === 'n' && !b.cl && !b.kl).length >= 5) return false;
+  const opt = w === 'laser' ? { segs: MAX_BOUNCES + 1, len: 2800, spd: 1, lead: 0, hitR: TR, laser: true }
+                            : { segs: MAX_BOUNCES + 1, len: 1500, spd: BK.n.spd, lead: L.lead, hitR: TR + BR };
+  return aiTrace(p, p.a, o, opt).hit === 1;
+}
+
 // ---- Entscheidung (jeden Frame) ----
 function aiNew(i, lvl) { return { i, lvl, round: -1 }; }
 function aiReset(c) {
@@ -1910,7 +1928,7 @@ function aiThink(c, dt) {
   // rein ab 4 px Restabstand, raus erst wenn die eigentliche Absicht wieder 16 px Luft hat)
   if (c.evT <= 0) {
     c.evT = 1 / 15;
-    const ev = aiEvade(p, act, L, c.evade ? 16 : 4);
+    const ev = aiEvade(p, act, L, c.evade ? 16 : 4, bb.shot ? c.aimA : undefined);
     if (ev) { c.evade = ev; c.evadeUntil = time + 0.3; }
     else if (time >= c.evadeUntil) c.evade = null;
     // Extrem: lässt sich eine Kugel nicht (sicher) ausweichen, wird sie abgeschossen
@@ -1952,6 +1970,9 @@ function aiThink(c, dt) {
       if ((!w || w === 'triple') && ++c.volley >= 3) { c.volley = 0; c.moveT = 1.2; }
     }
   }
+  // Extrem: abdrücken, sobald der Lauf gerade trifft – auch beim Fahren, Ausweichen oder Stellungswechsel (jeden 2. Frame)
+  c.fomTick = !c.fomTick;
+  if (!fire && L.fireOnMove && c.fomTick && p.cd <= 0 && c.fireT <= 0 && bb.vis && aiShotNow(p, o, L)) { fire = true; c.fireT = L.fireGap; }
   // Verwirrung: nach einer Weile merkt die KI, dass alles verkehrt herum läuft, und lenkt gegen
   if (c.confAt >= 0 && time - c.confAt > L.adapt) { act.thr = -act.thr; act.rot = -act.rot; }
   return { thr: act.thr, rot: act.rot, fire };

@@ -138,3 +138,33 @@ test('aiTrace erkennt echte Eigentreffer (feste Karten, ≥ 75 % von 120)', () =
   eq(r.found, 120, 'zu wenige Eigentreffer gefunden');
   ok(r.seen / r.found >= 0.75, `nur ${r.seen} von ${r.found} erkannt`);
 });
+
+// ---- Task 5: Schießen in Bewegung ----
+// Stellungswechsel (moveT) schaltet das normale Zielen ab – so prüfen wir nur das Abdrücken im Vorbeifahren
+const driving = () => G(`(() => { const c = aiCtl[1]; aiThink(c, 1/60); c.moveT = 2; c.fireT = 0; players[1].cd = 0; players[1].v = 175; return true; })()`);
+const ownShots = () => G(`bullets.filter(b => b.owner === players[1]).length`);
+test('Extrem schießt im Fahren', () => {
+  // y = 346 ist eine Zellmitte – dort lenkt die Wegsuche nicht seitlich weg
+  duelSetup(); emptyArena(); place(1, 300, 346, 0); place(0, 900, 346, Math.PI); driving();
+  sim(0.1);
+  ok(ownShots() > 0, 'kein Schuss, obwohl der Lauf genau auf das Ziel zeigt');
+});
+test('aiShotNow: nie Spezialwaffen im Vorbeifahren', () => {
+  duelSetup(); emptyArena(); place(1, 300, 346, 0); place(0, 900, 346, Math.PI);
+  eq(G(`aiShotNow(players[1], players[0], AI_LEVELS[3])`), true, 'ohne Waffe');
+  for (const w of ['cluster', 'mine', 'shotgun', 'rocket', 'drill']) {
+    G(`players[1].weapon = '${w}'; players[1].ammo = 1`);
+    eq(G(`aiShotNow(players[1], players[0], AI_LEVELS[3])`), false, w);
+  }
+});
+test('aiShotNow: kein Schuss in die eigene Bahn', () => {
+  // Lauf zeigt 36 px vor die linke Wand, das Ziel steht dahinter in Linie: die Kugel käme zuerst zurück in die KI
+  duelSetup(); emptyArena(); place(1, 80, 346, Math.PI); place(0, 900, 346, Math.PI);
+  eq(G(`aiShotNow(players[1], players[0], AI_LEVELS[3])`), false);
+});
+test('Extrem dreht beim Ausweichen in Schussrichtung', () => {
+  // Kugel kommt von vorn: links und rechts herum ausweichen ist gleich sicher – die Schussrichtung entscheidet
+  duelSetup(); emptyArena(); place(1, 600, 346, 0); place(0, 1150, 650, Math.PI);
+  incoming(0, 950, 346, Math.PI);
+  for (const want of [1, -1]) eq(G(`aiEvade(players[1], { thr: 0, rot: 0 }, AI_LEVELS[3], 4, players[1].a + ${want})`).rot, want, `aimA ${want > 0 ? 'rechts' : 'links'}`);
+});
