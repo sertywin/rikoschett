@@ -2318,7 +2318,7 @@ function beginClient(d) {
     return p;
   });
   resetRound();
-  shake = 0; winner = null; matchT = T.timeLimit; time = 0; net.snapAt = 0; Object.assign(net, { hist: [], vox: 0, voy: 0, base: Infinity, late: 0, ackAt: 0, sent: net.sent || [], seq: net.seq || 0 });   // Abgleich der eigenen Figur von vorn
+  shake = 0; winner = null; matchT = T.timeLimit; time = 0; net.snapAt = 0; Object.assign(net, { hist: [], vox: 0, voy: 0, base: Infinity, late: 0, ackAt: 0, errSince: 0, sent: net.sent || [], seq: net.seq || 0 });   // Abgleich der eigenen Figur von vorn
   state = 'count'; countT = 2.4; ov.hidden = true;
 }
 function applySnap(d) {
@@ -2438,6 +2438,12 @@ function reconcile(p, px, py, svx, svy, wasDead) {
   // Großer Abstand heißt: der Gastgeber weiß etwas, das hier fehlt (Treffer, Haken, Explosion). Je schneller und je länger die
   // Leitung, desto mehr Abstand ist normal – erst darüber gilt sofort sein Stand.
   if (Math.hypot(ex, ey) > 220 + speed * lat * 1.5) return adopt(true);
+  // Bleibt ein spürbarer Abstand länger als gut eine halbe Sekunde, kommt der schrittweise Ausgleich offenbar nicht an
+  // (etwa: der Freund hängt neben einer Kante in der Luft, auf der der Gastgeber ihn stehen sieht) – dann gilt ebenfalls sein Stand.
+  const nowMs = performance.now();
+  if (Math.hypot(ex, ey) <= 24) net.errSince = 0;
+  else if (!net.errSince) net.errSince = nowMs;
+  else if (nowMs - net.errSince > 600) { net.errSince = 0; return adopt(true); }
   const K = 0.25, KV = 0.3, cx = ex * K, cy = ey * K, cvx = (svx - h.vx) * KV, cvy = (svy - h.vy) * KV;
   p.x = px + cx; p.y = py + cy;
   if (boxHits(p.x, p.y, p.r)) {
