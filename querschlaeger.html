@@ -217,7 +217,9 @@
 </style>
 <script src="querschlaeger-regeln.js"></script>
 <script src="profil.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
+  integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<script src="netz.js"></script>
 </head>
 <body>
 <main class="sheet">
@@ -739,28 +741,16 @@ function fristAbgelaufen(id) {
 }
 
 // ---------- Online (PeerJS): der Gastgeber rechnet, die Gäste bekommen nur ihre Sicht ----------
-const PEER_PREFIX = 'querschlaeger-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const PEER_PREFIX = 'querschlaeger-v1-';   // Verbindung über netz.js
 let net = null;          // { role, me, n, code, peer, guests: Map<platz, conn>, conn, connected, started, lobby, gemeldet, again:Set }
 let joinPatience = 0;
-const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), n => CODE_CHARS[n % CODE_CHARS.length]).join('');
-const shareUrl = c => (/\.github\.io$/.test(location.hostname) ? new URL('querschlaeger.html', location.href).href
-  : 'https://sertywin.github.io/rikoschett/querschlaeger.html') + '?join=' + c + (DEMO ? '&demo' : '');
+const shareUrl = c => Netz.link('querschlaeger.html', c, DEMO);
 const netStatus = t => { $('netStatus').textContent = t; };
 const noPeer = () => netStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?');
 function onlineView(v) { $('onStart').hidden = v !== 'start'; $('onWait').hidden = v !== 'wait'; }
-const sendTo = (c, m) => { try { c.send(m); } catch (e) {} };
-function netSend(m) {
-  if (!net) return;
-  if (net.role === 'host') net.guests.forEach(c => sendTo(c, m));
-  else if (net.conn && net.connected) sendTo(net.conn, m);
-}
-function teardownNet() {
-  const n = net; net = null;
-  if (!n) return;
-  try { n.conn && n.conn.close(); } catch (e) {}
-  if (n.guests) n.guests.forEach(c => { try { c.close(); } catch (e) {} });
-  try { n.peer && n.peer.destroy(); } catch (e) {}
-}
+const sendTo = Netz.senden;
+function netSend(m) { Netz.anAlle(net, m); }
+function teardownNet() { const n = net; net = null; Netz.abbauen(n); }
 function stopOnline() {
   if (!net && !joinPatience) return;
   if (net && net.connected) netSend({ t: 'bye' });
@@ -877,7 +867,7 @@ function onHostData(c, m) {
   switch (m.t) {
     case 'hi': {
       if (c.slot) break;
-      if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); break; }
+      if (me.started || me.guests.size >= me.n - 1) { Netz.abweisen(c); break; }
       let slot = 1; while (me.guests.has(slot)) slot++;
       c.slot = slot; me.guests.set(slot, c); me.connected = true;
       c.pf = PF && DEMO ? PF.pruefen(m.p) : null;
@@ -974,37 +964,29 @@ function profilAbbruch() {
 function hostOnline(fixed, n, lobby = false) {
   if (!window.Peer) return noPeer();
   teardownNet();
-  const code = typeof fixed === 'string' && /^[A-Z0-9]{5}$/.test(fixed) ? fixed : newCode();
+  const code = Netz.gueltig(fixed) ? fixed : Netz.code();
   netStatus('Spiel wird erstellt…');
-  const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
-  const me = net = { role: 'host', me: 0, n: lobby && Number.isInteger(n) && n >= 2 && n <= 4 ? n : 4, code, peer, guests: new Map(), connected: false, started: false, lobby, gemeldet: false, again: new Set() };
-  peer.on('open', () => {
-    if (net !== me) return;
-    $('codeOut').textContent = code; $('link').value = shareUrl(code);
-    $('btnShare').hidden = !navigator.share;
-    onlineView(lobby ? 'none' : 'wait'); hostWaiting();
-  });
-  peer.on('connection', c => {
-    if (net !== me) { c.on('open', () => setTimeout(() => c.close(), 500)); return; }
-    c.on('data', m => { if (net === me) onHostData(c, m); });
-    c.on('open', () => {
-      if (net !== me) return;
-      if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); return; }
-      sendTo(c, { t: 'hello' });
-    });
-    const gone = () => { if (net === me && c.slot && me.guests.get(c.slot) === c) guestGone(c.slot); };
-    c.on('close', gone); c.on('error', gone);
-  });
-  peer.on('error', e => {
-    if (net !== me) return;
-    if (e.type === 'unavailable-id') {
-      // aus der Lobby warten die anderen auf genau diesen Code: nicht still wechseln, sondern melden
-      if (lobby) { teardownNet(); onlineView('start'); netStatus('Das Spiel ' + code + ' ist schon offen – vermutlich in einem anderen Tab. Bitte geht zurück in die Lobby und startet neu.'); return; }
-      hostOnline(undefined, me.n, lobby); return;
+  const me = net = { role: 'host', me: 0, n: lobby && Number.isInteger(n) && n >= 2 && n <= 4 ? n : 4, code, peer: null, guests: new Map(), connected: false, started: false, lobby, gemeldet: false, again: new Set() };
+  me.peer = Netz.gastgeben({
+    id: PEER_PREFIX + code, aktuell: () => net === me,
+    offen: () => {
+      $('codeOut').textContent = code; $('link').value = shareUrl(code);
+      $('btnShare').hidden = !navigator.share;
+      onlineView(lobby ? 'none' : 'wait'); hostWaiting();
+    },
+    voll: () => me.started || me.guests.size >= me.n - 1,
+    daten: (c, m) => onHostData(c, m),
+    weg: c => { if (c.slot && me.guests.get(c.slot) === c) guestGone(c.slot); },
+    fehler: e => {
+      if (e.type === 'unavailable-id') {
+        // aus der Lobby warten die anderen auf genau diesen Code: nicht still wechseln, sondern melden
+        if (lobby) { teardownNet(); onlineView('start'); netStatus('Das Spiel ' + code + ' ist schon offen – vermutlich in einem anderen Tab. Bitte geht zurück in die Lobby und startet neu.'); return; }
+        hostOnline(undefined, me.n, lobby); return;
+      }
+      if (me.connected) return;
+      teardownNet(); onlineView('start');
+      netStatus('Das Spiel konnte nicht erstellt werden (' + e.type + '). Bitte nochmal versuchen.');
     }
-    if (me.connected) return;
-    teardownNet(); onlineView('start');
-    netStatus('Das Spiel konnte nicht erstellt werden (' + e.type + '). Bitte nochmal versuchen.');
   });
 }
 function joinOnline(code, patient) {
@@ -1013,8 +995,7 @@ function joinOnline(code, patient) {
   teardownNet();
   netStatus('Verbinde mit ' + code + '…'); $('btnStop').hidden = false;
   onlineView('none');
-  const peer = new Peer({ debug: 0 });
-  const me = net = { role: 'guest', me: 1, code, peer, conn: null, connected: false, opened: false };
+  const me = net = { role: 'guest', me: 1, code, peer: null, conn: null, connected: false };
   const fail = msg => {
     if (net !== me || me.connected) return;
     teardownNet();
@@ -1022,19 +1003,10 @@ function joinOnline(code, patient) {
     netStatus('Der Gastgeber hat das Spiel noch nicht geöffnet – warte auf ihn…');
     setTimeout(() => { if (!net && Date.now() < joinPatience) joinOnline(code, true); }, 2500);
   };
-  setTimeout(() => { if (!me.opened) fail('Keine Verbindung. Stimmt der Code? Ist das Spiel noch offen?'); }, patient === true ? 8000 : 15000);
-  peer.on('open', () => {
-    if (net !== me) return;
-    const c = peer.connect(PEER_PREFIX + code, { reliable: true });
-    me.conn = c;
-    c.on('data', m => { if (net === me) onNetData(m); });
-    c.on('open', () => {
-      if (net !== me) return;
-      me.opened = true; wireNet(c);
-      setTimeout(() => { if (net === me && !me.connected) { me.opened = false; fail('Keine Antwort vom Spiel. Bitte nochmal versuchen.'); } }, 15000);
-    });
+  me.peer = Netz.beitreten({
+    id: PEER_PREFIX + code, code, geduldig: patient === true, aktuell: () => net === me, verbunden: () => me.connected,
+    leitung: c => { me.conn = c; }, daten: m => onNetData(m), offen: c => wireNet(c), scheitern: fail
   });
-  peer.on('error', e => fail(e.type === 'peer-unavailable' ? 'Kein Spiel mit dem Code ' + code + ' gefunden.' : 'Verbindungsfehler (' + e.type + ').'));
 }
 
 $('btnHost').onclick = () => hostOnline();
@@ -1042,15 +1014,10 @@ $('btnGoNow').onclick = () => { if (net && net.role === 'host' && !net.started &
 $('toLobby').onclick = () => toLobby();
 $('btnCancel').onclick = () => leaveOnline('');
 $('btnStop').onclick = () => stopOnline();
-$('btnCopy').onclick = () => {
-  const t = $('link').value;
-  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
-    .then(() => netStatus('Link kopiert. Schick ihn deinen Freunden.'),
-          () => { $('link').select(); netStatus('Kopieren hat nicht geklappt. Der Link ist markiert, kopiere ihn mit Strg+C.'); });
-};
+$('btnCopy').onclick = () => Netz.kopieren($('link'), netStatus, 'Link kopiert. Schick ihn deinen Freunden.');
 $('btnShare').onclick = () => navigator.share({ title: 'Querschläger', text: 'Spiel Querschläger mit mir! Code: ' + net.code, url: $('link').value }).catch(() => {});
 $('link').addEventListener('focus', e => e.target.select());
-$('codeIn').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
+$('codeIn').addEventListener('input', e => { e.target.value = Netz.sauber(e.target.value); });
 $('joinForm').addEventListener('submit', e => {
   e.preventDefault();
   const c = $('codeIn').value;
@@ -1064,7 +1031,7 @@ addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) n
   if (!j && !h) return;
   const rest = [DEMO ? 'demo' : '', q.get('frist') ? 'frist=' + encodeURIComponent(q.get('frist')) : ''].filter(Boolean).join('&');
   window.history.replaceState(null, '', location.pathname + (rest ? '?' + rest : ''));
-  const code = (j || h).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  const code = Netz.sauber(j || h);
   zeigeStart('online');
   if (h) { hostOnline(code, +q.get('n') || 2, true); return; }
   $('codeIn').value = code;
