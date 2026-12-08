@@ -1428,10 +1428,12 @@ const AI_LEVELS = [
   { name: 'Mittel', react: 0.5,  noise: 0.055, bounces: 1, fireGap: 0.85, horizon: 0.32, dodgeAge: 0.3,  lead: 0.3, verify: true,  adapt: 3,   greed: 0.85 },
   { name: 'Schwer', react: 0.28, noise: 0.022, bounces: 2, fireGap: 0.5,  horizon: 0.55, dodgeAge: 0.15, lead: 0.7, verify: true,  adapt: 1.5, greed: 1.1 },
   // Extrem: fair, aber perfekt – dieselben Regeln (Nachladen, 5 Kugeln, MAX_BOUNCES), dazu Fähigkeiten, die nur sie nutzt:
-  // fine = feiner zielen, robust = Schüsse, denen man schwer ausweicht, intercept = Kugeln abschießen,
-  // fireOnMove = schießt, sobald der Lauf trifft, auch beim Fahren/Ausweichen, cover = Deckung suchen
+  // fine = feiner zielen, robust = Schüsse, denen man schwer ausweicht (aus: kostete ~2/3 der Rechenzeit, gegen Schwer
+  // je 30 min mit 66:70, ohne 84:71), intercept = Kugeln abschießen,
+  // fireOnMove = schießt, sobald der Lauf trifft, auch beim Fahren/Ausweichen, cover = Deckung suchen,
+  // dodge2 = zweistufig ausweichen (erst drehen, dann fahren), wenn keins der einfachen Manöver sicher ist
   { name: 'Extrem', react: 0.05, noise: 0,     bounces: MAX_BOUNCES, fireGap: 0.12, horizon: 1.1, dodgeAge: 0, lead: 1, verify: true, adapt: 0.3, greed: 1.3,
-    fine: true, robust: true, intercept: true, fireOnMove: true, cover: true },
+    fine: true, robust: false, intercept: true, fireOnMove: true, cover: true, dodge2: true },
 ];
 const AI_PUP_VALUE = { klon: 0.6, visier: 0.3, fresser: 0.95, laser: 1, rocket: 0.9, shield: 0.85, confuse: 0.75, triple: 0.7, cluster: 0.6, shotgun: 0.55, drill: 0.5, speed: 0.5, ghost: 0.45, mine: 0.45 };
 const AI_RAYS = 180, EV_DT = 0.025, BR = BK.n.r;
@@ -1774,12 +1776,14 @@ function aiBulletPaths(p, L, steps) {
   }
   return out;
 }
-function aiSimTank(p, thr, rot, steps) {
+// Zweistufig (Extrem): nach k Schritten mit thr/rot geradeaus mit thr2 weiter
+function aiSimTank(p, thr, rot, steps, k2 = steps, thr2 = thr) {
   const q = { x: p.x, y: p.y }, fast = p.speedT > 0, out = [];
   let a = p.a, v = p.v;
   for (let k = 0; k < steps; k++) {
-    a += rot * 3.3 * EV_DT * (fast ? 1.25 : 1);
-    v += (thr * (thr < 0 ? 0.6 : 1) * 175 * (fast ? 1.6 : 1) - v) * Math.min(1, EV_DT * 14);
+    const th = k < k2 ? thr : thr2;
+    if (k < k2) a += rot * 3.3 * EV_DT * (fast ? 1.25 : 1);
+    v += (th * (th < 0 ? 0.6 : 1) * 175 * (fast ? 1.6 : 1) - v) * Math.min(1, EV_DT * 14);
     const mv = v * EV_DT, n = Math.max(1, Math.ceil(Math.abs(mv) / 6));
     for (let s = 0; s < n; s++) { q.x += Math.cos(a) * mv / n; q.y += Math.sin(a) * mv / n; pushOut(q, TR); }
     out.push([q.x, q.y]);
@@ -1822,7 +1826,16 @@ function aiEvade(p, base, L, margin, aimA) {
     all.push({ thr, rot, v });
     if (!best || v > best.v) best = { thr, rot, v };
   }
-  if (L.fireOnMove && aimA !== undefined && best.v >= 0) {
+  // dodge2 (Extrem): ist keins der 9 Manöver sicher, erst drehen (k Schritte), dann geradeaus vor oder zurück
+  // (nicht, wenn der Einschlag in < 3 Schritten kommt – dann hilft nichts mehr; 24 Varianten halten die Rechenzeit klein)
+  if (L.dodge2 && best.v < 0 && best.v > -1000 + 3) {
+    for (const rot of [-1, 1]) for (const k of [6, 12]) for (const thr of [0, 1, -1]) for (const thr2 of [1, -1]) {
+      const s = aiClearance(aiSimTank(p, thr, rot, steps, k, thr2), paths, mn);
+      const v = s.first >= 0 ? -1000 + s.first : Math.min(s.min, 40);
+      if (v > best.v) best = { thr, rot, v, k, thr2 };
+    }
+  }
+  if (L.fireOnMove && aimA !== undefined && best.v >= 0 && best.k === undefined) {
     const want = Math.sign(angDiff(aimA, p.a)), turn = all.filter(m => m.rot === want && m.v >= best.v - 2);
     if (turn.length) best = turn.reduce((x, y) => y.v > x.v ? y : x);
   }
@@ -1929,12 +1942,15 @@ function aiThink(c, dt) {
   if (c.evT <= 0) {
     c.evT = 1 / 15;
     const ev = aiEvade(p, act, L, c.evade ? 16 : 4, bb.shot ? c.aimA : undefined);
-    if (ev) { c.evade = ev; c.evadeUntil = time + 0.3; }
+    if (ev) { c.evade = ev; c.evade.t0 = time; c.evadeUntil = time + Math.max(0.3, ev.k ? ev.k * EV_DT + 0.15 : 0); }
     else if (time >= c.evadeUntil) c.evade = null;
     // Extrem: lässt sich eine Kugel nicht (sicher) ausweichen, wird sie abgeschossen
     if (L.intercept) { const ic = c.evade && c.evade.v < 10 ? aiIntercept(p, L) : null; c.icpt = ic ? ic.b : null; }
   }
-  if (c.evade) { act = { thr: c.evade.thr, rot: c.evade.rot }; st = 'ausweichen'; }
+  if (c.evade) {
+    const e = c.evade, two = e.k !== undefined && time - e.t0 >= e.k * EV_DT;   // zweistufig: Drehphase vorbei → geradeaus
+    act = two ? { thr: e.thr2, rot: 0 } : { thr: e.thr, rot: e.rot }; st = 'ausweichen';
+  }
   let icFire = false;
   if (c.icpt) {
     const ic = aiInterceptBullet(p, c.icpt);

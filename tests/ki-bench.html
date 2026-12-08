@@ -49,7 +49,7 @@ window.ablate = (flag, minutes) => {
 // Eingaben aus der Adresse (?run=) nie als Code ausführen: nur Ganzzahlen und bekannte Schalter,
 // Aufruf direkt über die Funktionen im iframe
 const W = () => frame.contentWindow;
-const FLAGS = ['fine', 'robust', 'intercept', 'fireOnMove', 'cover'];
+const FLAGS = ['fine', 'robust', 'intercept', 'fireOnMove', 'cover', 'dodge2'];
 const int = x => { if (!/^\d{1,3}$/.test(x)) throw new Error('ungültige Zahl: ' + x); return +x; };
 const name = l => W().eval('AI_LEVELS')[l].name;
 const RUN = {
