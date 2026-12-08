@@ -5,11 +5,11 @@ test('Formklau: ohne Profil wie heute', () => {
   G(`startMatch('2p')`);
   eq(G(`players[0].name`), 'Spieler 1'); eq(G(`players[0].color`), G(`COLORS[0].c`)); eq(G(`players[1].color`), G(`COLORS[1].c`));
 });
-test('Formklau: ohne Demo wie heute (auch mit Profil)', () => {
+test('Formklau: auch ohne Demo gilt das Profil', () => {
   ROBIN('lila');
   try {
     G(`DEMO = false; demoOn = false; startMatch('2p')`);
-    eq(G(`players[0].name`), 'Spieler 1'); eq(G(`players[0].color`), G(`COLORS[0].c`));
+    eq(G(`players[0].name`), 'Robin');
   } finally { G(`DEMO = true; demoOn = true`); }
 });
 test('Formklau: Profil – Name und Farbe, Bot in anderer Farbe', () => {

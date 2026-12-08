@@ -1146,12 +1146,12 @@ test('Demo-Geist online zu viert: der Gast auf Platz 3 sieht seinen eigenen Geis
   } finally { G(`net = window.__n0 === undefined ? net : window.__n0; demo = false`); }
 });
 
-// ---------- Demo: Profil (Name, Farbe) und Abend-Wertung ----------
+// ---------- Profil (Name, Farbe) und Abend-Wertung ----------
 test('Profil: Speicher leeren', () => { speicherLeeren(); G(`demo = false; net = null`); });
-test('Profil: ohne Demo heißen und färben sich Panzer wie heute', () => {
+test('Profil: auch ohne Demo heißen und färben sich Panzer nach dem Profil', () => {
   G(`localStorage.setItem('spiele-profil', JSON.stringify({id:'aaaaaaaaaaaa',name:'Robin',farbe:'lila'})); demo=false; teamMode=false; modeKey='classic'; tankCount=2; newGame(true)`);
-  eq(G(`players.map(p=>p.def.name).join('|')`), 'Spieler 1|Computer');
-  eq(G(`players[0].def.color`), G(`TH.p[0][0]`));
+  eq(G(`players.map(p=>p.def.name).join('|')`), 'Robin|Computer');
+  eq(G(`players[0].def.color`), G(`TH.pf.lila[0]`));
 });
 test('Profil: allein gegen Computer – Name und Farbe, Computer nimmt eine andere', () => {
   G(`demo=true; tankCount=4; newGame(true)`);

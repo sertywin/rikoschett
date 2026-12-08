@@ -722,10 +722,10 @@ function profilDefs() {
     pl.def = ai || f || (z && z.name) ? Object.create(d, props) : d;
   });
 }
-// ---------- Demo: Profil (profil.js) ----------
+// ---------- Profil (profil.js) ----------
 const PF = window.Profil || null;
-// Profilnamen und -farben gelten nur im Demo: lokal mit eigenem Profil, online wenn der Gastgeber sie verteilt hat
-const profilAn = () => !!(PF && demo && (net ? net.pf : PF.laden()));
+// Profilnamen und -farben: lokal mit eigenem Profil, online wenn der Gastgeber sie verteilt hat
+const profilAn = () => !!(PF && (net ? net.pf : PF.laden()));
 // je Platz { id, name (oder null), farbe }; lokal hat nur Platz 1 ein Profil, die anderen bekommen freie Farben
 function platzProfile() {
   if (net) return net.pf || [];
@@ -735,7 +735,7 @@ function platzProfile() {
 // Gastgeber: Wünsche (eigener Sitz aus der Lobby, Profile der Mitspieler) auf verschiedene Farben verteilen und allen schicken
 function profileVerteilen() {
   if (!net || net.role !== 'host') return;
-  if (!PF || !demo) { net.pf = null; return; }
+  if (!PF) { net.pf = null; return; }
   const ich = PF.sitz(net.code) || PF.laden(), g = net.guests instanceof Map ? net.guests : new Map();
   const w = Array.from({ length: tankCount }, (_, i) => i === 0 ? ich : g.get(i) && g.get(i).pf || null);
   if (!w.some(Boolean)) { net.pf = null; return; }   // niemand hat ein Profil: alles wie bisher
@@ -743,7 +743,7 @@ function profileVerteilen() {
   net.pf = w.map((p, i) => ({ id: p ? p.id : null, name: p ? p.name : null, farbe: f[i] }));
   netSend({ t: 'pf', l: net.pf.map(x => [x.name, x.farbe]) });
 }
-// Gastgeber, Partie entschieden: Sieger an die Abend-Wertung der Lobby (nur mit Sitz aus einer Demo-Lobby)
+// Gastgeber, Partie entschieden: Sieger an die Abend-Wertung der Lobby (nur mit Sitz aus der Lobby)
 function profilSieg() {
   if (!PF || !net || net.role !== 'host' || !net.pf || !PF.ausLobby(net.code)) return;
   const w = players[winner];
@@ -3280,7 +3280,7 @@ function joinGame(patient) {
     c.on('open', () => {
       if (net !== me) return;
       me.connected = true; $('lobby').hidden = true; wireConn(c);
-      if (PF && DEMO_URL) sendTo(c, { t: 'pf', p: PF.sitz(code) || PF.laden() }); // Demo: Name und Farbe an den Gastgeber
+      if (PF) sendTo(c, { t: 'pf', p: PF.sitz(code) || PF.laden() }); // Name und Farbe an den Gastgeber
       notice = null;
       if (!me.gotSnap) { mkPlayers(); state = 'title'; } // erste Spielstände können schon vor „open“ da sein
     });

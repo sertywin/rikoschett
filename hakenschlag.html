@@ -429,18 +429,18 @@ const PF_TOENE = {
 };
 const FARB_REIHE = ['blau', 'rot', 'gruen', 'gelb', 'lila', 'orange', 'pink', 'braun'];
 let nameSelbst = false;   // im Namensfeld selbst etwas anderes eingetragen: dann gilt das statt des Profilnamens
-// eigenes Profil: aus der Lobby der Sitz für diesen Code, sonst das gespeicherte (nur im Demo)
-const meinProfil = () => PF && DEMO ? (net && net.code && PF.sitz(net.code)) || PF.laden() : null;
+// eigenes Profil: aus der Lobby der Sitz für diesen Code, sonst das gespeicherte
+const meinProfil = () => PF ? (net && net.code && PF.sitz(net.code)) || PF.laden() : null;
 const meinName = () => { const p = !nameSelbst && meinProfil(); return p ? p.name : myName; };
 // Farben auf die Spieler verteilen (Wünsche in der Reihenfolge von ps); ohne einen einzigen Wunsch bleiben die Platzfarben
 function farbenVerteilen(ps, w) {
-  if (!PF || !DEMO || !w.some(Boolean)) { ps.forEach(p => { p.farbe = null; }); return; }
+  if (!PF || !w.some(Boolean)) { ps.forEach(p => { p.farbe = null; }); return; }
   const f = PF.verteilen(w.map(x => x || null), FARB_REIHE);
   ps.forEach((p, i) => { p.farbe = f[i] || null; });
 }
-// Gastgeber, Partie entschieden: an die Abend-Wertung der Lobby (nur mit Sitz aus einer Demo-Lobby)
+// Gastgeber, Partie entschieden: an die Abend-Wertung der Lobby (nur mit Sitz aus der Lobby)
 function profilErgebnis() {
-  if (!PF || !DEMO || !net || net.role !== 'host' || !PF.ausLobby(net.code) || !winner) return;
+  if (!PF || !net || net.role !== 'host' || !PF.ausLobby(net.code) || !winner) return;
   let sieger = [], text = '–';
   if (ctf()) {
     const lead = caps[0] === caps[1] ? -1 : caps[0] > caps[1] ? 0 : 1;
@@ -458,13 +458,13 @@ function profilErgebnis() {
 }
 // zurück ohne entschiedene Partie: „–“
 function profilAbbruch() {
-  if (!PF || !DEMO || !net || net.role !== 'host' || net.gemeldet || !PF.ausLobby(net.code)) return;
+  if (!PF || !net || net.role !== 'host' || net.gemeldet || !PF.ausLobby(net.code)) return;
   PF.ergebnis(net.code, { spiel: 'hakenschlag', sieger: [], text: '–' });
   net.gemeldet = true;
 }
-// aus der Demo-Lobby des Startmenüs gekommen: „Zur Spiele-Lobby“ statt „Alle Spiele“; der Gastgeber nimmt alle mit
-const ausLobby = () => !!(PF && DEMO && net && net.code && PF.ausLobby(net.code));
-const lobbyZiel = () => 'spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + '&demo';
+// aus der Lobby des Startmenüs gekommen: „Zur Spiele-Lobby“ statt „Alle Spiele“; der Gastgeber nimmt alle mit
+const ausLobby = () => !!(PF && net && net.code && PF.ausLobby(net.code));
+const lobbyZiel = () => 'spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : '');
 const heimLink = () => ausLobby() ? `<a class="home" href="${lobbyZiel()}" id="heim">‹ Zur Spiele-Lobby</a>` : '<a class="home" href="spiele.html">‹ Alle Spiele</a>';
 function zurSpieleLobby() {
   if (!net) return;
@@ -2197,7 +2197,7 @@ function onHostData(cl, d) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'hi') {
     cl.name = cleanName(d.name).slice(0, 12); cl.hi = true;
-    cl.pf = PF && DEMO ? PF.pruefen(d.p) : null;   // Demo: Profil des Freundes (Farbwunsch, id für die Abend-Wertung)
+    cl.pf = PF ? PF.pruefen(d.p) : null;   // Profil des Freundes (Farbwunsch, id für die Abend-Wertung)
     roomChanged();
     // aus der Lobby des Startmenüs: los, sobald alle aus der Lobby da sind (autoStart = so viele Spieler insgesamt)
     if (net.autoStart && state === 'lobby' && net.clients.filter(c => c.hi).length >= net.autoStart - 1) { net.autoStart = 0; startMatch(); }
@@ -2259,7 +2259,7 @@ function joinGame(raw, patient = 0) {
   peer.on('open', () => {
     if (net !== me) return;
     const c = me.conn = peer.connect(PEER_PREFIX + code, { reliable: true });
-    c.on('open', () => { if (net !== me) return; me.connected = true; send(c, Object.assign({ t: 'hi', name: meinName() }, PF && DEMO ? { p: meinProfil() } : null)); });
+    c.on('open', () => { if (net !== me) return; me.connected = true; send(c, Object.assign({ t: 'hi', name: meinName() }, PF ? { p: meinProfil() } : null)); });
     c.on('data', d => { if (net === me) onClientData(d); });
     c.on('close', () => { if (net === me) leaveOnline(me.connected ? 'Die Verbindung zum Gastgeber wurde getrennt.' : 'Verbindung fehlgeschlagen.'); });
     c.on('error', () => { if (net === me) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
@@ -2292,7 +2292,7 @@ function onClientData(d) {
     if ((state !== 'play' && state !== 'count') || !Array.isArray(d.pl)) return;
     d.pl.slice(0, MAX_PLAYERS).forEach((q, i) => {
       const name = cleanName(q && q.name) || 'Spieler ' + (i + 1), ai = q && q.ai ? {} : null;
-      const f = q && PF && DEMO && PF.FARBEN.includes(q.f) ? q.f : null;
+      const f = q && PF && PF.FARBEN.includes(q.f) ? q.f : null;
       if (players[i]) { players[i].name = name; players[i].ai = ai; players[i].farbe = f; }
       else if (i === players.length) { const p = mkPlayer(i, false, name); p.ai = ai; p.farbe = f; players.push(p); }
     });
@@ -2310,7 +2310,7 @@ function beginClient(d) {
   players = pl.map((q, i) => {
     const p = mkPlayer(i, false, cleanName(q && q.name) || 'Spieler ' + (i + 1));
     p.ai = q && q.ai ? {} : null;   // nur als Kennzeichen „Computergegner“ – gerechnet wird beim Gastgeber
-    p.farbe = q && PF && DEMO && PF.FARBEN.includes(q.f) ? q.f : null;
+    p.farbe = q && PF && PF.FARBEN.includes(q.f) ? q.f : null;
     return p;
   });
   resetRound();

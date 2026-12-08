@@ -1,4 +1,4 @@
-// Gemeinsames Profil für alle Spiele (nur im Demo-Modus benutzt).
+// Gemeinsames Profil für alle Spiele (Name, Farbe, Sitz und Abend-Wertung aus der Lobby).
 // Profil (Name, Farbe) liegt im localStorage; Sitz (endgültige Farbe für ein Spiel)
 // und Ergebnisse gehen über den sessionStorage des Tabs von der Lobby ins Spiel und zurück.
 (function () {
@@ -73,7 +73,7 @@
     return erg;
   }
 
-  // dieses Spiel (Code) kam aus einer Demo-Lobby – gilt für jedes Gerät, auch ohne Profil
+  // dieses Spiel (Code) kam aus einer Lobby – gilt für jedes Gerät, auch ohne Profil
   const setzeLobbyspiel = code => setS(K_LS, String(code));
   const ausLobby = code => S(K_LS) === String(code) || !!sitz(code);
   function setzeSitz(code, p) {
