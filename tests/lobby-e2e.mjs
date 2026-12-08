@@ -681,15 +681,15 @@ test('Profil: Stimmen sind sofort offen', async () => {
   for (const t of [a, b]) await t.close();
 });
 
-test('Profil: Gastgeber ohne Demo – alles wie heute', async () => {
-  const { ts: [a, b] } = await demoLobby([ROBIN, MAX], false);
-  if (await b.ev(`document.querySelectorAll('#seats .chip').length`)) throw new Error('Chips ohne Demo');
-  if (await b.ev(`!document.getElementById('profil').hidden`)) throw new Error('Profil-Kopf beim Freund, obwohl der Gastgeber kein Demo hat');
+test('Profil: Gastgeber ohne Demo – Namen und offene Stimmen trotzdem, Spiel ohne ?demo', async () => {
+  const { ts: [a, b] } = await demoLobby([ROBIN, { ...MAX, farbe: 'rot' }], false);
+  await until(b, `document.querySelectorAll('#seats .chip').length === 2`, 8000, `document.querySelectorAll('#seats .chip').length`);
+  if (await b.ev(`document.getElementById('profil').hidden`)) throw new Error('kein Profil-Kopf beim Freund');
+  if (await b.ev(`demoAn()`)) throw new Error('Freund in der Demo, obwohl der Gastgeber sie aus hat');
   await a.ev(`castVote('rikoschett')`);
-  await sleep(1500);
-  if (await b.ev(`document.querySelectorAll('.stamp.on').length`)) throw new Error('Stimme vor dem Aufdecken sichtbar');
+  await until(b, `[...document.querySelectorAll('a.sheet.rikoschett .stamp.on')].some(s => s.textContent === 'Robin')`, 8000,
+    `[...document.querySelectorAll('.stamp.on')].map(s => s.textContent)`);
   await b.ev(`castVote('rikoschett')`);
-  await until(b, `document.querySelector('a.sheet.rikoschett .stamp.friend.on') && document.querySelector('a.sheet.rikoschett .stamp.friend').textContent === 'Stimme deines Freundes'`, 5000, `[...document.querySelectorAll('.stamp.on')].map(s => s.textContent)`);
   for (const t of [a, b]) await until(t, `location.pathname.endsWith('/index.html')`, 25000, 'location.href');
   for (const t of [a, b]) if (await t.ev(`new URL(performance.getEntriesByType('navigation')[0].name).searchParams.has('demo')`)) throw new Error('Spiel mit ?demo geöffnet');
   for (const t of [a, b]) await t.close();
