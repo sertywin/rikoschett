@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kurvenkratzer</title>
+<meta name="description" content="Rennen auf Karopapier: Jedes Auto hat Schwung, alle ziehen gleichzeitig. Wer zu schnell in die Kurve geht, kracht in die Bande.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=JetBrains+Mono:wght@500&family=Mali:wght@400;600&family=Permanent+Marker&display=swap" rel="stylesheet">
+<script>
+  // Hell/Dunkel gilt für alle Spiele: gemeinsame Wahl in 'spiele-theme', sonst System (vor dem Zeichnen, damit nichts aufblitzt)
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<style>
+  :root{
+    --desk:#e4dccd; --sheet:#fbf8f1; --paper:#f3eee3;
+    --ink:#1f1b16; --text-2:#5e554a; --muted:#6f665a;
+    --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24);
+    --grid:rgba(31,111,134,.14); --aus:rgba(31,27,22,.07); --hot:#b8321c;
+    --p1:#1f6f86; --p2:#d0553a; --p3:#4d7a2a; --p4:#7a4a8c;
+    --shadow-1:rgba(31,27,22,.06); --shadow-2:rgba(31,27,22,.12);
+    --ease:cubic-bezier(.22,1,.36,1);
+    --ui:'Mali',system-ui,sans-serif; --marker:'Permanent Marker','Mali',cursive; --brush:'Caveat Brush','Mali',cursive; --mono:'JetBrains Mono',ui-monospace,monospace;
+    color-scheme:light;
+  }
+  :root[data-theme="dark"]{
+    --desk:#111312; --sheet:#222624; --paper:#1a1d1b;
+    --ink:#ece9e1; --text-2:#aeaa9f; --muted:#959186;
+    --line:rgba(236,233,225,.10); --line-strong:rgba(236,233,225,.22);
+    --grid:rgba(79,179,207,.13); --aus:rgba(0,0,0,.25); --hot:#f07a5c;
+    --p1:#4fb3cf; --p2:#f07a5c; --p3:#8cc65a; --p4:#c08ad6;
+    --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:var(--sheet);color:var(--ink);font:400 16px/24px var(--ui);min-height:100vh}
+  [hidden]{display:none !important}
+  .sheet{display:flex;flex-direction:column;width:100%;min-height:100vh;min-height:100dvh;padding:16px 28px 24px;background:var(--sheet)}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 44px 12px 0;margin-bottom:14px;border-bottom:1.5px dashed var(--line-strong)}
+  .top a,a.home{padding:2px 4px;margin-left:-4px;border-radius:6px;font:500 15px/24px var(--ui);color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
+  .top a:hover,a.home:hover{color:var(--ink)}
+  .top .stand{font:500 14px/24px var(--mono);color:var(--text-2)}
+  .sheet:has(#start:not([hidden])) .top{display:none}
+
+  .theme-toggle{position:fixed;top:8px;right:8px;z-index:20;width:36px;height:36px;padding:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+    color:var(--text-2);background:var(--sheet);border:1px solid var(--line-strong);box-shadow:0 1px 2px var(--shadow-1);transition:color .15s var(--ease),transform .12s var(--ease)}
+  .theme-toggle:hover{color:var(--ink)}
+  .theme-toggle:active{transform:scale(.94)}
+  .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .theme-toggle svg{width:18px;height:18px;display:block}
+
+  button.btn{font:600 15px/20px var(--ui);color:var(--sheet);background:var(--ink);border:1px solid var(--ink);border-radius:8px;height:44px;padding:0 20px;cursor:pointer;transition:opacity .15s var(--ease),transform .12s var(--ease)}
+  button.btn:hover{opacity:.88}
+  button.btn:active{transform:scale(.98)}
+  button.btn:disabled{opacity:.4;cursor:default}
+  button.btn.secondary{color:var(--ink);background:transparent;border-color:var(--line-strong)}
+  button.btn.secondary:hover{opacity:1;background:var(--paper)}
+  button:focus-visible,a:focus-visible{outline:2px solid var(--p1);outline-offset:3px}
+  kbd{display:inline-block;font:500 12px/1 var(--mono);color:var(--ink);background:var(--sheet);border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;padding:3px 6px}
+  .btn kbd{margin-left:10px;color:var(--sheet);background:transparent;border-color:color-mix(in srgb,var(--sheet) 45%,transparent)}
+  .btn.secondary kbd{color:var(--ink);border-color:var(--line-strong)}
+
+  /* ---------- Start: Menükarte (einheitliche Oberfläche) ---------- */
+  #start{width:min(500px,100%);padding:32px;margin:8px auto 24px;background:var(--sheet);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2)}
+  #start a.home{display:inline-flex;margin:-12px 0 8px -4px}
+  h1{margin:0;font:400 38px/44px var(--marker)}
+  .lead{margin:8px 0 20px;color:var(--text-2);font-size:16px;line-height:25px}
+  .label{margin:0 0 8px;font-weight:600;font-size:14px;color:var(--text-2)}
+  .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 18px}
+  .pick.zwei{grid-template-columns:repeat(2,1fr)}
+  .pick label{position:relative;cursor:pointer}
+  .pick input{position:absolute;opacity:0;width:1px;height:1px}
+  .pick span{height:100%;display:grid;place-items:center;padding:9px 10px;border:1px solid var(--line-strong);border-radius:8px;color:var(--ink);text-align:center;line-height:20px;font-weight:600;font-size:14px}
+  .pick label:hover span{background:var(--paper)}
+  .pick input:checked+span{border:2px solid var(--ink);padding:8px 9px;background:var(--paper)}
+  .pick input:focus-visible+span{outline:2px solid var(--p1);outline-offset:2px}
+  .stack{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:6px}
+  .how{margin:22px 0 0;padding:0;list-style:none;color:var(--text-2);font-size:14px;line-height:22px}
+  .how li{display:flex;gap:10px;margin-top:5px}
+  .how li::before{content:'–';color:var(--muted)}
+
+  /* ---------- Rennen ---------- */
+  #rennen{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:20px;align-items:start;width:min(1180px,100%);margin:0 auto}
+  #feld{width:100%;height:auto;display:block;border-radius:8px;background:var(--paper);border:1px solid var(--line);touch-action:manipulation;user-select:none}
+  #feld .gitter{stroke:var(--grid);stroke-width:.06}
+  #feld .aussen{fill:var(--aus);fill-rule:evenodd}
+  #feld .bande{fill:none;stroke:var(--ink);stroke-width:.28;stroke-linejoin:round}
+  #feld line.ziel{stroke:var(--ink);stroke-width:.5;stroke-dasharray:.5 .5}
+  #feld .spur{fill:none;stroke-width:.16;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+  #feld .auto{stroke:var(--sheet);stroke-width:.14}
+  #feld .ziel-kreis{fill:transparent;stroke-width:.1;cursor:pointer}
+  #feld .ziel-kreis:hover,#feld .ziel-kreis.an{fill:currentColor;fill-opacity:.25}
+  #feld .ziel-kreis.kracht{stroke-dasharray:.18 .12}
+  #feld .vorschau{fill:none;stroke-width:.12;stroke-dasharray:.3 .2}
+  #feld .krach{fill:var(--hot)}
+  #feld .rempel{stroke:var(--hot);stroke-width:.14;fill:none;marker-end:url(#pfeil)}
+  #feld .startplatz{fill:var(--line-strong)}
+  .seite h2{margin:0 0 6px;font:400 26px/30px var(--marker)}
+  .liste{list-style:none;margin:0 0 14px;padding:0}
+  .liste li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line-strong);font-weight:600;font-size:15px}
+  .liste .punkt{flex:none;width:12px;height:12px;border-radius:50%}
+  .liste .info{margin-left:auto;font:500 12px/16px var(--mono);color:var(--text-2);text-align:right}
+  .liste .info.heiss{color:var(--hot)}
+  .tasten{font-size:13px;line-height:20px;color:var(--text-2)}
+  .tasten .feld3{display:inline-grid;grid-template-columns:repeat(3,auto);gap:2px;vertical-align:middle;margin:2px 4px}
+  .uhr{font:500 13px/18px var(--mono);color:var(--hot);min-height:18px}
+  #ende{margin-top:14px;padding:16px 18px;border:1.5px dashed var(--line-strong);border-radius:10px}
+  #ende h2{margin:0 0 6px;font:400 30px/36px var(--brush)}
+  #ende ol{margin:0 0 14px;padding-left:22px}
+  #ende li{font-weight:600}
+  #endeNotiz{margin:0 0 10px;color:var(--text-2)}
+  #endeNotiz:empty{display:none}
+  .actions{display:flex;gap:10px;flex-wrap:wrap}
+  @media (max-width:860px){
+    .sheet{padding:12px 10px 20px}
+    #rennen{grid-template-columns:1fr}
+    #start{padding:22px}
+    .hide-sm{display:none}
+  }
+</style>
+<script src="kurvenkratzer-regeln.js"></script>
+<script src="profil.js"></script>
+</head>
+<body>
+<main class="sheet">
+  <div class="top">
+    <a href="spiele.html">‹ Alle Spiele</a>
+    <div class="stand" id="kopf" aria-live="polite"></div>
+  </div>
+
+  <section id="start">
+    <a class="home" href="spiele.html">‹ Alle Spiele</a>
+    <h1>Kurvenkratzer</h1>
+    <p class="lead">Ein Rennen auf Karopapier. Dein Auto hat Schwung: Du kannst nur ein Kästchen nachsteuern. Wer zu schnell in die Kurve geht, kracht in die Bande.</p>
+    <p class="label">Strecke</p>
+    <div class="pick" role="radiogroup" aria-label="Strecke" id="streckenWahl"></div>
+    <p class="label">Bots</p>
+    <div class="pick" role="radiogroup" aria-label="Bots">
+      <label><input type="radio" name="bots" value="1"><span>1</span></label>
+      <label><input type="radio" name="bots" value="2" checked><span>2</span></label>
+      <label><input type="radio" name="bots" value="3"><span>3</span></label>
+    </div>
+    <p class="label">Stärke</p>
+    <div class="pick zwei" role="radiogroup" aria-label="Stärke">
+      <label><input type="radio" name="staerke" value="einfach"><span>einfach</span></label>
+      <label><input type="radio" name="staerke" value="schwer" checked><span>schwer</span></label>
+    </div>
+    <div class="stack"><button class="btn" id="los" type="button">Los geht’s<kbd class="hide-sm">Leertaste</kbd></button><button class="btn secondary" id="onlineKnopf" type="button" disabled>Online</button></div>
+    <ul class="how">
+      <li>Dein Auto fährt so weit wie im letzten Zug – du darfst den Zielpunkt um ein Kästchen verschieben.</li>
+      <li>Alle wählen gleichzeitig. Wer die Bande trifft, steht still und setzt einen Zug aus.</li>
+      <li>Landen zwei auf demselben Punkt, wird das langsamere weggeschubst.</li>
+      <li>Wer zuerst nach einer Runde über die Ziellinie fährt, gewinnt.</li>
+    </ul>
+  </section>
+
+  <section id="rennen" hidden>
+    <svg id="feld" role="img" aria-label="Rennstrecke"></svg>
+    <aside class="seite">
+      <h2 id="seitenTitel">Kurvenkratzer</h2>
+      <ul class="liste" id="liste"></ul>
+      <p class="uhr" id="uhr"></p>
+      <p class="tasten">Klick auf einen Kreis oder Tasten<br>
+        <span class="feld3"><kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><kbd>Y</kbd><kbd>X</kbd><kbd>C</kbd></span> oder Nummernblock – einmal drücken zeigt, zweimal fährt.</p>
+      <div id="ende" hidden>
+        <h2 id="endeTitel"></h2>
+        <ol id="endeListe"></ol>
+        <p id="endeNotiz"></p>
+        <div class="actions"><button class="btn" id="again" type="button">Noch mal<kbd class="hide-sm">Leertaste</kbd></button><button class="btn secondary" id="toLobby" type="button" hidden>Zur Lobby</button></div>
+      </div>
+    </aside>
+  </section>
+</main>
+
+<script>
+const K = globalThis.Kurvenkratzer;
+const PF = window.Profil || null;
+let DEMO = new URLSearchParams(location.search).has('demo');
+let TEMPO = 1;       // Faktor für alle Animationsdauern; 0 = alles sofort (Tests)
+let T = null;        // das Rennen, siehe starte()
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const spaeter = (ms, f) => { if (TEMPO === 0) f(); else setTimeout(f, ms * TEMPO); };
+const zufallsSeed = () => (window.crypto && crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random() * 2 ** 32));
+const NS = 'http://www.w3.org/2000/svg';
+const RENNSTRECKEN = ['oval', 'haarnadel', 'schikane', 'gerade', 'engstelle'];
+const PF_TOENE = {
+  light: { blau: '#1f6f86', rot: '#d0553a', gruen: '#4d7a2a', lila: '#7a4a8c', orange: '#d98612', pink: '#cc4f8a', gelb: '#a89000', braun: '#8a5a3b' },
+  dark:  { blau: '#4fb3cf', rot: '#f07a5c', gruen: '#8cc65a', lila: '#c08ad6', orange: '#f0a040', pink: '#f28cba', gelb: '#e6d25a', braun: '#c4946a' }
+};
+const FARB_REIHE = ['blau', 'rot', 'gruen', 'lila', 'orange', 'pink', 'gelb', 'braun'];
+const thema = () => (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+const farbe = i => { const f = T.plaetze[i] && T.plaetze[i].farbe; return f && PF_TOENE[thema()][f] ? PF_TOENE[thema()][f] : `var(--p${(i % 4) + 1})`; };
+const MENSCH = ['du', 'gast'];
+const istMensch = p => MENSCH.includes(p.art);
+
+// ---------- Rennen aufbauen ----------
+// T = { modus, plaetze[{ name, farbe, art, bot, id }], ich, z (nur Gastgeber/offline), s (Sicht), wahl[], gewaehlt[],
+//       busy, vorbei, auswahl (markierte Korrektur), optionen, anim, krachs[], rempel[] }
+function starte({ bots = 2, staerke = 'schwer', strecke = 'zufall', seed } = {}) {
+  const plaetze = [{ name: 'Du', farbe: null, art: 'du', bot: null, id: null }];
+  for (let i = 0; i < bots; i++) plaetze.push({ name: 'Bot ' + (i + 1), farbe: null, art: 'bot', bot: staerke, id: null });
+  profilVerteilen(plaetze);
+  rennenAufbauen(plaetze, 'allein', 0, { bots, staerke, strecke }, seed);
+}
+function profilVerteilen(plaetze) {
+  const pr = PF && DEMO ? PF.laden() : null;
+  if (!pr) return;
+  plaetze[0].id = pr.id;
+  const f = PF.verteilen(plaetze.map((p, i) => (i === 0 ? pr.farbe : null)), FARB_REIHE);
+  plaetze.forEach((p, i) => { p.farbe = f[i] || null; });
+}
+function rennenAufbauen(plaetze, modus, ich, optionen, seed) {
+  const s0 = seed == null ? zufallsSeed() : seed;
+  const id = optionen.strecke && optionen.strecke !== 'zufall' ? optionen.strecke : RENNSTRECKEN[s0 % RENNSTRECKEN.length];
+  const z = K.neuesRennen({ strecke: id, spieler: plaetze.map(p => ({ name: p.name, bot: p.art === 'bot' ? p.bot : null })), seed: s0 });
+  T = leeresRennen(modus, plaetze, ich);
+  T.z = z; T.s = K.sicht(z); T.optionen = optionen;
+  $('start').hidden = true; $('rennen').hidden = false; $('ende').hidden = true; $('endeNotiz').textContent = '';
+  feldZeichnen();
+  fortsetzen();
+}
+function leeresRennen(modus, plaetze, ich) {
+  return { modus, plaetze, ich, z: null, s: null, wahl: [], gewaehlt: [], busy: false, vorbei: false, auswahl: null,
+    optionen: null, anim: null, krachs: [], rempel: [], frist: null, fristEnde: null, feldVon: null };
+}
+function nochmal() {
+  if (!T) return;
+  if (T.modus === 'online') return onlineNochmal();
+  starte(T.optionen);
+}
+// Für Tests: einen fertigen Regel-Zustand übernehmen
+function ladeZustand(z) {
+  T.z = z; T.s = K.sicht(z); T.wahl = []; T.gewaehlt = []; T.vorbei = false; T.krachs = []; T.rempel = []; T.auswahl = null;
+  $('ende').hidden = true;
+  feldZeichnen();
+  fortsetzen();
+}
+
+// ---------- Wer wählt gerade? ----------
+const waehlt = (s, i) => s.phase === 'wahl' && s.autos[i] && s.autos[i].aussetzen === 0;
+const steuert = i => T && i === T.ich && T.plaetze[i] && istMensch(T.plaetze[i]);
+const offeneMenschen = () => T.s.autos.map((_, i) => i).filter(i => istMensch(T.plaetze[i]) && waehlt(T.s, i) && !T.gewaehlt[i]);
+const gueltigesD = d => Array.isArray(d) && d.length === 2 && d.every(x => x === -1 || x === 0 || x === 1);
+
+function waehle(platz, d) {
+  if (!T || T.vorbei || T.busy || !steuert(platz) || !gueltigesD(d)) return;
+  if (!T.z) return gastWahl(platz, d);
+  nimmWahl(platz, d);
+}
+function nimmWahl(platz, d) {
+  if (!waehlt(T.s, platz) || !istMensch(T.plaetze[platz]) || !gueltigesD(d)) return;
+  T.wahl[platz] = d.slice(); T.gewaehlt[platz] = true;
+  if (platz === T.ich) T.auswahl = null;
+  if (!offeneMenschen().length) aufloesen(); else fortsetzen();
+}
+// Bots wählen, Zug ausführen, abspielen
+function aufloesen() {
+  if (!T || T.vorbei || !T.z) return;
+  if (typeof fristLoeschen === 'function') fristLoeschen();
+  const s = K.sicht(T.z);
+  const wahlen = T.z.autos.map((a, i) => {
+    if (!waehlt(s, i)) return null;
+    if (T.gewaehlt[i]) return T.wahl[i];
+    const p = T.plaetze[i];
+    return p.art === 'bot' ? (K.BOTS[p.bot] || K.BOTS.einfach).waehle(s, i) : [0, 0];
+  });
+  const vorher = T.z.autos.map(a => a.p.slice());
+  const r = K.zug(T.z, wahlen);
+  T.wahl = []; T.gewaehlt = []; T.auswahl = null;
+  T.z = r.z; T.s = K.sicht(r.z);
+  abspielen(vorher, r.ereignisse);
+}
+// Autos gleiten gleichzeitig ihre Strecke entlang, dann Krach und Rempeln sichtbar
+function abspielen(vorher, ereignisse) {
+  // Krachs bleiben wie Bleistiftflecken auf dem Blatt, Rempel-Pfeile nur für den letzten Zug
+  T.krachs = T.krachs.concat(ereignisse.filter(e => e.t === 'krach').map(e => ({ a: e.a, bei: e.bei })));
+  T.rempel = ereignisse.filter(e => e.t === 'rempel').map(e => ({ a: e.a, von: e.von, nach: e.nach }));
+  const fahrten = {};
+  ereignisse.filter(e => e.t === 'fahrt').forEach(e => { fahrten[e.a] = e; });
+  T.anim = { von: vorher, nach: T.s.autos.map((a, i) => (fahrten[i] ? fahrten[i].nach : a.p)), t: TEMPO === 0 ? 1 : 0 };
+  const dauer = 650 * TEMPO;
+  T.busy = TEMPO !== 0;
+  render();
+  if (TEMPO === 0) { T.anim = null; T.busy = false; fortsetzen(); return; }
+  const t0 = performance.now();
+  const schritt = jetzt => {
+    if (!T || !T.anim) return;
+    T.anim.t = Math.min(1, (jetzt - t0) / dauer);
+    autosZeichnen();
+    if (T.anim.t < 1) requestAnimationFrame(schritt);
+    else spaeter(250, () => { if (!T) return; T.anim = null; T.busy = false; fortsetzen(); });
+  };
+  requestAnimationFrame(schritt);
+}
+// nach jedem Schritt: Ende? Muss ein Mensch wählen? Sonst gleich weiter (z. B. wenn man aussetzt).
+function fortsetzen() {
+  if (!T) return;
+  if (T.s.phase === 'ende') T.vorbei = true;
+  if (T.vorbei) { render(); zeigeEnde(); if (typeof profilErgebnis === 'function') profilErgebnis(); return; }
+  if (T.z && !offeneMenschen().length) {
+    render();
+    T.busy = TEMPO !== 0;
+    spaeter(600, () => { if (!T) return; T.busy = false; aufloesen(); });
+    return;
+  }
+  if (typeof fristSetzen === 'function') fristSetzen();
+  render();
+}
+
+// ---------- Zeichnen ----------
+const svgEl = (tag, attrs = {}, kl) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (kl) e.setAttribute('class', kl); return e; };
+const pfad = poly => 'M' + poly.map(p => p.join(' ')).join('L') + 'Z';
+function feldZeichnen() {
+  const st = K.strecke(T.s.strecke), svg = $('feld');
+  svg.setAttribute('viewBox', `-1 -1 ${st.breite + 2} ${st.hoehe + 2}`);
+  svg.replaceChildren();
+  const defs = svgEl('defs');
+  const m = svgEl('marker', { id: 'pfeil', viewBox: '0 0 4 4', refX: '3', refY: '2', markerWidth: '4', markerHeight: '4', orient: 'auto' });
+  m.appendChild(svgEl('path', { d: 'M0 0L4 2L0 4Z', fill: 'var(--hot)' }));
+  defs.appendChild(m); svg.appendChild(defs);
+  const g = svgEl('g', {}, 'gitter');
+  for (let x = 0; x <= st.breite; x++) g.appendChild(svgEl('line', { x1: x, y1: 0, x2: x, y2: st.hoehe }));
+  for (let y = 0; y <= st.hoehe; y++) g.appendChild(svgEl('line', { x1: 0, y1: y, x2: st.breite, y2: y }));
+  svg.appendChild(g);
+  svg.appendChild(svgEl('path', { d: `M-1 -1H${st.breite + 1}V${st.hoehe + 1}H-1Z ` + pfad(st.aussen) }, 'aussen'));
+  svg.appendChild(svgEl('path', { d: pfad(st.innen) }, 'aussen'));
+  svg.appendChild(svgEl('path', { d: pfad(st.aussen) }, 'bande'));
+  svg.appendChild(svgEl('path', { d: pfad(st.innen) }, 'bande'));
+  svg.appendChild(svgEl('line', { x1: st.ziel[0][0], y1: st.ziel[0][1], x2: st.ziel[1][0], y2: st.ziel[1][1] }, 'ziel'));
+  st.start.forEach(p => svg.appendChild(svgEl('rect', { x: p[0] - .3, y: p[1] - .3, width: .6, height: .6, rx: .1 }, 'startplatz')));
+  svg.appendChild(svgEl('g', { id: 'spuren' }));
+  svg.appendChild(svgEl('g', { id: 'marken' }));
+  svg.appendChild(svgEl('g', { id: 'autos' }));
+  svg.appendChild(svgEl('g', { id: 'wahl' }));
+}
+function animPunkt(i) {
+  const a = T.s.autos[i];
+  if (!T.anim) return a.p;
+  const v = T.anim.von[i], n = T.anim.nach[i], t = 1 - Math.pow(1 - T.anim.t, 3);
+  return [v[0] + (n[0] - v[0]) * t, v[1] + (n[1] - v[1]) * t];
+}
+function autosZeichnen() {
+  const sp = $('spuren'), au = $('autos');
+  if (!sp) return;
+  sp.replaceChildren(); au.replaceChildren();
+  T.s.autos.forEach((a, i) => {
+    let pts = a.spur.slice();
+    if (T.anim) pts = pts.slice(0, Math.max(1, pts.length - 1)).concat([animPunkt(i)]);
+    sp.appendChild(svgEl('polyline', { points: pts.map(p => p.join(',')).join(' '), stroke: farbe(i), 'data-a': i }, 'spur'));
+    const p = animPunkt(i);
+    au.appendChild(svgEl('circle', { cx: p[0], cy: p[1], r: .6, fill: farbe(i), 'data-a': i }, 'auto'));
+  });
+}
+function markenZeichnen() {
+  const mk = $('marken');
+  mk.replaceChildren();
+  for (const k of T.krachs) {
+    const [x, y] = k.bei, d = [];
+    for (let j = 0; j < 8; j++) { const w = j * Math.PI / 4, r = j % 2 ? .45 : 1.05; d.push((x + r * Math.cos(w)).toFixed(2) + ' ' + (y + r * Math.sin(w)).toFixed(2)); }
+    mk.appendChild(svgEl('path', { d: 'M' + d.join('L') + 'Z', 'data-a': k.a }, 'krach'));
+  }
+  for (const r of T.rempel) mk.appendChild(svgEl('line', { x1: r.von[0], y1: r.von[1], x2: r.nach[0], y2: r.nach[1], 'data-a': r.a }, 'rempel'));
+}
+function wahlZeichnen() {
+  const w = $('wahl');
+  w.replaceChildren();
+  const i = T.ich;
+  if (i == null || T.vorbei || T.busy || !steuert(i) || !waehlt(T.s, i) || T.gewaehlt[i]) return;
+  const a = T.s.autos[i], st = K.strecke(T.s.strecke);
+  if (T.auswahl) {
+    const f = K.fahre(st, a.p, a.v, a.tor, T.auswahl), ziel = [a.p[0] + a.v[0] + T.auswahl[0], a.p[1] + a.v[1] + T.auswahl[1]];
+    w.appendChild(svgEl('path', { d: `M${a.p.join(' ')}L${ziel.join(' ')}`, stroke: farbe(i) }, 'vorschau'));
+    if (f.krach) w.appendChild(svgEl('circle', { cx: f.p[0], cy: f.p[1], r: .3, fill: 'var(--hot)' }));
+  }
+  for (const d of [[-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) {
+    const p = [a.p[0] + a.v[0] + d[0], a.p[1] + a.v[1] + d[1]], f = K.fahre(st, a.p, a.v, a.tor, d);
+    const an = T.auswahl && T.auswahl[0] === d[0] && T.auswahl[1] === d[1];
+    const c = svgEl('circle', { cx: p[0], cy: p[1], r: .42, stroke: f.krach ? 'var(--hot)' : farbe(i), color: f.krach ? 'var(--hot)' : farbe(i), 'data-d': d.join(',') },
+      'ziel-kreis' + (f.krach ? ' kracht' : '') + (an ? ' an' : ''));
+    c.addEventListener('click', () => waehle(i, d));
+    c.addEventListener('mouseenter', () => { if (!T.auswahl || T.auswahl.join() !== d.join()) { T.auswahl = d; wahlZeichnen(); } });
+    w.appendChild(c);
+  }
+}
+function listeZeichnen() {
+  const s = T.s, reihe = K.platzierung(Object.assign({ sieger: s.sieger }, s));
+  const platzVon = {}; reihe.forEach((i, n) => { platzVon[i] = n + 1; });
+  $('liste').innerHTML = s.autos.map((a, i) => {
+    let info = 'Platz ' + platzVon[i];
+    if (!T.vorbei) {
+      if (a.aussetzen > 0) info = 'setzt aus';
+      else if (T.gewaehlt[i] && i !== T.ich) info = '✓ gewählt';
+      else if (istMensch(T.plaetze[i]) && i !== T.ich) info = 'wählt …';
+    }
+    const name = i === T.ich ? 'Du' : T.plaetze[i].name;
+    return `<li><span class="punkt" style="background:${farbe(i)}"></span>${esc(name)}<span class="info${a.aussetzen > 0 ? ' heiss' : ''}">${info}</span></li>`;
+  }).join('');
+}
+function render() {
+  if (!T || !T.s) return;
+  const st = K.strecke(T.s.strecke);
+  $('kopf').textContent = st.name + ' · Zug ' + (T.s.zug + (T.vorbei ? 0 : 1));
+  $('seitenTitel').textContent = st.name;
+  autosZeichnen(); markenZeichnen(); wahlZeichnen(); listeZeichnen();
+  if (typeof senden === 'function' && typeof net !== 'undefined' && net && net.role === 'host' && net.started && T.z) senden();
+}
+function zeigeEnde() {
+  const s = T.s, sieger = s.sieger, name = i => (i === T.ich ? 'Du' : T.plaetze[i].name);
+  $('endeTitel').textContent = sieger.length > 1 ? 'Gleichstand: ' + sieger.map(name).join(' & ') : sieger[0] === T.ich ? 'Du gewinnst' : name(sieger[0]) + ' gewinnt';
+  const reihe = K.platzierung(Object.assign({}, s));
+  $('endeListe').innerHTML = reihe.map(i => `<li>${esc(name(i))}</li>`).join('');
+  $('ende').hidden = false;
+  $('again').disabled = false; $('again').firstChild.textContent = 'Noch mal';
+  $('toLobby').hidden = !(T.modus === 'online' && typeof net !== 'undefined' && net && net.connected);
+}
+new MutationObserver(() => { if (T && !$('rennen').hidden) render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+// ---------- Start ----------
+$('streckenWahl').innerHTML = RENNSTRECKEN.map((id, n) => `<label><input type="radio" name="strecke" value="${id}"${n === 0 ? ' checked' : ''}><span>${esc(K.strecke(id).name)}</span></label>`).join('')
+  + '<label><input type="radio" name="strecke" value="zufall"><span>Zufall</span></label>';
+const wert = name => document.querySelector(`input[name=${name}]:checked`).value;
+function startKlick() { starte({ bots: +wert('bots'), staerke: wert('staerke'), strecke: wert('strecke') }); }
+function zeigeStart() { $('rennen').hidden = true; $('start').hidden = false; }
+$('los').onclick = startKlick;
+$('again').onclick = () => nochmal();
+
+// Tasten: Q W E / A S D / Y X C (Z wie Y) und Nummernblock; einmal = zeigen, zweimal oder Enter/Leertaste = fahren
+const TASTEN = { q: [-1, -1], w: [0, -1], e: [1, -1], a: [-1, 0], s: [0, 0], d: [1, 0], y: [-1, 1], z: [-1, 1], x: [0, 1], c: [1, 1],
+  '7': [-1, -1], '8': [0, -1], '9': [1, -1], '4': [-1, 0], '5': [0, 0], '6': [1, 0], '1': [-1, 1], '2': [0, 1], '3': [1, 1] };
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const knopf = e.target && /^(BUTTON|A|SELECT|INPUT)$/.test(e.target.tagName || '') && e.target.type !== 'radio';
+  if (!$('start').hidden) {
+    if ((e.key === ' ' || e.key === 'Enter') && !knopf && !(e.target && e.target.type === 'text')) { e.preventDefault(); startKlick(); }
+    return;
+  }
+  if (!T) return;
+  if (T.vorbei) { if ((e.key === ' ' || e.key === 'Enter') && !knopf && !$('ende').hidden) { e.preventDefault(); nochmal(); } return; }
+  const d = TASTEN[e.key.toLowerCase()];
+  if (d) {
+    e.preventDefault();
+    if (T.auswahl && T.auswahl[0] === d[0] && T.auswahl[1] === d[1]) waehle(T.ich, d);
+    else { T.auswahl = d; wahlZeichnen(); }
+  } else if ((e.key === 'Enter' || e.key === ' ') && T.auswahl && !knopf) { e.preventDefault(); waehle(T.ich, T.auswahl); }
+});
+
+// ---------- Hell/Dunkel ----------
+const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+const storedTheme = () => { try { const t = localStorage.getItem('spiele-theme'); return t === 'light' || t === 'dark' ? t : null; } catch (e) { return null; } };
+const preferredTheme = () => storedTheme() || (darkQuery && darkQuery.matches ? 'dark' : 'light');
+const applyTheme = t => { document.documentElement.setAttribute('data-theme', t); };
+function toggleTheme() {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('spiele-theme', next); } catch (e) {}
+  applyTheme(next);
+}
+addEventListener('storage', e => { if (e.key === 'spiele-theme') applyTheme(preferredTheme()); });
+addEventListener('pageshow', () => applyTheme(preferredTheme()));
+if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', () => { if (!storedTheme()) applyTheme(preferredTheme()); });
+(() => {
+  const svg = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const MOON = svg('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>');
+  const SUN = svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/>');
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'theme-toggle';
+  const sync = () => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const label = dark ? 'Hellmodus einschalten' : 'Dunkelmodus einschalten';
+    b.innerHTML = dark ? SUN : MOON; b.setAttribute('aria-label', label); b.title = label;
+  };
+  b.addEventListener('click', () => { toggleTheme(); b.blur(); });
+  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  document.body.appendChild(b); sync();
+})();
+</script>
+</body>
+</html>
