@@ -106,14 +106,46 @@
       aussen: [[0, 0], [30, 0], [30, 20], [0, 20]], innen: [[8, 8], [22, 8], [22, 12], [8, 12]],
       ziel: [[15, 12], [15, 20]], vorwaerts: [1, 0],
       tore: [[[22, 10], [30, 10]], [[15, 0], [15, 8]], [[0, 10], [8, 10]]],
-      start: [[13, 13], [13, 15], [13, 17], [13, 19]] }
+      start: [[13, 13], [13, 15], [13, 17], [13, 19]] },
+    // Alle Strecken: 60 × 40 Kästchen, gefahren wird unten nach rechts, rechts hoch, oben nach links, links runter
+    // (bei der Schikane umgekehrt beginnend oben). Start hinter der Ziellinie, der erste Durchgang zählt noch nicht.
+    { id: 'oval', name: 'Oval', breite: 60, hoehe: 40,
+      aussen: [[8, 2], [52, 2], [58, 8], [58, 32], [52, 38], [8, 38], [2, 32], [2, 8]],
+      innen: [[16, 10], [44, 10], [50, 16], [50, 24], [44, 30], [16, 30], [10, 24], [10, 16]],
+      ziel: [[30, 30], [30, 38]], vorwaerts: [1, 0],
+      tore: [[[50, 20], [58, 20]], [[30, 2], [30, 10]], [[2, 20], [10, 20]]],
+      start: [[28, 31], [28, 33], [28, 35], [28, 37]] },
+    { id: 'haarnadel', name: 'Haarnadel', breite: 60, hoehe: 40,
+      aussen: [[14, 4], [54, 4], [58, 8], [58, 32], [54, 36], [14, 36], [8, 24], [8, 16]],
+      innen: [[16, 12], [48, 12], [50, 14], [50, 26], [48, 28], [16, 28], [12, 21], [12, 19]],
+      ziel: [[32, 28], [32, 36]], vorwaerts: [1, 0],
+      tore: [[[50, 20], [58, 20]], [[32, 4], [32, 12]], [[8, 20], [12, 20]]],
+      start: [[30, 29], [30, 31], [30, 33], [30, 35]] },
+    { id: 'schikane', name: 'Schikane', breite: 60, hoehe: 40,
+      aussen: [[8, 2], [52, 2], [58, 8], [58, 32], [52, 38], [40, 38], [36, 32], [24, 32], [20, 38], [8, 38], [2, 32], [2, 8]],
+      innen: [[16, 10], [44, 10], [50, 16], [50, 24], [44, 30], [40, 30], [36, 24], [24, 24], [20, 30], [16, 30], [10, 24], [10, 16]],
+      ziel: [[38, 2], [38, 10]], vorwaerts: [-1, 0],
+      tore: [[[2, 20], [10, 20]], [[46, 27], [46, 38]], [[50, 20], [58, 20]]],
+      start: [[40, 3], [40, 5], [40, 7], [40, 9]] },
+    { id: 'gerade', name: 'Lange Gerade', breite: 60, hoehe: 40,
+      aussen: [[10, 2], [58, 2], [58, 38], [2, 38], [2, 10]],
+      innen: [[16, 10], [50, 10], [50, 30], [10, 30], [10, 16]],
+      ziel: [[14, 30], [14, 38]], vorwaerts: [1, 0],
+      tore: [[[50, 20], [58, 20]], [[30, 2], [30, 10]], [[2, 20], [10, 20]]],
+      start: [[12, 31], [12, 33], [12, 35], [12, 37]] },
+    { id: 'engstelle', name: 'Engstelle', breite: 60, hoehe: 40,
+      aussen: [[8, 2], [24, 2], [27, 7], [33, 7], [36, 2], [52, 2], [58, 8], [58, 32], [52, 38], [8, 38], [2, 32], [2, 8]],
+      innen: [[16, 10], [44, 10], [50, 16], [50, 24], [44, 30], [16, 30], [10, 24], [10, 16]],
+      ziel: [[30, 30], [30, 38]], vorwaerts: [1, 0],
+      tore: [[[50, 20], [58, 20]], [[30, 7], [30, 10]], [[2, 20], [10, 20]]],
+      start: [[28, 31], [28, 33], [28, 35], [28, 37]] }
   ];
   const strecke = id => STRECKEN.find(s => s.id === id) || null;
   const zielL = st => dot(st.ziel[0], st.vorwaerts);
-  // Fahrtrichtung der Strecke an einem Punkt (für Schubsen ohne Schwung); ohne Entfernungsfeld: vorwärts
+  // Fahrtrichtung der Strecke an einem Punkt (für Schubsen ohne Schwung): zum Nachbarn mit der kleinsten Restentfernung
   function fahrtrichtung(st, p) {
-    if (Kurvenkratzer.richtungBei) { const r = Kurvenkratzer.richtungBei(st, p); if (r) return r; }
-    return [sgn(st.vorwaerts[0]), sgn(st.vorwaerts[1])];
+    const r = richtungBei(st, p);
+    return r || [sgn(st.vorwaerts[0]), sgn(st.vorwaerts[1])];
   }
 
   // ---------- Rennen ----------
@@ -139,31 +171,37 @@
   }
   const gueltigesD = d => Array.isArray(d) && d.length === 2 && d.every(x => x === -1 || x === 0 || x === 1);
 
+  // Ein Auto fährt mit Korrektur d: neuer Ort/Schwung, Krach, passierte Tore, Weite hinter der Ziellinie (oder null)
+  function fahre(st, p, v, tor, d) {
+    const ziel = plus(plus(p, v), d), t = wandT(st, p, ziel);
+    let ende = ziel, np = ziel, nv = minus(ziel, p), krach = false;
+    if (t !== null) {
+      ende = [p[0] + t * (ziel[0] - p[0]), p[1] + t * (ziel[1] - p[1])];
+      np = aufprall(st, p, ziel); nv = [0, 0]; krach = true;
+    }
+    const tore = [];
+    let weite = null, nt = tor;
+    if (!gleich(p, ende)) {
+      while (nt < st.tore.length && schneiden(p, ende, st.tore[nt][0], st.tore[nt][1])) tore.push(nt++);
+      const L = zielL(st);
+      if (nt === st.tore.length && dot(p, st.vorwaerts) <= L && dot(ende, st.vorwaerts) > L && schneiden(p, ende, st.ziel[0], st.ziel[1])) weite = dot(ende, st.vorwaerts) - L;
+    }
+    return { p: np, v: nv, tor: nt, krach, tore, weite };
+  }
+
   function zug(z0, wahlen) {
     if (z0.phase !== 'wahl') throw new Error('Kurvenkratzer: Rennen ist vorbei');
-    const z = kopie(z0), st = strecke(z.strecke), ereignisse = [], L = zielL(st), weite = [];
+    const z = kopie(z0), st = strecke(z.strecke), ereignisse = [], weite = [];
     // 1. alle fahren; Tore, Ziel und Krach auf der gefahrenen Strecke
     z.autos.forEach((a, i) => {
       if (a.aussetzen > 0) { a.aussetzen--; return; }
       const d = gueltigesD(wahlen && wahlen[i]) ? wahlen[i] : [0, 0];
-      const von = a.p, ziel = plus(plus(a.p, a.v), d);
-      const t = wandT(st, von, ziel);
-      let ende = ziel;
-      if (t === null) { a.v = minus(ziel, von); a.p = ziel; }
-      else {
-        ende = [von[0] + t * (ziel[0] - von[0]), von[1] + t * (ziel[1] - von[1])];
-        a.p = aufprall(st, von, ziel); a.v = [0, 0]; a.aussetzen = 1;
-        ereignisse.push({ t: 'krach', a: i, bei: a.p.slice() });
-      }
+      const von = a.p, f = fahre(st, a.p, a.v, a.tor, d);
+      a.p = f.p; a.v = f.v; a.tor = f.tor;
+      if (f.krach) { a.aussetzen = 1; ereignisse.push({ t: 'krach', a: i, bei: a.p.slice() }); }
       ereignisse.push({ t: 'fahrt', a: i, von: von.slice(), nach: a.p.slice() });
-      if (!gleich(von, ende)) {
-        while (a.tor < st.tore.length && schneiden(von, ende, st.tore[a.tor][0], st.tore[a.tor][1])) {
-          ereignisse.push({ t: 'tor', a: i, k: a.tor }); a.tor++;
-        }
-        if (a.tor === st.tore.length && dot(von, st.vorwaerts) <= L && dot(ende, st.vorwaerts) > L && schneiden(von, ende, st.ziel[0], st.ziel[1])) {
-          weite[i] = dot(ende, st.vorwaerts) - L;
-        }
-      }
+      f.tore.forEach(k => ereignisse.push({ t: 'tor', a: i, k }));
+      if (f.weite !== null) weite[i] = f.weite;
       a.spur.push(a.p.slice());
     });
     // 2. Rempeln: auf jedem mehrfach besetzten Punkt bleibt das schnellste, die anderen fliegen ein Kästchen
@@ -201,7 +239,7 @@
   // Fortschritt: Tore zählen, dann Nähe zur nächsten Linie (bzw. Entfernungsfeld, wenn vorhanden)
   function fortschritt(z, i) {
     const st = strecke(z.strecke), a = z.autos[i];
-    if (Kurvenkratzer.restBei) { const r = Kurvenkratzer.restBei(st, a.p, a.tor); if (r !== null) return -r; }
+    { const r = restBei(st, a.p, a.tor); if (r !== null) return -r; }
     const linie = a.tor < st.tore.length ? st.tore[a.tor] : st.ziel;
     const mitte = [(linie[0][0] + linie[1][0]) / 2, (linie[0][1] + linie[1][1]) / 2];
     return a.tor * 1e6 - Math.hypot(a.p[0] - mitte[0], a.p[1] - mitte[1]);
@@ -212,8 +250,181 @@
   }
   function sicht(z) { const s = kopie(z); delete s.rng; return s; }
 
+  // ---------- Entfernungsfeld ----------
+  // Je Zielinie (Tore der Reihe nach, dann Ziellinie) eine Breitensuche über die Rasterpunkte der Bahn
+  // (8 Nachbarn, keine Kante durch die Bande, keine Kante über die Ziellinie). Restentfernung eines Autos
+  // = Weg bis zu seinem nächsten Tor + feste Wege von Tor zu Tor bis zum Ziel. Wird je Strecke einmal berechnet.
+  const NACHBARN = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+  function entfernung(id) {
+    const st = typeof id === 'string' ? strecke(id) : id;
+    if (st._feld) return st._feld;
+    const W = st.breite + 1, H = st.hoehe + 1, idx = (x, y) => y * W + x;
+    const auf = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) auf[idx(x, y)] = aufBahn(st, [x, y]) ? 1 : 0;
+    const linien = [...st.tore, st.ziel], L = zielL(st);
+    // über die Ziellinie (Seitenwechsel, die Linie selbst zählt zur hinteren Seite) geht die Suche nicht
+    const ueberZiel = (a, b) => ((dot(a, st.vorwaerts) <= L) !== (dot(b, st.vorwaerts) <= L)) && schneiden(a, b, st.ziel[0], st.ziel[1]);
+    const kanteOk = (a, b) => wandT(st, a, b) === null && !ueberZiel(a, b);
+    const felder = linien.map((lin, k) => {
+      const f = new Float64Array(W * H).fill(Infinity), q = [];
+      const istZiel = k === linien.length - 1;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (!auf[idx(x, y)]) continue;
+        const a = [x, y];
+        const startet = NACHBARN.some(([dx, dy]) => {
+          const b = [x + dx, y + dy];
+          if (!schneiden(a, b, lin[0], lin[1]) || wandT(st, a, b) !== null) return false;
+          return istZiel ? dot(a, st.vorwaerts) <= L && dot(b, st.vorwaerts) > L : true;
+        });
+        if (startet) { f[idx(x, y)] = 1; q.push(a); }
+      }
+      for (let h = 0; h < q.length; h++) {
+        const a = q[h], fa = f[idx(a[0], a[1])];
+        for (const [dx, dy] of NACHBARN) {
+          const b = [a[0] + dx, a[1] + dy];
+          if (b[0] < 0 || b[1] < 0 || b[0] >= W || b[1] >= H || !auf[idx(b[0], b[1])] || f[idx(b[0], b[1])] <= fa + 1) continue;
+          if (!kanteOk(a, b)) continue;
+          f[idx(b[0], b[1])] = fa + 1; q.push(b);
+        }
+      }
+      return { f, start: q.filter(a => f[idx(a[0], a[1])] === 1) };
+    });
+    // feste Wege: vom Tor k (seine Startpunkte) zum nächsten Ziel
+    const C = new Array(linien.length).fill(0);
+    for (let k = linien.length - 2; k >= 0; k--) {
+      const nach = felder[k + 1].f;
+      C[k] = Math.min(...felder[k].start.map(a => nach[idx(a[0], a[1])])) + C[k + 1];
+    }
+    st._feld = { W, H, idx, auf, felder, C };
+    return st._feld;
+  }
+  function restBei(st, p, tor) {
+    const e = entfernung(st);
+    if (p[0] < 0 || p[1] < 0 || p[0] >= e.W || p[1] >= e.H || !e.auf[e.idx(p[0], p[1])]) return null;
+    const k = Math.min(tor, e.felder.length - 1), v = e.felder[k].f[e.idx(p[0], p[1])] + e.C[k];
+    return Number.isFinite(v) ? v : null;
+  }
+  function richtungBei(st, p) {
+    const e = entfernung(st), f = e.felder[e.felder.length - 1].f;
+    let best = null, bw = Infinity;
+    for (const d of NACHBARN) {
+      const b = plus(p, d);
+      if (b[0] < 0 || b[1] < 0 || b[0] >= e.W || b[1] >= e.H || !e.auf[e.idx(b[0], b[1])]) continue;
+      const w = f[e.idx(b[0], b[1])];
+      if (w < bw) { bw = w; best = d; }
+    }
+    return best;
+  }
+
+  // ---------- Bots ----------
+  // Beide bekommen nur sicht(z): Orte, Schwung und Spuren, keine fremden Wahlen des laufenden Zugs.
+  const ZIELWERT = 1e6, KRACH = -1e5;
+  // Kommt das Auto aus diesem Zustand die nächsten Züge ohne Krach durch (bremsen und lenken erlaubt)?
+  // Tiefensuche, langsamere Fortsetzungen zuerst; stehen bleiben ist immer sicher.
+  function kannBremsen(st, p, v, tor, tiefe = 6, memo = new Map()) {
+    if (!v[0] && !v[1]) return true;
+    if (tiefe === 0) return true;
+    const key = p[0] + ',' + p[1] + ',' + v[0] + ',' + v[1] + ',' + tiefe;
+    if (memo.has(key)) return memo.get(key);
+    memo.set(key, false);
+    const reihe = D_LISTE.map(d => fahre(st, p, v, tor, d)).filter(f => !f.krach).sort((x, y) => laenge2(x.v) - laenge2(y.v));
+    let ok = false;
+    for (const f of reihe) if (kannBremsen(st, f.p, f.v, f.tor, tiefe - 1, memo)) { ok = true; break; }
+    memo.set(key, ok);
+    return ok;
+  }
+  // geschätzte Züge bis ins Ziel: aus Tempo s mit Beschleunigung 1 pro Zug die Strecke r schaffen
+  const zuegeFuer = (r, sp) => Math.max(0, Math.ceil(-sp + Math.sqrt(sp * sp + 2 * r)));
+  // Wert eines Zustands nach `schritt + 1` Zügen: früh und weit ins Ziel am besten, sonst wenige geschätzte Züge
+  function wertNach(st, f, schritt) {
+    if (f.weite !== null) return ZIELWERT - schritt * 1000 + f.weite;
+    const r = restBei(st, f.p, f.tor);
+    if (r === null) return KRACH * 2;
+    const sp = Math.max(Math.abs(f.v[0]), Math.abs(f.v[1]));
+    return -(schritt + 1 + zuegeFuer(r, sp)) * 10 - r * 0.01 + (f.krach ? KRACH : 0);
+  }
+  // Schwer: Suche über Ort und Schwung, drei Züge voraus; Wert am Ende = −(Züge bis dahin + geschätzte Züge aus
+  // Restentfernung und Tempo); verboten ist ein
+  // Zustand, aus dem man nicht mehr gefahrlos anhalten kann; Krachen kostet sehr viel, Ankommen zählt am meisten
+  // (früher und weiter hinter der Linie besser). Rempelt gezielt, wenn der Punkt, auf den ein Gegner ungelenkt
+  // rollt, erreichbar ist, man selbst dort schneller ist und höchstens einen geschätzten Zug verliert.
+  function sucheWert(st, p, v, tor, tiefe, schritt) {
+    let best = -Infinity;
+    for (const d of D_LISTE) {
+      const f = fahre(st, p, v, tor, d);
+      let w;
+      if (f.weite !== null || f.krach || tiefe === 1) {
+        w = wertNach(st, f, schritt);
+        if (!f.krach && f.weite === null && !kannBremsen(st, f.p, f.v, f.tor)) w -= 5000;
+      } else w = sucheWert(st, f.p, f.v, f.tor, tiefe - 1, schritt + 1);
+      if (w > best) best = w;
+    }
+    return best;
+  }
+  function bewerteAlle(st, a, tiefe) {
+    return D_LISTE.map(d => {
+      const f = fahre(st, a.p, a.v, a.tor, d);
+      let w;
+      if (f.weite !== null || f.krach || tiefe === 1) {
+        w = wertNach(st, f, 0);
+        if (!f.krach && f.weite === null && !kannBremsen(st, f.p, f.v, f.tor)) w -= 5000;
+      } else w = sucheWert(st, f.p, f.v, f.tor, tiefe - 1, 1);
+      return { d, f, w };
+    });
+  }
+  const schwer = {
+    waehle(s, i) {
+      const st = strecke(s.strecke), a = s.autos[i];
+      const alle = bewerteAlle(st, a, 3);
+      let best = alle.reduce((b, x) => (x.w > b.w ? x : b));
+      // gezielt rempeln
+      for (const [j, g] of s.autos.entries()) {
+        if (j === i) continue;
+        const q = plus(g.p, g.aussetzen > 0 ? [0, 0] : g.v);
+        const o = alle.find(x => !x.f.krach && gleich(x.f.p, q));
+        if (o && laenge2(o.f.v) > laenge2(g.aussetzen > 0 ? [0, 0] : g.v) && o.w >= best.w - 10 && best.w < ZIELWERT / 2) best = o; // höchstens ein Zug Verlust
+      }
+      return best.d.slice();
+    }
+  };
+  // Einfach: ein Zug voraus, Tempo höchstens 4 je Richtung, will anhalten können – außer bei einem gelegentlichen
+  // Verschätzer (aus Zug und Platz abgeleitet, also ohne Zufall), dann kann es krachen.
+  const einfach = {
+    waehle(s, i) {
+      const st = strecke(s.strecke), a = s.autos[i];
+      const fehler = (((s.zug + 1) * 73856093) ^ ((i + 1) * 19349663)) >>> 0;
+      const verschaetzt = fehler % 100 < 15;
+      const alle = D_LISTE.map(d => {
+        const f = fahre(st, a.p, a.v, a.tor, d);
+        let w = wertNach(st, f, 0);
+        if (!f.krach && f.weite === null) {
+          if (Math.max(Math.abs(f.v[0]), Math.abs(f.v[1])) > 4) w -= 50;
+          if (!verschaetzt && !kannBremsen(st, f.p, f.v, f.tor)) w -= 5000;
+        }
+        return { d, w };
+      });
+      return alle.reduce((b, x) => (x.w > b.w ? x : b)).d.slice();
+    }
+  };
+  const BOTS = { einfach, schwer };
+
+  // Ganzes Rennen mit den Bots der Autos (ohne Bot: einfach); beiZug(z) nach jedem Zug
+  function rennen(z, beiZug) {
+    const ereignisse = [];
+    for (let k = 0; z.phase === 'wahl'; k++) {
+      if (k >= 200) throw new Error('Kurvenkratzer: Rennen endet nicht');
+      const s = sicht(z);
+      const w = z.autos.map((a, i) => (moeglichePunkte(z, i).length ? (BOTS[a.bot] || einfach).waehle(s, i) : null));
+      const r = zug(z, w);
+      z = r.z; for (const e of r.ereignisse) ereignisse.push(e);
+      if (beiZug) beiZug(z);
+    }
+    return { z, ereignisse, zuege: z.zug };
+  }
+
   const Kurvenkratzer = {
     STRECKEN, strecke, aufBahn, linienPunkte, neuesRennen, moeglichePunkte, zug, fortschritt, platzierung, sicht,
+    entfernung, restBei, richtungBei, BOTS, rennen, fahre,
     _intern: { schneiden, wandT, aufprall, zufall, D_LISTE, zielL, plus, minus, sgn, dot, laenge2, gueltigesD }
   };
   globalThis.Kurvenkratzer = Kurvenkratzer;

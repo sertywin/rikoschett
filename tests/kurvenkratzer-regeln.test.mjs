@@ -158,3 +158,80 @@ test('Platzierung: Sieger zuerst, dann nach Fortschritt', () => {
   const r = K.zug(z, rollen(z));
   assert.deepEqual(K.platzierung(r.z), [2, 1, 0]);
 });
+
+// ---------- Strecken und Bots ----------
+const IDS = ['oval', 'haarnadel', 'schikane', 'gerade', 'engstelle'];
+// ein Auto auf festem Startplatz (Startplätze werden sonst ausgelost)
+function alleinAuf(id, platz, bot = 'schwer') {
+  const z = K.neuesRennen({ strecke: id, spieler: [{ name: 'B', bot }], seed: 1 });
+  const st = K.strecke(id);
+  Object.assign(z.autos[0], { p: st.start[platz].slice(), platz, spur: [st.start[platz].slice()] });
+  return z;
+}
+
+test('Fünf Strecken mit Namen, Toren und vier Startplätzen auf der Bahn', () => {
+  assert.deepEqual(IDS.map(id => K.strecke(id).name), ['Oval', 'Haarnadel', 'Schikane', 'Lange Gerade', 'Engstelle']);
+  for (const id of IDS) {
+    const st = K.strecke(id);
+    assert.equal(st.start.length, 4, id);
+    assert.ok(st.tore.length >= 2, id);
+    st.start.forEach(p => assert.ok(K.aufBahn(st, p), id + ' Start ' + p));
+  }
+});
+
+test('Jede Strecke ist vom schweren Bot in höchstens 45 Zügen schaffbar', () => {
+  for (const id of IDS) {
+    const r = K.rennen(alleinAuf(id, 0));
+    assert.deepEqual(r.z.sieger, [0], id);
+    assert.ok(r.zuege <= 45, id + ': ' + r.zuege + ' Züge');
+  }
+});
+
+test('Startplätze fair: höchstens ein Zug Unterschied', () => {
+  for (const id of IDS) {
+    const zuege = [0, 1, 2, 3].map(pl => K.rennen(alleinAuf(id, pl)).zuege);
+    assert.ok(Math.max(...zuege) - Math.min(...zuege) <= 1, id + ': ' + zuege.join(', '));
+  }
+});
+
+test('Schwer schlägt einfach in mindestens 80 % der Rennen', () => {
+  let siege = 0, n = 0;
+  for (const id of IDS) for (let k = 0; k < 10; k++) {
+    const spieler = k % 2 ? [{ name: 'S', bot: 'schwer' }, { name: 'E', bot: 'einfach' }] : [{ name: 'E', bot: 'einfach' }, { name: 'S', bot: 'schwer' }];
+    const r = K.rennen(K.neuesRennen({ strecke: id, spieler, seed: 100 + k }));
+    const s = k % 2 ? 0 : 1;
+    if (r.z.sieger.includes(s) && r.z.sieger.length === 1) siege++;
+    n++;
+  }
+  assert.ok(siege / n >= 0.8, siege + ' von ' + n);
+});
+
+test('Bots sind schnell', () => {
+  const z = K.neuesRennen({ strecke: 'schikane', spieler: [{ name: 'A', bot: 'schwer' }, { name: 'B', bot: 'schwer' }, { name: 'C', bot: 'schwer' }, { name: 'D', bot: 'schwer' }], seed: 5 });
+  let s = K.sicht(z), zeit = 0, n = 0;
+  for (let k = 0; k < 50 && s.phase === 'wahl'; k++) {
+    const t0 = performance.now();
+    const w = s.autos.map((_, i) => (K.moeglichePunkte(s, i).length ? K.BOTS.schwer.waehle(s, i) : null));
+    zeit += performance.now() - t0; n += 4;
+    s = K.sicht(K.zug(Object.assign(K.sicht(s), { rng: 1 }), w).z);
+  }
+  assert.ok(zeit / n < 100, (zeit / n).toFixed(1) + ' ms');
+});
+
+test('Bot ohne krachfreien Punkt wählt trotzdem gültig', () => {
+  const z = alleinAuf('oval', 0);
+  Object.assign(z.autos[0], { p: [55, 20], v: [6, 0] });
+  for (const art of ['einfach', 'schwer']) {
+    const d = K.BOTS[art].waehle(K.sicht(z), 0);
+    assert.ok(Array.isArray(d) && d.every(x => x === -1 || x === 0 || x === 1), art);
+    K.zug(z, [d]);
+  }
+});
+
+test('Bots bekommen nur die Sicht', () => {
+  const z = K.neuesRennen({ strecke: 'oval', spieler: [{ name: 'A', bot: 'einfach' }, { name: 'B', bot: 'schwer' }], seed: 3 });
+  const s = K.sicht(z);
+  assert.equal(s.rng, undefined);
+  assert.equal(K.BOTS.einfach.waehle(s, 0).length, 2);
+  assert.equal(K.BOTS.schwer.waehle(s, 1).length, 2);
+});
