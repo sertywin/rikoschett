@@ -9,10 +9,12 @@ import { join } from 'node:path';
 
 const URLS = process.argv.slice(2);
 if (!URLS.length) { console.error('Aufruf: node tests/einheit.mjs <URL> [<URL> …]'); process.exit(2); }
+// Browser: Edge unter Windows, sonst über EDGE einen Chrome/Chromium angeben (z. B. EDGE=/usr/bin/google-chrome auf GitHub)
 const EDGE = process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const port = 9100 + Math.floor(Math.random() * 300);
 const profile = mkdtempSync(join(tmpdir(), 'einheit-'));
-const proc = spawn(EDGE, ['--headless=new', '--disable-gpu', '--window-size=1280,900',
+// --no-sandbox nur außerhalb von Windows: auf den Linux-Rechnern von GitHub startet Chrome sonst nicht
+const proc = spawn(EDGE, ['--headless=new', '--disable-gpu', '--window-size=1280,900', ...(process.platform === 'win32' ? [] : ['--no-sandbox']),
   `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function cleanup() {

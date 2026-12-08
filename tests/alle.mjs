@@ -1,6 +1,6 @@
 // Alle schnellen Tests mit einem Befehl: node tests/alle.mjs
 // 1. Regel-Tests in Node (tests/*-regeln.test.mjs)
-// 2. Seiten-Tests im Browser (run.html und seite.html?t=…) über tests/einheit.mjs in Edge headless.
+// 2. Seiten-Tests im Browser (run.html und seite.html?t=…) über tests/einheit.mjs in Edge headless (auf GitHub: Chrome).
 // Startet dafür selbst einen kleinen Webserver auf dem Ordner über dem Projekt, damit auch ../formklau erreichbar ist
 // (fehlt der Formklau-Ordner daneben, wird Formklau übersprungen). Die Online-Tests (*-e2e.mjs) laufen nicht mit,
 // sie brauchen die veröffentlichte Seite und den PeerJS-Server.
