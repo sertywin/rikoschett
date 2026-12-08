@@ -37,14 +37,6 @@ Neues kommt zuerst in den Demo-Modus: unten rechts im Menü „Demo: an“ klick
 
 Mit `?demo&fresser` taucht der Tintenfresser alle paar Sekunden auf (zum Ausprobieren).
 
-### Kurvenkratzer (Demo)
-Ein Rennen auf Karopapier. Jedes Auto hat Schwung: Es fährt so weit wie im letzten Zug, nur ein Kästchen lässt sich nachsteuern. Alle wählen gleichzeitig; wer die Bande trifft, steht still und setzt einen Zug aus, und landen zwei auf demselben Punkt, wird das langsamere weggeschubst.
-
-- **Spielen:** https://sertywin.github.io/rikoschett/kurvenkratzer.html?demo (ohne Demo: https://sertywin.github.io/rikoschett/kurvenkratzer.html). Steht nicht im Startmenü, nur per Link.
-- Fünf Strecken (Oval, Haarnadel, Schikane, Lange Gerade, Engstelle) oder Zufall; **allein gegen 1–3 Bots** (einfach oder schwer) oder **online** bis vier über Code oder Link, 10 Sekunden pro Zug.
-- Tasten: `Q W E / A S D / Y X C` oder Nummernblock – einmal drücken zeigt die Fahrt, zweimal (oder `Enter`) fährt. Oder auf einen der neun Kreise klicken.
-- Regeln als Code: `kurvenkratzer-regeln.js`. Tests: `node --test tests/kurvenkratzer-regeln.test.mjs`, `tests/seite.html?t=kurvenkratzer`, online `node tests/kurvenkratzer-e2e.mjs <URL von kurvenkratzer.html>`.
-
 ### Querschläger (Demo)
 Ein Kartenspiel: Blackjack gegen einen Bot-Dealer, aber nach dem Ziehen schießt jeder gleichzeitig und verdeckt einem Mitspieler seine niedrigste Karte zu. Wer dadurch über 21 kommt, verliert seinen Einsatz, der Schütze bekommt so viel, wie er selbst gesetzt hat. Nach 10 Runden gewinnt, wer die meisten Chips hat.
 

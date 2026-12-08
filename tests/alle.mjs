@@ -16,7 +16,7 @@ const TESTS = dirname(fileURLToPath(import.meta.url));
 const PROJEKT = resolve(TESTS, '..');
 const WURZEL = resolve(PROJEKT, '..');
 const NAME = basename(PROJEKT);
-const SEITEN = ['lobby', 'groessen', 'hakenschlag', 'querschlaeger', 'kurvenkratzer'];
+const SEITEN = ['lobby', 'groessen', 'hakenschlag', 'querschlaeger'];
 if (existsSync(join(WURZEL, 'formklau'))) SEITEN.push('formklau');
 else console.log('Formklau-Ordner neben dem Projekt fehlt – Formklau-Tests übersprungen.');
 
