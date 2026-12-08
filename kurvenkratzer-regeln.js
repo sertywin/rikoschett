@@ -262,9 +262,12 @@
     const auf = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) auf[idx(x, y)] = aufBahn(st, [x, y]) ? 1 : 0;
     const linien = [...st.tore, st.ziel], L = zielL(st);
-    // über die Ziellinie (Seitenwechsel, die Linie selbst zählt zur hinteren Seite) geht die Suche nicht
-    const ueberZiel = (a, b) => ((dot(a, st.vorwaerts) <= L) !== (dot(b, st.vorwaerts) <= L)) && schneiden(a, b, st.ziel[0], st.ziel[1]);
-    const kanteOk = (a, b) => wandT(st, a, b) === null && !ueberZiel(a, b);
+    // Ziellinie (die Linie selbst zählt zur hinteren Seite): Die Suche läuft vom Ziel weg, eine Kante a→b ist also
+    // die Fahrt b→a. Zu den Toren darf man die Linie vorwärts überqueren (vom Start aus nötig), aber nie rückwärts;
+    // fürs Ziel selbst ist die Linie ganz gesperrt (man muss die Runde fahren).
+    const hinten = q => dot(q, st.vorwaerts) <= L;
+    const ueberZiel = (a, b, nurRueckwaerts) => (nurRueckwaerts ? (!hinten(b) && hinten(a)) : (hinten(a) !== hinten(b))) && schneiden(a, b, st.ziel[0], st.ziel[1]);
+    const kanteOk = (a, b, istZiel) => wandT(st, a, b) === null && !ueberZiel(a, b, !istZiel);
     const felder = linien.map((lin, k) => {
       const f = new Float64Array(W * H).fill(Infinity), q = [];
       const istZiel = k === linien.length - 1;
@@ -283,7 +286,7 @@
         for (const [dx, dy] of NACHBARN) {
           const b = [a[0] + dx, a[1] + dy];
           if (b[0] < 0 || b[1] < 0 || b[0] >= W || b[1] >= H || !auf[idx(b[0], b[1])] || f[idx(b[0], b[1])] <= fa + 1) continue;
-          if (!kanteOk(a, b)) continue;
+          if (!kanteOk(a, b, istZiel)) continue;
           f[idx(b[0], b[1])] = fa + 1; q.push(b);
         }
       }

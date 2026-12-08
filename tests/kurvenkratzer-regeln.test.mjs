@@ -235,3 +235,23 @@ test('Bots bekommen nur die Sicht', () => {
   assert.equal(K.BOTS.einfach.waehle(s, 0).length, 2);
   assert.equal(K.BOTS.schwer.waehle(s, 1).length, 2);
 });
+
+test('Einfacher Bot fährt vom Start vorwärts und kommt in höchstens 60 Zügen ins Ziel', () => {
+  for (const id of IDS) {
+    const st = K.strecke(id);
+    const z = alleinAuf(id, 0, 'einfach');
+    const d = K.BOTS.einfach.waehle(K.sicht(z), 0);
+    assert.ok(d[0] * st.vorwaerts[0] + d[1] * st.vorwaerts[1] > 0, id + ': erster Zug ' + d + ' geht nicht vorwärts');
+    for (const seed of [1, 2, 3]) {
+      const r = K.rennen(K.neuesRennen({ strecke: id, spieler: [{ name: 'E', bot: 'einfach' }], seed }));
+      assert.ok(r.zuege <= 60, id + ' Startwert ' + seed + ': ' + r.zuege + ' Züge');
+    }
+  }
+});
+
+test('Restentfernung wird vom Start aus vorwärts kleiner', () => {
+  for (const id of IDS) {
+    const st = K.strecke(id), p = st.start[0], vor = [p[0] + st.vorwaerts[0], p[1] + st.vorwaerts[1]];
+    assert.ok(K.restBei(st, vor, 0) < K.restBei(st, p, 0), id);
+  }
+});
