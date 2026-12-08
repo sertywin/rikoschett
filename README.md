@@ -67,3 +67,8 @@ Startmenü mit Demo: https://sertywin.github.io/rikoschett/spiele.html?demo (ohn
 Online gilt, was der Gastgeber eingestellt hat. Tests: `tests/seite.html?t=lobby|groessen|hakenschlag|formklau` und `tests/run.html` im Browser oder per `node tests/einheit.mjs <URL>`.
 
 Online-Verbindung per WebRTC (PeerJS), direkt zwischen den Browsern.
+
+## Tests
+Alle schnellen Tests auf einmal: `node tests/alle.mjs` (Regel-Tests in Node, dann alle Seiten-Tests in Edge ohne Fenster; startet seinen eigenen Webserver). Die Online-Tests (`tests/*-e2e.mjs`) laufen einzeln gegen die veröffentlichte Seite.
+
+Hell/Dunkel steckt für alle Seiten in `thema.js`, Name, Farbe und Abend-Wertung in `profil.js`.

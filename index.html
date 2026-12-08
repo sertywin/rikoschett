@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rikoschett</title>
+<script src="thema.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=JetBrains+Mono:wght@500&family=Mali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -241,41 +242,13 @@ function applyTheme(name, redraw = true) {
   for (const list of [parts, rings, floats, beams, bullets]) for (const o of list) o.color = themeColor(o.color);
   renderWalls();
 }
-const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
-// Hell/Dunkel gilt für alle Spiele (Startmenü, Formklau, Rikoschett): gemeinsame Wahl in 'spiele-theme',
-// der alte Schlüssel 'rikoschett-theme' wird nur noch gelesen
-function storedTheme() {
-  let t = null;
-  try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
-  return t === 'dark' || t === 'light' ? t : null;
-}
-const preferredTheme = () => storedTheme() || (darkQuery && darkQuery.matches ? 'dark' : 'light');
-function toggleTheme() {
-  const next = themeName === 'dark' ? 'light' : 'dark';
-  try { localStorage.setItem('spiele-theme', next); } catch (e) {}
-  applyTheme(next);
-}
-applyTheme(preferredTheme(), false);
-// in einem anderen Spiel umgeschaltet (anderer Tab, oder per Zurück-Taste wiederhergestellte Seite)
-addEventListener('storage', e => { if (e.key === 'spiele-theme' && preferredTheme() !== themeName) applyTheme(preferredTheme()); });
-addEventListener('pageshow', () => { if (preferredTheme() !== themeName) applyTheme(preferredTheme()); });
-// Kleiner Hell/Dunkel-Knopf oben rechts: Mond = Dunkel einschalten, Sonne = Hell einschalten.
-// Folgt data-theme auf <html>, also auch Umschaltungen aus anderen Tabs.
+// Hell/Dunkel: eine Wahl für alle Spiele (thema.js); beim Wechsel die Spielfarben mitziehen
+Thema.anwenden = t => applyTheme(t);
+applyTheme(Thema.aktuell(), false);
+// Hell/Dunkel-Knopf (thema.js) und Lautsprecher oben rechts
 (() => {
   const svg = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
-  const MOON = svg('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>');
-  const SUN = svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/>');
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'theme-toggle';
-  const sync = () => {
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const label = dark ? 'Hellmodus einschalten' : 'Dunkelmodus einschalten';
-    b.innerHTML = dark ? SUN : MOON; b.setAttribute('aria-label', label); b.title = label;
-  };
-  // blur: sonst löst die Leertaste im Spiel den Knopf noch einmal aus
-  b.addEventListener('click', () => { toggleTheme(); b.blur(); });
-  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  document.body.appendChild(b); sync();
+  const b = Thema.knopf();
   // Während einer laufenden Runde ausblenden, sonst deckt er den Namen oben rechts zu; in der Pause ist er wieder da
   const sv = d => svg('<path d="M4 9.5h3l4.5-4v13l-4.5-4H4z"/>' + d);
   const SOUND = { an: sv('<path d="M15 9a4 4 0 0 1 0 6M17.8 6.5a7.5 7.5 0 0 1 0 11"/>'), aus: sv('<path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>') };
@@ -3104,7 +3077,7 @@ function cycleMap(d) {
 function handleMeta() {
   if (sb.open && (!sbAllowed() || paused)) sb.open = false;   // Runde vorbei, Pause, Menü: Leiste zu
   if (pressed.has('KeyM')) { muted = !muted; if (!muted) SFX.click(); }
-  if (pressed.has('ThemeToggle')) { toggleTheme(); SFX.click(); }
+  if (pressed.has('ThemeToggle')) { Thema.umschalten(); SFX.click(); }
   // zurück zur Spieleauswahl (Titel, Pause, Spielende); online vorher sauber abmelden
   if (pressed.has('GameMenu')) { if (net) leaveOnline(); location.href = 'spiele.html'; return; }
   const client = net && net.role === 'client';
@@ -3524,7 +3497,6 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && net && net.role === 'client') netSend({ t: 'in', thr: 0, rot: 0, f: 0 });
 });
 mkPlayers(); genMaze(); resize();
-if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', e => { if (!storedTheme()) applyTheme(e.matches ? 'dark' : 'light'); });
 // Titel-Kacheln mit der Maus: Klick löst dieselbe Taste aus wie die Tastatur
 function canvasPos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - VX) / K, (e.clientY - r.top - VY) / K]; }
 function hotspotAt(e) {

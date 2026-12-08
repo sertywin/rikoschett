@@ -1,0 +1,49 @@
+// Hell/Dunkel für alle Spiele der Sammlung: gemeinsame Wahl in localStorage 'spiele-theme', sonst die Systemeinstellung.
+// Im <head> laden: setzt data-theme auf <html>, bevor etwas gezeichnet wird, damit nichts aufblitzt.
+// Muss eine Seite beim Wechsel mehr tun (Farben neu lesen, neu zeichnen), ersetzt sie Thema.anwenden;
+// die Ersatzfunktion setzt data-theme selbst. Wechsel aus anderen Tabs und vom System laufen über Thema.anwenden.
+(function () {
+  var KEY = 'spiele-theme', root = document.documentElement;
+  var dq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  function gespeichert() {
+    try { var t = localStorage.getItem(KEY); return t === 'light' || t === 'dark' ? t : null; } catch (e) { return null; }
+  }
+  function bevorzugt() { return gespeichert() || (dq && dq.matches ? 'dark' : 'light'); }
+  function aktuell() { return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
+
+  var Thema = window.Thema = {
+    gespeichert: gespeichert, bevorzugt: bevorzugt, aktuell: aktuell,
+    anwenden: function (t) { root.setAttribute('data-theme', t); },
+    umschalten: function () {
+      var t = aktuell() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem(KEY, t); } catch (e) {}
+      Thema.anwenden(t);
+    },
+    // Kleiner Knopf oben rechts (Klasse theme-toggle, das Aussehen bestimmt die Seite): Mond = Dunkel einschalten,
+    // Sonne = Hell einschalten. Folgt data-theme, also auch Wechseln aus anderen Tabs. Erst aufrufen, wenn <body> da ist.
+    knopf: function () {
+      var svg = function (d) {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+      };
+      var MOND = svg('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>');
+      var SONNE = svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/>');
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'theme-toggle';
+      var sync = function () {
+        var dunkel = aktuell() === 'dark', label = dunkel ? 'Hellmodus einschalten' : 'Dunkelmodus einschalten';
+        b.innerHTML = dunkel ? SONNE : MOND; b.setAttribute('aria-label', label); b.title = label;
+      };
+      // blur: sonst löst die Leertaste im Spiel den Knopf noch einmal aus
+      b.addEventListener('click', function () { Thema.umschalten(); b.blur(); });
+      new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+      document.body.appendChild(b); sync();
+      return b;
+    }
+  };
+
+  root.setAttribute('data-theme', bevorzugt());
+  function folgen() { var t = bevorzugt(); if (t !== aktuell()) Thema.anwenden(t); }
+  addEventListener('storage', function (e) { if (e.key === KEY) folgen(); });
+  addEventListener('pageshow', folgen);
+  if (dq && dq.addEventListener) dq.addEventListener('change', folgen);
+})();

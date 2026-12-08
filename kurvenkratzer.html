@@ -7,15 +7,7 @@
 <meta name="description" content="Rennen auf Karopapier: Jedes Auto hat Schwung, alle ziehen gleichzeitig. Wer zu schnell in die Kurve geht, kracht in die Bande.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=JetBrains+Mono:wght@500&family=Mali:wght@400;600&family=Permanent+Marker&display=swap" rel="stylesheet">
-<script>
-  // Hell/Dunkel gilt für alle Spiele: gemeinsame Wahl in 'spiele-theme', sonst System (vor dem Zeichnen, damit nichts aufblitzt)
-  (function () {
-    var t = null;
-    try { t = localStorage.getItem('spiele-theme') || localStorage.getItem('rikoschett-theme'); } catch (e) {}
-    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', t);
-  })();
-</script>
+<script src="thema.js"></script>
 <style>
   :root{
     --desk:#e4dccd; --sheet:#fbf8f1; --paper:#f3eee3;
@@ -882,34 +874,8 @@ addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) n
   joinOnline(code, true);
 })();
 
-// ---------- Hell/Dunkel ----------
-const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
-const storedTheme = () => { try { const t = localStorage.getItem('spiele-theme'); return t === 'light' || t === 'dark' ? t : null; } catch (e) { return null; } };
-const preferredTheme = () => storedTheme() || (darkQuery && darkQuery.matches ? 'dark' : 'light');
-const applyTheme = t => { document.documentElement.setAttribute('data-theme', t); };
-function toggleTheme() {
-  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-  try { localStorage.setItem('spiele-theme', next); } catch (e) {}
-  applyTheme(next);
-}
-addEventListener('storage', e => { if (e.key === 'spiele-theme') applyTheme(preferredTheme()); });
-addEventListener('pageshow', () => applyTheme(preferredTheme()));
-if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', () => { if (!storedTheme()) applyTheme(preferredTheme()); });
-(() => {
-  const svg = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
-  const MOON = svg('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>');
-  const SUN = svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/>');
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'theme-toggle';
-  const sync = () => {
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const label = dark ? 'Hellmodus einschalten' : 'Dunkelmodus einschalten';
-    b.innerHTML = dark ? SUN : MOON; b.setAttribute('aria-label', label); b.title = label;
-  };
-  b.addEventListener('click', () => { toggleTheme(); b.blur(); });
-  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  document.body.appendChild(b); sync();
-})();
+// ---------- Hell/Dunkel: eine Wahl für alle Spiele (thema.js) ----------
+Thema.knopf();
 </script>
 </body>
 </html>
