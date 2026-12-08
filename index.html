@@ -1504,8 +1504,14 @@ function aiTrace(p, a, o, opt) {
     const te = rayCircle(x, y, dx, dy, o.x + Math.cos(o.a) * o.v * ft, o.y + Math.sin(o.a) * o.v * ft, opt.hitR);
     if (te !== null && te < t) { t = te; kind = 2; }
     if (!(opt.laser && seg === 0)) {
-      const ts = rayCircle(x, y, dx, dy, p.x, p.y, TR + BR + 4);
-      if (ts !== null && ts < t && len + ts > (opt.laser ? 0 : 60)) { t = ts; kind = 3; }
+      // Eigentreffer: steckt die Kugel nach der Schutzstrecke (60 px ≈ 0,15 s) noch im eigenen Kreis? Ein- UND Austritt
+      // zählen – im engen Gang tritt sie früh ein (startet sogar im Panzer, wenn die Mündung in der Wand steckt)
+      const fx = x - p.x, fy = y - p.y, rs = TR + BR + 4, bq = fx * dx + fy * dy, disc = bq * bq - (fx * fx + fy * fy - rs * rs);
+      if (disc > 0) {
+        const t1 = -bq - Math.sqrt(disc), t2 = -bq + Math.sqrt(disc), safe = opt.laser ? 0 : 60;
+        const ts = Math.max(t1, 0, safe - len);
+        if (ts < Math.min(t2, t)) { t = ts; kind = 3; }
+      }
     }
     x += dx * t; y += dy * t; len += t; pts.push([x, y]);
     if (kind === 2) return { hit: 1, len, bounces, pts };
@@ -1816,6 +1822,53 @@ function aiEvade(p, base, L, margin) {
   return best;
 }
 
+// ---- Abfangen (Extrem): eine anfliegende Kugel mit einer eigenen abschießen – Kugeln zerstören sich gegenseitig ----
+// Für Kugel b: Winkel a und Zeit t (ab jetzt, inkl. Drehen) bis zum Zusammenstoß. null, wenn b die KI auf ihrer
+// jetzigen Geraden nicht trifft, vorher abprallt, der Weg nicht frei ist oder die Zeit nicht reicht.
+function aiInterceptBullet(p, b) {
+  const sp = Math.hypot(b.vx, b.vy);
+  if (b.dead || sp < 1) return null;
+  const ux = b.vx / sp, uy = b.vy / sp, dx = p.x - b.x, dy = p.y - b.y, along = dx * ux + dy * uy;
+  if (along <= 0 || Math.abs(dx * uy - dy * ux) > TR + b.r + 3) return null;      // fliegt an uns vorbei
+  let tw = Infinity;
+  for (const w of nav.infl) { const h = rayRect(b.x, b.y, ux, uy, w); if (h && h.t < tw) tw = h.t; }
+  if (tw < along - TR) return null;                                               // prallt vorher ab: später
+  const hitT = (along - TR - b.r) / sp, s = BK.n.spd, R0 = TR + 4;
+  let a = Math.atan2(b.y - p.y, b.x - p.x), res = null;
+  for (let it = 0; it < 2; it++) {                                                // Drehzeit hängt vom Winkel ab
+    const turn = Math.abs(angDiff(a, p.a)) / 3.3 + 0.04;
+    const bx = b.x + b.vx * turn, by = b.y + b.vy * turn, Dx = bx - p.x, Dy = by - p.y;
+    // |D + v·t| = R0 + s·t (Mündung bei R0, eigene Kugel mit s); bei gleicher Geschwindigkeit linear
+    const A = sp * sp - s * s, B = 2 * (Dx * b.vx + Dy * b.vy - R0 * s), C = Dx * Dx + Dy * Dy - R0 * R0;
+    let t;
+    if (Math.abs(A) < 1e-6) t = -C / B;
+    else {
+      const disc = B * B - 4 * A * C;
+      if (disc < 0) return null;
+      const r = [(-B - Math.sqrt(disc)) / (2 * A), (-B + Math.sqrt(disc)) / (2 * A)].filter(x => x > 0);
+      t = r.length ? Math.min(...r) : NaN;
+    }
+    if (!(t > 0.06) || !isFinite(t)) return null;                                 // Kugeln stoßen erst ab 0,05 s Alter
+    const mx = bx + b.vx * t, my = by + b.vy * t;
+    a = Math.atan2(my - p.y, mx - p.x);
+    res = { a, t: turn + t, mx, my, b };
+  }
+  if (res.t > hitT - 0.02 || res.t * sp > tw || !clearLine(p.x, p.y, res.mx, res.my)) return null;
+  return res;
+}
+// Dringendste abfangbare gegnerische Kugel (nur mit normalen Kugeln und wenn noch eine frei ist)
+function aiIntercept(p, L) {
+  const w = p.ammo > 0 ? p.weapon : null;
+  if ((w && w !== 'triple') || bullets.filter(b => b.owner === p && b.kind === 'n' && !b.cl).length >= 5) return null;
+  let best = null;
+  for (const b of bullets) {
+    if (b.owner === p || friendly(b.owner, p) || b.kind === 'c') continue;        // Streubombe nicht: platzt in 14 Kugeln
+    const r = aiInterceptBullet(p, b);
+    if (r && (!best || r.t < best.t)) best = r;
+  }
+  return best;
+}
+
 // ---- Entscheidung (jeden Frame) ----
 function aiNew(i, lvl) { return { i, lvl, round: -1 }; }
 function aiReset(c) {
@@ -1860,8 +1913,19 @@ function aiThink(c, dt) {
     const ev = aiEvade(p, act, L, c.evade ? 16 : 4);
     if (ev) { c.evade = ev; c.evadeUntil = time + 0.3; }
     else if (time >= c.evadeUntil) c.evade = null;
+    // Extrem: lässt sich eine Kugel nicht (sicher) ausweichen, wird sie abgeschossen
+    if (L.intercept) { const ic = c.evade && c.evade.v < 10 ? aiIntercept(p, L) : null; c.icpt = ic ? ic.b : null; }
   }
   if (c.evade) { act = { thr: c.evade.thr, rot: c.evade.rot }; st = 'ausweichen'; }
+  let icFire = false;
+  if (c.icpt) {
+    const ic = aiInterceptBullet(p, c.icpt);
+    if (!ic) c.icpt = null;
+    else {
+      act = { thr: 0, rot: aiTurn(p, angDiff(ic.a, p.a), dt) }; st = 'abfangen';
+      if (p.cd <= 0 && Math.abs(angDiff(ic.a, p.a)) < 0.03) { icFire = true; c.icpt = null; }
+    }
+  }
   aiSetState(c, st);
   if (st === 'zielen') { c.aimClock += dt; if (c.aimClock > 3) { c.moveT = 1.2; c.aimClock = 0; } } else c.aimClock = 0;
   // Feststecken: kommt sie beim Fahren 1,2 s kaum vom Fleck, kurz zurücksetzen und drehen
@@ -1874,7 +1938,8 @@ function aiThink(c, dt) {
   } else { c.stuckClock = 0; c.sx = p.x; c.sy = p.y; }
   // Feuern: erst nach der Reaktionszeit, nur ausgerichtet, nie in die eigene Bahn
   let fire = false;
-  if (bb.drop && p.cd <= 0 && c.fireT <= 0) { fire = true; c.fireT = 0.6; }
+  if (icFire) { fire = true; c.fireT = L.fireGap; }
+  else if (bb.drop && p.cd <= 0 && c.fireT <= 0) { fire = true; c.fireT = 0.6; }
   else if (shot && p.cd <= 0 && c.fireT <= 0 && time - c.shotSince >= L.react && Math.abs(angDiff(c.aimA, p.a)) < shot.tol) {
     let ok = true;
     if (shot.opt) {

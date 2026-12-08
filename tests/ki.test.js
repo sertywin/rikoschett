@@ -84,3 +84,57 @@ test('Extrem robust: wählt einen Schuss, dem das Ziel schwerer ausweicht', () =
   const plain = proofOf('{}'), robust = proofOf('{ robust: true }');
   ok(robust > plain, `robust ${robust} nicht besser als ohne ${plain}`);
 });
+
+// ---- Task 4: Kugeln abschießen ----
+// Enger Tunnel (36 px hoch, nach rechts offen, x 544–700) um (590, 346): Ausweichen unmöglich – ohne Abfangen stirbt jede Stufe
+const deadEnd = () => G(`walls.push({ x: 536, y: 320, w: 8, h: 52 }, { x: 536, y: 320, w: 164, h: 8 }, { x: 536, y: 364, w: 164, h: 8 }); navSync()`);
+const incoming = (owner, x, y, a) => G(`(() => { const b = spawnBullet(players[${owner}], ${a}, 'n', ${x}, ${y}, 1, -1); b.age = 0.5; return true; })()`);
+test('aiIntercept: Kugel frontal aus 400 px → Winkel zur Kugel', () => {
+  duelSetup(); emptyArena(); place(1, 600, 396, 0); place(0, 1100, 650, Math.PI);
+  incoming(0, 1000, 396, Math.PI);
+  const r = G(`aiIntercept(players[1], AI_LEVELS[3])`);
+  ok(r, 'kein Abfangschuss gefunden');
+  ok(Math.abs(G(`angDiff(${r.a}, 0)`)) < 0.05, `Winkel ${r.a}`);
+});
+test('Extrem fängt eine unausweichliche Kugel ab', () => {
+  duelSetup(); emptyArena(); deadEnd(); place(1, 590, 346, 0); place(0, 1150, 650, Math.PI);
+  incoming(0, 800, 346, Math.PI);
+  sim(0.8);   // ohne Abfangen trifft die Kugel nach 0,53 s
+  ok(G(`players[1].alive`), 'KI wurde getroffen');
+  ok(G(`!bullets.some(b => b.g === -1)`), 'die Kugel fliegt noch');
+});
+test('Extrem 3 Panzer: Kugel eines Dritten wird ebenfalls abgefangen', () => {
+  G(`modeKey='classic'; mapKind='maze'; target=99; tankCount=3; teamMode=false; newGame(true);
+    aiCtl=[null, aiNew(1, ${EXT}), null]; freezeT=0; pupT=999; pups=[]; bullets=[]; mines=[]`);
+  emptyArena(); deadEnd(); place(1, 590, 346, 0); place(0, 300, 650, 0); place(2, 1150, 150, Math.PI);
+  incoming(2, 800, 346, Math.PI);
+  sim(0.8);
+  ok(G(`players[1].alive`), 'KI wurde von der Kugel des Dritten getroffen');
+  ok(G(`!bullets.some(b => b.g === -1)`), 'die Kugel des Dritten fliegt noch');
+});
+test('aiTrace erkennt echte Eigentreffer (feste Karten, ≥ 75 % von 120)', () => {
+  // Echter Schuss aus zufälliger Lage; trifft er den stehenden Schützen binnen 1 s, muss aiTrace das melden.
+  // Früher zählte nur der Eintritt nach 60 px – Kugeln, die früher eintreten und nach der Schutzzeit noch drin sind, fehlten.
+  const r = G(`(() => {
+    let found = 0, seen = 0;
+    for (const map of ['rooms', 'pillars', 'fort']) {
+      mapKind = map; tankCount = 2; newGame(false); aiCtl = [null, null]; freezeT = 0; pupT = 999; pups = []; navSync();
+      const p = players[1]; Object.assign(players[0], { x: -999, y: -999, alive: false });
+      let n = 0;
+      for (let k = 0; k < 20000 && n < 40; k++) {
+        const x = OX + 16 + Math.random() * (COLS * CS - 32), y = OY + 16 + Math.random() * (ROWS * CS - 32), a = Math.random() * 6.2832;
+        if (hitsWall(x, y, TR + 1)) continue;
+        Object.assign(p, { x, y, a, v: 0, alive: true, cd: 0, protT: 0, shieldT: 0, weapon: null, ammo: 0 });
+        bullets = []; mines = []; fire(p);
+        let died = false;
+        for (let f = 0; f < 60 && !died; f++) { updBullets(1 / 60); died = !p.alive; }
+        if (!died) continue;
+        n++; found++;
+        if (aiTrace({ x, y }, a, { x: 5000, y: 5000, a: 0, v: 0 }, { segs: 4, len: 1500, spd: 360, lead: 0, hitR: 12 }).hit === -1) seen++;
+      }
+    }
+    bullets = []; return { found, seen };
+  })()`);
+  eq(r.found, 120, 'zu wenige Eigentreffer gefunden');
+  ok(r.seen / r.found >= 0.75, `nur ${r.seen} von ${r.found} erkannt`);
+});
