@@ -117,6 +117,25 @@
   #endeNotiz{margin:0 0 10px;color:var(--text-2)}
   #endeNotiz:empty{display:none}
   .actions{display:flex;gap:10px;flex-wrap:wrap}
+  /* Online (wie die anderen Spiele) */
+  #online h3{margin:0 0 4px;font:600 16px/22px var(--ui)}
+  #online p{margin:0 0 12px;color:var(--text-2);font-size:14px;line-height:22px}
+  #online input[type=text]{min-width:0;height:44px;padding:0 12px;border-radius:8px;outline:none;font:500 17px/24px var(--mono);color:var(--ink);background:var(--paper);border:1px solid var(--line-strong)}
+  #online input[type=text]:focus{border-color:var(--ink)}
+  .on-cols{display:grid;gap:18px}
+  .code-row{display:flex;gap:8px}
+  .code-row input{flex:1;letter-spacing:.2em;text-transform:uppercase}
+  .code{margin:4px 0 10px;font:500 36px/44px var(--mono);letter-spacing:.2em}
+  #link{display:block;width:100%;margin-bottom:10px;font-size:13px !important}
+  #online select{font:600 14px/22px var(--ui);color:var(--ink);background:var(--paper);border:1px solid var(--line-strong);border-radius:8px;padding:5px 8px}
+  .einst{display:flex;flex-wrap:wrap;gap:10px 20px;margin:0 0 12px;font-weight:600;font-size:14px;color:var(--text-2)}
+  .einst label{display:flex;align-items:center;gap:8px}
+  button.btn.quiet{color:var(--text-2);background:transparent;border-color:transparent;padding:0 8px}
+  button.btn.quiet:hover{opacity:1;color:var(--ink)}
+  .net-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .net-status{margin:0;color:var(--text-2);font-size:14px;line-height:22px}
+  .net-status:empty{display:none}
+
   @media (max-width:860px){
     .sheet{padding:12px 10px 20px}
     #rennen{grid-template-columns:1fr}
@@ -126,6 +145,8 @@
 </style>
 <script src="kurvenkratzer-regeln.js"></script>
 <script src="profil.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
+  integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 </head>
 <body>
 <main class="sheet">
@@ -140,6 +161,7 @@
     <p class="lead">Ein Rennen auf Karopapier. Dein Auto hat Schwung: Du kannst nur ein Kästchen nachsteuern. Wer zu schnell in die Kurve geht, kracht in die Bande.</p>
     <p class="label">Strecke</p>
     <div class="pick" role="radiogroup" aria-label="Strecke" id="streckenWahl"></div>
+    <div id="offline">
     <p class="label">Bots</p>
     <div class="pick" role="radiogroup" aria-label="Bots">
       <label><input type="radio" name="bots" value="1"><span>1</span></label>
@@ -151,7 +173,40 @@
       <label><input type="radio" name="staerke" value="einfach"><span>einfach</span></label>
       <label><input type="radio" name="staerke" value="schwer" checked><span>schwer</span></label>
     </div>
-    <div class="stack"><button class="btn" id="los" type="button">Los geht’s<kbd class="hide-sm">Leertaste</kbd></button><button class="btn secondary" id="onlineKnopf" type="button" disabled>Online</button></div>
+    <div class="stack"><button class="btn" id="los" type="button">Los geht’s<kbd class="hide-sm">Leertaste</kbd></button><button class="btn secondary" id="onlineKnopf" type="button">Online</button></div>
+    </div>
+    <div id="online" hidden>
+      <div class="on-cols" id="onStart">
+        <div>
+          <h3>Rennen erstellen</h3>
+          <p>Du bekommst einen Code und einen Link für bis zu drei Freunde. Gefahren wird die Strecke, die oben ausgewählt ist.</p>
+          <button class="btn" id="btnHost" type="button">Rennen erstellen</button>
+        </div>
+        <div>
+          <h3>Code bekommen?</h3>
+          <form class="code-row" id="joinForm">
+            <input type="text" id="codeIn" maxlength="5" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Code deines Freundes">
+            <button class="btn">Beitreten</button>
+          </form>
+        </div>
+      </div>
+      <div id="onWait" hidden>
+        <h3>Schick deinen Freunden den Code oder den Link</h3>
+        <p class="code" id="codeOut"></p>
+        <input type="text" id="link" readonly aria-label="Link zum Rennen">
+        <div class="einst">
+          <label>Bots dazu <select id="onBots"><option value="auto" selected>automatisch</option><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></label>
+          <label>Stärke <select id="onStaerke"><option value="einfach">einfach</option><option value="schwer" selected>schwer</option></select></label>
+        </div>
+        <div class="actions">
+          <button class="btn secondary" id="btnCopy" type="button">Link kopieren</button>
+          <button class="btn secondary" id="btnShare" type="button" hidden>Teilen</button>
+          <button class="btn quiet" id="btnCancel" type="button">Abbrechen</button>
+        </div>
+      </div>
+      <div class="net-row"><p class="net-status" id="netStatus" aria-live="polite"></p><button class="btn quiet" id="btnStop" type="button" hidden>Abbrechen</button><button class="btn" id="btnGoNow" type="button" hidden>Jetzt starten</button></div>
+      <div class="net-row"><button class="btn quiet" id="btnZurueck" type="button">‹ Zurück</button></div>
+    </div>
     <ul class="how">
       <li>Dein Auto fährt so weit wie im letzten Zug – du darfst den Zielpunkt um ein Kästchen verschieben.</li>
       <li>Alle wählen gleichzeitig. Wer die Bande trifft, steht still und setzt einen Zug aus.</li>
@@ -289,15 +344,17 @@ function abspielen(vorher, ereignisse) {
   T.busy = TEMPO !== 0;
   render();
   if (TEMPO === 0) { T.anim = null; T.busy = false; fortsetzen(); return; }
-  const t0 = performance.now();
+  // Der Ablauf hängt an einem Timer, nicht an requestAnimationFrame: das pausiert in Tabs im Hintergrund,
+  // und ein Gastgeber, der kurz zu Discord wechselt, darf das Rennen nicht anhalten.
+  const t0 = performance.now(), anim = T.anim;
   const schritt = jetzt => {
-    if (!T || !T.anim) return;
-    T.anim.t = Math.min(1, (jetzt - t0) / dauer);
+    if (!T || T.anim !== anim) return;
+    anim.t = Math.min(1, (jetzt - t0) / dauer);
     autosZeichnen();
-    if (T.anim.t < 1) requestAnimationFrame(schritt);
-    else spaeter(250, () => { if (!T) return; T.anim = null; T.busy = false; fortsetzen(); });
+    if (anim.t < 1) requestAnimationFrame(schritt);
   };
   requestAnimationFrame(schritt);
+  setTimeout(() => { if (!T || T.anim !== anim) return; T.anim = null; T.busy = false; fortsetzen(); }, dauer + 250 * TEMPO);
 }
 // nach jedem Schritt: Ende? Muss ein Mensch wählen? Sonst gleich weiter (z. B. wenn man aussetzt).
 function fortsetzen() {
@@ -409,6 +466,7 @@ function render() {
   $('kopf').textContent = st.name + ' · Zug ' + (T.s.zug + (T.vorbei ? 0 : 1));
   $('seitenTitel').textContent = st.name;
   autosZeichnen(); markenZeichnen(); wahlZeichnen(); listeZeichnen();
+  if (T.modus === 'online' && typeof uhrZeigen === 'function') uhrZeigen(); else $('uhr').textContent = '';
   if (typeof senden === 'function' && typeof net !== 'undefined' && net && net.role === 'host' && net.started && T.z) senden();
 }
 function zeigeEnde() {
@@ -438,7 +496,7 @@ addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const knopf = e.target && /^(BUTTON|A|SELECT|INPUT)$/.test(e.target.tagName || '') && e.target.type !== 'radio';
   if (!$('start').hidden) {
-    if ((e.key === ' ' || e.key === 'Enter') && !knopf && !(e.target && e.target.type === 'text')) { e.preventDefault(); startKlick(); }
+    if ((e.key === ' ' || e.key === 'Enter') && !knopf && $('online').hidden && !(e.target && e.target.type === 'text')) { e.preventDefault(); startKlick(); }
     return;
   }
   if (!T) return;
@@ -450,6 +508,379 @@ addEventListener('keydown', e => {
     else { T.auswahl = d; wahlZeichnen(); }
   } else if ((e.key === 'Enter' || e.key === ' ') && T.auswahl && !knopf) { e.preventDefault(); waehle(T.ich, T.auswahl); }
 });
+
+// ---------- Uhr (nur online): Restzeit vom Gastgeber, jedes Gerät rechnet mit seiner eigenen Uhr weiter ----------
+let FRIST = 10000, fristTimer = null;
+{ const f = Number(new URLSearchParams(location.search).get('frist')); if (DEMO && f >= 500) FRIST = f; }
+const uhrSek = () => Math.max(0, Math.ceil((T.fristEnde - Date.now()) / 1000));
+function uhrZeigen() {
+  const meins = T && T.fristEnde && T.ich != null && waehlt(T.s, T.ich) && !T.gewaehlt[T.ich] && !T.vorbei;
+  $('uhr').textContent = meins ? 'noch ' + uhrSek() + ' s' : '';
+}
+setInterval(() => { if (T && T.modus === 'online') uhrZeigen(); }, 250);
+function fristSetzen() {
+  if (!T || T.modus !== 'online' || !net || net.role !== 'host' || !T.z || T.vorbei || !offeneMenschen().length) return;
+  if (T.fristZug === T.z.zug && T.frist) return;
+  fristLoeschen();
+  T.fristZug = T.z.zug; T.frist = T.fristEnde = Date.now() + FRIST;
+  const zugNr = T.z.zug;
+  fristTimer = setTimeout(() => fristAbgelaufen(zugNr), FRIST);
+}
+function fristLoeschen() { clearTimeout(fristTimer); fristTimer = null; if (T) { T.frist = T.fristEnde = null; } }
+// Zeit um: wer nicht gewählt hat, rollt weiter
+function fristAbgelaufen(zugNr) {
+  if (!T || !T.z || T.z.zug !== zugNr || T.vorbei || T.busy) return;
+  for (const i of offeneMenschen()) { T.wahl[i] = [0, 0]; T.gewaehlt[i] = true; }
+  aufloesen();
+}
+
+// ---------- Online (PeerJS): der Gastgeber rechnet, die Gäste bekommen nur ihre Sicht ----------
+const PEER_PREFIX = 'kurvenkratzer-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let net = null;          // { role, me, n, code, peer, guests: Map<platz, conn>, conn, connected, started, lobby, gemeldet, again:Set }
+let joinPatience = 0;
+const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(5)), n => CODE_CHARS[n % CODE_CHARS.length]).join('');
+const shareUrl = c => (/\.github\.io$/.test(location.hostname) ? new URL('kurvenkratzer.html', location.href).href
+  : 'https://sertywin.github.io/rikoschett/kurvenkratzer.html') + '?join=' + c + (DEMO ? '&demo' : '');
+const netStatus = t => { $('netStatus').textContent = t; };
+const noPeer = () => netStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?');
+function onlineView(v) { $('onStart').hidden = v !== 'start'; $('onWait').hidden = v !== 'wait'; }
+const sendTo = (c, m) => { try { c.send(m); } catch (e) {} };
+function netSend(m) {
+  if (!net) return;
+  if (net.role === 'host') net.guests.forEach(c => sendTo(c, m));
+  else if (net.conn && net.connected) sendTo(net.conn, m);
+}
+function teardownNet() {
+  const n = net; net = null;
+  if (!n) return;
+  try { n.conn && n.conn.close(); } catch (e) {}
+  if (n.guests) n.guests.forEach(c => { try { c.close(); } catch (e) {} });
+  try { n.peer && n.peer.destroy(); } catch (e) {}
+}
+function onlineOeffnen(an) {
+  $('online').hidden = !an; $('offline').hidden = an;
+  if (!an) stopOnline();
+}
+function stopOnline() {
+  if (!net && !joinPatience) return;
+  if (net && net.connected) netSend({ t: 'bye' });
+  teardownNet(); joinPatience = 0;
+  onlineView('start'); netStatus(''); $('btnStop').hidden = true; $('btnGoNow').hidden = true;
+}
+function leaveOnline(msg = '') {
+  if (net && net.connected) netSend({ t: 'bye' });
+  teardownNet(); joinPatience = 0; fristLoeschen(); T = null;
+  $('btnStop').hidden = true; $('btnGoNow').hidden = true;
+  zeigeStart(); onlineOeffnen(true); onlineView('start'); netStatus(msg);
+}
+// der Gastgeber ist weg: am Ende das Ergebnis stehen lassen, sonst zurück zum Start
+function hostWeg(msg = 'Der Gastgeber hat das Rennen verlassen.') {
+  if (net && net.toLobby) return;
+  if (T && T.vorbei && !$('ende').hidden) {
+    teardownNet(); net = { gone: true };
+    $('endeNotiz').textContent = msg; $('toLobby').hidden = true;
+    $('again').firstChild.textContent = 'Zum Start';
+    $('again').onclick = () => { net = null; $('again').onclick = () => nochmal(); leaveOnline(''); };
+    return;
+  }
+  leaveOnline(msg);
+}
+
+// Gastgeber: jedem Gast seine Sicht schicken (ohne Zufall und ohne die Wahlen der anderen)
+function senden() {
+  const rest = T.frist ? Math.max(0, T.frist - Date.now()) : null;
+  const gemeinsam = {
+    t: 'zustand', s: K.sicht(T.z), plaetze: T.plaetze.map(p => ({ name: p.name, farbe: p.farbe, art: p.art })),
+    gewaehlt: T.plaetze.map((_, i) => !!T.gewaehlt[i]), zugNr: T.z.zug, rest, busy: !!T.busy, vorbei: T.vorbei,
+    krachs: T.krachs, rempel: T.rempel, anim: T.anim && T.anim.t === 0 ? { von: T.anim.von, nach: T.anim.nach } : null
+  };
+  net.guests.forEach((c, platz) => sendTo(c, Object.assign({ platz }, gemeinsam)));
+}
+// Gast: alles vom Gastgeber erst prüfen – nur ganze Zahlen, bekannte Strecken und feste Werte kommen auf die Seite
+const ganz = (x, min, max) => (Number.isInteger(x) && x >= min && x <= max ? x : null);
+const ARTEN = ['du', 'gast', 'bot'];
+function saubererPunkt(p, st) {
+  if (!Array.isArray(p) || p.length !== 2) return null;
+  const x = ganz(p[0], -2, st.breite + 2), y = ganz(p[1], -2, st.hoehe + 2);
+  return x == null || y == null ? null : [x, y];
+}
+function saubereSicht(s, n) {
+  if (!s || typeof s !== 'object' || !RENNSTRECKEN.includes(s.strecke) || ganz(s.zug, 0, 10000) == null || !['wahl', 'ende'].includes(s.phase)) return null;
+  const st = K.strecke(s.strecke);
+  if (!Array.isArray(s.autos) || s.autos.length !== n) return null;
+  const autos = s.autos.map(a => {
+    if (!a) return null;
+    const p = saubererPunkt(a.p, st), v = Array.isArray(a.v) && a.v.length === 2 && a.v.every(x => ganz(x, -80, 80) != null) ? a.v.slice() : null;
+    const spur = Array.isArray(a.spur) && a.spur.length <= 400 ? a.spur.map(q => saubererPunkt(q, st)) : null;
+    if (!p || !v || !spur || spur.includes(null) || ganz(a.aussetzen, 0, 1) == null || ganz(a.tor, 0, 20) == null || ganz(a.platz, 0, 3) == null) return null;
+    return { name: String(a.name || '').slice(0, 40), bot: null, p, v, aussetzen: a.aussetzen, tor: a.tor, spur, platz: a.platz };
+  });
+  if (autos.includes(null)) return null;
+  const sieger = Array.isArray(s.sieger) ? s.sieger.filter(i => ganz(i, 0, n - 1) != null) : [];
+  return { strecke: s.strecke, zug: s.zug, phase: s.phase, autos, sieger };
+}
+function zustandAnnehmen(m) {
+  if (!m || !Array.isArray(m.plaetze) || m.plaetze.length < 2 || m.plaetze.length > 4 || ganz(m.platz, 0, m.plaetze.length - 1) == null) return;
+  const s = saubereSicht(m.s, m.plaetze.length);
+  if (!s) return;
+  const st = K.strecke(s.strecke);
+  const punkte = l => (Array.isArray(l) && l.length === s.autos.length ? l.map(p => saubererPunkt(p, st)) : null);
+  const neu = !T || T.modus !== 'online' || !T.s || T.s.strecke !== s.strecke || s.zug < T.s.zug;
+  if (!T || T.modus !== 'online') T = leeresRennen('online', [], m.platz);
+  T.plaetze = m.plaetze.map(p => ({ name: String(p && p.name || '').slice(0, 40), farbe: p && FARB_REIHE.includes(p.farbe) ? p.farbe : null, art: p && ARTEN.includes(p.art) ? p.art : 'bot', bot: null, id: null }));
+  T.ich = m.platz; T.s = s; T.z = null;
+  if (T.zugNr !== s.zug) T.auswahl = null;
+  T.zugNr = s.zug;
+  T.gewaehlt = s.autos.map((_, i) => !!(Array.isArray(m.gewaehlt) && m.gewaehlt[i] === true));
+  T.busy = !!m.busy; T.vorbei = !!m.vorbei;
+  T.krachs = Array.isArray(m.krachs) ? m.krachs.map(k => ({ a: ganz(k && k.a, 0, 3), bei: saubererPunkt(k && k.bei, st) })).filter(k => k.a != null && k.bei) : [];
+  T.rempel = Array.isArray(m.rempel) ? m.rempel.map(r => ({ a: ganz(r && r.a, 0, 3), von: saubererPunkt(r && r.von, st), nach: saubererPunkt(r && r.nach, st) })).filter(r => r.a != null && r.von && r.nach) : [];
+  T.fristEnde = typeof m.rest === 'number' && m.rest >= 0 && m.rest <= 600000 ? Date.now() + m.rest : null;
+  $('start').hidden = true; $('rennen').hidden = false;
+  if (neu) feldZeichnen();
+  if (!T.vorbei) { $('ende').hidden = true; $('endeNotiz').textContent = ''; }
+  const von = m.anim && punkte(m.anim.von), nach = m.anim && punkte(m.anim.nach);
+  if (von && nach && !von.includes(null) && !nach.includes(null)) gastAnimation(von, nach);
+  else { T.anim = null; render(); }
+  uhrZeigen();
+  if (T.vorbei) zeigeEnde();
+}
+function gastAnimation(von, nach) {
+  T.anim = { von, nach, t: 0 };
+  render();
+  const t0 = performance.now(), dauer = 650 * Math.max(TEMPO, 0.01), anim = T.anim;
+  const schritt = jetzt => {
+    if (!T || T.anim !== anim) return;
+    anim.t = Math.min(1, (jetzt - t0) / dauer);
+    autosZeichnen();
+    if (anim.t < 1) requestAnimationFrame(schritt); else { T.anim = null; render(); }
+  };
+  requestAnimationFrame(schritt);
+}
+// Gast: eigene Wahl an den Gastgeber
+function gastWahl(platz, d) {
+  if (!net || net.role !== 'guest' || !waehlt(T.s, platz) || T.gewaehlt[platz]) return;
+  netSend({ t: 'wahl', zugNr: T.s.zug, d });
+  T.gewaehlt[platz] = true; T.auswahl = null;
+  render(); uhrZeigen();
+}
+
+function wireNet(c) {
+  const gone = () => { if (net && net.conn === c && net.connected) hostWeg(); };
+  c.on('close', gone); c.on('error', gone);
+}
+function onNetData(m) {
+  if (!net || net.role !== 'guest' || !m || typeof m !== 'object') return;
+  switch (m.t) {
+    case 'hello': if (!net.connected) { net.connected = true; $('btnStop').hidden = true; const c = net.conn, hi = () => sendTo(c, PF && DEMO ? { t: 'hi', p: PF.sitz(net.code) || PF.laden() } : { t: 'hi' }); c.open ? hi() : c.once('open', hi); netStatus('Verbunden – gleich geht es los…'); } break;
+    case 'full': leaveOnline('Das Rennen ist schon voll oder läuft schon.'); break;
+    case 'bye': if (net.connected) hostWeg(); break;
+    case 'zustand': if (net.connected) zustandAnnehmen(m); break;
+    case 'lobby': if (net.connected) toLobby(true); break;
+  }
+}
+function onHostData(c, m) {
+  if (!net || net.role !== 'host' || !m || typeof m !== 'object') return;
+  const me = net;
+  switch (m.t) {
+    case 'hi': {
+      if (c.slot) break;
+      if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); break; }
+      let slot = 1; while (me.guests.has(slot)) slot++;
+      c.slot = slot; me.guests.set(slot, c); me.connected = true;
+      c.pf = PF && DEMO ? PF.pruefen(m.p) : null;
+      if (me.guests.size === me.n - 1) beginHost(); else hostWaiting();
+      break;
+    }
+    case 'wahl':
+      if (!c.slot || !me.started || !T || !T.z || T.vorbei || T.busy) break;
+      if (m.zugNr !== T.z.zug || !gueltigesD(m.d)) break; // verspätet oder ungültig: ignorieren
+      if (T.plaetze[c.slot] && T.plaetze[c.slot].art === 'gast') nimmWahl(c.slot, m.d);
+      break;
+    case 'again': if (c.slot) { me.again.add(c.slot); vielleichtNochmal(); } break;
+    case 'lobby': if (c.slot) toLobby(true); break;
+    case 'bye': if (c.slot) guestGone(c.slot); break;
+  }
+}
+function hostWaiting() {
+  const have = net.guests.size + 1;
+  netStatus(net.lobby ? 'Warte auf die anderen… ' + have + ' von ' + net.n + ' da' : have === 1 ? 'Warte auf deine Freunde…' : have + ' Spieler da – du kannst jetzt starten.');
+  $('btnGoNow').hidden = net.lobby ? !(net.n > 2 && have >= 2) : have < 2;
+}
+// ein Gast ist weg: vor dem Start ist der Platz frei, im Rennen übernimmt ein einfacher Bot
+function guestGone(slot) {
+  const me = net;
+  if (!me || !me.guests.has(slot)) return;
+  me.guests.delete(slot);
+  me.connected = me.guests.size > 0 || me.started;
+  if (!me.started) { hostWaiting(); return; }
+  me.again.delete(slot);
+  if (!T || !T.plaetze[slot]) return;
+  const p = T.plaetze[slot], name = p.name;
+  if (p.art === 'gast') Object.assign(p, { art: 'bot', bot: 'einfach', name: name + ' (Bot)', uebernommen: true });
+  if (T.vorbei) { $('endeNotiz').textContent = name + ' hat das Rennen verlassen.'; vielleichtNochmal(); render(); return; }
+  if (!T.busy) fortsetzen(); else render();
+}
+// Gastgeber: Plätze festlegen (Gastgeber, Gäste, Bots) und losfahren
+function beginHost() {
+  const me = net, list = [...me.guests.values()];
+  me.guests = new Map(list.map((c, i) => { c.slot = i + 1; return [i + 1, c]; }));
+  me.started = true; me.again = new Set(); $('btnGoNow').hidden = true; netStatus('');
+  const menschen = list.length + 1;
+  const wahl = me.lobby ? 'auto' : $('onBots').value;
+  const bots = Math.min(4 - menschen, wahl === 'auto' ? (menschen === 2 ? 1 : 0) : +wahl);
+  const staerke = me.lobby ? 'schwer' : $('onStaerke').value;
+  const strecke = me.lobby ? 'zufall' : wert('strecke');
+  const ich = PF && DEMO ? PF.sitz(me.code) || PF.laden() : null;
+  const plaetze = [{ name: (ich && ich.name) || 'Spieler 1', farbe: null, art: 'du', bot: null, id: ich ? ich.id : null }];
+  list.forEach((c, i) => plaetze.push({ name: (c.pf && c.pf.name) || 'Spieler ' + (i + 2), farbe: null, art: 'gast', bot: null, id: c.pf ? c.pf.id : null }));
+  for (let i = 0; i < bots; i++) plaetze.push({ name: 'Bot ' + (i + 1), farbe: null, art: 'bot', bot: staerke, id: null });
+  if (PF && DEMO) {
+    const f = PF.verteilen(plaetze.map((p, i) => (i === 0 ? ich && ich.farbe : p.art === 'gast' ? list[i - 1].pf && list[i - 1].pf.farbe : null) || null), FARB_REIHE);
+    plaetze.forEach((p, i) => { p.farbe = f[i] || null; });
+  }
+  rennenAufbauen(plaetze, 'online', 0, { strecke, bots, staerke });
+}
+// Noch mal online: wenn alle Menschen wollen, startet der Gastgeber ein neues Rennen (gleiche Plätze)
+function onlineNochmal() {
+  if (!net || net.gone) return;
+  $('again').disabled = true; $('again').firstChild.textContent = 'Warte auf die anderen…';
+  if (net.role === 'host') { net.again.add(0); vielleichtNochmal(); } else netSend({ t: 'again' });
+}
+function vielleichtNochmal() {
+  if (!net || net.role !== 'host' || !T || !T.vorbei || !net.again.has(0)) return;
+  if (![...net.guests.keys()].every(s => net.again.has(s))) return;
+  net.again = new Set(); net.gemeldet = false;
+  rennenAufbauen(T.plaetze.map(p => Object.assign({}, p)), 'online', 0, T.optionen);
+}
+// Zurück in die Lobby: alle gehen hin; der Gastgeber öffnet sie unter dem Spiel-Code
+function toLobby(fromFriend = false) {
+  if (!net || net.toLobby || !net.connected) return;
+  net.toLobby = true;
+  if (net.role === 'host' || !fromFriend) netSend({ t: 'lobby' });
+  $('toLobby').disabled = true; $('again').disabled = true;
+  if (net.role === 'host') profilAbbruch();
+  const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : ''), location.href).href;
+  setTimeout(() => { location.href = href; }, fromFriend && net.role !== 'host' ? 0 : 250);
+}
+// Abend-Wertung (nur Gastgeber, nur aus einer Demo-Lobby): Bots und übernommene Plätze zählen niemandem
+function profilErgebnis() {
+  if (!PF || !DEMO || !net || net.role !== 'host' || !T || T.modus !== 'online' || !T.z || net.gemeldet || !PF.ausLobby(net.code)) return;
+  const sieger = T.z.sieger;
+  const ids = sieger.filter(i => istMensch(T.plaetze[i]) && !T.plaetze[i].uebernommen).map(i => T.plaetze[i].id).filter(Boolean);
+  PF.ergebnis(net.code, { spiel: 'kurvenkratzer', sieger: ids, text: sieger.map(i => T.plaetze[i].name).join(' & ') });
+  net.gemeldet = true;
+}
+function profilAbbruch() {
+  if (!PF || !DEMO || !net || net.role !== 'host' || net.gemeldet || !PF.ausLobby(net.code)) return;
+  PF.ergebnis(net.code, { spiel: 'kurvenkratzer', sieger: [], text: '–' });
+  net.gemeldet = true;
+}
+
+// lobby = aus der Lobby (?host=CODE&n=N): startet sofort, wenn alle da sind; sonst bis zu 4 Menschen und „Jetzt starten“
+function hostOnline(fixed, n, lobby = false) {
+  if (!window.Peer) return noPeer();
+  teardownNet();
+  const code = typeof fixed === 'string' && /^[A-Z0-9]{5}$/.test(fixed) ? fixed : newCode();
+  netStatus('Rennen wird erstellt…');
+  const peer = new Peer(PEER_PREFIX + code, { debug: 0 });
+  const me = net = { role: 'host', me: 0, n: lobby && Number.isInteger(n) && n >= 2 && n <= 4 ? n : 4, code, peer, guests: new Map(), connected: false, started: false, lobby, gemeldet: false, again: new Set() };
+  peer.on('open', () => {
+    if (net !== me) return;
+    $('codeOut').textContent = code; $('link').value = shareUrl(code);
+    $('btnShare').hidden = !navigator.share;
+    onlineView(lobby ? 'none' : 'wait'); hostWaiting();
+  });
+  peer.on('connection', c => {
+    if (net !== me) { c.on('open', () => setTimeout(() => c.close(), 500)); return; }
+    c.on('data', m => { if (net === me) onHostData(c, m); });
+    c.on('open', () => {
+      if (net !== me) return;
+      if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); return; }
+      sendTo(c, { t: 'hello' });
+    });
+    const gone = () => { if (net === me && c.slot && me.guests.get(c.slot) === c) guestGone(c.slot); };
+    c.on('close', gone); c.on('error', gone);
+  });
+  peer.on('error', e => {
+    if (net !== me) return;
+    if (e.type === 'unavailable-id') {
+      // aus der Lobby warten die anderen auf genau diesen Code: nicht still wechseln, sondern melden
+      if (lobby) { teardownNet(); onlineView('start'); netStatus('Das Rennen ' + code + ' ist schon offen – vermutlich in einem anderen Tab. Bitte geht zurück in die Lobby und startet neu.'); return; }
+      hostOnline(undefined, me.n, lobby); return;
+    }
+    if (me.connected) return;
+    teardownNet(); onlineView('start');
+    netStatus('Das Rennen konnte nicht erstellt werden (' + e.type + '). Bitte nochmal versuchen.');
+  });
+}
+function joinOnline(code, patient) {
+  if (patient !== true) joinPatience = 0;
+  if (!window.Peer) return noPeer();
+  teardownNet();
+  netStatus('Verbinde mit ' + code + '…'); $('btnStop').hidden = false;
+  onlineView('none');
+  const peer = new Peer({ debug: 0 });
+  const me = net = { role: 'guest', me: 1, code, peer, conn: null, connected: false, opened: false };
+  const fail = msg => {
+    if (net !== me || me.connected) return;
+    teardownNet();
+    if (Date.now() >= joinPatience) { onlineView('start'); netStatus(msg); $('btnStop').hidden = true; return; }
+    netStatus('Der Gastgeber hat das Rennen noch nicht geöffnet – warte auf ihn…');
+    setTimeout(() => { if (!net && Date.now() < joinPatience) joinOnline(code, true); }, 2500);
+  };
+  setTimeout(() => { if (!me.opened) fail('Keine Verbindung. Stimmt der Code? Ist das Rennen noch offen?'); }, patient === true ? 8000 : 15000);
+  peer.on('open', () => {
+    if (net !== me) return;
+    const c = peer.connect(PEER_PREFIX + code, { reliable: true });
+    me.conn = c;
+    c.on('data', m => { if (net === me) onNetData(m); });
+    c.on('open', () => {
+      if (net !== me) return;
+      me.opened = true; wireNet(c);
+      setTimeout(() => { if (net === me && !me.connected) { me.opened = false; fail('Keine Antwort vom Rennen. Bitte nochmal versuchen.'); } }, 15000);
+    });
+  });
+  peer.on('error', e => fail(e.type === 'peer-unavailable' ? 'Kein Rennen mit dem Code ' + code + ' gefunden.' : 'Verbindungsfehler (' + e.type + ').'));
+}
+
+$('onlineKnopf').onclick = () => onlineOeffnen(true);
+$('btnZurueck').onclick = () => onlineOeffnen(false);
+$('btnHost').onclick = () => hostOnline();
+$('btnGoNow').onclick = () => { if (net && net.role === 'host' && !net.started && net.guests.size) beginHost(); };
+$('toLobby').onclick = () => toLobby();
+$('btnCancel').onclick = () => leaveOnline('');
+$('btnStop').onclick = () => stopOnline();
+$('btnCopy').onclick = () => {
+  const t = $('link').value;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
+    .then(() => netStatus('Link kopiert. Schick ihn deinen Freunden.'),
+          () => { $('link').select(); netStatus('Kopieren hat nicht geklappt. Der Link ist markiert, kopiere ihn mit Strg+C.'); });
+};
+$('btnShare').onclick = () => navigator.share({ title: 'Kurvenkratzer', text: 'Fahr mit mir Kurvenkratzer! Code: ' + net.code, url: $('link').value }).catch(() => {});
+$('link').addEventListener('focus', e => e.target.select());
+$('codeIn').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
+$('joinForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const c = $('codeIn').value;
+  if (c.length !== 5) { netStatus('Der Code hat 5 Zeichen.'); $('codeIn').focus(); return; }
+  joinOnline(c);
+});
+addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) netSend({ t: 'bye' }); });
+// Aus der Lobby oder per Link: ?host=CODE[&n=N] eröffnet mit genau diesem Code, ?join=CODE tritt bei (wartet bis zu 5 Minuten)
+(() => {
+  const q = new URLSearchParams(location.search), j = q.get('join'), h = q.get('host');
+  if (!j && !h) return;
+  const rest = [DEMO ? 'demo' : '', q.get('frist') ? 'frist=' + encodeURIComponent(q.get('frist')) : ''].filter(Boolean).join('&');
+  window.history.replaceState(null, '', location.pathname + (rest ? '?' + rest : ''));
+  const code = (j || h).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  onlineOeffnen(true);
+  if (h) { hostOnline(code, +q.get('n') || 2, true); return; }
+  $('codeIn').value = code;
+  if (code.length !== 5) return;
+  joinPatience = Date.now() + 300000;
+  joinOnline(code, true);
+})();
 
 // ---------- Hell/Dunkel ----------
 const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;

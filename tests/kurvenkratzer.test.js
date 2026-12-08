@@ -88,4 +88,30 @@ test('Profilfarbe für „Du“ in der Demo', () => {
   G(`localStorage.removeItem('spiele-profil')`);
 });
 
+test('Gast: bösartiger Zustand vom Gastgeber kommt nicht auf die Seite', () => {
+  G(`T = null; zustandAnnehmen({ t: 'zustand', platz: 1, zugNr: 0, busy: false, vorbei: false, rest: null, gewaehlt: [false, false], krachs: [], rempel: [],
+    plaetze: [{ name: '<img id=boese1 src=x>', farbe: '"><img id=boese2 src=x>', art: 'du' }, { name: 'B', farbe: null, art: 'gast' }],
+    s: { strecke: 'oval', zug: '<img id=boese3 src=x>', phase: 'wahl', sieger: [],
+         autos: [{ name: 'A', bot: null, p: [28, 31], v: [0, 0], aussetzen: 0, tor: 0, spur: [[28, 31]], platz: 0 },
+                 { name: 'B', bot: null, p: ['<img id=boese4 src=x>', 33], v: [0, 0], aussetzen: 0, tor: 0, spur: [[28, 33]], platz: 1 }] } })`);
+  ok(G(`!document.querySelector('#boese1, #boese2, #boese3, #boese4')`), 'kein eingeschleustes Element');
+  ok(G(`!T || !T.s || T.s.autos.every(a => a.p.every(Number.isInteger))`), 'abgelehnt oder bereinigt');
+  G(`T = null; zeigeStart()`);
+});
+
+test('Gastgeber verwirft Wahl während der Animation und mit falscher Zugnummer', () => {
+  G(`net = { role: 'host', guests: new Map(), started: true, connected: true, code: 'ABCDE', again: new Set(), lobby: false };
+     rennenAufbauen([{ name: 'A', art: 'du', farbe: null, bot: null, id: null }, { name: 'B', art: 'gast', farbe: null, bot: null, id: null },
+                     { name: 'Bot 1', art: 'bot', farbe: null, bot: 'einfach', id: null }], 'online', 0, { strecke: 'oval', bots: 1, staerke: 'einfach' }, 21)`);
+  G(`onHostData({ slot: 1 }, { t: 'wahl', zugNr: 5, d: [1, 0] })`);
+  ok(G(`!T.gewaehlt[1]`), 'falsche Zugnummer');
+  G(`T.busy = true; onHostData({ slot: 1 }, { t: 'wahl', zugNr: T.z.zug, d: [1, 0] })`);
+  ok(G(`!T.gewaehlt[1]`), 'während der Animation');
+  G(`T.busy = false; onHostData({ slot: 1 }, { t: 'wahl', zugNr: T.z.zug, d: [1, 0] })`);
+  ok(G(`T.gewaehlt[1]`), 'passende Wahl kommt an');
+  G(`onHostData({}, { t: 'lobby' })`);
+  ok(G(`!net.toLobby`), '„lobby“ ohne Platz wird ignoriert');
+  G(`fristLoeschen(); net = null; T = null; zeigeStart()`);
+});
+
 test('aufräumen', () => { G(`T = null`); speicherLeeren(); });
