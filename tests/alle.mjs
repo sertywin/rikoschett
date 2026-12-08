@@ -1,5 +1,5 @@
 // Alle schnellen Tests mit einem Befehl: node tests/alle.mjs
-// 1. Regel-Tests in Node (tests/*-regeln.test.mjs)
+// 1. Node-Tests ohne Browser (tests/*.test.mjs: Regeln, netz.js)
 // 2. Seiten-Tests im Browser (run.html und seite.html?t=…) über tests/einheit.mjs in Edge headless (auf GitHub: Chrome).
 // Startet dafür selbst einen kleinen Webserver auf dem Ordner über dem Projekt, damit auch ../formklau erreichbar ist
 // (fehlt der Formklau-Ordner daneben, wird Formklau übersprungen). Die Online-Tests (*-e2e.mjs) laufen nicht mit,
@@ -36,10 +36,10 @@ const BASIS = `http://127.0.0.1:${server.address().port}/${encodeURIComponent(NA
 
 const lauf = (args) => new Promise(r => spawn(process.execPath, args, { stdio: 'inherit', cwd: PROJEKT }).on('exit', c => r(c)));
 
-console.log('--- Regeln (Node)');
-const regeln = readdirSync(TESTS).filter(f => f.endsWith('-regeln.test.mjs')).map(f => join('tests', f));
+console.log('--- Node-Tests (Regeln, netz.js)');
+const regeln = readdirSync(TESTS).filter(f => f.endsWith('.test.mjs')).map(f => join('tests', f));
 const c1 = await lauf(['--test', '--test-reporter=dot', ...regeln]);
-console.log(c1 === 0 ? 'Regel-Tests grün' : 'Regel-Tests FEHLGESCHLAGEN');
+console.log(c1 === 0 ? 'Node-Tests grün' : 'Node-Tests FEHLGESCHLAGEN');
 
 console.log('--- Seiten (Edge headless)');
 const c2 = await lauf([join('tests', 'einheit.mjs'), BASIS + 'run.html', ...SEITEN.map(t => BASIS + 'seite.html?t=' + t)]);
