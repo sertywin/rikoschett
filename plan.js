@@ -2,7 +2,7 @@
 // Jedes Element mit data-plan="<Gruppe>" bekommt einen Kreis, solange es gewählt ist – gewählt heißt
 // aria-pressed="true", Klasse „on“ oder ein angehaktes <input> darin. Neu gewählt zeichnet sich der Kreis ein;
 // bleibt die Wahl beim Neuzeichnen der Seite dieselbe (Schlüssel data-plan-key oder Text), steht er sofort da.
-// Läuft nur, wenn die Seite .ui-neu trägt (Demo). Aussehen: plan.css.
+// Aussehen: plan.css.
 (function () {
   var root = document.documentElement, zuletzt = {}, geplant = false;
   function hoch(w, h) { return h > 140 || w / h < 1.6; }
@@ -24,7 +24,6 @@
   function zahl(s) { var n = 0; for (var i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) | 0; return Math.abs(n) % 9 + 1; }
   function abgleichen() {
     geplant = false;
-    if (!root.classList.contains('ui-neu')) return;
     var els = document.querySelectorAll('[data-plan]');
     for (var i = 0; i < els.length; i++) {
       var el = els[i], k = el.querySelector(':scope > .plan-kreis');

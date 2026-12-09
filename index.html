@@ -2818,36 +2818,17 @@ function drawMenu() {
     text('Waffen gelten für ein paar Schüsse, Effekte für ein paar Sekunden. Sie erscheinen zufällig auf dem Feld.', W / 2, top + h - 32, 13, MUTED);
   }
 }
-// ================== Hauptmenü: Schussbahn ==================
-// Idee: Die Abprall-Linie ist die Bedienung. Der Panzer von Spieler 1 steht in einer Schussbahn zwischen
-// zwei Tuschebanden; die gewählte Spielart wird von seiner Schusslinie über die Banden getroffen und mit
-// Rotstift eingekreist. Alles andere (Einstellungen, Hilfe) steht leise als Randnotiz darunter.
+// ================== Hauptmenü: Gefechtsplan ==================
+// Drei nummerierte Schritte – wer spielt, was, wo – mit allen Möglichkeiten auf einen Blick (drawPlan weiter unten).
 const REDUCED_MOTION = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
 const MENU_OPTS = [
   { label: 'Zu zweit', sub: () => 'an einer Tastatur' },
   { label: 'Gegen den Computer', sub: () => 'Stufe: ' + AI_LEVELS[aiLevel].name },
   { label: 'Online', sub: () => 'mit einem Freund über einen Code' },
 ];
-let menuSel = 0, selT = 0, prevAng = 0, shownAng = 0;
-function selectOpt(i) { if (i !== menuSel) { menuSel = i; selT = time; prevAng = shownAng; } }
+let menuSel = 0;
+function selectOpt(i) { menuSel = i; }
 function runOpt(i) { menuSel = i; if (i === 2) openLobby(); else if (!net) newGame(i === 1); }
-// Schussbahn: Innenkanten der Banden, Mündung, Ziele; je Spielart eine feste Folge von Abprallern
-const LANE = { x0: 96, x1: 700, top: 240, bot: 560 }, TANK = { x: 150, y: 400 }, BARREL = 26;
-const OPT_X = 772, OPT_Y = [316, 400, 484], OPT_WALLS = [['bot'], ['top', 'bot'], ['top']];
-function lanePath(i) {
-  const T = [OPT_X - 30, OPT_Y[i]], seq = OPT_WALLS[i];
-  let ty = T[1];
-  for (let k = seq.length - 1; k >= 0; k--) ty = 2 * LANE[seq[k]] - ty; // Ziel an den Banden spiegeln
-  // Linie von der Panzermitte; sichtbar beginnt sie an der Rohrmündung
-  let dx = T[0] - TANK.x, dy = ty - TANK.y; const n = Math.hypot(dx, dy); dx /= n; dy /= n;
-  const ang = Math.atan2(dy, dx);
-  let x = TANK.x + dx * BARREL, y = TANK.y + dy * BARREL;
-  const pts = [[x, y]], bounces = [];
-  for (const w of seq) { const t = (LANE[w] - y) / dy; x += dx * t; y = LANE[w]; pts.push([x, y]); bounces.push([x, y]); dy = -dy; }
-  pts.push(T);
-  const segs = pts.slice(1).map((q, k) => Math.hypot(q[0] - pts[k][0], q[1] - pts[k][1]));
-  return { pts, bounces, segs, len: segs.reduce((a, b) => a + b, 0), ang };
-}
 // Rotstift-Kreis, leicht unregelmäßig und mit Überschwung, zeichnet sich mit p (0..1) ein
 function pencilCircle(cx, cy, rx, ry, p, seed) {
   if (p <= 0) return;
@@ -2861,16 +2842,6 @@ function pencilCircle(cx, cy, rx, ry, p, seed) {
   }
   ctx.stroke(); ctx.restore();
 }
-// Einstellung als Randnotiz: Taste(n) · Name ‹ Wert ›, gibt das rechte Ende zurück
-function noteSetting(x, y, keys, label, value, prev, next) {
-  for (const k of keys) { const cw = capW(k, 11); keycap(k, x + cw / 2, y, cw, 24, 11); x += cw + 4; }
-  if (keys.length) x += 6;
-  text(label, x, y + 1, 14, TEXT2, 500, 'left'); x += textW(label, 14, 500) + 8;
-  stepBtn(x, y, -1, prev); x += 30;
-  text(value, x, y + 1, 15, INK, 600, 'left'); x += textW(value, 15, 600) + 6;
-  stepBtn(x, y, 1, next);
-  return x + 24;
-}
 function drawTitle() {
   hotspots = [];
   // ein ganzes, leeres Blatt statt des Labyrinths
@@ -2880,77 +2851,7 @@ function drawTitle() {
   for (let x = Math.floor(v.x / 25) * 25; x <= x1; x += 25) { ctx.moveTo(x + .5, v.y); ctx.lineTo(x + .5, y1); }
   for (let y = Math.floor(v.y / 25) * 25; y <= y1; y += 25) { ctx.moveTo(v.x, y + .5); ctx.lineTo(x1, y + .5); }
   ctx.stroke();
-  if (demo) { drawPlan(); titleOverlays(); return; }   // Demo: neues Hauptmenü „Gefechtsplan“
-
-  ctx.save(); ctx.translate(90, 110); ctx.rotate(-0.05); display('Rikoschett', 0, 0, 140, INK, 'left'); ctx.restore();
-  text('Panzerduell zu zweit oder gegen den Computer – jede Kugel prallt bis zu dreimal ab, pass auf dich selbst auf', 96, 192, 16, TEXT2, 400, 'left');
-  // Zurück zur Spieleauswahl (spiele.html): oben rechts, in der Demo oben links wie in den anderen Spielen
-  const homeW = textW('‹ Alle Spiele', 14, 500), homeX = demo ? 96 : W - 96 - homeW, homeY = demo ? 28 : 52;
-  text('‹ Alle Spiele', homeX, homeY, 14, TEXT2, 500, 'left');
-  hot(homeX - 8, homeY - 18, homeW + 16, 36, 'GameMenu');
-
-  // Schussbahn: Rückwand und zwei Banden aus Tusche
-  ctx.fillStyle = INK2; ctx.beginPath();
-  ctx.roundRect(LANE.x0, LANE.top - 8, LANE.x1 - LANE.x0, 8, 2);
-  ctx.roundRect(LANE.x0, LANE.bot, LANE.x1 - LANE.x0, 8, 2);
-  ctx.roundRect(LANE.x0, LANE.top - 8, 8, LANE.bot - LANE.top + 16, 2);
-  ctx.fill();
-  // Maus wählt beim Darüberfahren
-  if (hoverCode && hoverCode.startsWith('Opt')) selectOpt(+hoverCode.slice(3));
-
-  // Ablauf nach einer Auswahl: Panzer dreht sich (0,2 s), dann zeichnet sich die Schusslinie (0,45 s),
-  // dann kreist der Rotstift die Spielart ein (0,3 s)
-  const path = lanePath(menuSel), dt = time - selT, easeOut = p => 1 - Math.pow(1 - p, 3);
-  const TURN = REDUCED_MOTION ? 0 : 0.2, SHOT = REDUCED_MOTION ? 0 : 0.45;
-  const turn = TURN ? easeOut(clamp(dt / TURN, 0, 1)) : 1;
-  const d = Math.atan2(Math.sin(path.ang - prevAng), Math.cos(path.ang - prevAng)); // kürzester Drehweg
-  shownAng = prevAng + d * turn;
-  // Panzer von Spieler 1 mit hartem Schatten, gedreht wie das Rohr
-  ctx.save(); ctx.translate(TANK.x + 2, TANK.y + 3); ctx.rotate(shownAng); ctx.fillStyle = SHADOW;
-  ctx.beginPath(); ctx.roundRect(-17, -15, 34, 30, 4); ctx.rect(4, -2.5, 21, 5); ctx.fill(); ctx.restore();
-  ctx.save(); ctx.translate(TANK.x, TANK.y); ctx.rotate(shownAng); tankBody({ def: PDEF[0], tread: 0, flash: 0, weapon: null }); ctx.restore();
-
-  const pr = SHOT ? clamp((dt - TURN) / SHOT, 0, 1) : 1, dist = path.len * easeOut(pr);
-  ctx.save(); ctx.strokeStyle = INK2; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.5; ctx.setLineDash([6, 6]); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(path.pts[0][0], path.pts[0][1]);
-  let left = dist, tip = path.pts[0];
-  for (let k = 0; k < path.segs.length && left > 0; k++) {
-    const a = path.pts[k], b = path.pts[k + 1], t = Math.min(1, left / path.segs[k]);
-    tip = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; ctx.lineTo(tip[0], tip[1]); left -= path.segs[k];
-  }
-  ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 0.8; ctx.fillStyle = SHEET;
-  let walked = 0;
-  path.bounces.forEach((q, k) => { walked += path.segs[k]; if (walked <= dist) { ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, 6.2832); ctx.fill(); ctx.stroke(); } });
-  ctx.restore();
-  if (pr > 0) {
-    ctx.fillStyle = PDEF[0].color; ctx.strokeStyle = INK2; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(tip[0], tip[1], 5, 0, 6.2832); ctx.fill(); ctx.stroke();
-  }
-
-  // die drei Spielarten, groß in Handschrift
-  MENU_OPTS.forEach((o, i) => {
-    const y = OPT_Y[i], sel = i === menuSel, lw = textW(o.label, 52, 400, HAND);
-    display(o.label, OPT_X, y - 6, 52, sel ? INK : TEXT2, 'left');
-    text(o.sub(), OPT_X + 2, y + 28, 14, MUTED, 400, 'left');
-    const tw = lw;
-    if (sel) pencilCircle(OPT_X + tw / 2 + 2, y + 6, tw / 2 + 30, 48, REDUCED_MOTION ? 1 : clamp((dt - TURN - SHOT + 0.05) / 0.3, 0, 1), i);
-    hot(OPT_X - 40, y - 40, lw + 80, 80, 'Opt' + i);
-  });
-
-  // Einstellungen als Randnotizen unter der Bahn
-  let x = 96;
-  x = noteSetting(x, 612, [], 'Modus', MODE().name, 'ModePrev', 'ModeNext') + 36;
-  x = noteSetting(x, 612, [], 'Karte', MAPS[mapKind].name, 'MapPrev', 'MapNext') + 36;
-  x = noteSetting(x, 612, [], 'Ziel', target + ' ' + MODE().unit, 'GoalDown', 'GoalUp') + 36;
-  x = noteSetting(x, 612, [], 'Panzer', tankLabel(), 'TankPrev', 'TankNext') + 36;
-  noteSetting(x, 612, [], 'Computer', AI_LEVELS[aiLevel].name, 'AiPrev', 'AiNext');
-  text(modeDesc(), 96, 648, 13, MUTED, 400, 'left');
-
-  keyHints([{ keys: ['↑', '↓'], label: 'wählen' }, { keys: ['Leertaste'], label: 'los' }], 96, 690, 12, MUTED, 500, 'left');
-  const foot = [{ label: demo ? 'Demo: an' : 'Demo: aus' }, { label: 'Steuerung' }, { label: 'Power-ups' }];
-  if (!demo) foot.push({ label: muted ? 'Ton an' : 'Ton aus' });
-  hintSpots(keyHints(foot, W - 96, 690, 13, TEXT2, 500, 'right'), 690, ['Demo', 'ShowControls', 'ShowPups', 'Sound']);
-
+  drawPlan();
   titleOverlays();
 }
 // über dem Hauptmenü: Aufklappfenster, Gast wartet auf den Host
@@ -2963,7 +2864,7 @@ function titleOverlays() {
     text('Warte auf den Host…', W / 2, H / 2 + 36, 16, TEXT2);
   }
 }
-// ================== Hauptmenü (Demo): Gefechtsplan ==================
+// ---- Gefechtsplan: Bausteine und Zeichnung ----
 // Drei nummerierte Schritte – wer spielt, was, wo – und alle Möglichkeiten liegen offen da: ein Klick wählt,
 // der Rotstift kreist die Wahl ein. Tastatur wie im alten Menü: ↑/↓ Spielart, Leertaste los.
 const PLAN_X = 64, PLAN_W = W - 128;
@@ -3060,8 +2961,9 @@ function drawPlan() {
   hot(PLAN_X - 8, 16, textW('‹ Alle Spiele', 14, 500) + 16, 36, 'GameMenu');
   ctx.save(); ctx.translate(PLAN_X - 4, 84); ctx.rotate(-0.03); display('Rikoschett', 0, 0, 80, INK, 'left'); ctx.restore();
   text('Jede Kugel prallt bis zu dreimal ab – pass auf dich selbst auf', PLAN_X, 134, 14, TEXT2, 400, 'left');
-  hintSpots(keyHints([{ label: 'Demo: an' }, { label: 'Steuerung' }, { label: 'Power-ups' }], W - PLAN_X, 92, 13, TEXT2, 500, 'right'),
-    92, ['Demo', 'ShowControls', 'ShowPups']);
+  const foot = [{ label: demo ? 'Demo: an' : 'Demo: aus' }, { label: 'Steuerung' }, { label: 'Power-ups' }];
+  if (!demo) foot.push({ label: muted ? 'Ton an' : 'Ton aus' });   // in der Demo sitzt der Ton-Knopf oben rechts
+  hintSpots(keyHints(foot, W - PLAN_X, 92, 13, TEXT2, 500, 'right'), 92, ['Demo', 'ShowControls', 'ShowPups', 'Sound']);
 
   // 1 · Wer spielt?
   planStep(1, 'Wer spielt?', '', 172);
@@ -3395,7 +3297,7 @@ function handleMeta() {
     if (pressed.has('TankNext')) stepTanks(1);
     if (pressed.has('AiPrev')) aiStep(-1);
     if (pressed.has('AiNext')) aiStep(1);
-    if (demo && planInput()) return;
+    if (planInput()) return;
     // Tastatur nur fürs Wesentliche: Spielart wählen und starten
     const n = MENU_OPTS.length;
     if (key('ArrowUp', 'KeyW') || pads.some(p => p.edge(12))) { selectOpt((menuSel + n - 1) % n); SFX.click(); }

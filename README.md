@@ -5,6 +5,8 @@ Spiele für den Abend im Browser: an einem Gerät, gegen den Computer oder onlin
 **Startmenü:** https://sertywin.github.io/rikoschett/spiele.html · mit Demo-Spielen und -Funktionen: https://sertywin.github.io/rikoschett/spiele.html?demo
 
 ## Spiele
+Alle Menüs folgen demselben **Gefechtsplan**: nummerierte Schritte (Wer spielt? Was? Wo?), alle Möglichkeiten als Kacheln auf einen Blick, der Rotstift kreist die Wahl ein, „Los“ unten rechts. Jedes Spiel behält dabei seinen eigenen Hintergrund und seine Titelschrift.
+
 
 | Spiel | Worum es geht | Wer spielt | Mehr |
 |---|---|---|---|
@@ -24,10 +26,10 @@ Nur per Link, nicht im Startmenü:
 Im Startmenü „Lobby erstellen“ und den Code oder Link an Freunde schicken; dort wird abgestimmt, was gespielt wird, und nach jeder Partie geht es zurück in die Lobby. Die Verbindung läuft per WebRTC (PeerJS) direkt zwischen den Browsern, online gilt, was der Gastgeber eingestellt hat. Profil, Farben und Abend-Wertung: [docs/spieleabend.md](docs/spieleabend.md).
 
 ## Demo-Modus
-Neues kommt zuerst hinter `?demo` (oder den Demo-Schalter im Spiel); ohne Demo bleibt alles, wie es war. Zurzeit in der Demo für alle: die Menüs im **Gefechtsplan-Stil** (Startmenü, Rikoschett, Größen schätzen, Hakenschlag, Formklau). Was gerade in der Demo steckt, steht bei den einzelnen Spielen.
+Neues kommt zuerst hinter `?demo` (oder den Demo-Schalter im Spiel); ohne Demo bleibt alles, wie es war. Was gerade in der Demo steckt, steht bei den einzelnen Spielen.
 
 ## Für Entwickler
-- Jedes Spiel ist eine einzelne HTML-Datei ohne Build-Schritt. Gemeinsam genutzt werden `thema.js` (Hell/Dunkel), `profil.js` (Name, Farbe, Abend-Wertung), `netz.js` (Online-Verbindung, bisher in Größen schätzen und Querschläger) und in der Demo `plan.css`/`plan.js` (Menüs im Gefechtsplan-Stil: nummerierte Schritte, Kacheln, Rotstift-Kreis um die Wahl; auch Formklau lädt sie aus diesem Ordner). Die Schriften liegen selbst gehostet in `schriften/` (keine Anfrage an Google Fonts; Lizenzen in `schriften/LIZENZ.md`).
+- Jedes Spiel ist eine einzelne HTML-Datei ohne Build-Schritt. Gemeinsam genutzt werden `thema.js` (Hell/Dunkel), `profil.js` (Name, Farbe, Abend-Wertung), `netz.js` (Online-Verbindung, bisher in Größen schätzen und Querschläger) und `plan.css`/`plan.js` (die Menüs im Gefechtsplan-Stil: nummerierte Schritte, Kacheln, Rotstift-Kreis um die Wahl; auch Formklau lädt sie aus diesem Ordner). Die Schriften liegen selbst gehostet in `schriften/` (keine Anfrage an Google Fonts; Lizenzen in `schriften/LIZENZ.md`).
 - **Tests:** `node tests/alle.mjs` führt alle schnellen Tests aus (Regeln und `netz.js` in Node, dann alle Seiten in Edge ohne Fenster, mit eigenem Webserver). Auf GitHub laufen sie bei jedem Hochladen von selbst (`.github/workflows/tests.yml`, dort mit Chrome und ohne Formklau).
 - **Online-Tests** mit echten Verbindungen laufen einzeln: `node tests/<spiel>-e2e.mjs <URL der Seite>` (z. B. `file:///…/groessen.html` oder die veröffentlichte Seite); sie brauchen Internet für den PeerJS-Server.
 - Entwürfe und Baupläne: `docs/superpowers/` (erledigte Pläne unter `plans/erledigt/`).
