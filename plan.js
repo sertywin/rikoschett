@@ -14,6 +14,9 @@
     var st = document.createElement('style');
     st.textContent = '@view-transition{navigation:auto}';
     document.head.appendChild(st);
+    // führt der Weg zu einer Seite ohne Demo, bricht der Browser das Umblättern ab: das ist gewollt, keine Fehlermeldung
+    var still = function (e) { var v = e.viewTransition; if (v) ['ready', 'finished', 'updateCallbackDone'].forEach(function (k) { if (v[k]) v[k].catch(function () {}); }); };
+    addEventListener('pageswap', still); addEventListener('pagereveal', still);
   }
   function hoch(w, h) { return h > 140 || w / h < 1.6; }
   // Breite, flache Elemente: Oval (wie im Rikoschett-Menü). Hohe Blätter: ein Oval würde durch den Inhalt schneiden,
@@ -79,9 +82,46 @@
     }
     return { flaeche: flaeche, strich: strich, schraffur: schraffur };
   }
+  // Krakel-Schrift für große Momente („Spieleabend“, „gewinnt!“): jeder Buchstabe etwas schief und in einer anderen
+  // Buntstiftfarbe. Gibt HTML zurück; ohne Demo bleibt der Text, wie er ist.
+  function krakel(t) {
+    if (!root.classList.contains('ui-neu')) return esc(t);
+    var h = '', n = 0;
+    for (var i = 0; i < t.length; i++) {
+      var ch = t[i];
+      if (ch === ' ') { h += ' '; continue; }
+      h += '<span style="--k:var(--krakel-' + (n % 6 + 1) + ');--r:' + (Math.sin(n * 1.7 + 0.4) * 7).toFixed(1) + 'deg;--y:' + (Math.sin(n * 2.3) * 0.05).toFixed(3) + 'em">' + esc(ch) + '</span>';
+      n++;
+    }
+    return '<span class="krakel" aria-label="' + esc(t) + '">' + h + '</span>';
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // Für Zeichenflächen (Rikoschett, Hakenschlag): dieselben Pfade als Path2D, je Größe einmal gebaut.
+  // o: { fill, stroke, hatch (Deckkraft der Schraffur, 0 = keine), hatchColor }
+  var kastenCache = {}, kastenZahl = 0;
+  function kasten(c, x, y, w, h, r, seed, o) {
+    w = Math.round(w); h = Math.round(h);
+    var k = w + 'x' + h + ':' + r + ':' + seed, p = kastenCache[k];
+    if (!p) {
+      if (++kastenZahl > 400) { kastenCache = {}; kastenZahl = 1; }
+      var a = rand(w, h, r, seed);
+      p = kastenCache[k] = { flaeche: new Path2D(a.flaeche), strich: new Path2D(a.strich), strich2: new Path2D(rand(w, h, r, seed + 1).strich), schraffur: new Path2D(a.schraffur) };
+    }
+    c.save(); c.translate(x, y); c.lineCap = 'round'; c.lineJoin = 'round';
+    if (o.fill) { c.fillStyle = o.fill; c.fill(p.flaeche); }
+    if (o.hatch > 0) { c.save(); c.clip(p.flaeche); c.globalAlpha *= o.hatch; c.strokeStyle = o.hatchColor || o.stroke; c.lineWidth = 1.1; c.stroke(p.schraffur); c.restore(); }
+    if (o.stroke) {
+      c.strokeStyle = o.stroke;
+      c.save(); c.globalAlpha *= 0.45; c.lineWidth = 1; c.stroke(p.strich2); c.restore();
+      c.lineWidth = o.width || 1.5; c.stroke(p.strich);
+    }
+    c.restore();
+  }
   // Welche Elemente einen Rand von Hand bekommen. Die Seiten fügen mit Plan.hand('…') eigene Knöpfe hinzu.
-  var HAND = ['.plan-tile', '.plan-chip', '.plan-go', '.theme-toggle', '.sound-toggle', '.demo-toggle'];
+  // Plan.hand(sel, art) legt die Art fest, sonst entscheidet art(): karte = Blatt/Taste mit Papierfläche ohne Hover-Bewegung.
+  var HAND = ['.plan-tile', '.plan-chip', '.plan-go', '.theme-toggle', '.sound-toggle', '.demo-toggle'], FEST = [];
   function art(el) {   // blatt: Kachel auf Papier, voll: Tusche-Knopf, leer: Knopf mit Rand; '' = kein Rand (ohne Rahmen)
+    for (var f = 0; f < FEST.length; f++) if (el.matches(FEST[f][0])) return FEST[f][1];
     if (el.classList.contains('plan-tile')) return 'blatt';
     if (el.classList.contains('plan-chip')) return 'leer';
     if (el.classList.contains('plan-go')) return el.classList.contains('zweit') ? 'leer' : 'voll';
@@ -170,7 +210,9 @@
   }
   window.Plan = {
     abgleichen: abgleichen, rand: rand,
-    hand: function (sel) { HAND.push(sel); spaeter(); },
+    krakel: krakel,
+    hand: function (sel, a) { HAND.push(sel); if (a) FEST.push([sel, a]); spaeter(); },
+    kasten: kasten,
   };
   function los() {
     new MutationObserver(function (m) {

@@ -591,10 +591,33 @@ function renderWalls() {
   for (let y = OY; y <= OY + ROWS * CS; y += 25) { c.moveTo(OX, y + .5); c.lineTo(OX + COLS * CS, y + .5); }
   c.stroke();
   // Wände: Tuschestriche
+  if (document.documentElement.classList.contains('ui-neu')) return wandStriche(c);   // Demo (Klasse statt demo: läuft schon beim Laden)
   c.fillStyle = INK2;
   c.beginPath();
   for (const w of walls) c.roundRect(w.x, w.y, w.w, w.h, 2);
   c.fill();
+}
+// Demo: Wände mit dem Stift gezogen – ein kräftiger Strich und zwei dünnere daneben, leicht wackelig, an den Enden
+// etwas drüber hinaus. Nur Aussehen: getroffen wird weiter das Rechteck. Gleiche Karte, gleiche Striche (fester Startwert).
+function wandStriche(c) {
+  let z = 12345;
+  const rnd = () => (z = (z * 16807) % 2147483647) / 2147483647;
+  c.strokeStyle = INK2; c.lineCap = 'round'; c.lineJoin = 'round';
+  for (const w of walls) {
+    const hor = w.w >= w.h, len = hor ? w.w : w.h, th = hor ? w.h : w.w;
+    const x0 = hor ? w.x : w.x + w.w / 2, y0 = hor ? w.y + w.h / 2 : w.y;
+    for (let k = 0; k < 3; k++) {
+      c.globalAlpha = k ? 0.5 : 0.95; c.lineWidth = th * (k ? 0.4 : 0.85);
+      const off = k ? (rnd() - 0.5) * th * 0.7 : 0, n = Math.max(2, Math.round(len / 16));
+      c.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const a = i / n * len + (i === 0 ? -rnd() * 2 : i === n ? rnd() * 2 : 0), d = off + (rnd() - 0.5) * 0.8;
+        i ? c.lineTo(hor ? x0 + a : x0 + d, hor ? y0 + d : y0 + a) : c.moveTo(hor ? x0 + a : x0 + d, hor ? y0 + d : y0 + a);
+      }
+      c.stroke();
+    }
+  }
+  c.globalAlpha = 1;
 }
 
 // ================== Physik-Helfer ==================
@@ -1452,6 +1475,8 @@ const DEMO_URL = new URLSearchParams(location.search).has('demo');
 let demo = DEMO_URL;
 document.documentElement.classList.toggle('ui-neu', demo);   // Demo: einheitliche Oberfläche aller Spiele
 if (demo) document.querySelector('#lobby h2').textContent = 'Online';   // Demo, einheitlich: wie die Online-Karten der anderen Spiele
+// Demo: Online-Karten, ihre Knöpfe und Tasten mit Rand von Hand (plan.js zeichnet nur, solange .ui-neu an ist)
+if (window.Plan) { Plan.hand('.card', 'karte'); Plan.hand('.card kbd:not(button kbd)', 'karte'); Plan.hand('.card button'); }
 // Demo zum Ausprobieren: ?fresser im Link legt fast nur Tintenfresser aus, und das schnell hintereinander
 let fresserDemo = new URLSearchParams(location.search).has('fresser');
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -2263,7 +2288,39 @@ function text(t, x, y, size, color, weight = 500, align = 'center', font = UI) {
 // Pinselschrift für Schriftzug und große Ansagen
 function display(t, x, y, size, color, align = 'center') { text(t, x, y, size, color, 400, align, HAND); }
 function textW(t, size, weight = 500, font = UI) { ctx.font = fontStr(size, weight, font); return ctx.measureText(t).width; }
+// Demo: Panzer aus dem Asset-Blatt (bilder/panzer-*.png: Buntstift, Rohr nach rechts). Die Mitte der Wanne (px, py im Bild)
+// liegt auf dem Drehpunkt, 112 px quer sind 32 Einheiten (etwas größer als der gezeichnete, damit die Schraffur lesbar bleibt).
+// Welches Bild, sagt die Farbe: Spieler- und Profilfarben, Grau für den Computer im Menü. Braun und noch nicht geladene
+// Bilder zeichnet tankBody wie bisher.
+const PANZER_BILD = { blau: [56.1, 63.3], rot: [57.4, 63.3], gruen: [56.8, 62.7], gelb: [54.7, 65.5], orange: [57.6, 63.9],
+  lila: [54.5, 62.8], pink: [55.6, 65.6], grau: [56.1, 63.3] };
+const panzerBilder = {};
+function panzerBild(def) {
+  let k = def.color === MUTED ? 'grau' : null;
+  if (!k) for (const f in TH.pf) if (TH.pf[f][0] === def.color) { k = f; break; }
+  if (!k || !PANZER_BILD[k]) return null;
+  let im = panzerBilder[k];
+  if (!im) { im = panzerBilder[k] = new Image(); im.src = 'bilder/panzer-' + k + '.png'; }
+  return im.complete && im.naturalWidth ? [im, ...PANZER_BILD[k]] : null;
+}
+if (DEMO_URL) for (const k in PANZER_BILD) panzerBilder[k] = Object.assign(new Image(), { src: 'bilder/panzer-' + k + '.png' });   // gleich vorladen
+function tankSprite(p) {
+  const b = panzerBild(p.def);
+  if (!b) return false;
+  const [im, px, py] = b, s = 32 / 112, c = ctx;
+  c.drawImage(im, -px * s, -py * s, im.naturalWidth * s, im.naturalHeight * s);
+  if (p.weapon) {   // aufgenommene Waffe: Farbkappe vorn am Rohr
+    c.fillStyle = PUPS[p.weapon].color; c.strokeStyle = INK; c.lineWidth = 1.2;
+    c.beginPath(); c.roundRect(19, -4, 8, 8, 1.5); c.fill(); c.stroke();
+  }
+  if (p.num && players.length > 2) {   // ab 3 Panzern: Nummer aufrecht auf dem Turm
+    c.save(); c.rotate(-(p.a || 0)); c.fillStyle = p.def.ink; c.beginPath(); c.arc(0, 0, 8, 0, 6.2832); c.fill();
+    text(String(p.num), 0, 0.5, 12, SHEET, 700, 'center', MONO); c.restore();
+  }
+  return true;
+}
 function tankBody(p) {
+  if (demo && tankSprite(p)) return;
   const c = ctx;
   // Ketten
   c.fillStyle = INK2;
@@ -2304,9 +2361,9 @@ function drawTank(p) {
   const base = (ghost ? ghostAlpha(p) : 1)
     * (p.protT > 0 && Math.sin(time * 30) > 0 ? 0.35 : 1); // Schutz nach dem Wiedereinstieg blinkt
   ctx.save(); ctx.globalAlpha = base;
-  // harter Schatten: die Figur liegt auf dem Blatt
-  ctx.save(); ctx.translate(p.x + 2, p.y + 3); ctx.rotate(p.a); ctx.fillStyle = SHADOW;
-  ctx.beginPath(); ctx.roundRect(-17, -15, 34, 30, 4); ctx.rect(4, -2.5, 21, 5); ctx.fill(); ctx.restore();
+  // harter Schatten: die Figur liegt auf dem Blatt (nicht unter dem Buntstift-Panzer der Demo, der hat keine harte Kante)
+  if (!demo || !panzerBild(p.def)) { ctx.save(); ctx.translate(p.x + 2, p.y + 3); ctx.rotate(p.a); ctx.fillStyle = SHADOW;
+  ctx.beginPath(); ctx.roundRect(-17, -15, 34, 30, 4); ctx.rect(4, -2.5, 21, 5); ctx.fill(); ctx.restore(); }
   ctx.translate(p.x, p.y);
   if (teamMode && !aiCtl[p.i]) {   // Teamspiel: dezenter Tintenring unter Menschen, damit man sich unter gleichfarbigen Panzern findet
     ctx.save(); ctx.strokeStyle = p.def.ink; ctx.globalAlpha = 0.55 * base; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
@@ -2385,9 +2442,15 @@ function drawPupIcon(type, x, y, s, alpha = 1) {
 function pupToken(type, x, y, size = 28, alpha = 1) {
   const h = size / 2;
   ctx.save(); ctx.globalAlpha = alpha;
-  ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.roundRect(x - h + 2, y - h + 2, size, size, 6); ctx.fill();
-  ctx.fillStyle = SHEET; ctx.strokeStyle = PUPS[type].color; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.roundRect(x - h, y - h, size, size, 6); ctx.fill(); ctx.stroke();
+  if (demo) {   // Demo: Papiermarke von Hand, in der Farbe des Power-ups schraffiert
+    const sd = PUP_KEYS.indexOf(type) * 13 + 5;
+    handBox(x - h + 2, y - h + 2, size, size, 6, sd + 1, SHADOW, null, 0);
+    handBox(x - h, y - h, size, size, 6, sd, SHEET, PUPS[type].color, 0.16, PUPS[type].color);
+  } else {
+    ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.roundRect(x - h + 2, y - h + 2, size, size, 6); ctx.fill();
+    ctx.fillStyle = SHEET; ctx.strokeStyle = PUPS[type].color; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(x - h, y - h, size, size, 6); ctx.fill(); ctx.stroke();
+  }
   ctx.restore();
   drawPupIcon(type, x, y, size / 28, alpha);
 }
@@ -2617,6 +2680,10 @@ function drawHud() {
     text(p.def.name, x, 32, 20, p.def.ink, 600, al);
     for (let k = 0; k < target; k++) {
       const px = left ? x + 6 + k * 20 : x - 6 - k * 20;
+      if (demo) {   // Demo: Punkte wie mit dem Buntstift: Kringel, erzielte Punkte ausgemalt
+        handBox(px - 6.5, 57.5, 13, 13, 6.5, k * 7 + p.i, k < p.score ? p.def.color : null, k < p.score ? p.def.ink : TH.dot, k < p.score ? 0.35 : 0, SHEET);
+        continue;
+      }
       ctx.beginPath(); ctx.arc(px, 64, 6, 0, 6.2832);
       if (k < p.score) { ctx.fillStyle = p.def.color; ctx.fill(); }
       else { ctx.strokeStyle = TH.dot; ctx.lineWidth = 1.5; ctx.stroke(); }
@@ -2631,8 +2698,11 @@ function drawHud() {
     let ox = left ? x + target * 20 + 12 : x - target * 20 - 12;
     for (const [type, label] of st) {
       const w = textW(label, 12) + 34, bx = left ? ox : ox - w;
-      ctx.fillStyle = SHEET; ctx.strokeStyle = PUPS[type].color; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.roundRect(bx, 52, w, 24, 6); ctx.fill(); ctx.stroke();
+      if (demo) handBox(bx, 52, w, 24, 6, PUP_KEYS.indexOf(type) * 13 + 5, SHEET, PUPS[type].color, 0.1, PUPS[type].color);
+      else {
+        ctx.fillStyle = SHEET; ctx.strokeStyle = PUPS[type].color; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(bx, 52, w, 24, 6); ctx.fill(); ctx.stroke();
+      }
       drawPupIcon(type, bx + 14, 64, 0.7);
       text(label, bx + 26, 64, 12, PUPS[type].ink, 500, 'left');
       ox += left ? w + 8 : -(w + 8);
@@ -2670,9 +2740,15 @@ function overlay(alpha = 0.6) { const v = view(); ctx.fillStyle = `rgba(${TH.scr
 function capW(label, size) { return Math.max(Math.round(size * 2.4), Math.ceil(textW(label, size, 500, MONO)) + 16); }
 function keycap(label, cx, cy, w, h = 28, size = 12) {
   const x = cx - w / 2, y = cy - h / 2;
-  ctx.fillStyle = TH.cap; ctx.beginPath(); ctx.roundRect(x, y + 2, w, h, 5); ctx.fill();
-  ctx.fillStyle = SHEET; ctx.strokeStyle = TH.cap; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 5); ctx.fill(); ctx.stroke();
+  if (demo) {   // Demo: Papiertaste von Hand, die Kante darunter als zweiter Strich
+    const sd = handSeed(label);
+    handBox(x, y + 2, w, h, 5, sd + 3, TH.cap, null, 0);
+    handBox(x, y, w, h, 5, sd, SHEET, TEXT2, 0);
+  } else {
+    ctx.fillStyle = TH.cap; ctx.beginPath(); ctx.roundRect(x, y + 2, w, h, 5); ctx.fill();
+    ctx.fillStyle = SHEET; ctx.strokeStyle = TH.cap; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 5); ctx.fill(); ctx.stroke();
+  }
   const dir = { '→': 0, '↓': 1, '←': 2, '↑': 3 }[label];
   if (dir === undefined) { text(label, cx, cy + 1, size, INK, 500, 'center', MONO); return; }
   const r = size * 0.42;
@@ -2890,30 +2966,10 @@ const PLAN_MAPS = (() => {
   };
 })();
 // Demo: Ränder von Hand wie im Asset-Blatt: dieselben Pfade wie die Knöpfe der anderen Seiten (Plan.rand aus plan.js)
-const handCache = new Map();
 const handSeed = s => { let n = 0; for (const c of s) n = (n * 31 + c.charCodeAt(0)) | 0; return Math.abs(n); };
-function handPath(w, h, r, seed) {
-  w = Math.round(w); h = Math.round(h);
-  const k = w + 'x' + h + ':' + r + ':' + seed;
-  let p = handCache.get(k);
-  if (!p) {
-    const s = Plan.rand(w, h, r, seed);
-    p = { flaeche: new Path2D(s.flaeche), strich: new Path2D(s.strich), strich2: new Path2D(Plan.rand(w, h, r, seed + 1).strich), schraffur: new Path2D(s.schraffur) };
-    if (handCache.size > 400) handCache.clear();
-    handCache.set(k, p);
-  }
-  return p;
-}
 // Fläche (fill oder null), Buntstift-Schraffur (Deckkraft hatch, 0 = keine) und doppelt nachgezogener Tusche-Strich
 function handBox(x, y, w, h, r, seed, fill, stroke, hatch, hatchColor = INK) {
-  const p = handPath(w, h, r, seed);
-  ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (fill) { ctx.fillStyle = fill; ctx.fill(p.flaeche); }
-  if (hatch > 0) { ctx.save(); ctx.clip(p.flaeche); ctx.globalAlpha *= hatch; ctx.strokeStyle = hatchColor; ctx.lineWidth = 1.1; ctx.stroke(p.schraffur); ctx.restore(); }
-  ctx.strokeStyle = stroke;
-  ctx.save(); ctx.globalAlpha *= 0.45; ctx.lineWidth = 1; ctx.stroke(p.strich2); ctx.restore();
-  ctx.lineWidth = 1.5; ctx.stroke(p.strich);
-  ctx.restore();
+  Plan.kasten(ctx, x, y, w, h, r, seed, { fill, stroke, hatch, hatchColor });
 }
 // Demo: Bewegung der Kacheln: Aufploppen beim Öffnen des Menüs (je Reihe gestaffelt), kurzes Wackeln beim Draufzeigen,
 // Eindrücken beim Klick – wie plan.css auf den anderen Seiten, alles unter 400 ms
@@ -3196,6 +3252,19 @@ function drawNotice() {
 function hintSpots(parts, y, codes) {
   parts.forEach((p, i) => { if (codes[i]) hot(p.x0 - 8, y - 18, p.x1 - p.x0 + 16, 36, codes[i]); });
 }
+// „gewinnt“ unter dem Siegernamen; in der Demo in Krakel-Schrift wie im Asset-Blatt: jeder Buchstabe etwas schief,
+// in den Buntstiftfarben der Spieler (nur für große Momente, nicht für Menüs)
+function winWord(x, y, size) {
+  if (!demo) return display('gewinnt', x, y, size, INK);
+  const t = 'gewinnt', ws = [...t].map(ch => textW(ch, size, 400, HAND) + 2), sum = ws.reduce((a, b) => a + b, 0);
+  let cx = x - sum / 2;
+  [...t].forEach((ch, i) => {
+    const col = PDEF[i % PDEF.length].color;
+    ctx.save(); ctx.translate(cx + ws[i] / 2, y + Math.sin(i * 2.3) * size * 0.05); ctx.rotate(Math.sin(i * 1.7 + 0.4) * 0.12);
+    display(ch, 0, 0, size, col); ctx.restore();
+    cx += ws[i];
+  });
+}
 // Demo: Kettenspur – fahrende Panzer lassen kurze graue Bleistiftstriche quer zu beiden Ketten zurück, die in 1,6 s
 // verblassen. Nur Anzeige: gemerkt wird allein, wo jeder Panzer gezeichnet wurde, das Spiel selbst weiß davon nichts.
 const SPUR_ZEIT = 1.6, SPUR_ABSTAND = 6, spuren = [], spurLetzt = new WeakMap();
@@ -3290,7 +3359,7 @@ function render() {
     if (teamMode && multi) { // Teamsieger groß, darunter beide Teams mit Mitgliedern und Teampunkten
       const wt = players[winner].team;
       display('Team ' + TEAM_NAMES[wt], W / 2, H / 2 - 196, 88, p.ink);
-      display('gewinnt', W / 2, H / 2 - 124, 48, INK);
+      winWord(W / 2, H / 2 - 124, 48);
       const y0 = H / 2 - 62, per = players.length / 2;
       for (let t = 0; t < 2; t++) {
         const d = players[t].def, win = t === wt, L = W / 2 + (t ? 30 : -330), R = L + 300;
@@ -3308,11 +3377,11 @@ function render() {
       hy = y0 + 48 + (per - 1) * 30 + 52;
     } else if (!multi) {
       display(p.name, W / 2, H / 2 - 80, 104, p.ink);
-      display('gewinnt', W / 2, H / 2 + 4, 56, INK);
+      winWord(W / 2, H / 2 + 4, 56);
       text(players[0].score + ' : ' + players[1].score, W / 2, H / 2 + 64, 28, INK, 500, 'center', MONO);
     } else { // Rangliste: Sieger zuerst, dann nach Punkten (bei Gleichstand nach Platz)
       display(p.name, W / 2, H / 2 - 196, 88, p.ink);
-      display('gewinnt', W / 2, H / 2 - 124, 48, INK);
+      winWord(W / 2, H / 2 - 124, 48);
       const rank = players.slice().sort((a, b) => (b.i === winner) - (a.i === winner) || b.score - a.score || a.i - b.i);
       rank.forEach((q, r) => {
         const y = H / 2 - 66 + r * 32, L = W / 2 - 170, win = q.i === winner;

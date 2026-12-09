@@ -405,7 +405,7 @@ let DEMO = new URLSearchParams(location.search).has('demo');
 // Demo, einheitlich: Leertaste startet (wie in den anderen Spielen), Auswahl nur per Klick
 const UI_NEU = document.documentElement.classList.contains('ui-neu');
 if (UI_NEU) {
-  document.querySelector('#end h1').textContent = 'Fertig';
+  document.querySelector('#end h1').innerHTML = Plan.krakel('Fertig');   // Demo: großer Moment in Krakel-Schrift
   const home = document.createElement('a'); home.className = 'home'; home.href = 'spiele.html'; home.textContent = '‹ Alle Spiele';
   document.getElementById('start').prepend(home);
   document.querySelectorAll('#go kbd, #again kbd').forEach(k => { k.textContent = 'Leertaste'; });

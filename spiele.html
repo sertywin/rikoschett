@@ -1286,12 +1286,13 @@
   // Der Rotstift kreist das gewählte Blatt ein – das zuletzt gespielte, dann das unter der Maus oder den Pfeiltasten –,
   // die Leertaste startet es (in der Lobby: stimmt dafür).
   {
-    document.querySelector('header h1').textContent = 'Spieleabend';
+    document.querySelector('header h1').innerHTML = Plan.krakel('Spieleabend');   // Demo: in Krakel-Schrift, sonst wie gehabt
     const desk = document.querySelector('.desk');
     desk.insertAdjacentHTML('beforebegin', '<h2 class="plan-step start-schritt"><i>1</i>Welches Spiel?</h2>');
     desk.insertAdjacentHTML('afterend', '<p class="plan-tasten"><kbd>←</kbd><kbd>→</kbd><span>Spiel wählen</span><kbd>Leertaste</kbd><span>los</span></p>');
     const inv = $('invTitle'); inv.classList.add('plan-step'); inv.innerHTML = '<i>2</i>Online mit Freunden';
-    Plan.hand('.invite button, .zettel button, .profil button, .pf-edit button:not(.farben button)');   // Knöpfe mit Rand von Hand
+    Plan.hand('.invite button, .zettel button, .profil button, .pf-edit button:not(.farben button)');   // Demo: Knöpfe mit Rand von Hand
+    Plan.hand('.invite', 'karte'); Plan.hand('.plan-tasten kbd', 'karte');   // Demo: Einladungsblatt und Tasten von Hand
     const waehle = s => sheets.forEach(x => x.classList.toggle('on', x === s));
     sheets.forEach(s => {
       s.dataset.plan = 'spiel'; s.dataset.planKey = s.dataset.key;
@@ -1457,7 +1458,8 @@
     const box = $('profil');
     if (!an) { editorOffen = false; box.hidden = true; box.replaceChildren(); }
     else if (!editorOffen) { box.hidden = false; profilKopf(); }
-    document.querySelector('h1').textContent = p ? 'Hallo ' + p.name + ' – was spielt ihr?' : H1_TEXT;
+    if (p) document.querySelector('h1').textContent = 'Hallo ' + p.name + ' – was spielt ihr?';
+    else document.querySelector('h1').innerHTML = Plan.krakel(H1_TEXT);   // Demo: „Spieleabend“ in Krakel-Schrift (sonst Text wie gehabt)
     const st = document.body.style;
     ['--p1', '--p1-soft', '--p2', '--p2-soft'].forEach(v => st.removeProperty(v));
     if (p) {

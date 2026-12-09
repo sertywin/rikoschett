@@ -68,7 +68,8 @@
 :root.ui-neu [data-hand="blatt"],:root.ui-neu [data-hand="voll"],:root.ui-neu [data-hand="leer"],
 :root.ui-neu [data-hand="blatt"]:hover,:root.ui-neu [data-hand="voll"]:hover,:root.ui-neu [data-hand="leer"]:hover,
 :root.ui-neu [data-hand][aria-pressed="true"]{background:transparent;border-color:transparent;box-shadow:none;isolation:isolate}
-:root.ui-neu .plan-rand{position:absolute;z-index:-1;margin:0;max-width:none;pointer-events:none;overflow:visible}
+.plan-rand{display:none}   /* Demo im Spiel ausgeschaltet: Ränder von Hand verschwinden */
+:root.ui-neu .plan-rand{display:block;position:absolute;z-index:-1;margin:0;max-width:none;pointer-events:none;overflow:visible}
 :root.ui-neu .plan-rand-flaeche{fill:none}
 :root.ui-neu .plan-rand-strich{fill:none;stroke:var(--line-strong);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;transition:stroke .15s}
 :root.ui-neu .plan-rand-schraffur{fill:none;stroke:var(--ink);stroke-width:1.1;stroke-linecap:round;opacity:.06;transition:opacity .18s}
@@ -90,6 +91,15 @@
 @keyframes plan-auf{from{opacity:0;scale:.95}}
 :root.ui-neu [data-hand]:hover:not(:disabled){animation:plan-wackel .3s cubic-bezier(.3,.7,.4,1)}
 :root.ui-neu [data-hand]:active:not(:disabled){transform:none;translate:0 1px;scale:.98}
+/* Karte (Blatt, Taste): Papierfläche, Rand in Linienfarbe, keine Schraffur und keine Bewegung beim Draufzeigen */
+:root.ui-neu [data-hand="karte"],:root.ui-neu [data-hand="karte"]:hover{background:transparent;border-color:transparent;box-shadow:none;isolation:isolate}
+:root.ui-neu [data-hand="karte"] > .plan-rand{filter:drop-shadow(0 4px 12px var(--shadow-1,rgba(0,0,0,.12)))}
+:root.ui-neu kbd[data-hand="karte"] > .plan-rand{filter:none}
+:root.ui-neu [data-hand="karte"] > .plan-rand .plan-rand-flaeche{fill:var(--sheet)}
+:root.ui-neu [data-hand="karte"]:not(:disabled) > .plan-rand .plan-rand-schraffur{opacity:0}
+:root.ui-neu [data-hand="karte"]:hover:not(:disabled) > .plan-rand .plan-rand-strich{stroke:var(--line-strong)}
+:root.ui-neu [data-hand="karte"]:hover:not(:disabled){animation:none}
+:root.ui-neu [data-hand="karte"]:active:not(:disabled){translate:none;scale:none}
 :root.ui-neu .plan-auf,:root.ui-neu .plan-auf:hover{animation:plan-auf .22s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(var(--plan-i,0) * 30ms)}
 
 /* Umblättern zwischen den Seiten (plan.js schaltet es nur in der Demo ein): das alte Blatt dreht sich nach links weg */
@@ -103,3 +113,8 @@
   :root.ui-neu [data-hand]:active:not(:disabled){translate:none;scale:none}
   ::view-transition-old(root),::view-transition-new(root){animation:none}
 }
+
+/* Krakel-Schrift (Plan.krakel): bunte, schiefe Buchstaben, nur für große Momente */
+:root{--krakel-1:#1f6f86;--krakel-2:#d0553a;--krakel-3:#2e8b57;--krakel-4:#c08a12;--krakel-5:#6a4fb0;--krakel-6:#e0861a}
+:root[data-theme="dark"]{--krakel-1:#4fb3cf;--krakel-2:#f07a5c;--krakel-3:#5fcf8a;--krakel-4:#f0c04a;--krakel-5:#9c86e8;--krakel-6:#f0a83a}
+:root.ui-neu .krakel span{display:inline-block;color:var(--k);rotate:var(--r);translate:0 var(--y)}
