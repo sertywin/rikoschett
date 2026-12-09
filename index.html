@@ -89,6 +89,10 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 <script src="profil.js"></script>
+<!-- Demo: Ränder von Hand, Umblättern zwischen den Seiten (plan.css/plan.js); das Menü selbst zeichnet Rikoschett auf die Zeichenfläche -->
+<script>if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');</script>
+<link rel="stylesheet" href="plan.css">
+<script src="plan.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -2984,6 +2988,51 @@ const PLAN_MAPS = (() => {
     random: maze.filter((s, i) => i % 2),
   };
 })();
+// Ränder von Hand wie im Asset-Blatt: dieselben Pfade wie die Knöpfe der anderen Seiten (Plan.rand aus plan.js)
+const handCache = new Map();
+const handSeed = s => { let n = 0; for (const c of s) n = (n * 31 + c.charCodeAt(0)) | 0; return Math.abs(n); };
+function handPath(w, h, r, seed) {
+  w = Math.round(w); h = Math.round(h);
+  const k = w + 'x' + h + ':' + r + ':' + seed;
+  let p = handCache.get(k);
+  if (!p) {
+    const s = Plan.rand(w, h, r, seed);
+    p = { flaeche: new Path2D(s.flaeche), strich: new Path2D(s.strich), strich2: new Path2D(Plan.rand(w, h, r, seed + 1).strich), schraffur: new Path2D(s.schraffur) };
+    if (handCache.size > 400) handCache.clear();
+    handCache.set(k, p);
+  }
+  return p;
+}
+// Fläche (fill oder null), Buntstift-Schraffur (Deckkraft hatch, 0 = keine) und doppelt nachgezogener Tusche-Strich
+function handBox(x, y, w, h, r, seed, fill, stroke, hatch, hatchColor = INK) {
+  const p = handPath(w, h, r, seed);
+  ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (fill) { ctx.fillStyle = fill; ctx.fill(p.flaeche); }
+  if (hatch > 0) { ctx.save(); ctx.clip(p.flaeche); ctx.globalAlpha *= hatch; ctx.strokeStyle = hatchColor; ctx.lineWidth = 1.1; ctx.stroke(p.schraffur); ctx.restore(); }
+  ctx.strokeStyle = stroke;
+  ctx.save(); ctx.globalAlpha *= 0.45; ctx.lineWidth = 1; ctx.stroke(p.strich2); ctx.restore();
+  ctx.lineWidth = 1.5; ctx.stroke(p.strich);
+  ctx.restore();
+}
+// Bewegung der Kacheln: Aufploppen beim Öffnen des Menüs (je Reihe gestaffelt), kurzes Wackeln beim Draufzeigen,
+// Eindrücken beim Klick – wie plan.css auf den anderen Seiten, alles unter 400 ms
+let pressCode = null;
+const planAnim = { open: -1, seen: -1, hov: null, hovT: 0 };
+function planBegin() {
+  if (time - planAnim.seen > 0.25) planAnim.open = time;   // Menü war nicht zu sehen: neu aufploppen
+  planAnim.seen = time;
+  if (hoverCode !== planAnim.hov) { planAnim.hov = hoverCode; planAnim.hovT = time; }
+}
+function planMove(code, i, cx, cy) {   // ctx.save() mit Verschiebung; der Aufrufer stellt mit ctx.restore() zurück
+  ctx.save();
+  if (REDUCED_MOTION) return;
+  let s = 1, r = 0, dy = 0;
+  const tp = (time - planAnim.open - i * 0.03) / 0.22;
+  if (tp < 1) { const e = clamp(tp, 0, 1); s = 0.95 + 0.05 * (1 - (1 - e) ** 3); ctx.globalAlpha *= e; }
+  if (hoverCode === code) { const th = (time - planAnim.hovT) / 0.3; if (th < 1) r = -Math.sin(th * Math.PI * 2) * (1 - th) * 0.014; }
+  if (pressCode === code) { s *= 0.98; dy = 1; }
+  ctx.translate(cx, cy + dy); ctx.rotate(r); ctx.scale(s, s); ctx.translate(-cx, -cy);
+}
 // wann zuletzt gewählt (je Gruppe): der Rotstift zeichnet sich dann neu ein – egal ob per Klick, Taste oder Modus-Regel
 const planSeen = { art: -1, mode: '', map: '' }, planPick = { art: 0, mode: 0, map: 0 };
 function planTrack(group, v) { if (planSeen[group] !== v) { planSeen[group] = v; planPick[group] = time; } }
@@ -2991,20 +3040,17 @@ function planPencil(x, y, w, h, group, seed) {
   const p = REDUCED_MOTION ? 1 : clamp((time - planPick[group]) / 0.32, 0, 1);
   pencilCircle(x + w / 2, y + h / 2, w / 2 + 8, h / 2 + 7, p, seed);
 }
-function planTile(x, y, w, h, code, on) {
+function planTile(x, y, w, h, code, on) {   // Papierkachel, Rand von Hand; beim Draufzeigen kommt Schraffur dazu
   const hov = hoverCode === code && !on;
-  if (hov) { ctx.fillStyle = TH.lift; ctx.beginPath(); ctx.roundRect(x, y + 3, w, h, 10); ctx.fill(); }
-  ctx.fillStyle = SHEET; ctx.strokeStyle = on ? INK : hov ? TH.cap : LINE; ctx.lineWidth = on ? 1.5 : 1;
-  ctx.beginPath(); ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 10); ctx.fill(); ctx.stroke();
+  handBox(x, y, w, h, 10, handSeed(code), SHEET, on || hov ? INK : TH.dot, hov ? 0.1 : 0);
 }
 // runde Wahlknöpfe (Ziel, Panzer, Computer-Stufe); gibt die Breite zurück
 function planChip(x, y, label, on, code, off = false, h = 30, size = 13) {
   const w = Math.max(h, textW(label, size, 600) + (h > 24 ? 20 : 14)), hov = hoverCode === code && !on && !off;
-  ctx.fillStyle = on ? INK : hov ? TH.hover : 'transparent'; ctx.strokeStyle = on ? INK : hov ? TH.cap : TH.cap;
-  ctx.lineWidth = 1; ctx.globalAlpha = off ? 0.35 : 1;
-  ctx.beginPath(); ctx.roundRect(x + 0.5, y - h / 2 + 0.5, w - 1, h - 1, h / 2); ctx.fill(); ctx.stroke();
+  ctx.save(); if (off) ctx.globalAlpha *= 0.35;
+  handBox(x, y - h / 2, w, h, h / 2, handSeed(code), on ? INK : null, on || hov ? INK : TH.dot, on ? 0.12 : hov ? 0.13 : 0.06, on ? SHEET : INK);
   text(label, x + w / 2, y + 1, size, on ? SHEET : hov ? INK : TEXT2, 600);
-  ctx.globalAlpha = 1;
+  ctx.restore();
   if (!off) hot(x, y - h / 2, w, h, code);
   return w;
 }
@@ -3033,10 +3079,10 @@ function planModeIcon(k, cx, cy) {   // 32 × 32, Mitte (cx, cy)
   ctx.save(); ctx.translate(cx - 16, cy - 16);
   ctx.strokeStyle = INK; ctx.fillStyle = INK; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath();
-  if (k === 'classic') { ctx.moveTo(4, 26); ctx.lineTo(12, 6); ctx.lineTo(20, 24); ctx.lineTo(28, 9); ctx.stroke(); ctx.beginPath(); ctx.arc(28, 9, 2.4, 0, 6.2832); ctx.fill(); }
+  if (k === 'classic') { ctx.moveTo(4, 26); ctx.lineTo(12, 6); ctx.lineTo(20, 24); ctx.lineTo(28, 7); ctx.moveTo(22.5, 8.5); ctx.lineTo(28, 7); ctx.lineTo(28.8, 12.6); ctx.stroke(); }
   else if (k === 'hunt') { ctx.arc(16, 16, 9, 0, 6.2832); ctx.moveTo(16, 3); ctx.lineTo(16, 10); ctx.moveTo(16, 22); ctx.lineTo(16, 29); ctx.moveTo(3, 16); ctx.lineTo(10, 16); ctx.moveTo(22, 16); ctx.lineTo(29, 16); ctx.stroke(); }
-  else if (k === 'koth') { ctx.setLineDash([3, 4]); ctx.arc(16, 16, 12, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(16, 16, 3.5, 0, 6.2832); ctx.fill(); }
-  else if (k === 'ctf') { ctx.moveTo(9, 28); ctx.lineTo(9, 4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(9, 5); ctx.lineTo(24, 9); ctx.lineTo(9, 15); ctx.closePath(); ctx.globalAlpha = 0.18; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); }
+  else if (k === 'koth') { ctx.setLineDash([3, 4]); ctx.arc(16, 16, 12, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(16, 16, 3.5, 0, 6.2832); ctx.stroke(); }
+  else if (k === 'ctf') { ctx.moveTo(9, 28); ctx.lineTo(9, 4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(9, 5); ctx.lineTo(24, 9); ctx.lineTo(9, 15); ctx.closePath(); ctx.stroke(); }
   else if (k === 'chaos') { ctx.roundRect(9, 11, 14, 14, 2); ctx.moveTo(16, 4); ctx.lineTo(16, 7); ctx.moveTo(7, 6); ctx.lineTo(9, 8.5); ctx.moveTo(25, 6); ctx.lineTo(23, 8.5); ctx.moveTo(13, 18); ctx.lineTo(19, 18); ctx.moveTo(16, 15); ctx.lineTo(16, 21); ctx.stroke(); }
   else if (k === 'king') { ctx.moveTo(5, 25); ctx.lineTo(7, 11); ctx.lineTo(12.5, 18); ctx.lineTo(16, 7); ctx.lineTo(19.5, 18); ctx.lineTo(25, 11); ctx.lineTo(27, 25); ctx.closePath(); ctx.stroke(); }
   ctx.restore();
@@ -3055,6 +3101,7 @@ function planMapThumb(k, x, y, w) {   // Seitenverhältnis 2 : 1
   ctx.restore();
 }
 function drawPlan() {
+  planBegin();
   planTrack('art', menuSel); planTrack('mode', modeKey); planTrack('map', mapKind);
   text('‹ Alle Spiele', PLAN_X, 34, 14, TEXT2, 500, 'left');
   hot(PLAN_X - 8, 16, textW('‹ Alle Spiele', 14, 500) + 16, 36, 'GameMenu');
@@ -3068,6 +3115,7 @@ function drawPlan() {
   const aw = (PLAN_W - 32) / 3, ay = 190, ah = 86;
   MENU_OPTS.forEach((o, i) => {
     const x = PLAN_X + i * (aw + 16), on = i === menuSel;
+    planMove('Art' + i, i, x + aw / 2, ay + ah / 2);
     planTile(x, ay, aw, ah, 'Art' + i, on);
     planArtIcon(i, x + 16, ay + 17);
     display(o.label, x + 114, ay + (i === 1 ? 30 : 34), 30, INK, 'left');
@@ -3077,6 +3125,7 @@ function drawPlan() {
     } else text(o.sub(), x + 114, ay + 60, 12, TEXT2, 400, 'left');
     hot(x, ay, aw, ah, 'Art' + i);
     if (on) planPencil(x, ay, aw, ah, 'art', i + 2);
+    ctx.restore();
   });
 
   // 2 · Was?
@@ -3084,11 +3133,13 @@ function drawPlan() {
   const tw = (PLAN_W - 80) / 6, my = 322, mh = 72;
   MODE_KEYS.forEach((k, i) => {
     const x = PLAN_X + i * (tw + 16), on = k === modeKey;
+    planMove('Mode:' + k, i, x + tw / 2, my + mh / 2);
     planTile(x, my, tw, mh, 'Mode:' + k, on);
     planModeIcon(k, x + tw / 2, my + 26);
     text(MODES[k].name, x + tw / 2, my + 56, 14, INK, 600);
     hot(x, my, tw, mh, 'Mode:' + k);
     if (on) planPencil(x, my, tw, mh, 'mode', i + 3);
+    ctx.restore();
   });
   text(modeDesc(), PLAN_X, my + mh + 18, 13, TEXT2, 400, 'left');
 
@@ -3097,11 +3148,13 @@ function drawPlan() {
   const py = 462, ph = 104;
   MAP_KEYS.forEach((k, i) => {
     const x = PLAN_X + i * (tw + 16), on = k === mapKind;
+    planMove('Map:' + k, i, x + tw / 2, py + ph / 2);
     planTile(x, py, tw, ph, 'Map:' + k, on);
     planMapThumb(k, x + (tw - 140) / 2, py + 12, 140);
     text(MAPS[k].name, x + tw / 2, py + 90, 13, INK, 600);
     hot(x, py, tw, ph, 'Map:' + k);
     if (on) planPencil(x, py, tw, ph, 'map', i + 5);
+    ctx.restore();
   });
 
   // Ziel, Panzer, Los
@@ -3117,10 +3170,12 @@ function drawPlan() {
     x += planChip(x, ly, lab, n === tankCount && t === teamMode, 'Tank:' + j, off) + 6;
   });
   const bw = 236, bx = W - PLAN_X - bw, hovGo = hoverCode === 'Go';
-  ctx.fillStyle = hovGo ? TH.primaryHover : INK; ctx.beginPath(); ctx.roundRect(bx, ly - 26, bw, 52, 10); ctx.fill();
+  planMove('Go', 0, bx + bw / 2, ly);
+  handBox(bx, ly - 26, bw, 52, 10, 7, hovGo ? TH.primaryHover : INK, hovGo ? TH.primaryHover : INK, 0.12, SHEET);
   const goLabel = menuSel === 2 ? 'Spiel erstellen' : 'Los', gw = textW(goLabel, 17, 600) + 12 + capW('Leertaste', 11);
   text(goLabel, bx + (bw - gw) / 2, ly + 1, 17, SHEET, 600, 'left');
   keycap('Leertaste', bx + (bw + gw) / 2 - capW('Leertaste', 11) / 2, ly, capW('Leertaste', 11), 24, 11);
+  ctx.restore();
   hot(bx, ly - 26, bw, 52, 'Go');
 
   keyHints([{ keys: ['↑', '↓'], label: 'Spielart' }, { keys: ['Leertaste'], label: 'los' }], PLAN_X, 684, 12, MUTED, 500, 'left');
@@ -3229,6 +3284,33 @@ function drawNotice() {
 function hintSpots(parts, y, codes) {
   parts.forEach((p, i) => { if (codes[i]) hot(p.x0 - 8, y - 18, p.x1 - p.x0 + 16, 36, codes[i]); });
 }
+// Demo: Kettenspur – fahrende Panzer lassen kurze graue Bleistiftstriche quer zu beiden Ketten zurück, die in 1,6 s
+// verblassen. Nur Anzeige: gemerkt wird allein, wo jeder Panzer gezeichnet wurde, das Spiel selbst weiß davon nichts.
+const SPUR_ZEIT = 1.6, SPUR_ABSTAND = 6, spuren = [], spurLetzt = new WeakMap();
+function drawTracks() {
+  if (!demo) { spuren.length = 0; return; }
+  for (const p of players) {
+    if (!p.alive) { spurLetzt.delete(p); continue; }
+    const l = spurLetzt.get(p), d = l ? Math.hypot(p.x - l.x, p.y - l.y) : Infinity;
+    if (d > 40) spurLetzt.set(p, { x: p.x, y: p.y });   // neu aufgestellt (Runde, Wiederbelebung): kein Strich quer übers Feld
+    else if (d >= SPUR_ABSTAND) { spuren.push({ x: p.x, y: p.y, a: p.a, t: time, n: spuren.length }); spurLetzt.set(p, { x: p.x, y: p.y }); }
+  }
+  while (spuren.length && (time - spuren[0].t > SPUR_ZEIT || time < spuren[0].t)) spuren.shift();
+  if (spuren.length > 600) spuren.splice(0, spuren.length - 600);
+  if (!spuren.length) return;
+  ctx.save(); ctx.strokeStyle = MUTED; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+  for (const s of spuren) {
+    ctx.globalAlpha = 0.42 * (1 - (time - s.t) / SPUR_ZEIT);
+    const nx = -Math.sin(s.a), ny = Math.cos(s.a), w = ((s.n * 7919) % 7) / 7 - 0.5;   // leicht ungleich wie von Hand
+    ctx.beginPath();
+    for (const sg of [-1, 1]) {
+      ctx.moveTo(s.x + nx * sg * (7.5 + w), s.y + ny * sg * (7.5 + w));
+      ctx.lineTo(s.x + nx * sg * (14 + w), s.y + ny * sg * (14 + w));
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function render() {
   if (!cv.width || !cv.height) return;
   if (state !== 'title') hotspots = [];
@@ -3240,6 +3322,7 @@ function render() {
   ctx.setTransform(K * DPR, 0, 0, K * DPR, (VX + sx * K) * DPR, (VY + sy * K) * DPR);
   if (state !== 'title') {
     drawModeBack();
+    drawTracks();
     drawPups();
     drawMines();
     drawLaserAim();
@@ -3796,7 +3879,9 @@ function hotspotAt(e) {
   return hotspots.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
 }
 cv.addEventListener('mousemove', e => { mouseXY = canvasPos(e); const h = hotspotAt(e), live = h && h.code !== 'Noop'; hoverCode = live ? h.code : null; cv.style.cursor = live ? 'pointer' : ''; });
-cv.addEventListener('mouseleave', () => { mouseXY = null; hoverCode = null; cv.style.cursor = ''; });
+cv.addEventListener('mouseleave', () => { mouseXY = null; hoverCode = null; pressCode = null; cv.style.cursor = ''; });
+cv.addEventListener('mousedown', e => { const h = hotspotAt(e); pressCode = h ? h.code : null; });   // Demo-Menü: Kachel eindrücken
+addEventListener('mouseup', () => { pressCode = null; });
 cv.addEventListener('click', e => { const h = hotspotAt(e); if (h) { audioInit(); lastClick = canvasPos(e); pressed.add(h.code); } });
 // Canvas lädt Webfonts nicht von selbst nach, also explizit anfordern
 if (document.fonts) Promise.all([`400 64px ${HAND}`, `400 16px ${UI}`, `500 16px ${UI}`, `600 16px ${UI}`, `500 16px ${MONO}`]
