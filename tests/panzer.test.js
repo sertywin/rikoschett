@@ -877,6 +877,25 @@ test('Demo im Menü: „Demo: an“ schaltet um, und ein eröffnetes Online-Spie
     eq(G(`demo`), false, 'Menü schaltet Demo nicht aus');
   } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false; state = 'title'`); }
 });
+test('Demo-Menü Gefechtsplan: Klicks wählen Spielart, Stufe, Modus, Karte, Ziel und Panzer; Fahnenraub sperrt 3–6', () => {
+  const CLICK = c => G(`pressed.add(${JSON.stringify(c)}); handleMeta(); pressed.clear()`);
+  try {
+    G(`demo = true; state = 'title'; menu = null; menuSel = 0; modeKey = 'classic'; mapKind = 'maze'; tankCount = 2; teamMode = false; target = 5; aiLevel = 1; render()`);
+    const codes = G(`hotspots.map(h => h.code)`);
+    for (const c of ['Art0', 'Art2', 'Ai:3', 'Mode:king', 'Map:rooms', 'Goal:10', 'Tank:4', 'Go', 'Demo', 'ShowPups', 'GameMenu'])
+      ok(codes.includes(c), 'Klickfläche fehlt: ' + c);
+    CLICK('Ai:3'); eq(G(`[menuSel, aiLevel]`), [1, 3]);
+    CLICK('Mode:hunt'); eq(G(`[modeKey, target]`), ['hunt', 10]);
+    CLICK('Map:rooms'); eq(G(`mapKind`), 'rooms');
+    CLICK('Goal:20'); eq(G(`target`), 20);
+    CLICK('Tank:4'); eq(G(`[tankCount, teamMode]`), [6, false]);
+    CLICK('Mode:ctf'); eq(G(`tankCount`), 2, 'Fahnenraub setzt auf 2');
+    G(`render()`); ok(!G(`hotspots.some(h => h.code === 'Tank:2')`), 'bei Fahnenraub ist 4 wählbar');
+    CLICK('Tank:2'); eq(G(`tankCount`), 2, 'Fahnenraub nimmt 4 Panzer an');
+    CLICK('Tank:5'); eq(G(`[tankCount, teamMode]`), [4, true]);
+    CLICK('Go'); eq(G(`[state, vsAI]`), ['play', true]);
+  } finally { G(`demo = false; state = 'title'; menu = null; modeKey = 'classic'; mapKind = 'maze'; tankCount = 2; teamMode = false; target = 5; aiLevel = 1; menuSel = 0; genMaze()`); }
+});
 test('Demo-Geist: der Tintenfresser sieht ihn nicht und jagt einen anderen (ohne Demo jagt er ihn)', () => {
   try {
     const setup = `Object.assign(players[1],{x:500,y:360,ghostT:20}); Object.assign(players[2],{x:1100,y:600,ghostT:0}); Object.assign(players[0],{x:150,y:150});

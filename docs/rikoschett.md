@@ -29,6 +29,7 @@ Laser, 3-fach, Rakete, Minen, Schrot, Bohrer, Streubombe, Schild, Turbo, Geist, 
 ## Demo-Modus
 Neues kommt zuerst in den Demo-Modus: unten rechts im Menü „Demo: an“ klicken oder https://sertywin.github.io/rikoschett/?demo öffnen. Online gilt die Einstellung dessen, der das Spiel eröffnet. Zurzeit in der Demo:
 
+- **Hauptmenü „Gefechtsplan“:** drei Schritte – Wer spielt?, Was?, Wo? – mit allen Spielarten, Modi (mit Symbol) und Karten (als Skizze) auf einen Blick; ein Klick wählt, der Rotstift kreist die Wahl ein. Computer-Stufe, Ziel und Panzerzahl stehen als Knöpfe daneben, „Los“ unten rechts. Tastatur wie bisher: ↑/↓ Spielart, Leertaste los. Bei Fahnenraub sind 3–6 Panzer ausgegraut.
 - **Geist:** ganz unsichtbar bis zum ersten Schuss (höchstens 30 s); auch der Tintenfresser sieht einen dann nicht.
 - **Tintenfresser:** jagt 20 s, frisst nur einen, Schüsse lähmen ihn länger, Verwirrung verwirrt ihn kurz mit.
 - **Zielvisier:** zeigt 20 s die ganze Schussbahn mit allen Abprallern.
