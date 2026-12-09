@@ -195,3 +195,13 @@ test('Extrem: Rechenzeit Säulenhalle (2 und 6 Panzer): Schnitt < 5 ms, 99 % der
     ok(r.avg < 5 && r.p99 < 16.7, `${n} Panzer: Schnitt ${r.avg.toFixed(2)} ms, 99 % ${r.p99.toFixed(1)} ms`);
   }
 });
+
+// ---- Task 7: Abnahme ----
+test('Extrem: alle Modi × Karten je 20 s, 4 Panzer, ohne Fehler', () => {
+  const combos = G(`Object.keys(MODES).flatMap(m => MAP_POOL.map(k => [m, k]))`);
+  for (const [m, k] of combos) {
+    G(`modeKey='${m}'; mapKind='${k}'; target=999; teamMode=false; tankCount=4; newGame(true); aiCtl=players.map((p,i)=>aiNew(i,${EXT}))`);
+    sim(20);
+    eq(G(`state`), 'play', `${m}/${k}`);
+  }
+});
