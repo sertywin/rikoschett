@@ -21,7 +21,7 @@ if (existsSync(join(WURZEL, 'formklau'))) SEITEN.push('formklau');
 else console.log('Formklau-Ordner neben dem Projekt fehlt – Formklau-Tests übersprungen.');
 
 const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 const server = createServer(async (req, res) => {
   try {
     let p = resolve(WURZEL, '.' + decodeURIComponent(new URL(req.url, 'http://x').pathname));

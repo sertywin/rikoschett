@@ -877,12 +877,12 @@ test('Demo im Menü: „Demo: an“ schaltet um, und ein eröffnetes Online-Spie
     eq(G(`demo`), false, 'Menü schaltet Demo nicht aus');
   } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false; state = 'title'`); }
 });
-test('Demo-Menü Gefechtsplan: Klicks wählen Spielart, Stufe, Modus, Karte, Ziel und Panzer; Fahnenraub sperrt 3–6', () => {
+test('Hauptmenü Gefechtsplan (ohne Demo): Klicks wählen Spielart, Stufe, Modus, Karte, Ziel und Panzer; Fahnenraub sperrt 3–6', () => {
   const CLICK = c => G(`pressed.add(${JSON.stringify(c)}); handleMeta(); pressed.clear()`);
   try {
-    G(`demo = true; state = 'title'; menu = null; menuSel = 0; modeKey = 'classic'; mapKind = 'maze'; tankCount = 2; teamMode = false; target = 5; aiLevel = 1; render()`);
+    G(`demo = false; state = 'title'; menu = null; menuSel = 0; modeKey = 'classic'; mapKind = 'maze'; tankCount = 2; teamMode = false; target = 5; aiLevel = 1; render()`);
     const codes = G(`hotspots.map(h => h.code)`);
-    for (const c of ['Art0', 'Art2', 'Ai:3', 'Mode:king', 'Map:rooms', 'Goal:10', 'Tank:4', 'Go', 'Demo', 'ShowPups', 'GameMenu'])
+    for (const c of ['Art0', 'Art2', 'Ai:3', 'Mode:king', 'Map:rooms', 'Goal:10', 'Tank:4', 'Go', 'Demo', 'ShowPups', 'GameMenu', 'Sound'])
       ok(codes.includes(c), 'Klickfläche fehlt: ' + c);
     CLICK('Ai:3'); eq(G(`[menuSel, aiLevel]`), [1, 3]);
     CLICK('Mode:hunt'); eq(G(`[modeKey, target]`), ['hunt', 10]);

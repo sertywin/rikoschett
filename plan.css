@@ -1,4 +1,5 @@
-/* Gefechtsplan (Demo, nur mit .ui-neu): gemeinsamer Menü-Aufbau für Startmenü und Spiele.
+/* Gefechtsplan: gemeinsamer Menü-Aufbau für Startmenü und Spiele (Standard, mit und ohne Demo).
+   „:root:root“ hebt die Regeln über die allgemeinen Knopfregeln der Seiten (etwa „.ui-neu .card button“).
    Nummerierte Schritte („1 Wer spielt?“), alle Möglichkeiten als Kacheln oder runde Wahlknöpfe sichtbar,
    die Wahl kreist der Rotstift ein (plan.js), „Los“ als Tusche-Knopf. Farben und Schriften kommen von der Seite
    (--ink, --sheet, --line, --line-strong, --text-2, --hover, --shadow-1, --ui, --mono), Hintergründe und
@@ -6,58 +7,99 @@
 :root{--plan-rot:#c8372d;--plan-hand:'Caveat Brush','Mali',cursive}
 :root[data-theme="dark"]{--plan-rot:#ef6b5e}
 
-:root.ui-neu .plan-step{display:flex;align-items:center;gap:10px;margin:22px 0 10px;font:400 26px/1 var(--plan-hand);color:var(--ink);letter-spacing:.2px}
-:root.ui-neu .plan-step:first-child{margin-top:0}
-:root.ui-neu .plan-step i{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--ink);
+:root:root .plan-step{display:flex;align-items:center;gap:10px;margin:22px 0 10px;font:400 26px/1 var(--plan-hand);color:var(--ink);letter-spacing:.2px}
+:root:root .plan-step:first-child{margin-top:0}
+:root:root .plan-step i{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--ink);
   font:500 13px/1 var(--mono);font-style:normal}
-:root.ui-neu .plan-step small{font:400 13px/1 var(--ui);color:var(--text-2);letter-spacing:0}
+:root:root .plan-step small{font:400 13px/1 var(--ui);color:var(--text-2);letter-spacing:0}
 
-:root.ui-neu .plan-tiles{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:16px}
-:root.ui-neu .plan-tile{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:14px;width:100%;height:auto;min-height:76px;padding:12px 16px;box-sizing:border-box;
+:root:root .plan-tiles{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:16px}
+:root:root .plan-tile{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:14px;width:100%;height:auto;min-height:76px;padding:12px 16px;box-sizing:border-box;
   background:var(--sheet);border:1px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;text-align:left;cursor:pointer;
   transition:border-color .15s cubic-bezier(.22,1,.36,1),box-shadow .15s cubic-bezier(.22,1,.36,1),transform .12s cubic-bezier(.22,1,.36,1)}
-:root.ui-neu .plan-tile:hover{background:var(--sheet);border-color:var(--line-strong);box-shadow:0 4px 12px var(--shadow-1)}
-:root.ui-neu .plan-tile:active{transform:scale(.985)}
-:root.ui-neu .plan-tile:focus-visible{outline:2px solid var(--p1);outline-offset:3px}
-:root.ui-neu .plan-tile[aria-pressed="true"],:root.ui-neu .plan-tile.on,:root.ui-neu .plan-tile:has(input:checked){border-color:var(--ink)}
-:root.ui-neu .plan-tile input{position:absolute;opacity:0;pointer-events:none}
-:root.ui-neu .plan-tile.col{flex-direction:column;justify-content:center;gap:6px;text-align:center}
-:root.ui-neu .plan-tile .plan-t{display:block;font:400 28px/1.05 var(--plan-hand);color:var(--ink)}
-:root.ui-neu .plan-tile .plan-s{display:block;margin-top:4px;font:400 12px/16px var(--ui);color:var(--text-2)}
-:root.ui-neu .plan-tile .plan-n{font:600 14px/18px var(--ui);color:var(--ink)}
-:root.ui-neu .plan-tile .plan-ic{flex:none;display:block}
+:root:root .plan-tile:hover{background:var(--sheet);border-color:var(--line-strong);box-shadow:0 4px 12px var(--shadow-1)}
+:root:root .plan-tile:active{transform:scale(.985)}
+:root:root .plan-tile:focus-visible{outline:2px solid var(--p1);outline-offset:3px}
+:root:root .plan-tile[aria-pressed="true"],:root:root .plan-tile.on,:root:root .plan-tile:has(input:checked){border-color:var(--ink)}
+:root:root .plan-tile input{position:absolute;opacity:0;pointer-events:none}
+:root:root .plan-tile.col{flex-direction:column;justify-content:center;gap:6px;text-align:center}
+:root:root .plan-tile .plan-t{display:block;font:400 28px/1.05 var(--plan-hand);color:var(--ink)}
+:root:root .plan-tile .plan-s{display:block;margin-top:4px;font:400 12px/16px var(--ui);color:var(--text-2)}
+:root:root .plan-tile .plan-n{font:600 14px/18px var(--ui);color:var(--ink)}
+:root:root .plan-tile .plan-ic{flex:none;display:block}
 
-:root.ui-neu .plan-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-:root.ui-neu .plan-chip{width:auto;height:30px;min-width:30px;padding:0 10px;box-sizing:border-box;border-radius:999px;border:1px solid var(--line-strong);
+:root:root .plan-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+:root:root .plan-chip{width:auto;height:30px;min-width:30px;padding:0 10px;box-sizing:border-box;border-radius:999px;border:1px solid var(--line-strong);
   background:transparent;color:var(--text-2);font:600 13px/1 var(--ui);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;
   transition:background-color .15s,color .15s}
-:root.ui-neu .plan-chip:hover{color:var(--ink);background:var(--hover)}
-:root.ui-neu .plan-chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--sheet)}
-:root.ui-neu .plan-chip:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
-:root.ui-neu .plan-chip.klein{height:22px;min-width:22px;padding:0 7px;font-size:11px}
-:root.ui-neu .plan-chip:disabled{opacity:.35;cursor:default;background:transparent;color:var(--text-2)}
-:root.ui-neu .plan-zeile{display:flex;flex-wrap:wrap;align-items:center;gap:12px 32px}
-:root.ui-neu .plan-zeile .plan-k{font:500 14px/1 var(--ui);color:var(--text-2);margin-right:4px}
-:root.ui-neu .plan-feld{display:flex;align-items:center;gap:8px}
+:root:root .plan-chip:hover{color:var(--ink);background:var(--hover)}
+:root:root .plan-chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--sheet)}
+:root:root .plan-chip:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+:root:root .plan-chip.klein{height:22px;min-width:22px;padding:0 7px;font-size:11px}
+:root:root .plan-chip:disabled{opacity:.35;cursor:default;background:transparent;color:var(--text-2)}
+:root:root .plan-zeile{display:flex;flex-wrap:wrap;align-items:center;gap:12px 32px}
+:root:root .plan-zeile .plan-k{font:500 14px/1 var(--ui);color:var(--text-2);margin-right:4px}
+:root:root .plan-feld{display:flex;align-items:center;gap:8px}
 
 /* Los: Tusche-Knopf, Leertaste als Papiertaste darauf */
-:root.ui-neu .plan-go{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:12px;min-width:220px;height:52px;padding:0 24px;box-sizing:border-box;
+:root:root .plan-go{width:auto;display:inline-flex;align-items:center;justify-content:center;gap:12px;min-width:220px;height:52px;padding:0 24px;box-sizing:border-box;
   border-radius:10px;border:0;background:var(--ink);color:var(--sheet);font:600 17px/1 var(--ui);cursor:pointer;
   transition:transform .12s cubic-bezier(.22,1,.36,1),opacity .15s}
-:root.ui-neu .plan-go:hover{background:var(--ink);opacity:.92}
-:root.ui-neu .plan-go.zweit:hover{background:var(--hover);opacity:1}
-:root.ui-neu .plan-go:active{transform:scale(.98)}
-:root.ui-neu .plan-go:focus-visible{outline:2px solid var(--p1);outline-offset:3px}
-:root.ui-neu .plan-go kbd{background:var(--sheet);color:var(--ink)}
-:root.ui-neu .plan-go.zweit{background:transparent;color:var(--ink);border:1px solid var(--line-strong);min-width:0;font-weight:600}
-:root.ui-neu .plan-go.zweit kbd{background:var(--sheet)}
-:root.ui-neu .plan-fuss{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+:root:root .plan-go:hover{background:var(--ink);opacity:.92}
+:root:root .plan-go.zweit:hover{background:var(--hover);opacity:1}
+:root:root .plan-go:active{transform:scale(.98)}
+:root:root .plan-go:focus-visible{outline:2px solid var(--p1);outline-offset:3px}
+:root:root .plan-go kbd{background:var(--sheet);color:var(--ink)}
+:root:root .plan-go.zweit{background:transparent;color:var(--ink);border:1px solid var(--line-strong);min-width:0;font-weight:600}
+:root:root .plan-go.zweit kbd{background:var(--sheet)}
+:root:root .plan-fuss{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
 /* Rotstift-Kreis um die Wahl (plan.js hängt ihn an) */
-:root.ui-neu .plan-kreis{position:absolute;pointer-events:none;overflow:visible;z-index:1}
-:root.ui-neu .plan-kreis path{fill:none;stroke:var(--plan-rot);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-:root.ui-neu .plan-kreis.neu path{stroke-dasharray:1;stroke-dashoffset:1;animation:plan-zeichnen .34s cubic-bezier(.22,1,.36,1) forwards}
+:root:root .plan-kreis{position:absolute;pointer-events:none;overflow:visible;z-index:1}
+:root:root .plan-kreis path{fill:none;stroke:var(--plan-rot);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+:root:root .plan-kreis.neu path{stroke-dasharray:1;stroke-dashoffset:1;animation:plan-zeichnen .34s cubic-bezier(.22,1,.36,1) forwards}
 @keyframes plan-zeichnen{to{stroke-dashoffset:0}}
-@media (prefers-reduced-motion:reduce){:root.ui-neu .plan-kreis.neu path{animation:none;stroke-dashoffset:0}}
-@media (max-width:720px){:root.ui-neu .plan-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:480px){:root.ui-neu .plan-tiles{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){:root:root .plan-kreis.neu path{animation:none;stroke-dashoffset:0}}
+@media (max-width:720px){:root:root .plan-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){:root:root .plan-tiles{grid-template-columns:1fr}}
+
+/* Rand von Hand (plan.js setzt data-hand und ein SVG dahinter): Tusche-Strich, Buntstift-Schraffur, Fläche im selben SVG,
+   damit auch die Kante der Füllung von Hand ist. blatt = Kachel auf Papier, voll = Tusche-Knopf, leer = Knopf mit Rand. */
+:root.ui-neu [data-hand="blatt"],:root.ui-neu [data-hand="voll"],:root.ui-neu [data-hand="leer"],
+:root.ui-neu [data-hand="blatt"]:hover,:root.ui-neu [data-hand="voll"]:hover,:root.ui-neu [data-hand="leer"]:hover,
+:root.ui-neu [data-hand][aria-pressed="true"]{background:transparent;border-color:transparent;box-shadow:none;isolation:isolate}
+:root.ui-neu .plan-rand{position:absolute;z-index:-1;margin:0;max-width:none;pointer-events:none;overflow:visible}
+:root.ui-neu .plan-rand-flaeche{fill:none}
+:root.ui-neu .plan-rand-strich{fill:none;stroke:var(--line-strong);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;transition:stroke .15s}
+:root.ui-neu .plan-rand-schraffur{fill:none;stroke:var(--ink);stroke-width:1.1;stroke-linecap:round;opacity:.06;transition:opacity .18s}
+:root.ui-neu [data-hand]:hover:not(:disabled) .plan-rand-strich,:root.ui-neu [data-hand="blatt"].on .plan-rand-strich,
+:root.ui-neu [data-hand][aria-pressed="true"] .plan-rand-strich,:root.ui-neu [data-hand]:has(input:checked) .plan-rand-strich{stroke:var(--ink)}
+:root.ui-neu .plan-rand-strich.zwei{stroke-width:1;opacity:.45}
+:root.ui-neu [data-hand]:hover:not(:disabled) .plan-rand-schraffur{opacity:.13}
+/* Kachel: Papierfläche, Schraffur erst beim Draufzeigen */
+:root.ui-neu [data-hand="blatt"] .plan-rand-flaeche{fill:var(--sheet)}
+:root.ui-neu [data-hand="blatt"] .plan-rand-schraffur{opacity:0}
+:root.ui-neu [data-hand="blatt"]:hover .plan-rand-schraffur{opacity:.1}
+/* Tusche-Knopf (und gewählter Wahlknopf): Fläche in Tusche, Schraffur in Papierfarbe als Buntstift-Körnung */
+:root.ui-neu [data-hand="voll"] .plan-rand-flaeche,:root.ui-neu .plan-chip[aria-pressed="true"] .plan-rand-flaeche{fill:var(--ink)}
+:root.ui-neu [data-hand="voll"] .plan-rand-strich,:root.ui-neu .plan-chip[aria-pressed="true"] .plan-rand-strich{stroke:var(--ink)}
+:root.ui-neu [data-hand="voll"] .plan-rand-schraffur,:root.ui-neu .plan-chip[aria-pressed="true"] .plan-rand-schraffur{stroke:var(--sheet);opacity:.12}
+
+/* Bewegung: kurzes Wackeln beim Draufzeigen, Eindrücken beim Klick, Aufploppen der Kacheln (gestaffelt), alles unter 400 ms */
+@keyframes plan-wackel{0%{rotate:0deg}30%{rotate:-.7deg}65%{rotate:.45deg}100%{rotate:0deg}}
+@keyframes plan-auf{from{opacity:0;scale:.95}}
+:root.ui-neu [data-hand]:hover:not(:disabled){animation:plan-wackel .3s cubic-bezier(.3,.7,.4,1)}
+:root.ui-neu [data-hand]:active:not(:disabled){transform:none;translate:0 1px;scale:.98}
+:root.ui-neu .plan-auf,:root.ui-neu .plan-auf:hover{animation:plan-auf .22s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(var(--plan-i,0) * 30ms)}
+
+/* Umblättern zwischen den Seiten (plan.js schaltet es nur in der Demo ein): das alte Blatt dreht sich nach links weg */
+@keyframes plan-blatt-weg{to{transform:perspective(1800px) rotateY(-32deg) translateX(-6%);opacity:0}}
+@keyframes plan-blatt-her{from{opacity:.4}}
+::view-transition-old(root){animation:plan-blatt-weg .32s cubic-bezier(.55,0,.8,.3) both;transform-origin:0 50%;z-index:1}
+::view-transition-new(root){animation:plan-blatt-her .32s ease-out both}
+
+@media (prefers-reduced-motion:reduce){
+  :root.ui-neu [data-hand]:hover,:root.ui-neu .plan-auf{animation:none}
+  :root.ui-neu [data-hand]:active:not(:disabled){translate:none;scale:none}
+  ::view-transition-old(root),::view-transition-new(root){animation:none}
+}

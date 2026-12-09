@@ -413,21 +413,21 @@
   }
   /* Demo, einheitlich: keine Buchstaben-Tasten an den Blättern */
   .ui-neu .go kbd{display:none}
-  /* Demo, Gefechtsplan (plan.css/plan.js): Titel in Pinselschrift, nummerierte Schritte; das gewählte Blatt kreist der
+  /* Gefechtsplan (plan.css/plan.js): Titel in Pinselschrift, nummerierte Schritte; das gewählte Blatt kreist der
      Rotstift ein (Maus darüber oder Pfeiltasten), die Leertaste startet es. Die Blätter behalten ihren eigenen Look. */
-  .ui-neu h1{font:400 64px/1 var(--plan-hand);letter-spacing:.3px;margin:0 0 10px}
-  .ui-neu header{margin-bottom:30px}
-  .ui-neu .plan-step.start-schritt{margin:0 8px 18px}
-  .ui-neu .desk .sheet .plan-kreis{z-index:3}
-  .ui-neu .invite h2.plan-step{margin:0;font:400 26px/1 var(--plan-hand)}
-  .ui-neu .plan-tasten{display:flex;align-items:center;gap:8px;margin:28px 8px 0;font-size:13px;color:var(--text-2)}
-  .ui-neu .plan-tasten kbd + span{margin-right:12px}
+  h1{font:400 64px/1 var(--plan-hand);letter-spacing:.3px;margin:0 0 10px}
+  header{margin-bottom:30px}
+  .plan-step.start-schritt{margin:0 8px 18px}
+  .desk .sheet .plan-kreis{z-index:3}
+  .invite h2.plan-step{margin:0;font:400 26px/1 var(--plan-hand)}
+  .plan-tasten{display:flex;align-items:center;gap:8px;margin:28px 8px 0;font-size:13px;color:var(--text-2)}
+  .plan-tasten kbd + span{margin-right:12px}
   body.lobby-on .plan-tasten{display:none}
-  @media (max-width:720px){.ui-neu h1{font-size:48px}.ui-neu .plan-tasten{display:none}}
+  @media (max-width:720px){h1{font-size:48px}.plan-tasten{display:none}}
 </style>
 <script src="lib/peerjs.min.js"></script>
 <script src="profil.js"></script>
-<!-- Demo: Gefechtsplan-Menü (nur mit .ui-neu) -->
+<!-- Gefechtsplan-Menü: Schritte, Rotstift um die Wahl -->
 <link rel="stylesheet" href="plan.css">
 <script src="plan.js"></script>
 </head>
@@ -1275,22 +1275,22 @@
     if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) {
       e.preventDefault();
       let i = sichtbar.indexOf(document.activeElement);
-      if (i < 0 && planAn) i = sichtbar.findIndex(s => s.classList.contains('on'));   // Demo: vom eingekreisten Blatt aus
+      if (i < 0) i = sichtbar.findIndex(s => s.classList.contains('on'));   // vom eingekreisten Blatt aus
       const next = (k === 'arrowleft' || k === 'arrowup') ? (i <= 0 ? sichtbar.length - 1 : i - 1) : (i + 1) % sichtbar.length;
       sichtbar[next].focus();
-      if (planAn) sheets.forEach(x => x.classList.toggle('on', x === sichtbar[next]));   // Demo: Rotstift wandert mit, auch ohne Fokus-Ereignis
+      sheets.forEach(x => x.classList.toggle('on', x === sichtbar[next]));   // Rotstift wandert mit, auch ohne Fokus-Ereignis
     }
   });
-  // Demo, Gefechtsplan (plan.css/plan.js): „1 Was spielt ihr?“ über den Blättern, „2 Online mit Freunden“ darunter.
+  // Gefechtsplan (plan.css/plan.js): „1 Welches Spiel?“ über den Blättern, „2 Online mit Freunden“ darunter.
   // Der Rotstift kreist das gewählte Blatt ein – das zuletzt gespielte, dann das unter der Maus oder den Pfeiltasten –,
   // die Leertaste startet es (in der Lobby: stimmt dafür).
-  const planAn = document.documentElement.classList.contains('ui-neu');
-  if (planAn) {
+  {
     document.querySelector('header h1').textContent = 'Spieleabend';
     const desk = document.querySelector('.desk');
     desk.insertAdjacentHTML('beforebegin', '<h2 class="plan-step start-schritt"><i>1</i>Welches Spiel?</h2>');
     desk.insertAdjacentHTML('afterend', '<p class="plan-tasten"><kbd>←</kbd><kbd>→</kbd><span>Spiel wählen</span><kbd>Leertaste</kbd><span>los</span></p>');
     const inv = $('invTitle'); inv.classList.add('plan-step'); inv.innerHTML = '<i>2</i>Online mit Freunden';
+    Plan.hand('.invite button, .zettel button, .profil button, .pf-edit button:not(.farben button)');   // Knöpfe mit Rand von Hand
     const waehle = s => sheets.forEach(x => x.classList.toggle('on', x === s));
     sheets.forEach(s => {
       s.dataset.plan = 'spiel'; s.dataset.planKey = s.dataset.key;
