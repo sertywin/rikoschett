@@ -1,0 +1,20 @@
+# Bei jedem Hochladen und jedem Pull Request: alle schnellen Tests (Regeln in Node, Seiten in Chrome ohne Fenster).
+# Formklau liegt in einem eigenen Projekt und wird hier übersprungen; die Online-Tests (*-e2e.mjs) laufen nicht mit.
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Alle Tests
+        run: node tests/alle.mjs
+        env:
+          EDGE: /usr/bin/google-chrome
