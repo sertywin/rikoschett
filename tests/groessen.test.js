@@ -2,6 +2,15 @@
 const CSSV = v => G(`getComputedStyle(document.documentElement).getPropertyValue('${v}').trim()`);
 const THEMA = () => G(`document.documentElement.dataset.theme`);
 test('Speicher leeren', () => { speicherLeeren(); G(`net = null`); });
+test('Größen: Demo-Menü Gefechtsplan – „Wer spielt?“ als drei Kacheln, Los unten', () => {
+  eq(G(`document.querySelectorAll('#start .pick .plan-tile[data-plan="wer"]').length`), 3);
+  ok(G(`document.getElementById('go').classList.contains('plan-go')`), 'Los-Knopf ohne Gefechtsplan-Aussehen');
+  eq(G(`document.getElementById('start').lastElementChild.id`), 'goWrap');
+  G(`document.querySelector('#start .pick input[value="online"]').click()`);
+  ok(G(`!document.getElementById('online').hidden`), 'Online-Kachel öffnet den Online-Teil nicht');
+  G(`document.querySelector('#start .pick input[value="1"]').click()`);
+  ok(G(`document.getElementById('online').hidden`), 'Allein schließt den Online-Teil nicht');
+});
 test('Größen: ohne Profil heutige Farben', () => {
   G(`profilFarben([null,null,null,null])`);
   eq(CSSV('--p1'), G(`PF_TOENE[document.documentElement.dataset.theme].blau`));
