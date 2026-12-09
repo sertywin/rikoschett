@@ -186,11 +186,12 @@ test('Extrem findet in ausweglos scheinenden Lagen ein zweistufiges Manöver', (
     ok(v >= 0, `Lage ${k + 1}: kein sicheres Manöver (v = ${v})`);
   });
 });
-test('Extrem: Rechenzeit Säulenhalle (2 und 6 Panzer): Schnitt < 2,5 ms, 99 % der Bilder < 8 ms', () => {
+// Budget aus dem Entwurf: bei 6 Panzern im Schnitt ≤ 5 ms; keine spürbaren Spitzen = 99 % der Bilder unter einem 60-fps-Bild
+test('Extrem: Rechenzeit Säulenhalle (2 und 6 Panzer): Schnitt < 5 ms, 99 % der Bilder < 16,7 ms', () => {
   for (const n of [2, 6]) {
     const r = G(`(() => { modeKey='classic'; mapKind='pillars'; target=1e9; tankCount=${n}; newGame(true); aiCtl=players.map((p,i)=>aiNew(i,${EXT}));
       const ms = []; for (let f = 0; f < 30 * 60; f++) { time += 1/60; const t0 = performance.now(); update(1/60); ms.push(performance.now() - t0); }
       ms.sort((a, b) => a - b); return { avg: ms.reduce((s, x) => s + x, 0) / ms.length, p99: ms[Math.floor(ms.length * 0.99)] }; })()`);
-    ok(r.avg < 2.5 && r.p99 < 8, `${n} Panzer: Schnitt ${r.avg.toFixed(2)} ms, 99 % ${r.p99.toFixed(1)} ms`);
+    ok(r.avg < 5 && r.p99 < 16.7, `${n} Panzer: Schnitt ${r.avg.toFixed(2)} ms, 99 % ${r.p99.toFixed(1)} ms`);
   }
 });

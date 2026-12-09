@@ -1430,10 +1430,10 @@ const AI_LEVELS = [
   // Extrem: fair, aber perfekt – dieselben Regeln (Nachladen, 5 Kugeln, MAX_BOUNCES), dazu Fähigkeiten, die nur sie nutzt:
   // fine = feiner zielen, robust = Schüsse, denen man schwer ausweicht (aus: kostete ~2/3 der Rechenzeit, gegen Schwer
   // je 30 min mit 66:70, ohne 84:71), intercept = Kugeln abschießen,
-  // fireOnMove = schießt, sobald der Lauf trifft, auch beim Fahren/Ausweichen, cover = Deckung suchen,
+  // fireOnMove = schießt, sobald der Lauf trifft, auch beim Fahren/Ausweichen,
   // dodge2 = zweistufig ausweichen (erst drehen, dann fahren), wenn keins der einfachen Manöver sicher ist
   { name: 'Extrem', react: 0.05, noise: 0,     bounces: MAX_BOUNCES, fireGap: 0.12, horizon: 1.1, dodgeAge: 0, lead: 1, verify: true, adapt: 0.3, greed: 1.3,
-    fine: true, robust: false, intercept: true, fireOnMove: true, cover: true, dodge2: true },
+    fine: true, robust: false, intercept: true, fireOnMove: true, dodge2: true },
 ];
 const AI_PUP_VALUE = { klon: 0.6, visier: 0.3, fresser: 0.95, laser: 1, rocket: 0.9, shield: 0.85, confuse: 0.75, triple: 0.7, cluster: 0.6, shotgun: 0.55, drill: 0.5, speed: 0.5, ghost: 0.45, mine: 0.45 };
 const AI_RAYS = 180, EV_DT = 0.025, BR = BK.n.r;
