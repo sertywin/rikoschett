@@ -205,3 +205,37 @@ test('Extrem: alle Modi × Karten je 20 s, 4 Panzer, ohne Fehler', () => {
     eq(G(`state`), 'play', `${m}/${k}`);
   }
 });
+
+// ---- Gesamtprüfung: Befunde ----
+// Aufgezeichnete Lage aus der Gesamtprüfung: zwei Panzer berühren sich (35 px), Mündung liegt schon im Trefferkreis
+const TOUCH = { W: [[136,392,108,8,0],[236,392,108,8,0],[336,392,108,8,0],[436,392,108,8,0],[736,392,108,8,0],[836,392,108,8,0],[936,392,108,8,0],[1036,392,108,8,0],[836,92,8,108,0],[436,192,8,108,0],[836,192,8,108,0],[436,292,8,108,0],[836,392,8,108,0],[436,492,8,108,0],[836,492,8,108,0],[436,592,8,108,0],[228,234,24,24,0],[228,534,24,24,0],[628,234,24,24,0],[628,534,24,24,0],[1028,234,24,24,0],[1028,534,24,24,0],[36,92,1208,8,1],[36,692,1208,8,1],[36,92,8,608,1],[1236,92,8,608,1]],
+  P: [[694.316, 233.058, 0.68068], [726.761, 246.823, 3.84342]] };
+const loadTouch = () => G(`(() => { const s = ${JSON.stringify(TOUCH)};
+  modeKey='classic'; target=99; tankCount=2; newGame(true); aiCtl=[aiNew(0, 3), null]; freezeT=0; pupT=999; pups=[]; bullets=[]; mines=[];
+  walls = s.W.map(w => ({ x: w[0], y: w[1], w: w[2], h: w[3], border: w[4] || undefined })); navSync();
+  s.P.forEach((q, i) => Object.assign(players[i], { x: q[0], y: q[1], a: q[2], v: 0, alive: true, protT: 0, shieldT: 0, ghostT: 0, confT: 0, weapon: null, ammo: 0, cd: 0 }));
+  return true; })()`);
+test('Panzer berühren sich: aiTrace meldet den Treffer (Mündung liegt schon im Ziel)', () => {
+  loadTouch();
+  eq(G(`aiTrace(players[0], players[0].a, players[1], { segs: 4, len: 1500, spd: 360, lead: 0, hitR: TR + BR + 2 }).hit`), 1);
+});
+test('Extrem schießt auf Tuchfühlung (aufgezeichnete Lage, Gegner steht)', () => {
+  loadTouch();
+  sim(1.5);
+  ok(!G(`players[1].alive`), 'Gegner lebt noch – Extrem hat nicht geschossen');
+});
+test('aiIntercept rechnet die Nachladezeit ein', () => {
+  duelSetup(); emptyArena(); place(1, 600, 346, 0); place(0, 1150, 650, Math.PI);
+  incoming(0, 800, 346, Math.PI); G(`players[1].cd = 0.5`);
+  eq(G(`aiIntercept(players[1], AI_LEVELS[3])`), null, 'nah: reicht mit 0,5 s Nachladen nicht');
+  G(`bullets = []`); incoming(0, 1150, 346, Math.PI);
+  const r = G(`aiIntercept(players[1], AI_LEVELS[3])`);
+  ok(r && r.t >= 0.5, 'fern: Abfangen erst nach dem Nachladen');
+});
+test('Extrem fängt nicht ab, solange ein sicheres Ausweichmanöver bleibt', () => {
+  duelSetup(); emptyArena(); place(1, 600, 346, 0); place(0, 1150, 650, Math.PI);
+  incoming(0, 1000, 346, Math.PI);
+  const icpt = G(`(() => { const ev = aiEvade; aiEvade = () => ({ thr: 1, rot: 0, v: 5 });
+    try { const c = aiCtl[1]; aiThink(c, 1/60); c.evT = 0; aiThink(c, 1/60); return c.state; } finally { aiEvade = ev; } })()`);
+  ok(icpt !== 'abfangen', 'KI fängt ab statt auszuweichen');
+});

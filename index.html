@@ -1498,6 +1498,9 @@ function aiTrace(p, a, o, opt) {
   if (opt.laser) { x = p.x + dx * (TR + 6); y = p.y + dy * (TR + 6); if (hitsWall(x, y, 1)) { x = p.x; y = p.y; } }
   else { x = p.x + dx * (TR + 4); y = p.y + dy * (TR + 4); if (hitsWall(x, y, 7)) { x = p.x; y = p.y; } }
   const ws = opt.laser ? walls : nav.infl, pts = [[x, y]];
+  // Panzer berühren sich: liegt die Mündung schon im Trefferkreis des Ziels, trifft die Kugel sofort (alle Stufen;
+  // vorher fand die Prüfung keinen Eintritt und die KI stand auf Tuchfühlung für immer in „zielen“)
+  if (Math.hypot(o.x - x, o.y - y) < opt.hitR) return { hit: 1, len: 0, bounces: 0, pts };
   let len = 0, bounces = 0;
   for (let seg = 0; seg < opt.segs; seg++) {
     let t = opt.len - len, kind = 0, ax = 0;
@@ -1856,7 +1859,7 @@ function aiInterceptBullet(p, b) {
   const hitT = (along - TR - b.r) / sp, s = BK.n.spd, R0 = TR + 4;
   let a = Math.atan2(b.y - p.y, b.x - p.x), res = null;
   for (let it = 0; it < 2; it++) {                                                // Drehzeit hängt vom Winkel ab
-    const turn = Math.abs(angDiff(a, p.a)) / 3.3 + 0.04;
+    const turn = Math.max(Math.abs(angDiff(a, p.a)) / 3.3, p.cd || 0) + 0.04;   // drehen und nachladen laufen gleichzeitig
     const bx = b.x + b.vx * turn, by = b.y + b.vy * turn, Dx = bx - p.x, Dy = by - p.y;
     // |D + v·t| = R0 + s·t (Mündung bei R0, eigene Kugel mit s); bei gleicher Geschwindigkeit linear
     const A = sp * sp - s * s, B = 2 * (Dx * b.vx + Dy * b.vy - R0 * s), C = Dx * Dx + Dy * Dy - R0 * R0;
@@ -1944,8 +1947,8 @@ function aiThink(c, dt) {
     const ev = aiEvade(p, act, L, c.evade ? 16 : 4, bb.shot ? c.aimA : undefined);
     if (ev) { c.evade = ev; c.evade.t0 = time; c.evadeUntil = time + Math.max(0.3, ev.k ? ev.k * EV_DT + 0.15 : 0); }
     else if (time >= c.evadeUntil) c.evade = null;
-    // Extrem: lässt sich eine Kugel nicht (sicher) ausweichen, wird sie abgeschossen
-    if (L.intercept) { const ic = c.evade && c.evade.v < 10 ? aiIntercept(p, L) : null; c.icpt = ic ? ic.b : null; }
+    // Extrem: lässt sich eine Kugel nicht ausweichen (kein sicheres Manöver), wird sie abgeschossen
+    if (L.intercept) { const ic = c.evade && c.evade.v < 0 ? aiIntercept(p, L) : null; c.icpt = ic ? ic.b : null; }
   }
   if (c.evade) {
     const e = c.evade, two = e.k !== undefined && time - e.t0 >= e.k * EV_DT;   // zweistufig: Drehphase vorbei → geradeaus
