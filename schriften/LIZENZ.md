@@ -1,6 +1,6 @@
 # Schriften
 
-Die Schriften liegen hier selbst, damit beim Spielen keine Anfrage an Google Fonts geht. Es sind unveränderte WOFF2-Dateien aus Google Fonts, nur die lateinischen Zeichensätze (latin, latin-ext).
+Die Schriften liegen hier selbst, damit beim Spielen keine Anfrage an Google Fonts geht. Es sind unveränderte WOFF2-Dateien aus Google Fonts, nur die lateinischen Zeichensätze (latin, latin-ext; Permanent Marker gibt es nur in latin).
 
 | Schrift | Von | Lizenz | Lizenztext |
 |---|---|---|---|
