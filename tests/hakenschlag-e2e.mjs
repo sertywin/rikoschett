@@ -617,6 +617,62 @@ test('Online: Flagge erobern – Spielart, Flaggen und Teamstand kommen beim Fre
   } finally { await p.close(); }
 });
 
+// Verzögerung je Richtung in ms (base) plus zufällig bis zu jitter ms, Reihenfolge bleibt erhalten. Beides wird beim Freund
+// eingebaut: sein Tab ist vorn, dort laufen Zeitgeber genau – im Hintergrund-Tab des Gastgebers bremst der Browser sie.
+const slowLine = (t, base, jitter) => t.ev(`(() => {
+  const line = deliver => { let last = 0; return m => { const now = performance.now(), at = Math.max(last + 0.5, now + ${base} + Math.random() * ${jitter}); last = at; setTimeout(() => deliver(m), at - now); }; };
+  net.conn.send = line(net.conn.send.bind(net.conn)); onClientData = line(onClientData);
+  return true;
+})()`);
+for (const [base, jitter] of [[80, 0], [60, 120]]) {
+  test(`Online: bei ${base}${jitter ? '–' + (base + jitter) : ''} ms Verzögerung je Richtung läuft die eigene Figur ruhig und stimmt am Ende mit dem Gastgeber überein`, async () => {
+    const p = await party(1);
+    try {
+      const [a] = p.friends;
+      await slowLine(a, base, jitter);
+      await p.host.ev(`setMap('block'); setBots(0); roomChanged(); startMatch(); true`);
+      await front(a);
+      await until(a, `state === 'play' && net.snapAt > 0 && !players[1].dead && onGround(players[1])`, 20000, `state`);
+      await p.host.ev(`(() => { const q = players[1]; q.x = 12 * TS; q.y = 32 * TS + 18; q.vx = q.vy = 0; return true; })()`);   // unten links: Platz nach rechts, Decke darüber
+      await sleep(900 + base * 4);
+      // Messfühler: gezeichnete Position in jedem Bild, und wie oft der Abgleich den Stand des Gastgebers ganz übernimmt
+      await a.ev(`(() => {
+        window.S = []; window.ADOPT = 0;
+        const r0 = reconcile;
+        reconcile = function (q, px, py, svx, svy, wasDead) { r0(q, px, py, svx, svy, wasDead); if (net.hist.length === 0) ADOPT++; };
+        (function loop() { const q = players[myIdx]; if (q) S.push([performance.now(), q.x + net.vox, q.y + net.voy, q.dead ? 1 : 0, q.deaths]); requestAnimationFrame(loop); })();
+        return true;
+      })()`);
+      const act = async (js, ms) => { await a.ev(js + '; true'); await sleep(ms); };
+      await act(`held.add('KeyD')`, 500);
+      await act(`act('jump')`, 450);
+      await act(`act('jump')`, 500);
+      await act(`held.delete('KeyD'); held.add('KeyA')`, 500);
+      await act(`act('jump')`, 600);
+      await act(`held.delete('KeyA')`, 600);
+      await act(`(() => { const q = players[myIdx]; cam.x = q.x; cam.y = q.y; mouse.x = W / 2 + 60; mouse.y = H / 2 - 200; held.add('Mouse2'); act('hook'); })()`, 900);   // Haken an die Decke
+      await act(`held.delete('Mouse2')`, 2200 + (base + jitter) * 6);
+      const r = await a.ev(`(() => {
+        let jerks = 0, worst = 0;
+        for (let k = 1; k < S.length; k++) {
+          if (S[k][3] || S[k - 1][3] || S[k][4] !== S[k - 1][4]) continue;                       // Wiedereinstieg ist kein Ruck
+          const dt = Math.min(0.1, (S[k][0] - S[k - 1][0]) / 1000), over = Math.hypot(S[k][1] - S[k - 1][1], S[k][2] - S[k - 1][2]) - (1300 * dt + 3);
+          if (over > 0) { jerks++; worst = Math.max(worst, over); }                                // schneller als freier Fall = Ruck
+        }
+        const q = players[myIdx];
+        return { bilder: S.length, jerks, worst: Math.round(worst), adopt: ADOPT, rtt: Math.round(net.rtt), x: q.x, y: q.y, dead: q.dead, raus: q.deaths };
+      })()`);
+      const theirs = await p.host.ev(`[players[1].x, players[1].y, players[1].dead]`);
+      ok(r.bilder > 200, 'zu wenige Bilder gemessen: ' + r.bilder);
+      ok(r.rtt > base * 1.5, 'die Verzögerung kam nicht an: gemessene Laufzeit ' + r.rtt + ' ms');
+      ok(r.jerks <= 4 && r.worst <= 40, `${r.jerks} Rucke, der größte ${r.worst} px (Laufzeit ${r.rtt} ms)`);
+      ok(r.adopt <= 5, 'der Abgleich hat ' + r.adopt + '-mal den ganzen Stand übernommen');
+      ok(r.dead || theirs[2] || r.raus > 0 || (Math.abs(r.x - theirs[0]) < 12 && Math.abs(r.y - theirs[1]) < 12), `am Ende: eigenes Gerät ${Math.round(r.x)},${Math.round(r.y)} · Gastgeber ${Math.round(theirs[0])},${Math.round(theirs[1])}`);
+      eq([...p.host.errors, ...a.errors], [], 'Fehler in der Konsole:');
+    } finally { await p.close(); }
+  });
+}
+
 test('Online: falscher Code gibt eine klare Meldung; Einladungslink tritt direkt bei', async () => {
   const lone = await open();
   try {

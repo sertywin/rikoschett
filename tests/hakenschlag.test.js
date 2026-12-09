@@ -88,10 +88,10 @@ test('Hakenschlag: Farbtöne heutig, lesbar, unterscheidbar', () => {
     for (const a of ks) for (const b of ks) if (a < b) ok(abstand(t[a], t[b]) >= 20, th + ' ' + a + '/' + b + ' zu ähnlich');
   }
 });
-test('Hakenschlag: ohne Demo wie heute', () => {
+test('Hakenschlag: auch ohne Demo gilt das Profil', () => {
   try {
     G(`DEMO = false; startMatch()`);
-    eq(G(`players[0].name`), 'Du'); eq(G(`pcol(0)`), G(`C.pc[0]`));
+    eq(G(`players[0].name`), G(`Profil.laden().name`));
   } finally { G(`DEMO = true`); }
 });
 test('aufräumen', () => { G(`net = null; state = 'menu'; setBots(3); localStorage.removeItem('hakenschlag-name')`); speicherLeeren(); });

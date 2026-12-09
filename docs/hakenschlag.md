@@ -82,10 +82,13 @@ Im Menü „Online“ (Taste `O`): Namen eingeben, dann **Spiel erstellen** oder
 - Online gibt es keine Pause: Esc öffnet ein Blatt, die Runde läuft weiter.
 - Aus der Lobby des Startmenüs kommen beide mit `?host=CODE` bzw. `?join=CODE`; die Runde startet dann von selbst, sobald der Freund da ist.
 - Verbindung per WebRTC (PeerJS), direkt zwischen den Browsern.
-- Die eigene Figur läuft beim Freund ohne Verzögerung: Laufen, Springen, Fallen und der Zug am Haken werden am eigenen Gerät sofort gerechnet und mit dem Gastgeber abgeglichen (verglichen wird mit dem eigenen Stand von vor einer Laufzeit; bei mehr als 140 Pixeln Abstand gilt sofort der Stand des Gastgebers). Schießen, Treffer und der Hakenwurf kommen weiter mit der Laufzeit der Verbindung an. Die Laufzeit steht beim Freund unten rechts.
+- Die eigene Figur läuft beim Freund ohne Verzögerung: Laufen, Springen, Fallen und der Zug am Haken werden am eigenen Gerät sofort gerechnet und mit dem Gastgeber abgeglichen. Schießen, Treffer und der Hakenwurf kommen weiter mit der Laufzeit der Verbindung an. Die Laufzeit steht beim Freund unten rechts.
+  - **Abgleich mit Quittung:** Jede Eingabe hat eine Nummer. Der Gastgeber meldet mit jedem Stand, welche Eingabe er zuletzt verarbeitet hat und seit wie vielen Millisekunden. Verglichen wird sein Stand mit dem eigenen Stand von genau diesem Zeitpunkt – so stimmt der Vergleich auch, wenn die Leitung schwankt.
+  - Pro Stand wird ein Viertel des Fehlers ausgeglichen; gezeichnet wird der Ausgleich über rund eine Viertelsekunde verteilt, damit nichts springt. Liegt ein Block zwischen beiden Ständen oder ist der Abstand sehr groß (über 220 Pixel, bei hohem Tempo und langer Leitung mehr), gilt der Stand des Gastgebers. Dasselbe gilt, wenn ein spürbarer Abstand (über 24 Pixel) länger als 0,6 Sekunden bestehen bleibt.
+  - Gemessen mit künstlicher Verzögerung (Laufen, Springen, Richtungswechsel, Haken): bei 0, 60 und 150 ms je Richtung sowie schwankend 30–90, 60–180 und 150–300 ms kein sichtbarer Ruck über 8 Pixel, höchstens zweimal wurde der ganze Stand übernommen, am Ende stimmen beide Seiten überein.
 
 ## Tests
-`node tests/hakenschlag-e2e.mjs "file:///…/hakenschlag.html" [Filter]` – 32 Fälle in Edge headless: Karten, Waffen, Haken, Tempo, Üben, Tipps, Rangliste, Menü, Ton, Flagge erobern, Computer gegen Computer und neun Online-Fälle mit echten Verbindungen (brauchen Internet).
+`node tests/hakenschlag-e2e.mjs "file:///…/hakenschlag.html" [Filter]` – 34 Fälle in Edge headless: Karten, Waffen, Haken, Tempo, Üben, Tipps, Rangliste, Menü, Ton, Flagge erobern, Computer gegen Computer und elf Online-Fälle, davon zwei mit künstlicher Verzögerung mit echten Verbindungen (brauchen Internet).
 
 ## Noch nicht drin
 - Teams frei wählen (bisher wechseln sie sich nach Platz ab)

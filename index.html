@@ -682,7 +682,10 @@ const MODE_KEYS = Object.keys(MODES);
 let modeKey = 'classic';
 const MODE = () => MODES[modeKey];
 // Modustext; ab 3 Panzern gelten in Klassisch andere Punkte (n: im Spiel die echte, sonst die gewählte Anzahl)
-const modeDesc = (n = state === 'play' ? players.length : tankCount) => teamMode && MODE().descTeam || n > 2 && MODE().descMany || MODE().desc;
+// Wartezeit bis zum Wiedereinstieg; im Teamspiel deutlich länger, damit ein Abschuss dem Team spürbar Überzahl bringt
+const respawnZeit = () => teamMode ? 6 : 2;
+const modeDesc = (n = state === 'play' ? players.length : tankCount) =>
+  (teamMode && MODE().descTeam || n > 2 && MODE().descMany || MODE().desc).replace('Nach 2 Sekunden', 'Nach ' + respawnZeit() + ' Sekunden');
 let players = [], bullets = [], mines = [], parts = [], rings = [], pups = [], beams = [], floats = [], flags = [];
 // König: crown = { holder: Spieler | null, x, y } (liegt frei, wenn holder null ist); sonst null
 let crown = null;
@@ -722,10 +725,10 @@ function profilDefs() {
     pl.def = ai || f || (z && z.name) ? Object.create(d, props) : d;
   });
 }
-// ---------- Demo: Profil (profil.js) ----------
+// ---------- Profil (profil.js) ----------
 const PF = window.Profil || null;
-// Profilnamen und -farben gelten nur im Demo: lokal mit eigenem Profil, online wenn der Gastgeber sie verteilt hat
-const profilAn = () => !!(PF && demo && (net ? net.pf : PF.laden()));
+// Profilnamen und -farben: lokal mit eigenem Profil, online wenn der Gastgeber sie verteilt hat
+const profilAn = () => !!(PF && (net ? net.pf : PF.laden()));
 // je Platz { id, name (oder null), farbe }; lokal hat nur Platz 1 ein Profil, die anderen bekommen freie Farben
 function platzProfile() {
   if (net) return net.pf || [];
@@ -735,7 +738,7 @@ function platzProfile() {
 // Gastgeber: Wünsche (eigener Sitz aus der Lobby, Profile der Mitspieler) auf verschiedene Farben verteilen und allen schicken
 function profileVerteilen() {
   if (!net || net.role !== 'host') return;
-  if (!PF || !demo) { net.pf = null; return; }
+  if (!PF) { net.pf = null; return; }
   const ich = PF.sitz(net.code) || PF.laden(), g = net.guests instanceof Map ? net.guests : new Map();
   const w = Array.from({ length: tankCount }, (_, i) => i === 0 ? ich : g.get(i) && g.get(i).pf || null);
   if (!w.some(Boolean)) { net.pf = null; return; }   // niemand hat ein Profil: alles wie bisher
@@ -743,7 +746,7 @@ function profileVerteilen() {
   net.pf = w.map((p, i) => ({ id: p ? p.id : null, name: p ? p.name : null, farbe: f[i] }));
   netSend({ t: 'pf', l: net.pf.map(x => [x.name, x.farbe]) });
 }
-// Gastgeber, Partie entschieden: Sieger an die Abend-Wertung der Lobby (nur mit Sitz aus einer Demo-Lobby)
+// Gastgeber, Partie entschieden: Sieger an die Abend-Wertung der Lobby (nur mit Sitz aus der Lobby)
 function profilSieg() {
   if (!PF || !net || net.role !== 'host' || !net.pf || !PF.ausLobby(net.code)) return;
   const w = players[winner];
@@ -1341,7 +1344,7 @@ function hit(p, by = null) {
     return;
   }
   // Modi mit Wiedereinstieg
-  p.respawnT = 2;
+  p.respawnT = respawnZeit();
   dropFlags(p);
   if (crown && crown.holder === p) crownFalls(p, by);
 }
@@ -2878,6 +2881,7 @@ function drawTitle() {
   for (let x = Math.floor(v.x / 25) * 25; x <= x1; x += 25) { ctx.moveTo(x + .5, v.y); ctx.lineTo(x + .5, y1); }
   for (let y = Math.floor(v.y / 25) * 25; y <= y1; y += 25) { ctx.moveTo(v.x, y + .5); ctx.lineTo(x1, y + .5); }
   ctx.stroke();
+  if (demo) { drawPlan(); titleOverlays(); return; }   // Demo: neues Hauptmenü „Gefechtsplan“
 
   ctx.save(); ctx.translate(90, 110); ctx.rotate(-0.05); display('Rikoschett', 0, 0, 140, INK, 'left'); ctx.restore();
   text('Panzerduell zu zweit oder gegen den Computer – jede Kugel prallt bis zu dreimal ab, pass auf dich selbst auf', 96, 192, 16, TEXT2, 400, 'left');
@@ -2948,6 +2952,10 @@ function drawTitle() {
   if (!demo) foot.push({ label: muted ? 'Ton an' : 'Ton aus' });
   hintSpots(keyHints(foot, W - 96, 690, 13, TEXT2, 500, 'right'), 690, ['Demo', 'ShowControls', 'ShowPups', 'Sound']);
 
+  titleOverlays();
+}
+// über dem Hauptmenü: Aufklappfenster, Gast wartet auf den Host
+function titleOverlays() {
   if (menu) drawMenu();
   if (net && net.role === 'client' && net.connected) {
     hotspots = [];
@@ -2955,6 +2963,184 @@ function drawTitle() {
     display('Verbunden', W / 2, H / 2 - 20, 64, GO);
     text('Warte auf den Host…', W / 2, H / 2 + 36, 16, TEXT2);
   }
+}
+// ================== Hauptmenü (Demo): Gefechtsplan ==================
+// Drei nummerierte Schritte – wer spielt, was, wo – und alle Möglichkeiten liegen offen da: ein Klick wählt,
+// der Rotstift kreist die Wahl ein. Tastatur wie im alten Menü: ↑/↓ Spielart, Leertaste los.
+const PLAN_X = 64, PLAN_W = W - 128;
+const PLAN_GOALS = { classic: [3, 5, 10], hunt: [5, 10, 20], koth: [3, 5, 10], ctf: [1, 3, 5], chaos: [3, 5, 10], king: [10, 20, 30] };
+// Kartenskizzen im 12 × 6-Raster (feste Wandstücke [x1, y1, x2, y2]; das echte Labyrinth entsteht erst beim Start)
+const PLAN_MAPS = (() => {
+  const mir = s => [12 - s[2], 6 - s[3], 12 - s[0], 6 - s[1]];
+  const box = (x, y, h = .32) => [[x - h, y - h, x + h, y - h], [x + h, y - h, x + h, y + h], [x - h, y + h, x + h, y + h], [x - h, y - h, x - h, y + h]];
+  const maze = [[1, 0, 1, 2], [0, 3, 2, 3], [2, 1, 4, 1], [3, 1, 3, 4], [1, 4, 1, 6], [2, 5, 5, 5], [4, 2, 4, 3], [4, 3, 6, 3], [5, 0, 5, 2],
+    [5, 4, 5, 5], [6, 1, 8, 1], [7, 1, 7, 3], [6, 4, 8, 4], [8, 2, 8, 6], [9, 0, 9, 1], [9, 2, 11, 2], [10, 2, 10, 4], [9, 5, 11, 5], [11, 3, 12, 3]];
+  const half = [[1, 0, 1, 2], [0, 3, 2, 3], [2, 1, 4, 1], [3, 1, 3, 4], [1, 4, 1, 5], [2, 5, 4, 5], [4, 2, 5, 2], [5, 2, 5, 4], [4, 4, 6, 4]];
+  const fort = [[1, 1, 3, 1], [1, 1, 1, 5], [1, 5, 3, 5], [3, 1, 3, 2], [3, 4, 3, 5]];
+  return {
+    maze, mirror: half.concat(half.map(mir)),
+    pillars: [[2, 2], [6, 2], [10, 2], [4, 4], [8, 4], [3, 3.2], [9, 2.8], [2, 4.6], [10, 1.4]].flatMap(([x, y]) => box(x, y)),
+    fort: fort.concat(fort.map(mir), [[6, 0, 6, 1.5], [6, 4.5, 6, 6], [5, 3, 7, 3]]),
+    rooms: [[4, 0, 4, 1], [4, 2, 4, 4], [4, 5, 4, 6], [8, 0, 8, 1], [8, 2, 8, 4], [8, 5, 8, 6], [0, 3, 1.5, 3], [2.5, 3, 5.5, 3], [6.5, 3, 9.5, 3], [10.5, 3, 12, 3]],
+    random: maze.filter((s, i) => i % 2),
+  };
+})();
+// wann zuletzt gewählt (je Gruppe): der Rotstift zeichnet sich dann neu ein – egal ob per Klick, Taste oder Modus-Regel
+const planSeen = { art: -1, mode: '', map: '' }, planPick = { art: 0, mode: 0, map: 0 };
+function planTrack(group, v) { if (planSeen[group] !== v) { planSeen[group] = v; planPick[group] = time; } }
+function planPencil(x, y, w, h, group, seed) {
+  const p = REDUCED_MOTION ? 1 : clamp((time - planPick[group]) / 0.32, 0, 1);
+  pencilCircle(x + w / 2, y + h / 2, w / 2 + 8, h / 2 + 7, p, seed);
+}
+function planTile(x, y, w, h, code, on) {
+  const hov = hoverCode === code && !on;
+  if (hov) { ctx.fillStyle = TH.lift; ctx.beginPath(); ctx.roundRect(x, y + 3, w, h, 10); ctx.fill(); }
+  ctx.fillStyle = SHEET; ctx.strokeStyle = on ? INK : hov ? TH.cap : LINE; ctx.lineWidth = on ? 1.5 : 1;
+  ctx.beginPath(); ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 10); ctx.fill(); ctx.stroke();
+}
+// runde Wahlknöpfe (Ziel, Panzer, Computer-Stufe); gibt die Breite zurück
+function planChip(x, y, label, on, code, off = false, h = 30, size = 13) {
+  const w = Math.max(h, textW(label, size, 600) + (h > 24 ? 20 : 14)), hov = hoverCode === code && !on && !off;
+  ctx.fillStyle = on ? INK : hov ? TH.hover : 'transparent'; ctx.strokeStyle = on ? INK : hov ? TH.cap : TH.cap;
+  ctx.lineWidth = 1; ctx.globalAlpha = off ? 0.35 : 1;
+  ctx.beginPath(); ctx.roundRect(x + 0.5, y - h / 2 + 0.5, w - 1, h - 1, h / 2); ctx.fill(); ctx.stroke();
+  text(label, x + w / 2, y + 1, size, on ? SHEET : hov ? INK : TEXT2, 600);
+  ctx.globalAlpha = 1;
+  if (!off) hot(x, y - h / 2, w, h, code);
+  return w;
+}
+function planStep(n, label, note, y) {
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(PLAN_X + 12, y, 12, 0, 6.2832); ctx.stroke();
+  text(String(n), PLAN_X + 12, y + 1, 13, INK, 500, 'center', MONO);
+  display(label, PLAN_X + 34, y + 1, 28, INK, 'left');
+  if (note) text(note, PLAN_X + 46 + textW(label, 28, 400, HAND), y + 3, 13, TEXT2, 400, 'left');
+}
+function planTank(def, x, y, a, s = 0.62) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(a); tankBody({ def, tread: 0, flash: 0, weapon: null }); ctx.restore();
+}
+function planArtIcon(i, x, y) {   // 84 × 52, links oben bei (x, y)
+  const cy = y + 26;
+  if (i === 2) {
+    ctx.save(); ctx.strokeStyle = INK2; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.moveTo(x + 22, cy - 8); ctx.quadraticCurveTo(x + 42, cy - 30, x + 62, cy - 8); ctx.stroke(); ctx.restore();
+    planTank(PDEF[0], x + 16, cy + 4, 0, 0.55); planTank(PDEF[2], x + 42, cy + 12, -Math.PI / 2, 0.55); planTank(PDEF[1], x + 68, cy + 4, Math.PI, 0.55);
+    return;
+  }
+  planTank(PDEF[0], x + 20, cy, 0);
+  if (i === 0) planTank(PDEF[1], x + 64, cy, Math.PI);
+  else { planTank({ color: MUTED, ink: TEXT2 }, x + 64, cy - 4, Math.PI); text('CPU', x + 64, cy + 20, 9, TEXT2, 700, 'center', MONO); }
+}
+function planModeIcon(k, cx, cy) {   // 32 × 32, Mitte (cx, cy)
+  ctx.save(); ctx.translate(cx - 16, cy - 16);
+  ctx.strokeStyle = INK; ctx.fillStyle = INK; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  if (k === 'classic') { ctx.moveTo(4, 26); ctx.lineTo(12, 6); ctx.lineTo(20, 24); ctx.lineTo(28, 9); ctx.stroke(); ctx.beginPath(); ctx.arc(28, 9, 2.4, 0, 6.2832); ctx.fill(); }
+  else if (k === 'hunt') { ctx.arc(16, 16, 9, 0, 6.2832); ctx.moveTo(16, 3); ctx.lineTo(16, 10); ctx.moveTo(16, 22); ctx.lineTo(16, 29); ctx.moveTo(3, 16); ctx.lineTo(10, 16); ctx.moveTo(22, 16); ctx.lineTo(29, 16); ctx.stroke(); }
+  else if (k === 'koth') { ctx.setLineDash([3, 4]); ctx.arc(16, 16, 12, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(16, 16, 3.5, 0, 6.2832); ctx.fill(); }
+  else if (k === 'ctf') { ctx.moveTo(9, 28); ctx.lineTo(9, 4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(9, 5); ctx.lineTo(24, 9); ctx.lineTo(9, 15); ctx.closePath(); ctx.globalAlpha = 0.18; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); }
+  else if (k === 'chaos') { ctx.roundRect(9, 11, 14, 14, 2); ctx.moveTo(16, 4); ctx.lineTo(16, 7); ctx.moveTo(7, 6); ctx.lineTo(9, 8.5); ctx.moveTo(25, 6); ctx.lineTo(23, 8.5); ctx.moveTo(13, 18); ctx.lineTo(19, 18); ctx.moveTo(16, 15); ctx.lineTo(16, 21); ctx.stroke(); }
+  else if (k === 'king') { ctx.moveTo(5, 25); ctx.lineTo(7, 11); ctx.lineTo(12.5, 18); ctx.lineTo(16, 7); ctx.lineTo(19.5, 18); ctx.lineTo(25, 11); ctx.lineTo(27, 25); ctx.closePath(); ctx.stroke(); }
+  ctx.restore();
+}
+function planMapThumb(k, x, y, w) {   // Seitenverhältnis 2 : 1
+  const u = w / 12;
+  ctx.save(); ctx.translate(x, y);
+  ctx.globalAlpha = k === 'random' ? 0.35 : 1;
+  ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.rect(0, 0, w, w / 2);
+  for (const s of PLAN_MAPS[k]) { ctx.moveTo(s[0] * u, s[1] * u); ctx.lineTo(s[2] * u, s[3] * u); }
+  ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.fillStyle = PDEF[0].color; ctx.beginPath(); ctx.arc(0.55 * u, 2.5 * u, 3.5, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = PDEF[1].color; ctx.beginPath(); ctx.arc(11.45 * u, 3.5 * u, 3.5, 0, 6.2832); ctx.fill();
+  if (k === 'random') display('?', w / 2, w / 4 + 2, 40, INK);
+  ctx.restore();
+}
+function drawPlan() {
+  planTrack('art', menuSel); planTrack('mode', modeKey); planTrack('map', mapKind);
+  text('‹ Alle Spiele', PLAN_X, 34, 14, TEXT2, 500, 'left');
+  hot(PLAN_X - 8, 16, textW('‹ Alle Spiele', 14, 500) + 16, 36, 'GameMenu');
+  ctx.save(); ctx.translate(PLAN_X - 4, 84); ctx.rotate(-0.03); display('Rikoschett', 0, 0, 80, INK, 'left'); ctx.restore();
+  text('Jede Kugel prallt bis zu dreimal ab – pass auf dich selbst auf', PLAN_X, 134, 14, TEXT2, 400, 'left');
+  hintSpots(keyHints([{ label: 'Demo: an' }, { label: 'Steuerung' }, { label: 'Power-ups' }], W - PLAN_X, 92, 13, TEXT2, 500, 'right'),
+    92, ['Demo', 'ShowControls', 'ShowPups']);
+
+  // 1 · Wer spielt?
+  planStep(1, 'Wer spielt?', '', 172);
+  const aw = (PLAN_W - 32) / 3, ay = 190, ah = 86;
+  MENU_OPTS.forEach((o, i) => {
+    const x = PLAN_X + i * (aw + 16), on = i === menuSel;
+    planTile(x, ay, aw, ah, 'Art' + i, on);
+    planArtIcon(i, x + 16, ay + 17);
+    display(o.label, x + 114, ay + (i === 1 ? 30 : 34), 30, INK, 'left');
+    if (i === 1) {   // Stufe gleich hier wählen
+      let cx = x + 114;
+      AI_LEVELS.forEach((l, j) => { cx += planChip(cx, ay + 62, l.name, j === aiLevel, 'Ai:' + j, false, 22, 11) + 4; });
+    } else text(o.sub(), x + 114, ay + 60, 12, TEXT2, 400, 'left');
+    hot(x, ay, aw, ah, 'Art' + i);
+    if (on) planPencil(x, ay, aw, ah, 'art', i + 2);
+  });
+
+  // 2 · Was?
+  planStep(2, 'Was?', 'Modus', 304);
+  const tw = (PLAN_W - 80) / 6, my = 322, mh = 72;
+  MODE_KEYS.forEach((k, i) => {
+    const x = PLAN_X + i * (tw + 16), on = k === modeKey;
+    planTile(x, my, tw, mh, 'Mode:' + k, on);
+    planModeIcon(k, x + tw / 2, my + 26);
+    text(MODES[k].name, x + tw / 2, my + 56, 14, INK, 600);
+    hot(x, my, tw, mh, 'Mode:' + k);
+    if (on) planPencil(x, my, tw, mh, 'mode', i + 3);
+  });
+  text(modeDesc(), PLAN_X, my + mh + 18, 13, TEXT2, 400, 'left');
+
+  // 3 · Wo?
+  planStep(3, 'Wo?', 'Karte', 444);
+  const py = 462, ph = 104;
+  MAP_KEYS.forEach((k, i) => {
+    const x = PLAN_X + i * (tw + 16), on = k === mapKind;
+    planTile(x, py, tw, ph, 'Map:' + k, on);
+    planMapThumb(k, x + (tw - 140) / 2, py + 12, 140);
+    text(MAPS[k].name, x + tw / 2, py + 90, 13, INK, 600);
+    hot(x, py, tw, ph, 'Map:' + k);
+    if (on) planPencil(x, py, tw, ph, 'map', i + 5);
+  });
+
+  // Ziel, Panzer, Los
+  const ly = 618;
+  let x = PLAN_X;
+  text('Bis', x, ly + 1, 14, TEXT2, 500, 'left'); x += textW('Bis', 14, 500) + 10;
+  const goals = PLAN_GOALS[modeKey].includes(target) ? PLAN_GOALS[modeKey] : [...PLAN_GOALS[modeKey], target].sort((a, b) => a - b);
+  for (const g of goals) x += planChip(x, ly, String(g), g === target, 'Goal:' + g) + 6;
+  text(MODE().unit, x + 4, ly + 1, 14, TEXT2, 500, 'left'); x += textW(MODE().unit, 14, 500) + 40;
+  text('Panzer', x, ly + 1, 14, TEXT2, 500, 'left'); x += textW('Panzer', 14, 500) + 10;
+  TANK_OPTS.forEach(([n, t], j) => {
+    const lab = t ? n / 2 + ' gegen ' + n / 2 : String(n), off = modeKey === 'ctf' && !(n === 2 || t);
+    x += planChip(x, ly, lab, n === tankCount && t === teamMode, 'Tank:' + j, off) + 6;
+  });
+  const bw = 236, bx = W - PLAN_X - bw, hovGo = hoverCode === 'Go';
+  ctx.fillStyle = hovGo ? TH.primaryHover : INK; ctx.beginPath(); ctx.roundRect(bx, ly - 26, bw, 52, 10); ctx.fill();
+  const goLabel = menuSel === 2 ? 'Spiel erstellen' : 'Los', gw = textW(goLabel, 17, 600) + 12 + capW('Leertaste', 11);
+  text(goLabel, bx + (bw - gw) / 2, ly + 1, 17, SHEET, 600, 'left');
+  keycap('Leertaste', bx + (bw + gw) / 2 - capW('Leertaste', 11) / 2, ly, capW('Leertaste', 11), 24, 11);
+  hot(bx, ly - 26, bw, 52, 'Go');
+
+  keyHints([{ keys: ['↑', '↓'], label: 'Spielart' }, { keys: ['Leertaste'], label: 'los' }], PLAN_X, 684, 12, MUTED, 500, 'left');
+}
+// Klicks im Gefechtsplan (Codes aus drawPlan); true = Spiel startet
+function planInput() {
+  for (const c of pressed) {
+    if (/^Art\d$/.test(c)) { selectOpt(+c.slice(3)); SFX.click(); }
+    else if (c.startsWith('Ai:')) { aiLevel = +c.slice(3); selectOpt(1); SFX.click(); }
+    else if (c.startsWith('Mode:')) { const d = MODE_KEYS.indexOf(c.slice(5)) - MODE_KEYS.indexOf(modeKey); if (d) cycleMode(d); }
+    else if (c.startsWith('Map:')) { const d = MAP_KEYS.indexOf(c.slice(4)) - MAP_KEYS.indexOf(mapKind); if (d) cycleMap(d); }
+    else if (c.startsWith('Goal:')) setTarget(+c.slice(5));
+    else if (c.startsWith('Tank:')) {
+      const [n, t] = TANK_OPTS[+c.slice(5)];
+      if (modeKey !== 'ctf' || n === 2 || t) { tankCount = n; teamMode = t; SFX.click(); }
+    }
+  }
+  if (pressed.has('Go')) { runOpt(menuSel); return true; }
+  return false;
 }
 
 function drawReload() {
@@ -3210,6 +3396,7 @@ function handleMeta() {
     if (pressed.has('TankNext')) stepTanks(1);
     if (pressed.has('AiPrev')) aiStep(-1);
     if (pressed.has('AiNext')) aiStep(1);
+    if (demo && planInput()) return;
     // Tastatur nur fürs Wesentliche: Spielart wählen und starten
     const n = MENU_OPTS.length;
     if (key('ArrowUp', 'KeyW') || pads.some(p => p.edge(12))) { selectOpt((menuSel + n - 1) % n); SFX.click(); }
@@ -3385,7 +3572,7 @@ function joinGame(patient) {
     c.on('open', () => {
       if (net !== me) return;
       me.connected = true; $('lobby').hidden = true; wireConn(c);
-      if (PF && DEMO_URL) sendTo(c, { t: 'pf', p: PF.sitz(code) || PF.laden() }); // Demo: Name und Farbe an den Gastgeber
+      if (PF) sendTo(c, { t: 'pf', p: PF.sitz(code) || PF.laden() }); // Name und Farbe an den Gastgeber
       notice = null;
       if (!me.gotSnap) { mkPlayers(); state = 'title'; } // erste Spielstände können schon vor „open“ da sein
     });

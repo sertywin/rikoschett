@@ -224,7 +224,7 @@
   .seats .seat.on{border-color:var(--c);background:var(--c)}
   .invite p.more{margin:0;font-size:14px;color:var(--muted)}
   .seats #seatsText{margin-left:4px}
-  /* Demo: Teilnehmer mit Namen und Farbe statt der Punkte */
+  /* Teilnehmer mit Namen und Farbe statt der Punkte */
   .seats .chips{display:contents}
   .seats.dm > .seat{display:none}
   .seats .chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px 2px 8px;border:1.5px solid var(--line-strong);border-radius:14px;
@@ -234,7 +234,7 @@
   .seats .chip .hinweis{font-weight:500;color:var(--hot);font-size:13px}
   .seats.dm{flex-wrap:wrap}
   .invite .inv-profil{grid-column:1/-1}
-  /* Demo: Abend-Wertung oben im Lobby-Kasten */
+  /* Abend-Wertung oben im Lobby-Kasten */
   .invite .inv-abend{grid-column:1/-1}
   .invite .inv-abend[hidden]{display:none}
   .invite .inv-abend p.stand{margin:0 0 6px;max-width:none;color:var(--ink);font:600 16px/24px var(--ui)}
@@ -307,18 +307,8 @@
   .theme-toggle:active{transform:scale(.94)}
   .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
   .theme-toggle svg{width:18px;height:18px;display:block}
-  /* ---------- Demo: Profil im Kopf, Demo-Schalter neben Hell/Dunkel ---------- */
+  /* ---------- Profil im Kopf, Demo-Schalter neben Hell/Dunkel ---------- */
   .demo-leiste{position:fixed;top:8px;right:52px;z-index:20;display:flex;align-items:center;gap:8px}
-  /* Wechsler A · B · C · Alle (nur im Demo): zeigt die Richtungen einzeln */
-  .varianten{display:flex;height:36px;border:1px solid var(--line-strong);border-radius:18px;overflow:hidden;
-    background:var(--sheet);box-shadow:0 1px 2px var(--shadow-1)}
-  .varianten[hidden]{display:none}
-  .varianten button{min-width:34px;padding:0 11px;border:0;background:transparent;cursor:pointer;
-    font:600 13px/20px var(--ui);color:var(--text-2);transition:background-color .15s var(--ease),color .15s var(--ease)}
-  .varianten button + button{border-left:1px solid var(--line)}
-  .varianten button:hover{color:var(--ink)}
-  .varianten button[aria-pressed="true"]{background:var(--ink);color:var(--sheet)}
-  .varianten button:focus-visible{outline:2px solid var(--p1);outline-offset:-3px}
   .demo-toggle{height:36px;padding:0 14px;border-radius:18px;cursor:pointer;
     font:600 13px/20px var(--ui);color:var(--text-2);background:var(--sheet);border:1px solid var(--line-strong);
     box-shadow:0 1px 2px var(--shadow-1);transition:color .15s var(--ease),transform .12s var(--ease)}
@@ -358,7 +348,7 @@
     font:600 13px/20px var(--ui);color:var(--muted);transform:rotate(-3deg)}
   .zuletzt[hidden],body.lobby-on .zuletzt{display:none}
 
-  /* ---------- Demo: Startmenü verfeinert ---------- */
+  /* ---------- Startmenü: Namensschild, Spielerzahl, obenauf liegendes Blatt, Abend-Zettel, ruhiger Online-Kasten ---------- */
   /* Namensschild: aufgeklebtes Etikett, Band in der eigenen Farbe, Name zum Tippen, acht Farbkleckse */
   .schild{--c:var(--p1);width:272px;border-radius:10px;overflow:hidden;background:var(--sheet);border:1px solid var(--line-strong);
     box-shadow:0 1px 2px var(--shadow-1),0 10px 24px var(--shadow-2);transform:rotate(-2.5deg);transition:transform .3s var(--ease)}
@@ -715,8 +705,8 @@
     if (!lobby || lobby.role !== 'guest' || !m || typeof m !== 'object') return;
     const l = lobby;
     switch (m.t) {
-      case 'hello': if (!l.connected) { // Antwort erst, wenn unsere Seite offen ist; im Demo des Gastgebers mit Profil
-        l.hostDm = m.dm === true;
+      case 'hello': if (!l.connected) { // Antwort erst, wenn unsere Seite offen ist; kennt der Gastgeber Profile (dm), mit Profil
+        l.hostDm = m.dm === true; l.hostDemo = m.demo === true;
         const c = l.conn, hi = () => send(c, l.hostDm ? { t: 'hi', p: Profil.laden() } : { t: 'hi' }); c.open ? hi() : c.once('open', hi);
       } break;
       // verbunden erst, wenn der Gastgeber einen Platz vergeben hat
@@ -742,9 +732,9 @@
       case 'result': // der Freund wechselt nach seiner eigenen Animation ins Spiel, unabhängig vom Gastgeber
         if (Array.isArray(m.votes) && m.votes.every(g => GAMES[g]) && GAMES[m.win] && Array.isArray(m.path) && m.path.every(g => GAMES[g])
           && /^[A-Z0-9]{5}$/.test(m.code)) {
-          const dm = m.dm === true && l.hostDm;
+          const dm = m.dm === true && l.hostDm, demo = m.demo === true;
           if (dm && m.sitze && typeof m.sitze === 'object') sitzNehmen(m.code, m.sitze[l.me]);
-          showResult(m, () => { merkeZuletzt(m.win); navigateTo(playUrl(m.win, 'join=' + m.code + (dm ? '&demo' : ''))); });
+          showResult(m, () => { merkeZuletzt(m.win); navigateTo(playUrl(m.win, 'join=' + m.code + (demo ? '&demo' : ''))); });
         }
         break;
     }
@@ -759,7 +749,7 @@
         if (l.going || l.locked || l.players.length >= MAX_PLAYERS) { send(c, { t: 'full', why: l.going || l.locked ? 'started' : 'full' }); setTimeout(() => c.close(), 1000); break; }
         const id = 'g' + (++l.seq);
         c.lobbyId = id; l.guests.set(id, c); l.players.push(id);
-        l.profile[id] = demoAn() ? Profil.pruefen(m.p) : null;
+        l.profile[id] = Profil.pruefen(m.p);
         send(c, { t: 'welcome', id });
         if (!l.connected) { l.connected = true; onLobbyConnected(); } else lobbyStatus('');
         hostUpdate(); break;
@@ -769,9 +759,9 @@
         if (!c.lobbyId || l.locked || !fits(m.g)) break;
         l.votes[c.lobbyId] = m.g; hostUpdate(); break;
       case 'bye': if (c.lobbyId) guestLeft(c.lobbyId); break;
-      // Demo: Name oder Farbe geändert (nur bis alle abgestimmt haben)
+      // Name oder Farbe geändert (nur bis alle abgestimmt haben)
       case 'profil':
-        if (!c.lobbyId || l.locked || l.going || !demoAn()) break;
+        if (!c.lobbyId || l.locked || l.going) break;
         l.profile[c.lobbyId] = Profil.pruefen(m.p); hostUpdate(); break;
     }
   }
@@ -799,16 +789,20 @@
     setLobbyView(l.connected ? 'vote' : 'wait'); renderVotes();
   }
 
-  // fixed: Code vorgeben (Rückkehr aus dem Spiel, Tests), sonst ein neuer
-  function openLobby(fixed, tries = 0) {
+  // fixed: Code vorgeben (Rückkehr aus dem Spiel, Tests), sonst ein neuer.
+  // Beim Zurückkommen hält der PeerJS-Server den Code manchmal noch einige Sekunden für die verlassene Seite fest.
+  // Dann weiter versuchen – so lange, wie die Freunde auf genau diesen Code warten (joinPatience, 5 Minuten).
+  // Ein neuer Code würde den Abend und die Freunde verlieren.
+  const WIEDER_MS = 1500, WIEDER_BIS_MS = 300000;
+  function openLobby(fixed, tries = 0, seit = Date.now()) {
     if (!window.Peer) return noPeer();
     teardownLobby();
     const code = typeof fixed === 'string' && /^[A-Z0-9]{5}$/.test(fixed) ? fixed : newCode();
-    lobbyStatus('Lobby wird erstellt…');
+    lobbyStatus(tries ? 'Lobby wird wieder geöffnet – der Code ist gerade noch belegt…' : 'Lobby wird erstellt…');
     const peer = new Peer(LOBBY_PREFIX + code, { debug: 0 });
     const me = lobby = newLobby('host', code, peer);
-    me.profile.host = demoAn() ? Profil.laden() : null;
-    abend = demoAn() ? (abend && abend.code === code ? abend : abendLaden(code)) : null;
+    me.profile.host = Profil.laden();
+    abend = abend && abend.code === code ? abend : abendLaden(code);
     if (abend) { abendTeilnehmer(me); }
     peer.on('open', () => {
       if (lobby !== me) return;
@@ -823,7 +817,7 @@
       c.on('open', () => {
         if (lobby !== me) return;
         if (me.going || me.locked || me.players.length >= MAX_PLAYERS) { send(c, { t: 'full', why: me.going || me.locked ? 'started' : 'full' }); setTimeout(() => c.close(), 1000); return; }
-        send(c, demoAn() ? { t: 'hello', dm: true } : { t: 'hello' });
+        send(c, { t: 'hello', dm: true, demo: demoAn() });
       });
       // nach dem Auslosen schließt sich die Leitung, weil der Freund ins Spiel wechselt: das ist kein Abgang (nur ein „bye“ zählt)
       const gone = () => { if (lobby === me && c.lobbyId && !me.going) guestLeft(c.lobbyId); };
@@ -832,8 +826,10 @@
     peer.on('error', e => {
       if (lobby !== me) return;
       if (e.type === 'unavailable-id') { // fester Code (Rückkehr aus dem Spiel): kurz noch belegt, die Freunde warten auf genau diesen
-        if (typeof fixed === 'string' && tries < 5) { teardownLobby(); setTimeout(() => { if (!lobby) openLobby(fixed, tries + 1); }, 1500); }
-        else openLobby();
+        if (typeof fixed === 'string' && Date.now() - seit < WIEDER_BIS_MS) {
+          teardownLobby(); lobbyStatus('Lobby wird wieder geöffnet – der Code ist gerade noch belegt…');
+          setTimeout(() => { if (!lobby) openLobby(fixed, tries + 1, seit); }, WIEDER_MS);
+        } else openLobby();
         return;
       }
       if (me.connected) return;
@@ -907,7 +903,7 @@
     if (!j && !h) return;
     history.replaceState(null, '', location.pathname);
     const clean = v => v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-    if (h) { if (clean(h).length === 5) { if (Profil.demo()) abendRueckkehr(clean(h)); openLobby(clean(h)); } return; }
+    if (h) { if (clean(h).length === 5) { abendRueckkehr(clean(h)); openLobby(clean(h)); } return; }
     const code = clean(j);
     $('codeIn').value = code;
     if (code.length !== 5) return;
@@ -915,7 +911,7 @@
     joinLobby(code, true);
   }
 
-  // ---------- Demo: Namen und Farben in der Lobby ----------
+  // ---------- Namen und Farben in der Lobby ----------
   const LID = /^(host|g\d{1,3})$/;
   // Gastgeber: Teilnehmer in Beitrittsreihenfolge mit Name und Wunschfarbe; Vorrang bei gleicher Farbe hat,
   // wer an diesem Abend zuerst da war (abend.reihenfolge), sonst wer zuerst beigetreten ist
@@ -941,16 +937,16 @@
     l.players.forEach(lid => { const x = leute.find(y => y.lid === lid); o[lid] = { id: x.id, name: x.name, farbe: f[vr.indexOf(lid)] }; });
     return o;
   }
-  // was der Gastgeber im Demo zusätzlich schickt
+  // was der Gastgeber zum Stand dazuschickt: Leute, offene Stimmen, Abend; demo = ob die Demo an ist
   function demoStand(l) {
     const stimmen = {};
     l.players.forEach(id => { if (l.votes[id]) stimmen[id] = l.votes[id]; });
-    return { dm: true, leute: lobbyLeute(l).map(({ lid, name, farbe, doppelt, aendern }) => ({ lid, name, farbe, doppelt, aendern })), stimmen, abend: abendFuerFreunde() };
+    return { dm: true, demo: demoAn(), leute: lobbyLeute(l).map(({ lid, name, farbe, doppelt, aendern }) => ({ lid, name, farbe, doppelt, aendern })), stimmen, abend: abendFuerFreunde() };
   }
-  // Freund: Demo-Felder aus dem Stand prüfen und übernehmen
+  // Freund: Profil-Felder aus dem Stand prüfen und übernehmen
   function leseDemoStand(l, m) {
     const vorher = !!l.hostDm;
-    l.hostDm = m.dm === true;
+    l.hostDm = m.dm === true; l.hostDemo = m.demo === true;
     if (l.hostDm && Array.isArray(m.leute) && m.leute.length <= MAX_PLAYERS)
       l.leute = m.leute.filter(x => x && typeof x === 'object' && LID.test(x.lid) && Profil.FARBEN.includes(x.farbe))
         .map(x => ({ lid: x.lid, name: Profil.name(x.name) || 'Spieler', farbe: x.farbe, doppelt: x.doppelt === true, aendern: x.aendern === true }));
@@ -964,7 +960,7 @@
     if (vorher !== l.hostDm) renderProfil();
   }
   const leuteJetzt = () => !lobby ? [] : lobby.role === 'host' ? lobbyLeute(lobby) : (lobby.leute || []);
-  const nameVon = lid => { if (!demoAn()) return null; const x = leuteJetzt().find(y => y.lid === lid); return x && lobby.profile && (lobby.role === 'guest' || lobby.profile[lid]) ? x.name : null; };
+  const nameVon = lid => { if (!profilAn()) return null; const x = leuteJetzt().find(y => y.lid === lid); return x && lobby.profile && (lobby.role === 'guest' || lobby.profile[lid]) ? x.name : null; };
   // Sitz für das Spiel merken; wessen Farbe sich geändert hat, erfährt es
   function sitzNehmen(code, s) {
     Profil.setzeLobbyspiel(code);   // auch ohne Profil: Ergebnisse dieses Spiels gehören zum Abend
@@ -977,16 +973,16 @@
   // eigenes Profil geändert: der Gastgeber übernimmt es, ein Freund schickt es
   function profilAnLobby(p) {
     const l = lobby;
-    if (!l || !demoAn() || l.locked || l.going) return;
+    if (!l || !profilAn() || l.locked || l.going) return;
     if (l.role === 'host') { l.profile.host = p; if (l.connected) hostUpdate(); else renderSeats(); }
     else if (l.connected) { lobbySend({ t: 'profil', p }); }
   }
-  // Teilnehmer als Chips (nur Demo), dazu der Profil-Kasten in der Lobby
+  // Teilnehmer als Chips, dazu der Profil-Kasten in der Lobby
   function renderChips() {
     const box = $('seats'), l = lobby;
     let chips = box.querySelector('.chips');
     if (!chips) { chips = document.createElement('span'); chips.className = 'chips'; box.insertBefore(chips, $('seatsText')); }
-    const dm = !!(l && demoAn() && (l.role === 'host' || l.connected));
+    const dm = !!(l && profilAn() && (l.role === 'host' || l.connected));
     box.classList.toggle('dm', dm);
     if (!dm) { chips.replaceChildren(); renderLobbyProfil(); return; }
     const leute = leuteJetzt().filter(x => l.connected || x.lid === l.me);
@@ -1009,7 +1005,7 @@
   function renderLobbyProfil() {
     const box = $('lobbyProfil'), l = lobby;
     if (box.querySelector('form')) return; // Editor ist offen
-    const dm = !!(l && demoAn() && (l.role === 'host' || l.connected) && !l.locked && !l.going);
+    const dm = !!(l && profilAn() && (l.role === 'host' || l.connected) && !l.locked && !l.going);
     const p = dm ? Profil.laden() : null, ich = dm ? leuteJetzt().find(x => x.lid === l.me) : null;
     const knopf = (t, f) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'secondary'; b.textContent = t; b.onclick = f; return b; };
     const text = t => { const e = document.createElement('p'); e.textContent = t; return e; };
@@ -1023,7 +1019,7 @@
     } else { box.replaceChildren(); box.hidden = true; return; }
     box.hidden = false;
   }
-  // offene Abstimmung (Demo): ein Stempel je Stimme mit Name in der Farbe des Spielers
+  // offene Abstimmung: ein Stempel je Stimme mit Name in der Farbe des Spielers
   function renderOffeneStempel(a, g, offen) {
     const box = a.querySelector('.stamps');
     box.querySelectorAll('.stamp.open').forEach(e => e.remove());
@@ -1039,7 +1035,7 @@
     });
   }
 
-  // ---------- Demo: Abend-Wertung (führt der Gastgeber, im Tab-Speicher) ----------
+  // ---------- Abend-Wertung (führt der Gastgeber, im Tab-Speicher) ----------
   // { code, reihenfolge: Profil-ids in der Reihenfolge des ersten Auftauchens, leute: id → {name, farbe},
   //   punkte: id → Siege, liste: [{spiel, text}] neueste zuerst, gezaehlt: uids schon eingetragener Ergebnisse }
   const PID = /^[a-z0-9]{12}$/;
@@ -1103,7 +1099,7 @@
   }
   function renderAbend() {
     const box = $('abend'), l = lobby;
-    const a = !l || !demoAn() ? null : l.role === 'host' ? abendFuerFreunde() : l.abend;
+    const a = !l || !profilAn() ? null : l.role === 'host' ? abendFuerFreunde() : l.abend;
     if (!a || !a.liste.length) { box.hidden = true; box.replaceChildren(); return; }
     const p = document.createElement('p'); p.className = 'stand';
     p.append('Abend: ');
@@ -1153,8 +1149,8 @@
     if (dropped.has(l.me)) lobbyStatus(DROPPED);
     const voted = l.players.filter(id => l.votes[id]), all = l.players.length >= 2 && voted.length === l.players.length;
     if (all) l.locked = true;
-    if (demoAn()) abendTeilnehmer(l);
-    const dm = demoAn() ? demoStand(l) : null;
+    abendTeilnehmer(l);
+    const dm = demoStand(l);
     l.guests.forEach((c, id) => send(c, Object.assign({ t: 'state', players: l.players, voted, locked: l.locked, mine: l.votes[id] || null, dropped: dropped.has(id) }, dm)));
     renderVotes(); renderSeats();
     if (all) onAllVoted();
@@ -1176,8 +1172,8 @@
   }
   function onAllVoted() {
     const l = lobby, votes = l.players.map(id => l.votes[id]), res = decideResult(votes, lobbyRnd), code = newCode(), n = l.players.length;
-    const sitze = demoAn() ? sitzeAuslosen(l) : null;
-    lobbySend(Object.assign({ t: 'result', votes, win: res.win, path: res.path, code, n }, sitze ? { dm: true, sitze } : null));
+    const sitze = sitzeAuslosen(l);
+    lobbySend(Object.assign({ t: 'result', votes, win: res.win, path: res.path, code, n, demo: demoAn() }, sitze ? { dm: true, sitze } : null));
     if (sitze) sitzNehmen(code, sitze.host);
     if (sitze && abend) {
       abend.code = code;
@@ -1227,7 +1223,7 @@
     const mine = on ? l.votes[l.me] : null, n = on ? l.players.length : 2;
     document.querySelectorAll('a.sheet').forEach(a => {
       const g = gameOf(a), lab = a.querySelector('.go span');
-      const offen = on && demoAn();
+      const offen = on && profilAn();
       a.querySelector('.stamp.me').classList.toggle('on', !offen && mine === g);
       renderOffeneStempel(a, g, offen);
       // nach dem Aufdecken: die Stimmen der anderen
@@ -1243,11 +1239,11 @@
     const open = n - voted, many = n > 2;
     const [title, hint] = l.locked ? [many ? 'Alle haben abgestimmt' : 'Beide haben abgestimmt', '']
       : mine && !open ? [many ? 'Alle haben abgestimmt' : 'Beide haben abgestimmt', '']
-      : mine && demoAn() ? ['Deine Stimme: ' + GAMES[mine].name, 'Noch ' + open + (open === 1 ? ' überlegt' : ' überlegen') + '. Bis alle abgestimmt haben, kann jeder noch umstimmen.']
+      : mine && profilAn() ? ['Deine Stimme: ' + GAMES[mine].name, 'Noch ' + open + (open === 1 ? ' überlegt' : ' überlegen') + '. Bis alle abgestimmt haben, kann jeder noch umstimmen.']
       : mine ? ['Deine Stimme: ' + GAMES[mine].name, many ? 'Noch ' + open + (open === 1 ? ' überlegt' : ' überlegen') + '. Bis alle abgestimmt haben, kannst du noch umstimmen.'
         : 'Dein Freund überlegt noch. Bis er abstimmt, kannst du noch umstimmen.']
       : othersVoted ? [many ? voted + ' von ' + n + ' haben abgestimmt' : 'Dein Freund hat abgestimmt', 'Jetzt du: Klick oben auf das Spiel, das du spielen willst.']
-      : demoAn() ? ['Verbunden – stimmt ab', 'Klick oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme, und ihr seht gleich, wer wofür ist. Bis alle abgestimmt haben, kann jeder noch umstimmen. Die meisten Stimmen gewinnen, bei Gleichstand entscheidet der Zufall.']
+      : profilAn() ? ['Verbunden – stimmt ab', 'Klick oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme, und ihr seht gleich, wer wofür ist. Bis alle abgestimmt haben, kann jeder noch umstimmen. Die meisten Stimmen gewinnen, bei Gleichstand entscheidet der Zufall.']
       : ['Verbunden – stimmt ab', many ? 'Klick oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme; was die anderen gewählt haben, seht ihr erst, wenn alle abgestimmt haben. Die meisten Stimmen gewinnen, bei Gleichstand entscheidet der Zufall.'
         : 'Klick oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme, und was der andere gewählt hat, seht ihr erst, wenn beide abgestimmt haben.'];
     $('voteTitle').textContent = title; $('voteHint').textContent = hint;
@@ -1271,8 +1267,8 @@
       sichtbar[next].focus();
     }
   });
-  // ---------- Demo: Profil (Name, Farbe) im Startmenü ----------
-  // Ohne Demo bleibt das Startmenü genau wie bisher; der Demo-Schalter erscheint erst, wenn der Tab einmal mit ?demo geöffnet wurde.
+  // ---------- Profil (Name, Farbe) im Startmenü ----------
+  // Der Demo-Schalter erscheint erst, wenn der Tab einmal mit ?demo geöffnet wurde; er betrifft nur noch Demo-Spiele und Demo-Funktionen.
   // Töne je Farbschlüssel: die ersten vier sind die bisherigen Platzfarben --p1…--p4
   const LOBBY_TOENE = (() => {
     const H = {
@@ -1286,12 +1282,14 @@
   const LOBBY_REIHE = ['blau', 'rot', 'gruen', 'lila', 'orange', 'pink', 'gelb', 'braun'];
   const thema = () => document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
   const ton = k => LOBBY_TOENE[thema()][k] || LOBBY_TOENE[thema()].blau;
-  // Demo gilt im Startmenü nach Schalter/Adresse; als Freund in einer Lobby entscheidet der Gastgeber (siehe Lobby)
-  function demoAn() { return lobby && lobby.role === 'guest' && 'hostDm' in lobby ? !!lobby.hostDm : Profil.demo(); }
-  function merkeZuletzt(g) { if (demoAn() && GAMES[g]) try { localStorage.setItem('spiele-zuletzt', g); } catch (e) {} }
+  // Profil, offene Abstimmung und Abend gelten immer; als Freund nur, wenn der Gastgeber sie kennt (dm im Gruß)
+  function profilAn() { return lobby && lobby.role === 'guest' && 'hostDm' in lobby ? !!lobby.hostDm : true; }
+  // Demo (Demo-Spiele, ?demo in den Links) nach Schalter/Adresse; als Freund entscheidet der Gastgeber
+  function demoAn() { return lobby && lobby.role === 'guest' && 'hostDemo' in lobby ? !!lobby.hostDemo : Profil.demo(); }
+  function merkeZuletzt(g) { if (GAMES[g]) try { localStorage.setItem('spiele-zuletzt', g); } catch (e) {} }
   // Farben, die andere in der Lobby schon haben (für den Strich im Editor)
   let belegteFarben = () => {
-    if (!lobby || !demoAn()) return [];
+    if (!lobby || !profilAn()) return [];
     return leuteJetzt().filter(x => x.lid !== lobby.me).map(x => x.farbe);
   };
   const H1_TEXT = document.querySelector('h1').textContent;
@@ -1309,54 +1307,16 @@
     }
     renderProfil(); demoSchalter.blur();
   });
-  // Wechsler A · B · C · Alle: die drei Richtungen einzeln ansehen (gemerkt im Tab)
-  const VARIANTEN = [
-    ['a', 'A', 'A: Dein Platz am Tisch – Namensschild, Spielerzahl, zuletzt gespieltes Blatt obenauf'],
-    ['b', 'B', 'B: Spieleabend im Blick – Zettel „Heute Abend“'],
-    ['c', 'C', 'C: Ruhiger – Online-Kasten auf einer Zeile, weniger Abstand'],
-    ['alle', 'Alle', 'Alle drei zusammen'],
-  ];
-  function variante() {
-    let v = null;
-    try { v = sessionStorage.getItem('spiele-variante'); } catch (e) {}
-    return VARIANTEN.some(x => x[0] === v) ? v : 'alle';
-  }
-  const vAn = k => variante() === 'alle' || variante() === k;
-  const varWahl = document.createElement('div');
-  varWahl.className = 'varianten'; varWahl.setAttribute('role', 'group'); varWahl.setAttribute('aria-label', 'Demo-Fassung');
-  VARIANTEN.forEach(([k, t, tip]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.dataset.v = k; b.textContent = t; b.title = tip;
-    b.onclick = () => { try { sessionStorage.setItem('spiele-variante', k); } catch (e) {} renderProfil(); b.blur(); };
-    varWahl.append(b);
-  });
+  // Das Startmenü zeigt alle drei Richtungen zusammen: Namensschild, Spielerzahl und zuletzt gespieltes
+  // Blatt obenauf (A), Abend-Zettel (B), ruhigerer Online-Kasten (C)
   const demoLeiste = document.createElement('div'); demoLeiste.className = 'demo-leiste';
-  demoLeiste.append(varWahl, demoSchalter);
+  demoLeiste.append(demoSchalter);
   document.body.appendChild(demoLeiste);
 
   let editorOffen = false;
   let schildFarbe = null;   // gewählte Farbe, solange noch kein Name gespeichert ist
   // Namensschild im Kopf: Name direkt tippen (speichert bei Enter oder beim Verlassen), Farbe per Klick (speichert sofort)
-  // kleine Profilzeile (Fassung ohne A): Farbpunkt, Name, „ändern“ – oder „Wie heißt du?“
-  function profilZeile() {
-    const box = $('profil'), p = Profil.laden();
-    box.replaceChildren();
-    if (p) {
-      const dot = document.createElement('span'); dot.className = 'dot'; dot.style.setProperty('--c', ton(p.farbe)[0]);
-      dot.title = Profil.FARB_NAMEN[p.farbe];
-      const n = document.createElement('span'); n.className = 'name'; n.textContent = p.name;
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'ändern';
-      b.setAttribute('aria-label', 'Name und Farbe ändern');
-      b.onclick = () => profilEditor();
-      box.append(dot, n, b);
-    } else {
-      const t = document.createElement('span'); t.textContent = 'Wie heißt du?';
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Profil anlegen';
-      b.onclick = () => profilEditor();
-      box.append(t, b);
-    }
-  }
   function profilKopf() {
-    if (!vAn('a')) return profilZeile();
     const box = $('profil'), p = Profil.laden();
     const farbe = p ? p.farbe : schildFarbe || LOBBY_REIHE.find(k => !belegteFarben().includes(k)) || 'blau';
     const alt = box.querySelector('.schild');
@@ -1448,7 +1408,7 @@
   }
   // Kopf, Begrüßung, eigene Farbe, Links und „Zuletzt gespielt“ nach Demo und Profil
   function renderProfil() {
-    const an = demoAn(), p = an ? Profil.laden() : null;
+    const an = profilAn(), demo = demoAn(), p = an ? Profil.laden() : null;
     let bekannt = false;
     try { bekannt = sessionStorage.getItem('spiele-demo') !== null; } catch (e) {}
     demoSchalter.hidden = !Profil.demo() && !bekannt;
@@ -1469,19 +1429,17 @@
     try { z = an ? localStorage.getItem('spiele-zuletzt') : null; } catch (e) {}
     sheets.forEach(a => {
       const u = a.dataset.href;
-      a.setAttribute('href', an ? u + (u.includes('?') ? '&' : '?') + 'demo' : u);
+      a.setAttribute('href', demo ? u + (u.includes('?') ? '&' : '?') + 'demo' : u);
       const zl = a.querySelector('.zuletzt');
       if (zl) zl.hidden = gameOf(a) !== z;
-      a.classList.toggle('oben', an && vAn('a') && gameOf(a) === z);
-      if (a.closest('li') && GAMES[gameOf(a)]) a.closest('li').hidden = !!GAMES[gameOf(a)].demo && !an; // Demo-Spiele nur mit Demo
+      a.classList.toggle('oben', an && gameOf(a) === z);
+      if (a.closest('li') && GAMES[gameOf(a)]) a.closest('li').hidden = !!GAMES[gameOf(a)].demo && !demo; // Demo-Spiele nur mit Demo
     });
-    document.body.classList.toggle('demo', an);
-    for (const k of ['a', 'b', 'c']) document.body.classList.toggle('v-' + k, an && vAn(k));
-    varWahl.hidden = !an;
-    varWahl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === variante())));
+    document.body.classList.toggle('demo', demo);
+    for (const k of ['a', 'b', 'c']) document.body.classList.toggle('v-' + k, an);
     renderZettel();
   }
-  // Spielerzahl je Blatt (nur im Demo sichtbar)
+  // Spielerzahl je Blatt
   const MARKEN = {
     formklau: '1–2 an einem Gerät · online zu zweit', rikoschett: '1–2 an einem Gerät · online bis 4',
     groessen: '1–2 an einem Gerät · online bis 4', hakenschlag: 'allein gegen Computer · online bis 6',
@@ -1490,10 +1448,10 @@
     const m = document.createElement('p'); m.className = 'marken'; m.textContent = MARKEN[gameOf(a)] || '';
     a.querySelector('h2').after(m);
   });
-  // ---------- Demo: Abend-Zettel im Startmenü ----------
+  // ---------- Abend-Zettel im Startmenü ----------
   // Gastgeber: der gespeicherte Abend; Freund: der zuletzt vom Gastgeber gesehene Stand. In einer Lobby zeigt die Lobby selbst den Stand.
   function zettelDaten() {
-    if (!demoAn() || lobby || !vAn('b')) return null;
+    if (!profilAn() || lobby) return null;
     let roh = null;
     try { roh = JSON.parse(sessionStorage.getItem('spiele-abend')); } catch (e) {}
     if (roh && typeof roh.code === 'string' && /^[A-Z0-9]{5}$/.test(roh.code)) {

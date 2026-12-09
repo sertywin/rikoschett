@@ -429,18 +429,18 @@ const PF_TOENE = {
 };
 const FARB_REIHE = ['blau', 'rot', 'gruen', 'gelb', 'lila', 'orange', 'pink', 'braun'];
 let nameSelbst = false;   // im Namensfeld selbst etwas anderes eingetragen: dann gilt das statt des Profilnamens
-// eigenes Profil: aus der Lobby der Sitz für diesen Code, sonst das gespeicherte (nur im Demo)
-const meinProfil = () => PF && DEMO ? (net && net.code && PF.sitz(net.code)) || PF.laden() : null;
+// eigenes Profil: aus der Lobby der Sitz für diesen Code, sonst das gespeicherte
+const meinProfil = () => PF ? (net && net.code && PF.sitz(net.code)) || PF.laden() : null;
 const meinName = () => { const p = !nameSelbst && meinProfil(); return p ? p.name : myName; };
 // Farben auf die Spieler verteilen (Wünsche in der Reihenfolge von ps); ohne einen einzigen Wunsch bleiben die Platzfarben
 function farbenVerteilen(ps, w) {
-  if (!PF || !DEMO || !w.some(Boolean)) { ps.forEach(p => { p.farbe = null; }); return; }
+  if (!PF || !w.some(Boolean)) { ps.forEach(p => { p.farbe = null; }); return; }
   const f = PF.verteilen(w.map(x => x || null), FARB_REIHE);
   ps.forEach((p, i) => { p.farbe = f[i] || null; });
 }
-// Gastgeber, Partie entschieden: an die Abend-Wertung der Lobby (nur mit Sitz aus einer Demo-Lobby)
+// Gastgeber, Partie entschieden: an die Abend-Wertung der Lobby (nur mit Sitz aus der Lobby)
 function profilErgebnis() {
-  if (!PF || !DEMO || !net || net.role !== 'host' || !PF.ausLobby(net.code) || !winner) return;
+  if (!PF || !net || net.role !== 'host' || !PF.ausLobby(net.code) || !winner) return;
   let sieger = [], text = '–';
   if (ctf()) {
     const lead = caps[0] === caps[1] ? -1 : caps[0] > caps[1] ? 0 : 1;
@@ -458,13 +458,13 @@ function profilErgebnis() {
 }
 // zurück ohne entschiedene Partie: „–“
 function profilAbbruch() {
-  if (!PF || !DEMO || !net || net.role !== 'host' || net.gemeldet || !PF.ausLobby(net.code)) return;
+  if (!PF || !net || net.role !== 'host' || net.gemeldet || !PF.ausLobby(net.code)) return;
   PF.ergebnis(net.code, { spiel: 'hakenschlag', sieger: [], text: '–' });
   net.gemeldet = true;
 }
-// aus der Demo-Lobby des Startmenüs gekommen: „Zur Spiele-Lobby“ statt „Alle Spiele“; der Gastgeber nimmt alle mit
-const ausLobby = () => !!(PF && DEMO && net && net.code && PF.ausLobby(net.code));
-const lobbyZiel = () => 'spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + '&demo';
+// aus der Lobby des Startmenüs gekommen: „Zur Spiele-Lobby“ statt „Alle Spiele“; der Gastgeber nimmt alle mit
+const ausLobby = () => !!(PF && net && net.code && PF.ausLobby(net.code));
+const lobbyZiel = () => 'spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : '');
 const heimLink = () => ausLobby() ? `<a class="home" href="${lobbyZiel()}" id="heim">‹ Zur Spiele-Lobby</a>` : '<a class="home" href="spiele.html">‹ Alle Spiele</a>';
 function zurSpieleLobby() {
   if (!net) return;
@@ -1191,6 +1191,9 @@ function viewBegin(alpha) {
   };
   for (const p of players) { put(p); if (p.hook.st !== 'idle') put(p.hook); }
   for (const s of shots) put(s);
+  // Online beim Freund: die eigene Figur gleitet in den abgeglichenen Stand, statt zu springen (reconcile)
+  const me = net && net.role === 'client' ? players[myIdx] : null;
+  if (me && !me.dead && (net.vox || net.voy)) { viewList.push(me, me.x, me.y); me.x += net.vox; me.y += net.voy; }
 }
 function viewEnd() {
   for (let k = 0; k < viewList.length; k += 3) { viewList[k].x = viewList[k + 1]; viewList[k].y = viewList[k + 2]; }
@@ -2197,13 +2200,14 @@ function onHostData(cl, d) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'hi') {
     cl.name = cleanName(d.name).slice(0, 12); cl.hi = true;
-    cl.pf = PF && DEMO ? PF.pruefen(d.p) : null;   // Demo: Profil des Freundes (Farbwunsch, id für die Abend-Wertung)
+    cl.pf = PF ? PF.pruefen(d.p) : null;   // Profil des Freundes (Farbwunsch, id für die Abend-Wertung)
     roomChanged();
     // aus der Lobby des Startmenüs: los, sobald alle aus der Lobby da sind (autoStart = so viele Spieler insgesamt)
     if (net.autoStart && state === 'lobby' && net.clients.filter(c => c.hi).length >= net.autoStart - 1) { net.autoStart = 0; startMatch(); }
     else if ((state === 'play' || state === 'count') && !players.some(p => p.remote === cl)) joinRunning(cl);
   }
   else if (d.t === 'in') {
+    cl.q = num(d.q); cl.inAt = performance.now();
     cl.rin = { l: !!d.l, r: !!d.r, f: !!d.f, h: !!d.h, a: num(d.a, NaN), jc: num(d.jc), hc: num(d.hc), fc: num(d.fc), wc: num(d.wc), w: typeof d.w === 'string' ? d.w : '' };
     // Liegt der Tab des Gastgebers im Hintergrund, zeichnet der Browser nicht mehr – dann treiben die Eingaben der Freunde das Spiel weiter
     if (document.hidden && performance.now() - last > 14) tick(performance.now(), false);
@@ -2246,7 +2250,7 @@ function joinGame(raw, patient = 0) {
   lobbyStatus('Verbinde…');
   const peer = new Peer({ debug: 0 });
   const me = net = { role: 'client', peer, conn: null, code, connected: false, room: null, snapAt: 0, gap: SNAP_MS, alpha: 1,
-    jc: 0, hc: 0, fc: 0, wc: 0, w: '', lastIn: 0, hist: [], rtt: 60, lastPing: 0 };   // rtt = Laufzeit hin und zurück in ms
+    jc: 0, hc: 0, fc: 0, wc: 0, w: '', lastIn: 0, hist: [], rtt: 60, lastPing: 0, vox: 0, voy: 0, base: Infinity, late: 0, seq: 0, sent: [], ackAt: 0 };   // rtt = Laufzeit hin und zurück in ms
   // Klappt es nicht: Meldung zeigen – oder, solange die Wartezeit läuft, in 2,5 s noch einmal versuchen
   const fail = msg => {
     if (net !== me || me.connected) return;
@@ -2259,7 +2263,7 @@ function joinGame(raw, patient = 0) {
   peer.on('open', () => {
     if (net !== me) return;
     const c = me.conn = peer.connect(PEER_PREFIX + code, { reliable: true });
-    c.on('open', () => { if (net !== me) return; me.connected = true; send(c, Object.assign({ t: 'hi', name: meinName() }, PF && DEMO ? { p: meinProfil() } : null)); });
+    c.on('open', () => { if (net !== me) return; me.connected = true; send(c, Object.assign({ t: 'hi', name: meinName() }, PF ? { p: meinProfil() } : null)); });
     c.on('data', d => { if (net === me) onClientData(d); });
     c.on('close', () => { if (net === me) leaveOnline(me.connected ? 'Die Verbindung zum Gastgeber wurde getrennt.' : 'Verbindung fehlgeschlagen.'); });
     c.on('error', () => { if (net === me) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
@@ -2292,7 +2296,7 @@ function onClientData(d) {
     if ((state !== 'play' && state !== 'count') || !Array.isArray(d.pl)) return;
     d.pl.slice(0, MAX_PLAYERS).forEach((q, i) => {
       const name = cleanName(q && q.name) || 'Spieler ' + (i + 1), ai = q && q.ai ? {} : null;
-      const f = q && PF && DEMO && PF.FARBEN.includes(q.f) ? q.f : null;
+      const f = q && PF && PF.FARBEN.includes(q.f) ? q.f : null;
       if (players[i]) { players[i].name = name; players[i].ai = ai; players[i].farbe = f; }
       else if (i === players.length) { const p = mkPlayer(i, false, name); p.ai = ai; p.farbe = f; players.push(p); }
     });
@@ -2310,19 +2314,31 @@ function beginClient(d) {
   players = pl.map((q, i) => {
     const p = mkPlayer(i, false, cleanName(q && q.name) || 'Spieler ' + (i + 1));
     p.ai = q && q.ai ? {} : null;   // nur als Kennzeichen „Computergegner“ – gerechnet wird beim Gastgeber
-    p.farbe = q && PF && DEMO && PF.FARBEN.includes(q.f) ? q.f : null;
+    p.farbe = q && PF && PF.FARBEN.includes(q.f) ? q.f : null;
     return p;
   });
   resetRound();
-  shake = 0; winner = null; matchT = T.timeLimit; time = 0; net.snapAt = 0;
+  shake = 0; winner = null; matchT = T.timeLimit; time = 0; net.snapAt = 0; Object.assign(net, { hist: [], vox: 0, voy: 0, base: Infinity, late: 0, ackAt: 0, errSince: 0, sent: net.sent || [], seq: net.seq || 0 });   // Abgleich der eigenen Figur von vorn
   state = 'count'; countT = 2.4; ov.hidden = true;
 }
 function applySnap(d) {
   if (!Array.isArray(d.p) || d.p.length !== players.length) return;
   const now = performance.now();
   net.gap = net.snapAt ? clamp(net.gap * 0.8 + (now - net.snapAt) * 0.2, 16, 120) : SNAP_MS; net.snapAt = now; net.alpha = 0;
+  const wasCount = state !== 'play';
   state = d.st ? 'play' : 'count';
   countT = num(d.ct); matchT = num(d.mt); time = num(d.tm);
+  // Quittung: der Stand des Gastgebers enthält meine Eingabe Nr. ak[0], und die gilt bei ihm seit ak[1] ms.
+  // Dazu passt mein eigener Stand zum Zeitpunkt „als ich sie abschickte, plus ak[1]“ – unabhängig davon, wie lange die Leitung gerade braucht.
+  const ak = Array.isArray(d.ak) ? d.ak : null, sentAt = ak ? net.sent[num(ak[0]) & 255] : 0;
+  net.ackAt = sentAt && net.seq - num(ak[0]) < 250 ? sentAt + clamp(num(ak[1]), 0, 500) : 0;
+  if (state === 'play') {
+    // Abstand zwischen eigener Uhr und Spieluhr des Gastgebers; der kleinste bisher gesehene ist „pünktlich“
+    const gap0 = now - time * 1000 / tempo;
+    if (wasCount) net.base = Infinity;
+    net.base = Math.min(net.base + 0.02, gap0);
+    net.late = clamp(gap0 - net.base, 0, 400);
+  }
   d.p.forEach((a, i) => {
     const p = players[i];
     if (!Array.isArray(a)) return;
@@ -2389,6 +2405,9 @@ function predictMe(gd) {
     quiet = true; moveBox(p, dt); quiet = false;   // Staub und Töne kommen vom Gastgeber, sonst gäbe es sie doppelt
   }
   p.ox = p.x; p.oy = p.y;
+  const fade = Math.exp(-gd * 12);   // der sichtbare Versatz aus dem Abgleich ist nach rund einer Viertelsekunde weg
+  net.vox *= fade; net.voy *= fade;
+  if (Math.abs(net.vox) + Math.abs(net.voy) < 0.05) net.vox = net.voy = 0;
   const H = net.hist;
   H.push({ t: performance.now(), x: p.x, y: p.y, vx: p.vx, vy: p.vy });
   while (H.length > 120) H.shift();
@@ -2398,19 +2417,47 @@ function predictMe(gd) {
 // zieht am Haken), wird ein Teil des Fehlers pro Schnappschuss ausgeglichen. Bei großem Abstand gilt sofort sein Stand.
 function reconcile(p, px, py, svx, svy, wasDead) {
   const H = net.hist, sx = p.x, sy = p.y;   // p.x/p.y tragen gerade den Stand des Gastgebers
-  const adopt = () => { p.vx = svx; p.vy = svy; H.length = 0; p.ox = p.x; p.oy = p.y; };
-  if (p.dead || wasDead || !H.length || state !== 'play') return adopt();
-  const at = performance.now() - (net.rtt + 25);
+  const glide = () => {                     // fürs Auge: den Versatz nicht auf einen Schlag zeigen, sondern ausgleiten lassen (viewBegin)
+    net.vox += px - p.x; net.voy += py - p.y;
+    if (Math.hypot(net.vox, net.voy) > 420) net.vox = net.voy = 0;   // viel zu weit (Wiedereinstieg): einfach springen
+    p.ox = p.x; p.oy = p.y;
+  };
+  const adopt = soft => { p.vx = svx; p.vy = svy; H.length = 0; if (soft) glide(); else { net.vox = net.voy = 0; p.ox = p.x; p.oy = p.y; } };
+  if (p.dead || wasDead || state !== 'play') return adopt(false);
+  const lat = (net.rtt + 25) / 1000, speed = Math.hypot(svx, svy);
+  if (!H.length) {
+    // gerade erst übernommen, noch kein eigener Verlauf zum Vergleichen: eigene Position behalten, außer sie ist weit weg
+    if (Math.hypot(sx - px, sy - py) > 260 + speed * lat) return adopt(true);
+    p.x = px; p.y = py; return;
+  }
+  // Der Schnappschuss ist eine Laufzeit alt (und manchmal noch etwas später dran, net.late): mit dem eigenen Stand von damals vergleichen
+  const at = net.ackAt || performance.now() - lat * 1000 - net.late;   // ohne Quittung: geschätzte Laufzeit
   let h = H[0];
   for (const e of H) { if (e.t <= at) h = e; else break; }
   const ex = sx - h.x, ey = sy - h.y;
-  if (Math.hypot(ex, ey) > 140) return adopt();
+  // Großer Abstand heißt: der Gastgeber weiß etwas, das hier fehlt (Treffer, Haken, Explosion). Je schneller und je länger die
+  // Leitung, desto mehr Abstand ist normal – erst darüber gilt sofort sein Stand.
+  if (Math.hypot(ex, ey) > 220 + speed * lat * 1.5) return adopt(true);
+  // Bleibt ein spürbarer Abstand länger als gut eine halbe Sekunde, kommt der schrittweise Ausgleich offenbar nicht an
+  // (etwa: der Freund hängt neben einer Kante in der Luft, auf der der Gastgeber ihn stehen sieht) – dann gilt ebenfalls sein Stand.
+  const nowMs = performance.now();
+  if (Math.hypot(ex, ey) <= 24) net.errSince = 0;
+  else if (!net.errSince) net.errSince = nowMs;
+  else if (nowMs - net.errSince > 600) { net.errSince = 0; return adopt(true); }
   const K = 0.25, KV = 0.3, cx = ex * K, cy = ey * K, cvx = (svx - h.vx) * KV, cvy = (svy - h.vy) * KV;
   p.x = px + cx; p.y = py + cy;
-  if (boxHits(p.x, p.y, p.r)) { p.x = px; p.y = py; }
+  if (boxHits(p.x, p.y, p.r)) {
+    // Ein Block liegt zwischen beiden Ständen (einer steht oben auf der Kante, der andere unten davor): schrittweise käme man nie
+    // hinüber. Bei spürbarem Abstand gilt deshalb der Stand des Gastgebers, sonst bleibt alles, wie es ist.
+    // Erst nur seitwärts oder nur in der Höhe versuchen (am Boden stört meist bloß ein winziger Höhenfehler).
+    if (!boxHits(px + cx, py, p.r)) { p.x = px + cx; p.y = py; }
+    else if (!boxHits(px, py + cy, p.r)) { p.x = px; p.y = py + cy; }
+    else if (Math.hypot(ex, ey) > 24) { p.x = sx; p.y = sy; return adopt(true); }
+    else { p.x = px; p.y = py; }
+  }
   p.vx += cvx; p.vy += cvy;
   for (const e of H) { e.x += cx; e.y += cy; e.vx += cvx; e.vy += cvy; }   // schon ausgeglichenen Fehler nicht noch einmal sehen
-  p.ox = p.x; p.oy = p.y;
+  glide();
 }
 // Zwischen zwei Schnappschüssen: Uhr, Schüsse und die eigene Zielrichtung laufen am eigenen Gerät weiter
 function clientTick(dt, now) {
@@ -2436,14 +2483,17 @@ function netTick(now) {
     if (live && now - net.lastSnap >= SNAP_MS) {
       net.lastSnap = now;
       const s = makeSnap();
-      for (const cl of net.clients) if (cl.idx >= 0 && players[cl.idx] && players[cl.idx].remote === cl) send(cl.conn, s);
+      // ak = [Nummer der letzten Eingabe dieses Freundes, wie viele ms sie beim Gastgeber schon gilt] – damit gleicht er seine eigene Figur ab
+      const t0 = performance.now();
+      for (const cl of net.clients) if (cl.idx >= 0 && players[cl.idx] && players[cl.idx].remote === cl) send(cl.conn, cl.q ? Object.assign({ ak: [cl.q, Math.round(t0 - cl.inAt)] }, s) : s);
     }
   } else if (net.connected && live && now - net.lastIn >= 16) {
     net.lastIn = now;
     const me = players[myIdx], free = ov.hidden;   // bei offenem „Pause?“-Blatt steht die eigene Figur still
     let a = null;
     if (me) { const [wx, wy] = toWorld(mouse.x, mouse.y); a = Math.round(Math.atan2(wy - me.y, wx - me.x) * 1000) / 1000; }
-    send(net.conn, { t: 'in', l: free && (held.has('KeyA') || held.has('ArrowLeft')), r: free && (held.has('KeyD') || held.has('ArrowRight')),
+    net.sent[++net.seq & 255] = performance.now();
+    send(net.conn, { t: 'in', q: net.seq, l: free && (held.has('KeyA') || held.has('ArrowLeft')), r: free && (held.has('KeyD') || held.has('ArrowRight')),
       f: free && held.has('Mouse0'), h: free && (held.has('Mouse2') || held.has('KeyE')), a, jc: net.jc, hc: net.hc, fc: net.fc, wc: net.wc, w: net.w });
   }
 }

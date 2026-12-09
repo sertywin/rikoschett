@@ -877,6 +877,25 @@ test('Demo im Menü: „Demo: an“ schaltet um, und ein eröffnetes Online-Spie
     eq(G(`demo`), false, 'Menü schaltet Demo nicht aus');
   } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false; state = 'title'`); }
 });
+test('Demo-Menü Gefechtsplan: Klicks wählen Spielart, Stufe, Modus, Karte, Ziel und Panzer; Fahnenraub sperrt 3–6', () => {
+  const CLICK = c => G(`pressed.add(${JSON.stringify(c)}); handleMeta(); pressed.clear()`);
+  try {
+    G(`demo = true; state = 'title'; menu = null; menuSel = 0; modeKey = 'classic'; mapKind = 'maze'; tankCount = 2; teamMode = false; target = 5; aiLevel = 1; render()`);
+    const codes = G(`hotspots.map(h => h.code)`);
+    for (const c of ['Art0', 'Art2', 'Ai:3', 'Mode:king', 'Map:rooms', 'Goal:10', 'Tank:4', 'Go', 'Demo', 'ShowPups', 'GameMenu'])
+      ok(codes.includes(c), 'Klickfläche fehlt: ' + c);
+    CLICK('Ai:3'); eq(G(`[menuSel, aiLevel]`), [1, 3]);
+    CLICK('Mode:hunt'); eq(G(`[modeKey, target]`), ['hunt', 10]);
+    CLICK('Map:rooms'); eq(G(`mapKind`), 'rooms');
+    CLICK('Goal:20'); eq(G(`target`), 20);
+    CLICK('Tank:4'); eq(G(`[tankCount, teamMode]`), [6, false]);
+    CLICK('Mode:ctf'); eq(G(`tankCount`), 2, 'Fahnenraub setzt auf 2');
+    G(`render()`); ok(!G(`hotspots.some(h => h.code === 'Tank:2')`), 'bei Fahnenraub ist 4 wählbar');
+    CLICK('Tank:2'); eq(G(`tankCount`), 2, 'Fahnenraub nimmt 4 Panzer an');
+    CLICK('Tank:5'); eq(G(`[tankCount, teamMode]`), [4, true]);
+    CLICK('Go'); eq(G(`[state, vsAI]`), ['play', true]);
+  } finally { G(`demo = false; state = 'title'; menu = null; modeKey = 'classic'; mapKind = 'maze'; tankCount = 2; teamMode = false; target = 5; aiLevel = 1; menuSel = 0; genMaze()`); }
+});
 test('Demo-Geist: der Tintenfresser sieht ihn nicht und jagt einen anderen (ohne Demo jagt er ihn)', () => {
   try {
     const setup = `Object.assign(players[1],{x:500,y:360,ghostT:20}); Object.assign(players[2],{x:1100,y:600,ghostT:0}); Object.assign(players[0],{x:150,y:150});
@@ -1146,12 +1165,12 @@ test('Demo-Geist online zu viert: der Gast auf Platz 3 sieht seinen eigenen Geis
   } finally { G(`net = window.__n0 === undefined ? net : window.__n0; demo = false`); }
 });
 
-// ---------- Demo: Profil (Name, Farbe) und Abend-Wertung ----------
+// ---------- Profil (Name, Farbe) und Abend-Wertung ----------
 test('Profil: Speicher leeren', () => { speicherLeeren(); G(`demo = false; net = null`); });
-test('Profil: ohne Demo heißen und färben sich Panzer wie heute', () => {
+test('Profil: auch ohne Demo heißen und färben sich Panzer nach dem Profil', () => {
   G(`localStorage.setItem('spiele-profil', JSON.stringify({id:'aaaaaaaaaaaa',name:'Robin',farbe:'lila'})); demo=false; teamMode=false; modeKey='classic'; tankCount=2; newGame(true)`);
-  eq(G(`players.map(p=>p.def.name).join('|')`), 'Spieler 1|Computer');
-  eq(G(`players[0].def.color`), G(`TH.p[0][0]`));
+  eq(G(`players.map(p=>p.def.name).join('|')`), 'Robin|Computer');
+  eq(G(`players[0].def.color`), G(`TH.pf.lila[0]`));
 });
 test('Profil: allein gegen Computer – Name und Farbe, Computer nimmt eine andere', () => {
   G(`demo=true; tankCount=4; newGame(true)`);
@@ -1226,4 +1245,19 @@ test('Fix: Gastgeber ohne Profil meldet den Sieg des Freundes', () => {
   G(`Profil.setzeLobbyspiel('HHHHH'); winner = 1; profilSieg()`);
   eq(G(`Profil.ergebnisseHolen('HHHHH').map(e => e.text)`), ['Max']);
   G(`net = null; demo = false; state = 'title'`); speicherLeeren();
+});
+test('Teamspiel: 6 s bis zum Wiedereinstieg (mit und ohne Demo), ohne Team weiter 2 s', () => {
+  const treffer = () => G(`players[1].protT = 0; players[1].shieldT = 0; hit(players[1], players[0]); players[1].respawnT`);
+  try {
+    G(`demo = false; modeKey = 'hunt'; target = 99; tankCount = 4; teamMode = true; newGame(true)`);
+    eq(treffer(), 6, 'Team, ohne Demo');
+    ok(G(`modeDesc()`).startsWith('Nach 6 Sekunden'), G(`modeDesc()`));
+    G(`demo = true; newGame(true)`);
+    eq(treffer(), 6, 'Team, Demo');
+    G(`teamMode = false; newGame(true)`);
+    eq(treffer(), 2, 'ohne Team, Demo');
+    G(`demo = false; newGame(true)`);
+    eq(treffer(), 2, 'ohne Team, ohne Demo');
+    ok(G(`modeDesc()`).startsWith('Nach 2 Sekunden'), G(`modeDesc()`));
+  } finally { G(`demo = false; teamMode = false; tankCount = 2; modeKey = 'classic'; state = 'title'`); }
 });

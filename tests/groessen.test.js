@@ -38,11 +38,10 @@ test('Größen: Namen nur als Text (Wertung, Kopfzeile)', () => {
   eq(G(`document.querySelectorAll('#score i, #turn i').length`), 0);
   ok(G(`document.getElementById('turn').textContent.includes('<i>x</i>')`), G(`document.getElementById('turn').textContent`));
 });
-test('Größen: ohne Demo bleibt alles wie heute', () => {
+test('Größen: auch ohne Demo gilt das Profil', () => {
   try {
     G(`DEMO = false; startGame()`);
-    eq(G(`who(0).name`), 'Spieler 1');
-    eq(CSSV('--p1'), G(`PF_TOENE[document.documentElement.dataset.theme].blau`));
+    eq(G(`who(0).name`), G(`Profil.laden().name`));
   } finally { G(`DEMO = true`); }
 });
 test('Größen: Farbtöne heutig, lesbar, unterscheidbar', () => {

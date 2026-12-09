@@ -36,11 +36,11 @@ test('Profil: Sitz nur für den eigenen Code, Ergebnis nur mit Sitz', () => {
 });
 
 // ---------- Task 2: Startmenü ----------
-test('Startmenü ohne Demo: wie heute', () => {
+test('Startmenü ohne Demo: Profil gilt, Links ohne ?demo', () => {
   G(`Profil.setzeDemo(false); history.replaceState(null,'',location.pathname); Profil.speichern({name:'Robin',farbe:'gruen'}); renderProfil()`);
-  eq(G(`document.querySelector('h1').textContent`), 'Was spielt ihr?');
-  ok(G(`!document.querySelector('.profil') || document.querySelector('.profil').hidden`));
-  eq(G(`document.body.style.getPropertyValue('--p1')`), '');
+  eq(G(`document.querySelector('h1').textContent`), 'Hallo Robin – was spielt ihr?');
+  ok(G(`!document.querySelector('.profil').hidden`));
+  eq(G(`document.body.style.getPropertyValue('--p1').trim()`), G(`ton('gruen')[0]`));
   ok(G(`!document.querySelector('a.sheet.rikoschett').href.includes('demo')`));
 });
 test('Startmenü: Demo-Schalter nur, wenn Demo im Tab schon einmal an war', () => {
@@ -89,15 +89,15 @@ test('Startmenü: Zuletzt gespielt', () => {
   ok(G(`!!document.querySelector('a.sheet.groessen .zuletzt:not([hidden])')`));
   ok(G(`!document.querySelector('a.sheet.rikoschett .zuletzt:not([hidden])')`));
 });
-test('Startmenü: Demo-Schalter aus – alles wie heute', () => {
-  G(`document.querySelector('.demo-toggle').click()`);
-  eq(G(`document.querySelector('h1').textContent`), 'Was spielt ihr?');
-  ok(G(`document.querySelector('.profil').hidden`));
-  ok(G(`!document.querySelector('a.sheet.groessen .zuletzt:not([hidden])')`));
-  eq(G(`document.body.style.getPropertyValue('--p2')`), '');
-  ok(G(`!document.querySelector('.demo-toggle').hidden`), 'Schalter bleibt im Tab sichtbar');
+test('Startmenü: Demo-Schalter aus – Profil bleibt, nur ?demo fällt weg', () => {
   G(`document.querySelector('.demo-toggle').click()`);
   eq(G(`document.querySelector('h1').textContent`), 'Hallo <i>Max</i> – was spielt ihr?');
+  ok(G(`!document.querySelector('.profil').hidden`));
+  ok(G(`!!document.querySelector('a.sheet.groessen .zuletzt:not([hidden])')`));
+  ok(G(`!new URL(document.querySelector('a.sheet.rikoschett').href).searchParams.has('demo')`));
+  ok(G(`!document.querySelector('.demo-toggle').hidden`), 'Schalter bleibt im Tab sichtbar');
+  G(`document.querySelector('.demo-toggle').click()`);
+  ok(G(`new URL(document.querySelector('a.sheet.rikoschett').href).searchParams.has('demo')`));
 });
 test('Lobby-Farben: heutige Töne, lesbar, unterscheidbar', () => {
   for (const th of ['light','dark']) {
@@ -161,14 +161,42 @@ test('Startmenü: ?demo bleibt im Tab gemerkt (Rückkehr aus dem Spiel ohne ?dem
   G(`sessionStorage.removeItem('spiele-demo'); history.replaceState(null,'',location.pathname + '?demo'); demoAusAdresse(); history.replaceState(null,'',location.pathname)`);
   eq(G(`Profil.demo()`), true);
 });
-test('Lobby ohne Demo: heutige Nachrichten', () => {
+test('Lobby: Code beim Zurückkommen noch belegt – der Gastgeber wartet weiter, Abend und Code bleiben', () => {
+  // PeerJS und setTimeout nachgebildet: jeder Versuch scheitert mit „unavailable-id“, die Wartezeit läuft von Hand ab
+  G(`window.__peer = window.Peer; window.__st = window.setTimeout; window.__pend = [];
+     window.Peer = function () { this.on = (ev, f) => { if (ev === 'error') this.fehler = f; }; this.destroy = () => {}; };
+     window.setTimeout = f => { __pend.push(f); return 0; };
+     abend = abendNeu('ABCDE'); abend.liste = [{ spiel: 'rikoschett', text: 'Robin' }];
+     openLobby('ABCDE')`);
+  try {
+    for (let k = 1; k <= 10; k++) {   // länger belegt, als der Gastgeber bisher gewartet hat (5 Versuche)
+      G(`lobby.peer.fehler({ type: 'unavailable-id' }); __pend.splice(0).forEach(f => f())`);
+      eq(G(`lobby && lobby.code`), 'ABCDE', 'nach Versuch ' + k + ':');
+    }
+    eq(G(`abend && abend.code`), 'ABCDE', 'Abend verloren:');
+    ok(G(`document.getElementById('lobbyStatus').textContent.includes('wieder geöffnet')`), G(`document.getElementById('lobbyStatus').textContent`));
+  } finally {
+    G(`window.Peer = window.__peer; window.setTimeout = window.__st; teardownLobby(); abend = null; setLobbyView('start'); lobbyStatus('')`);
+  }
+});
+test('Lobby ohne Demo: Namen, Stimmen und Abend gehen mit, demo ist aus', () => {
   G(`Profil.setzeDemo(false); history.replaceState(null,'',location.pathname)`);
   G(`lobby=newLobby('host','ABCDE',null); lobby.players=['host','g1']; lobby.connected=true; lobby.votes={host:'groessen'};
      lobby.guests = new Map([['g1', {send: x => window.__m = x}]]); hostUpdate()`);
-  const s = G(`window.__m`); eq(Object.keys(s).sort(), ['dropped','locked','mine','players','t','voted']);
-  eq(G(`document.querySelectorAll('#seats .chip').length`), 0);
-  eq(G(`[...document.querySelectorAll('a.sheet.groessen .stamp.on')].map(s=>s.textContent)`), ['Deine Stimme']);
+  const s = G(`window.__m`);
+  eq(Object.keys(s).sort(), ['abend','demo','dm','dropped','leute','locked','mine','players','stimmen','t','voted']);
+  eq(s.dm, true); eq(s.demo, false);
   G(`teardownLobby(); Profil.setzeDemo(true)`);
+});
+test('Lobby: Freund übernimmt die Demo nur, wenn der Gastgeber sie an hat', () => {
+  for (const d of [false, true]) {
+    G(`(()=>{ const l = newLobby('guest','DEMOX',null); l.me='g1'; l.players=['host','g1']; l.connected=true; lobby=l;
+       onLobbyData({t:'state', players:['host','g1'], voted:[], locked:false, mine:null, dropped:false, dm:true, demo:${d}, leute:[], stimmen:{}, abend:null}); })()`);
+    eq(G(`demoAn()`), d); eq(G(`profilAn()`), true);
+    eq(G(`new URL(document.querySelector('a.sheet.rikoschett').href).searchParams.has('demo')`), d);
+    G(`teardownLobby(); lobby = null`);
+  }
+  G(`Profil.setzeDemo(true); renderProfil()`);
 });
 
 // ---------- Task 4: Abend-Wertung ----------
@@ -317,59 +345,27 @@ test('Zettel: Freund merkt sich den Stand und kann wieder beitreten', () => {
   G(`${ZETTEL_KNOPF('Zettel weg')}.click()`);
   ok(G(`document.getElementById('zettel').hidden`)); eq(G(`sessionStorage.getItem('spiele-abend-gast')`), null);
 });
-test('Ohne Demo: kein Schild, kein Zettel, keine Marken, nichts obenauf, Online-Kasten wie heute', () => {
-  G(`(()=>{ const a = abendNeu('OHNED'); a.liste=[{spiel:'formklau',text:'Max'}]; abend=a; abendSpeichern(); abend=null; })();
+test('Ohne Demo: Schild, Zettel, Marken, obenauf und ruhiger Online-Kasten', () => {
+  G(`(()=>{ const a = abendNeu('OHNED'); a.liste=[{spiel:'formklau',text:'Max'}]; a.leute={bbbbbbbbbbbb:{name:'Max',farbe:'rot'}};
+     a.reihenfolge=['bbbbbbbbbbbb']; abend=a; abendSpeichern(); abend=null; lobby=null; localStorage.setItem('spiele-zuletzt','groessen'); })();
+     if (!Profil.laden()) Profil.speichern({name:'Robbie', farbe:'lila'});
      Profil.setzeDemo(false); history.replaceState(null,'',location.pathname); renderProfil()`);
-  ok(G(`document.getElementById('profil').hidden`));
-  ok(G(`document.getElementById('zettel').hidden`));
+  ok(G(`!document.getElementById('profil').hidden && !!document.querySelector('#profil .schild')`), 'kein Namensschild');
+  ok(G(`!document.getElementById('zettel').hidden`), 'kein Zettel');
   ok(G(`!document.body.classList.contains('demo')`));
-  eq(G(`getComputedStyle(document.querySelector('a.sheet.formklau .marken')).display`), 'none');
-  ok(G(`!document.querySelector('.sheet.oben')`));
-  eq(G(`getComputedStyle(document.querySelector('.inv-host p')).display`), 'block');
+  ok(G(`getComputedStyle(document.querySelector('a.sheet.formklau .marken')).display !== 'none'`), 'keine Marken');
+  ok(G(`!!document.querySelector('a.sheet.groessen.oben')`), 'nichts obenauf');
+  eq(G(`getComputedStyle(document.querySelector('.inv-host p')).display`), 'none', 'Online-Kasten nicht ruhig');
   G(`sessionStorage.removeItem('spiele-abend'); Profil.setzeDemo(true); renderProfil()`);
 });
 
-// ---------- Wechsler A · B · C · Alle (Demo) ----------
-const VAR = v => G(`[...document.querySelectorAll('.varianten button')].find(b => b.dataset.v === '${v}').click()`);
-const zettelAbend = () => G(`(()=>{ const a = abendNeu('VARIA'); a.liste=[{spiel:'formklau',text:'Max'}]; a.leute={bbbbbbbbbbbb:{name:'Max',farbe:'rot'}};
-  a.reihenfolge=['bbbbbbbbbbbb']; abend=a; abendSpeichern(); abend=null; lobby=null; localStorage.setItem('spiele-zuletzt','groessen'); renderProfil(); })()`);
-test('Wechsler: im Demo sichtbar, „Alle“ ist vorgewählt', () => {
-  G(`Profil.setzeDemo(true); sessionStorage.removeItem('spiele-variante'); if (!Profil.laden()) Profil.speichern({name:'Robbie', farbe:'lila'}); renderProfil()`); zettelAbend();
-  ok(G(`!!document.querySelector('.varianten') && !document.querySelector('.varianten').hidden`), 'kein Wechsler');
-  eq(G(`[...document.querySelectorAll('.varianten button')].map(b => b.textContent)`), ['A', 'B', 'C', 'Alle']);
-  eq(G(`document.querySelector('.varianten [aria-pressed=true]').dataset.v`), 'alle');
-  ok(G(`!!document.querySelector('#profil .schild') && !document.getElementById('zettel').hidden && document.body.classList.contains('v-c')`));
-});
-test('Wechsler A: nur Namensschild, Marken, obenauf', () => {
-  VAR('a');
-  ok(G(`!!document.querySelector('#profil .schild')`));
-  ok(G(`getComputedStyle(document.querySelector('a.sheet.formklau .marken')).display !== 'none'`));
-  ok(G(`!!document.querySelector('a.sheet.groessen.oben')`));
-  ok(G(`document.getElementById('zettel').hidden`), 'Zettel bei A');
-  eq(G(`getComputedStyle(document.querySelector('.inv-host p')).display`), 'block', 'Online-Kasten wie vorher');
-  eq(G(`sessionStorage.getItem('spiele-variante')`), 'a');
-  eq(G(`document.querySelector('.varianten [aria-pressed=true]').dataset.v`), 'a');
-});
-test('Wechsler B: nur der Zettel, Profil als kleine Zeile', () => {
-  VAR('b');
-  ok(G(`!document.querySelector('#profil .schild')`));
-  ok(G(`[...document.querySelectorAll('#profil button')].some(b => b.textContent === 'ändern')`), G(`document.getElementById('profil').textContent`));
-  ok(G(`!document.getElementById('zettel').hidden`));
-  eq(G(`getComputedStyle(document.querySelector('a.sheet.formklau .marken')).display`), 'none');
-  ok(G(`!document.querySelector('.sheet.oben')`));
-  eq(G(`getComputedStyle(document.querySelector('.inv-host p')).display`), 'block');
-});
-test('Wechsler C: nur ruhiger Online-Kasten', () => {
-  VAR('c');
-  eq(G(`getComputedStyle(document.querySelector('.inv-host p')).display`), 'none');
-  ok(G(`document.getElementById('zettel').hidden`));
-  ok(G(`!document.querySelector('#profil .schild')`));
-});
-test('Wechsler: ohne Demo unsichtbar und ohne Wirkung', () => {
-  G(`Profil.setzeDemo(false); history.replaceState(null,'',location.pathname); renderProfil()`);
-  ok(G(`document.querySelector('.varianten').hidden`));
-  ok(G(`!document.body.classList.contains('v-c')`));
-  G(`Profil.setzeDemo(true); renderProfil()`); VAR('alle');
-  eq(G(`sessionStorage.getItem('spiele-variante')`), 'alle');
-  G(`sessionStorage.removeItem('spiele-abend'); renderProfil()`);
+// ---------- Startmenü: die Fassung „Alle“ ist fest ----------
+test('Kein Wechsler mehr: alle drei Richtungen gelten, mit und ohne Demo', () => {
+  for (const d of [true, false]) {
+    G(`Profil.setzeDemo(${d}); if (!Profil.laden()) Profil.speichern({name:'Robbie', farbe:'lila'}); renderProfil()`);
+    ok(G(`!document.querySelector('.varianten')`), 'Wechsler noch da');
+    ok(G(`['v-a','v-b','v-c'].every(k => document.body.classList.contains(k))`), 'nicht alle Richtungen');
+    ok(G(`!!document.querySelector('#profil .schild')`), 'kein Namensschild');
+  }
+  G(`Profil.setzeDemo(true); sessionStorage.removeItem('spiele-abend'); renderProfil()`);
 });
