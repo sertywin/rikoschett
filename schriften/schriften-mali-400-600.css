@@ -1,5 +1,6 @@
-/* Schriften der Sammlung, selbst gehostet statt von Google Fonts (keine Anfrage an Google, keine IP-Weitergabe).
-   Lizenz: SIL Open Font License 1.1, siehe LIZENZ.md. Nur lateinische Zeichen (latin, latin-ext).
+/* Schriften der Sammlung, selbst gehostet statt von Google Fonts (keine Anfrage an Google, keine IP-Weitergabe an Google).
+   Lizenz: SIL Open Font License 1.1, nur Permanent Marker Apache License 2.0, siehe LIZENZ.md. Nur lateinische Zeichen
+   (latin, latin-ext; Permanent Marker gibt es nur in latin).
    schriften.css: alle Schnitte. schriften-mali-400-600.css: Mali nur 400 und 600 – für Seiten, die vorher nur diese
    geladen haben; dort fällt Mali 500/700 wie bisher auf 400/600 zurück, damit alles aussieht wie vorher. */
 /* Caveat Brush 400, latin-ext */
