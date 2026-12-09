@@ -136,21 +136,21 @@
   .card p.notice{margin:0 0 16px;padding:8px 12px;border-radius:8px;background:var(--paper);color:var(--ink);font-size:15px}
   .label small{font-weight:400;color:var(--text-2)}
   .roster{list-style:none;margin:0 0 16px;padding:0;font-size:15px;line-height:28px;columns:2}
-  /* Demo, Gefechtsplan (plan.css): breites Menüblatt über der Höhle, Schritte statt Knopfreihen */
-  .ui-neu .card.plan-karte{width:min(980px,100%);padding:28px 36px 30px}
-  .ui-neu .plan-karte h2{font-size:64px;line-height:68px;margin:0}
-  .ui-neu .plan-karte .menu-intro{margin:6px 0 0}
-  .ui-neu .plan-karte .plan-tile .plan-ic{color:var(--ink)}
-  .ui-neu .plan-karte .plan-ic.skizze{width:96px;height:44px}
-  .ui-neu .plan-karte .plan-tile .plan-t{font-size:26px}
-  .ui-neu .plan-karte .more{margin:22px 0 18px}
-  .ui-neu .plan-karte .plan-fuss .hint{margin:0;padding:0;border:0}
-  .ui-neu .plan-karte .plan-fuss .plan-feld{gap:10px;margin-left:auto}
+  /* Gefechtsplan (plan.css): breites Menüblatt über der Höhle, Schritte statt Knopfreihen */
+  .card.plan-karte{width:min(980px,100%);padding:28px 36px 30px}
+  .plan-karte h2{font-size:64px;line-height:68px;margin:0}
+  .plan-karte .menu-intro{margin:6px 0 0}
+  .plan-karte .plan-tile .plan-ic{color:var(--ink)}
+  .plan-karte .plan-ic.skizze{width:96px;height:44px}
+  .plan-karte .plan-tile .plan-t{font-size:26px}
+  .plan-karte .more{margin:22px 0 18px}
+  .plan-karte .plan-fuss .hint{margin:0;padding:0;border:0}
+  .plan-karte .plan-fuss .plan-feld{gap:10px;margin-left:auto}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 <script src="profil.js"></script>
-<!-- Demo: Gefechtsplan-Menü (nur mit .ui-neu) -->
+<!-- Gefechtsplan-Menü: Schritte, Rotstift um die Wahl -->
 <link rel="stylesheet" href="plan.css">
 <script src="plan.js"></script>
 </head>
@@ -2618,7 +2618,7 @@ const optGroup = (label, key, list, cur, attr, slim) => `${slim ? '<div class="o
       ${list.map(([k, top, small, kb]) => `<button class="opt${slim ? ' slim' : ''}" data-${attr}="${k}" aria-pressed="${String(k) === String(cur)}"${slim && small ? ` title="${small}"` : ''}>
         <span class="top">${top}${kb && !UI_NEU ? `<kbd>${kb}</kbd>` : ''}</span>${slim ? '' : `<small>${small}</small>`}</button>`).join('')}
     </div>${slim ? '</div>' : ''}`;
-// Demo: Menü als Gefechtsplan (plan.css/plan.js) – Spielart und Karte als Kacheln (die Karte als Skizze aus MAP_SRC),
+// Menü als Gefechtsplan (plan.css/plan.js) – Spielart und Karte als Kacheln (die Karte als Skizze aus MAP_SRC),
 // Gegner, Stärke und Tempo als runde Wahlknöpfe, Online und Los unten rechts. Die Knöpfe tragen dieselben data-*-Felder
 // wie die alten, die Klicks verdrahtet showCard wie gehabt.
 const PLAN_ICON = { dm: '<circle cx="16" cy="16" r="9"/><path d="M16 3v7M16 22v7M3 16h7M22 16h7"/>', ctf: '<path d="M9 28V4"/><path d="M9 5l15 4-15 6z" fill="currentColor" fill-opacity=".18"/>' };
@@ -2660,30 +2660,12 @@ function planMenu(go) {
 }
 let moreOpen = false;   // „Steuerung und Waffen“ bleibt beim Umschalten der Auswahl so, wie man es gelassen hat
 function showCard(kind) {
-  card.classList.toggle('plan-karte', UI_NEU && kind === 'menu');   // Demo: breites Gefechtsplan-Blatt
+  card.classList.toggle('plan-karte', kind === 'menu');   // Menü: breites Gefechtsplan-Blatt
   if (ONLINE_CARDS.includes(kind)) return showOnlineCard(kind);
   if (kind === 'over') overAt = performance.now();
   const client = !!net && net.role === 'client';
   const go = kind === 'pause' ? 'Weiter <kbd>Esc</kbd>' : kind === 'menu' ? 'Los geht\'s <kbd>Leertaste</kbd>' : 'Noch mal <kbd>Leertaste</kbd>';
-  if (kind === 'menu' && UI_NEU) card.innerHTML = planMenu(go);
-  else if (kind === 'menu') card.innerHTML = `
-    <a class="home" href="spiele.html">‹ Alle Spiele</a>
-    <h2><span class="hook">Hakenschlag</span></h2>
-    ${notice ? `<p class="notice" role="status">${esc(notice)}</p>` : ''}
-    <p class="menu-intro">Enterhaken, sechs Waffen und Höhlen – allein gegen den Computer oder online mit Freunden.</p>
-    ${optGroup('Spielart', 'S', Object.entries(MODES).map(([k, m]) => [k, m.name, m.desc]), modeKey, 'mode', true)}
-    ${optGroup('Karte', '', MAP_KEYS.map((k, i) => [k, MAP_SRC[k].name, MAP_SRC[k].desc, i + 1]), mapKey, 'map')}
-    ${optGroup('Gegner', 'G', BOT_COUNTS.map(n => [n, n === 0 ? 'Üben' : n, n === 0 ? 'allein, ohne Zeit' : n === 1 ? 'Duell' : n + ' Computergegner']), botCount, 'bots', true)}
-    ${optGroup('Stärke', 'C', Object.entries(AI_LEVELS).map(([k, l]) => [k, l.name, l.desc]), level, 'level', true)}
-    ${optGroup('Tempo', 'T', Object.entries(TEMPOS).map(([k, t]) => [k, t.name, t.desc]), tempoKey, 'tempo', true)}
-    <details class="more"${moreOpen ? ' open' : ''}>
-      <summary>Steuerung und Waffen</summary>
-      ${keyTable()}
-      <div class="weapons">Hammer und Pistole hast du immer. <b>Schrotflinte</b>, <b>Granatwerfer</b> und <b>Laser</b> liegen auf der Karte, dazu <b>Herzen</b> und <b>Rüstung</b>. In der Mitte jeder Karte liegt ein <b>Scharfschützengewehr</b> mit 5 Schuss: Der erste Treffer zeichnet den Gegner (roter Ring), der zweite ist sofort tödlich. Die eigene Granate schubst dich hoch – damit kommst du überall hin. Am grauen Klebeband rutscht der Haken ab, Rotstift ist tödlich.</div>
-      <p class="tips">${hintsOn ? 'Im Spiel zeigen dir Tipps den Haken. <a href="#" id="tipsoff">Tipps ausschalten</a>' : 'Die Tipps im Spiel sind aus. <a href="#" id="tipson">Wieder einschalten</a>'}</p>
-    </details>
-    <div class="stack two"><button id="go">${go}</button><button id="online" class="secondary">Online${UI_NEU ? '' : ' <kbd>O</kbd>'}</button></div>
-    ${hintsOn ? '<p class="hint">Neu hier? Probier den Haken erst unter „Üben“ aus.</p>' : ''}`;
+  if (kind === 'menu') card.innerHTML = planMenu(go);
   else if (kind === 'pause') card.innerHTML = `
     ${heimLink()}
     <h2>Pause</h2>
