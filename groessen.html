@@ -240,15 +240,24 @@
     .keys,.hide-sm{display:none}
   }
   /* Demo, einheitlich: Startseite als Menükarte, Auswahl als Kästen (wie Hakenschlag/Rauswurf) */
-  .ui-neu #start{width:min(500px,100%);box-sizing:border-box;padding:32px;margin:8px auto 24px;background:var(--sheet);
-    border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2)}
-  .ui-neu #start .on-cols{grid-template-columns:minmax(0,1fr);gap:20px}
-  .ui-neu .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0;background:none;border:0;border-radius:0;margin:0 0 20px}
-  .ui-neu .pick span{padding:10px 12px;border:1px solid var(--line-strong);border-radius:8px;color:var(--ink);text-align:center}
-  .ui-neu .pick label:hover span{background:var(--hover)}
-  .ui-neu .pick input:checked+span{border:2px solid var(--ink);padding:9px 11px;background:var(--paper);color:var(--ink)}
+  /* Demo, Gefechtsplan (plan.css/plan.js): breites Blatt auf Millimeterpapier, „Wer spielt?“ als Bildkacheln,
+     die Wahl kreist der Rotstift ein, Los unten rechts */
+  .ui-neu .sheet:has(#start:not([hidden])){background-color:var(--sheet);
+    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+      linear-gradient(color-mix(in srgb,var(--grid) 45%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--grid) 45%,transparent) 1px,transparent 1px);
+    background-size:25px 25px,25px 25px,5px 5px,5px 5px}
+  .ui-neu #start{width:min(1000px,100%);box-sizing:border-box;padding:28px 8px 32px;margin:0 auto}
+  .ui-neu #start h1{font-size:72px;line-height:1;margin:8px 0 0}
+  .ui-neu #start .lead{margin:10px 0 28px}
+  .ui-neu .pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0;background:none;border:0;border-radius:0;margin:0}
+  .ui-neu .pick .plan-tile{min-height:96px}
+  .ui-neu .pick .plan-ic{width:72px;height:56px}
+  .ui-neu .pick label:has(input:focus-visible){outline:2px solid var(--p1);outline-offset:3px}
+  .ui-neu #online{margin-top:24px}
+  .ui-neu #start .how{margin:0;max-width:70ch}
+  .ui-neu #goWrap{display:flex;justify-content:flex-end;margin-top:28px}
   .ui-neu button.btn{height:44px;padding:0 20px;font:600 15px/20px var(--ui)}
-  .ui-neu #goWrap button{width:100%}
+  @media (max-width:640px){.ui-neu .pick{grid-template-columns:1fr}.ui-neu #start h1{font-size:52px}}
   .ui-neu .sheet:has(#start:not([hidden])) .top{display:none}
   .ui-neu #start a.home{display:inline-flex;margin:-12px 0 8px -4px;padding:2px 4px;border-radius:6px;font:500 15px/24px var(--ui);
     color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
@@ -262,6 +271,9 @@
   integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 <script src="netz.js"></script>
 <script src="profil.js"></script>
+<!-- Demo: Gefechtsplan-Menü (nur mit .ui-neu) -->
+<link rel="stylesheet" href="plan.css">
+<script src="plan.js"></script>
 </head>
 <body>
 <main class="sheet">
@@ -398,6 +410,23 @@ if (UI_NEU) {
   document.getElementById('start').prepend(home);
   document.querySelectorAll('#go kbd, #again kbd').forEach(k => { k.textContent = 'Leertaste'; });
   document.querySelector('#again').firstChild.textContent = 'Noch mal';
+  // Gefechtsplan: „Wer spielt?“ als Bildkacheln, „So geht’s“ darunter, Los unten rechts
+  const figur = (x, c) => `<circle cx="${x}" cy="13" r="6" fill="${c}"/><path d="M${x} 20v17M${x - 8} 27h16M${x} 37l-6 13M${x} 37l6 13" stroke="${c}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
+  const WER = {
+    '1': ['Allein', '8 Runden, nur du', figur(22, 'var(--p1)') + '<g stroke="var(--ink)" stroke-width="1.5" fill="none"><rect x="44" y="4" width="12" height="47" rx="1.5"/><path d="M44 12h5M44 20h7M44 28h5M44 36h7M44 44h5"/></g>'],
+    '2': ['Zu zweit', 'nacheinander an einem Gerät', figur(22, 'var(--p1)') + figur(50, 'var(--p2)')],
+    online: ['Online', 'jeder an seinem Gerät', '<path d="M22 8Q36-6 50 8" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 4" fill="none"/>' + figur(14, 'var(--p1)') + figur(58, 'var(--p2)')],
+  };
+  const pick = document.querySelector('#start .pick');
+  pick.insertAdjacentHTML('beforebegin', '<h3 class="plan-step"><i>1</i>Wer spielt?</h3>');
+  pick.querySelectorAll('label').forEach(l => {
+    const inp = l.querySelector('input'), [t, sub, bild] = WER[inp.value];
+    l.className = 'plan-tile'; l.dataset.plan = 'wer'; l.dataset.planKey = inp.value;
+    l.querySelector('span').outerHTML = `<svg class="plan-ic" viewBox="0 0 72 56" aria-hidden="true">${bild}</svg><div><b class="plan-t">${t}</b><small class="plan-s">${sub}</small></div>`;
+  });
+  document.querySelector('#start .how').insertAdjacentHTML('beforebegin', '<h3 class="plan-step">So geht’s</h3>');
+  document.getElementById('start').append(document.getElementById('goWrap'));
+  document.getElementById('go').classList.add('plan-go');
 }
 // Töne je Farbschlüssel; die ersten vier sind die heutigen --p1…--p4
 const PF_TOENE = {

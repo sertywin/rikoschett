@@ -101,3 +101,19 @@ test('Fix: aus der Demo-Lobby führt „Zur Lobby“ in die Spiele-Lobby', () =>
   try { eq(G(`window.__z`), 1); ok(G(`state !== 'lobby'`), 'eigener Raum geöffnet'); }
   finally { G(`zurSpieleLobby = window.__oz; net = null; state = 'menu'; ov.hidden = true`); speicherLeeren(); }
 });
+test('Demo-Menü Gefechtsplan: Spielart und Karte als Kacheln, die Wahl kreist der Rotstift ein', () => {
+  try {
+    G(`net = null; setMode('dm'); setBots(3); showCard('menu')`);
+    ok(G(`card.classList.contains('plan-karte')`), 'kein breites Menüblatt');
+    eq(G(`document.querySelectorAll('#card .plan-tile[data-mode]').length`), 2);
+    eq(G(`document.querySelectorAll('#card .plan-tile[data-map]').length`), G(`MAP_KEYS.length`));
+    G(`document.querySelector('#card [data-mode="ctf"]').click()`);
+    eq(G(`modeKey`), 'ctf');
+    eq(G(`document.querySelector('#card [data-mode="ctf"]').getAttribute('aria-pressed')`), 'true');
+    G(`Plan.abgleichen()`);
+    ok(G(`!!document.querySelector('#card [data-mode="ctf"] > .plan-kreis')`), 'kein Rotstift um die Wahl');
+    eq(G(`document.querySelectorAll('#card .plan-kreis').length`), 2, 'Spielart und Karte eingekreist');
+    G(`document.querySelector('#card [data-bots="1"]').click()`); eq(G(`botCount`), 1);
+    G(`showCard('pause')`); ok(G(`!card.classList.contains('plan-karte')`), 'Pause-Blatt ist breit');
+  } finally { G(`setMode('dm'); setBots(3); state = 'menu'; ov.hidden = true`); }
+});
