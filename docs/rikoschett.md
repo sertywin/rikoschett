@@ -34,6 +34,7 @@ Neues kommt zuerst in den Demo-Modus: unten rechts im Menü „Demo: an“ klick
 - **Tintenfresser:** jagt 20 s, frisst nur einen, Schüsse lähmen ihn länger, Verwirrung verwirrt ihn kurz mit.
 - **Zielvisier:** zeigt 20 s die ganze Schussbahn mit allen Abprallern.
 - **Klon:** ein zweiter Panzer fährt 15 s als Trupp neben dir her und schießt mit, wenn du schießt.
+- **Teams:** Wer im Teamspiel (2 gegen 2, 3 gegen 3) abgeschossen wird, ist erst nach 6 statt 2 Sekunden wieder dabei – ein Abschuss bringt dem anderen Team spürbar Überzahl.
 - **Herausgenommen:** Minen und 3-fach.
 
 Mit `?demo&fresser` taucht der Tintenfresser alle paar Sekunden auf (zum Ausprobieren).

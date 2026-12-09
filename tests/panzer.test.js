@@ -1246,3 +1246,16 @@ test('Fix: Gastgeber ohne Profil meldet den Sieg des Freundes', () => {
   eq(G(`Profil.ergebnisseHolen('HHHHH').map(e => e.text)`), ['Max']);
   G(`net = null; demo = false; state = 'title'`); speicherLeeren();
 });
+test('Demo: im Teamspiel 6 s bis zum Wiedereinstieg, ohne Team oder ohne Demo weiter 2 s', () => {
+  const treffer = () => G(`players[1].protT = 0; players[1].shieldT = 0; hit(players[1], players[0]); players[1].respawnT`);
+  try {
+    G(`demo = true; modeKey = 'hunt'; target = 99; tankCount = 4; teamMode = true; newGame(true)`);
+    eq(treffer(), 6, 'Demo, Team');
+    ok(G(`modeDesc()`).startsWith('Nach 6 Sekunden'), G(`modeDesc()`));
+    G(`teamMode = false; newGame(true)`);
+    eq(treffer(), 2, 'Demo, ohne Team');
+    G(`demo = false; teamMode = true; newGame(true)`);
+    eq(treffer(), 2, 'Team, ohne Demo');
+    ok(G(`modeDesc()`).startsWith('Nach 2 Sekunden'), G(`modeDesc()`));
+  } finally { G(`demo = false; teamMode = false; tankCount = 2; modeKey = 'classic'; state = 'title'`); }
+});
