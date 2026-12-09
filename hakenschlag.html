@@ -434,6 +434,7 @@ const PF = window.Profil || null;
 let DEMO = new URLSearchParams(location.search).has('demo');
 // Demo, einheitlich: Tasten nur noch zum Starten; Auswahl per Klick, ohne Tastenkappen
 const UI_NEU = document.documentElement.classList.contains('ui-neu');
+if (UI_NEU) Plan.hand('.card button');   // Demo: alle Knöpfe der Karten mit Rand von Hand
 // Töne je Farbschlüssel; die ersten fünf sind die heutigen --p1…--p5 (--p6 Grau ist keine Profilfarbe)
 const PF_TOENE = {
   light: { blau: '#1f6f86', rot: '#d0553a', gruen: '#3d8a4c', gelb: '#b8841c', lila: '#7b4fa6', orange: '#e0700f', pink: '#cc4f8a', braun: '#7a4f33' },
@@ -2621,12 +2622,33 @@ const optGroup = (label, key, list, cur, attr, slim) => `${slim ? '<div class="o
 // Menü als Gefechtsplan (plan.css/plan.js) – Spielart und Karte als Kacheln (die Karte als Skizze aus MAP_SRC),
 // Gegner, Stärke und Tempo als runde Wahlknöpfe, Online und Los unten rechts. Die Knöpfe tragen dieselben data-*-Felder
 // wie die alten, die Klicks verdrahtet showCard wie gehabt.
-const PLAN_ICON = { dm: '<circle cx="16" cy="16" r="9"/><path d="M16 3v7M16 22v7M3 16h7M22 16h7"/>', ctf: '<path d="M9 28V4"/><path d="M9 5l15 4-15 6z" fill="currentColor" fill-opacity=".18"/>' };
+// Demo: reine Linien-Icons ohne Füllung (wie im Asset-Blatt): gekreuzte Schwerter für „Jeder gegen jeden“, Fahne für „Flagge erobern“
+const PLAN_ICON = UI_NEU
+  ? { dm: '<path d="M26 6L12 20M9 17l6 6M12 20l-6 6M6 6l14 14M23 17l-6 6M20 20l6 6"/>', ctf: '<path d="M9 28V4"/><path d="M9 5l15 4-15 6z"/>' }
+  : { dm: '<circle cx="16" cy="16" r="9"/><path d="M16 3v7M16 22v7M3 16h7M22 16h7"/>', ctf: '<path d="M9 28V4"/><path d="M9 5l15 4-15 6z" fill="currentColor" fill-opacity=".18"/>' };
+// Kartenskizze: ohne Demo die Wände als Fläche; in der Demo als Linie – nur die Kanten zwischen Wand und Luft, wie mit dem Stift umfahren
 function mapSkizze(k) {
   const rows = MAP_SRC[k].rows, h = rows.length, w = rows[0].length;
-  let r = '';
-  rows.forEach((row, y) => { for (let x = 0; x < w;) { if (row[x] !== '#') { x++; continue; } let e = x; while (row[e] === '#') e++; r += `<rect x="${x}" y="${y}" width="${e - x}" height="1"/>`; x = e; } });
-  return `<svg class="plan-ic skizze" viewBox="0 0 ${w} ${h}" aria-hidden="true"><g fill="var(--ink)" opacity=".75">${r}</g></svg>`;
+  if (!UI_NEU) {
+    let r = '';
+    rows.forEach((row, y) => { for (let x = 0; x < w;) { if (row[x] !== '#') { x++; continue; } let e = x; while (row[e] === '#') e++; r += `<rect x="${x}" y="${y}" width="${e - x}" height="1"/>`; x = e; } });
+    return `<svg class="plan-ic skizze" viewBox="0 0 ${w} ${h}" aria-hidden="true"><g fill="var(--ink)" opacity=".75">${r}</g></svg>`;
+  }
+  const wand = (x, y) => x < 0 || y < 0 || x >= w || y >= h || rows[y][x] === '#';
+  let d = '';
+  for (let y = 0; y <= h; y++) for (let x = 0; x < w;) {   // waagrechte Kanten zwischen Zeile y − 1 und y
+    const o = wand(x, y - 1);
+    if (o === wand(x, y)) { x++; continue; }
+    let e = x; while (e < w && wand(e, y - 1) === o && wand(e, y) !== o) e++;
+    d += `M${x} ${y}H${e}`; x = e;
+  }
+  for (let x = 0; x <= w; x++) for (let y = 0; y < h;) {   // senkrechte Kanten zwischen Spalte x − 1 und x
+    const l = wand(x - 1, y);
+    if (l === wand(x, y)) { y++; continue; }
+    let e = y; while (e < h && wand(x - 1, e) === l && wand(x, e) !== l) e++;
+    d += `M${x} ${y}V${e}`; y = e;
+  }
+  return `<svg class="plan-ic skizze" viewBox="-1 -1 ${w + 2} ${h + 2}" aria-hidden="true"><path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
 const planChips = (list, cur, attr) => list.map(([k, label, tip]) =>
   `<button class="plan-chip" data-${attr}="${k}" aria-pressed="${String(k) === String(cur)}"${tip ? ` title="${esc(tip)}"` : ''}>${label}</button>`).join('');

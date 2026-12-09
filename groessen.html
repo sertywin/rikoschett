@@ -413,7 +413,9 @@ if (UI_NEU) {
 }
 {
   // Gefechtsplan (plan.css/plan.js): „Wer spielt?“ als Bildkacheln, „So geht’s“ darunter, Los unten rechts
-  const figur = (x, c) => `<circle cx="${x}" cy="13" r="6" fill="${c}"/><path d="M${x} 20v17M${x - 8} 27h16M${x} 37l-6 13M${x} 37l6 13" stroke="${c}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
+  const figur = UI_NEU   // Demo: reine Linien, Kopf als Kreis (wie im Asset-Blatt)
+    ? (x, c) => `<g stroke="${c}" stroke-width="2.5" stroke-linecap="round" fill="none"><circle cx="${x}" cy="12" r="6"/><path d="M${x} 18v18M${x - 8} 26h16M${x} 36l-6 14M${x} 36l6 14"/></g>`
+    : (x, c) => `<circle cx="${x}" cy="13" r="6" fill="${c}"/><path d="M${x} 20v17M${x - 8} 27h16M${x} 37l-6 13M${x} 37l6 13" stroke="${c}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
   const WER = {
     '1': ['Allein', '8 Runden, nur du', figur(22, 'var(--p1)') + '<g stroke="var(--ink)" stroke-width="1.5" fill="none"><rect x="44" y="4" width="12" height="47" rx="1.5"/><path d="M44 12h5M44 20h7M44 28h5M44 36h7M44 44h5"/></g>'],
     '2': ['Zu zweit', 'nacheinander an einem Gerät', figur(22, 'var(--p1)') + figur(50, 'var(--p2)')],
@@ -429,6 +431,7 @@ if (UI_NEU) {
   document.querySelector('#start .how').insertAdjacentHTML('beforebegin', '<h3 class="plan-step">So geht’s</h3>');
   document.getElementById('start').append(document.getElementById('goWrap'));
   document.getElementById('go').classList.add('plan-go');
+  Plan.hand('button.btn, button.step');   // Demo: Knöpfe mit Rand von Hand (wirkt nur mit .ui-neu)
 }
 // Töne je Farbschlüssel; die ersten vier sind die heutigen --p1…--p4
 const PF_TOENE = {

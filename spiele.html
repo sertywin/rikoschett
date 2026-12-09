@@ -1291,6 +1291,7 @@
     desk.insertAdjacentHTML('beforebegin', '<h2 class="plan-step start-schritt"><i>1</i>Welches Spiel?</h2>');
     desk.insertAdjacentHTML('afterend', '<p class="plan-tasten"><kbd>←</kbd><kbd>→</kbd><span>Spiel wählen</span><kbd>Leertaste</kbd><span>los</span></p>');
     const inv = $('invTitle'); inv.classList.add('plan-step'); inv.innerHTML = '<i>2</i>Online mit Freunden';
+    Plan.hand('.invite button, .zettel button, .profil button, .pf-edit button:not(.farben button)');   // Knöpfe mit Rand von Hand
     const waehle = s => sheets.forEach(x => x.classList.toggle('on', x === s));
     sheets.forEach(s => {
       s.dataset.plan = 'spiel'; s.dataset.planKey = s.dataset.key;

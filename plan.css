@@ -62,3 +62,44 @@
 @media (prefers-reduced-motion:reduce){:root:root .plan-kreis.neu path{animation:none;stroke-dashoffset:0}}
 @media (max-width:720px){:root:root .plan-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:480px){:root:root .plan-tiles{grid-template-columns:1fr}}
+
+/* Rand von Hand (plan.js setzt data-hand und ein SVG dahinter): Tusche-Strich, Buntstift-Schraffur, Fläche im selben SVG,
+   damit auch die Kante der Füllung von Hand ist. blatt = Kachel auf Papier, voll = Tusche-Knopf, leer = Knopf mit Rand. */
+:root.ui-neu [data-hand="blatt"],:root.ui-neu [data-hand="voll"],:root.ui-neu [data-hand="leer"],
+:root.ui-neu [data-hand="blatt"]:hover,:root.ui-neu [data-hand="voll"]:hover,:root.ui-neu [data-hand="leer"]:hover,
+:root.ui-neu [data-hand][aria-pressed="true"]{background:transparent;border-color:transparent;box-shadow:none;isolation:isolate}
+:root.ui-neu .plan-rand{position:absolute;z-index:-1;margin:0;max-width:none;pointer-events:none;overflow:visible}
+:root.ui-neu .plan-rand-flaeche{fill:none}
+:root.ui-neu .plan-rand-strich{fill:none;stroke:var(--line-strong);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;transition:stroke .15s}
+:root.ui-neu .plan-rand-schraffur{fill:none;stroke:var(--ink);stroke-width:1.1;stroke-linecap:round;opacity:.06;transition:opacity .18s}
+:root.ui-neu [data-hand]:hover:not(:disabled) .plan-rand-strich,:root.ui-neu [data-hand="blatt"].on .plan-rand-strich,
+:root.ui-neu [data-hand][aria-pressed="true"] .plan-rand-strich,:root.ui-neu [data-hand]:has(input:checked) .plan-rand-strich{stroke:var(--ink)}
+:root.ui-neu .plan-rand-strich.zwei{stroke-width:1;opacity:.45}
+:root.ui-neu [data-hand]:hover:not(:disabled) .plan-rand-schraffur{opacity:.13}
+/* Kachel: Papierfläche, Schraffur erst beim Draufzeigen */
+:root.ui-neu [data-hand="blatt"] .plan-rand-flaeche{fill:var(--sheet)}
+:root.ui-neu [data-hand="blatt"] .plan-rand-schraffur{opacity:0}
+:root.ui-neu [data-hand="blatt"]:hover .plan-rand-schraffur{opacity:.1}
+/* Tusche-Knopf (und gewählter Wahlknopf): Fläche in Tusche, Schraffur in Papierfarbe als Buntstift-Körnung */
+:root.ui-neu [data-hand="voll"] .plan-rand-flaeche,:root.ui-neu .plan-chip[aria-pressed="true"] .plan-rand-flaeche{fill:var(--ink)}
+:root.ui-neu [data-hand="voll"] .plan-rand-strich,:root.ui-neu .plan-chip[aria-pressed="true"] .plan-rand-strich{stroke:var(--ink)}
+:root.ui-neu [data-hand="voll"] .plan-rand-schraffur,:root.ui-neu .plan-chip[aria-pressed="true"] .plan-rand-schraffur{stroke:var(--sheet);opacity:.12}
+
+/* Bewegung: kurzes Wackeln beim Draufzeigen, Eindrücken beim Klick, Aufploppen der Kacheln (gestaffelt), alles unter 400 ms */
+@keyframes plan-wackel{0%{rotate:0deg}30%{rotate:-.7deg}65%{rotate:.45deg}100%{rotate:0deg}}
+@keyframes plan-auf{from{opacity:0;scale:.95}}
+:root.ui-neu [data-hand]:hover:not(:disabled){animation:plan-wackel .3s cubic-bezier(.3,.7,.4,1)}
+:root.ui-neu [data-hand]:active:not(:disabled){transform:none;translate:0 1px;scale:.98}
+:root.ui-neu .plan-auf,:root.ui-neu .plan-auf:hover{animation:plan-auf .22s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(var(--plan-i,0) * 30ms)}
+
+/* Umblättern zwischen den Seiten (plan.js schaltet es nur in der Demo ein): das alte Blatt dreht sich nach links weg */
+@keyframes plan-blatt-weg{to{transform:perspective(1800px) rotateY(-32deg) translateX(-6%);opacity:0}}
+@keyframes plan-blatt-her{from{opacity:.4}}
+::view-transition-old(root){animation:plan-blatt-weg .32s cubic-bezier(.55,0,.8,.3) both;transform-origin:0 50%;z-index:1}
+::view-transition-new(root){animation:plan-blatt-her .32s ease-out both}
+
+@media (prefers-reduced-motion:reduce){
+  :root.ui-neu [data-hand]:hover,:root.ui-neu .plan-auf{animation:none}
+  :root.ui-neu [data-hand]:active:not(:disabled){translate:none;scale:none}
+  ::view-transition-old(root),::view-transition-new(root){animation:none}
+}
