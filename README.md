@@ -2,7 +2,7 @@
 
 Spiele für den Abend im Browser: an einem Gerät, gegen den Computer oder online mit Freunden, alles auf Papier gezeichnet und mit Hell- und Dunkelmodus.
 
-**Startmenü:** https://sertywin.github.io/rikoschett/spiele.html · mit allem Neuen: https://sertywin.github.io/rikoschett/spiele.html?demo
+**Startmenü:** https://sertywin.github.io/rikoschett/spiele.html · mit Demo-Spielen und -Funktionen: https://sertywin.github.io/rikoschett/spiele.html?demo
 
 ## Spiele
 

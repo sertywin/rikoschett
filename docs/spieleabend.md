@@ -1,6 +1,5 @@
-# Profil und Spieleabend (Demo, alle Spiele)
-Startmenü mit Demo: https://sertywin.github.io/rikoschett/spiele.html?demo (ohne Demo: https://sertywin.github.io/rikoschett/spiele.html). Einmal mit `?demo` geöffnet, merkt sich der Tab das; oben rechts lässt es sich mit „Demo an/aus“ umschalten.
-
+# Profil und Spieleabend
+Gilt im Startmenü (https://sertywin.github.io/rikoschett/spiele.html), in der Lobby und in Rikoschett, Größen schätzen und Hakenschlag, ohne `?demo`. Querschläger nutzt Profil und Abend-Wertung nur mit `?demo`. Die Demo bleibt für Demo-Spiele und Demo-Funktionen; in der Lobby gilt die Demo-Einstellung des Gastgebers.
 - **Profil:** Name (bis 12 Zeichen) und eine von acht Farben, oben im Startmenü einstellbar; das Startmenü begrüßt dich mit Namen, zeigt deine Farbe und welches Spiel du zuletzt gespielt hast.
 - **Lobby:** Jeder erscheint mit Name und Farbe. Wollen zwei dieselbe Farbe, steht „Farbe doppelt“ da; wer später kam, kann umwählen, sonst bekommt er beim Auslosen eine freie Farbe.
 - **Offene Abstimmung:** Jede Stimme steht sofort mit Namen auf der Karte.
