@@ -369,3 +369,13 @@ test('Kein Wechsler mehr: alle drei Richtungen gelten, mit und ohne Demo', () =>
   }
   G(`Profil.setzeDemo(true); sessionStorage.removeItem('spiele-abend'); renderProfil()`);
 });
+test('Startmenü Demo: Gefechtsplan – zwei Schritte, ein Blatt eingekreist, Pfeiltaste wandert mit', () => {
+  eq(G(`document.querySelectorAll('.plan-step').length`), 2);
+  eq(G(`document.querySelectorAll('.sheet.on').length`), 1);
+  const vor = G(`[...document.querySelectorAll('.sheet')].findIndex(s => s.classList.contains('on'))`);
+  G(`document.activeElement && document.activeElement.blur(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))`);
+  const nach = G(`[...document.querySelectorAll('.sheet')].findIndex(s => s.classList.contains('on'))`);
+  ok(nach !== vor, 'Pfeiltaste bewegt die Wahl nicht');
+  G(`Plan.abgleichen()`);
+  eq(G(`document.querySelectorAll('.sheet > .plan-kreis').length`), 1, 'genau ein Blatt eingekreist');
+});
