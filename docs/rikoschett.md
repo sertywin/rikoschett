@@ -21,7 +21,7 @@ Unter den Spielarten lassen sich per Klick einstellen: **Modus**, **Karte**, **Z
 - **Chaos:** Power-ups regnen vom Himmel, jeder startet bewaffnet.
 - **König:** Wer die Krone trägt, bekommt jede Sekunde einen Punkt; wer den König abschießt, übernimmt sie.
 
-Mit mehr als zwei Panzern fährt alle Plätze über die Menschen hinaus der Computer, jeder gegen jeden (auch online). In Teams treffen sich Mitspieler nicht, Punkte zählen fürs Team.
+Mit mehr als zwei Panzern fährt alle Plätze über die Menschen hinaus der Computer, jeder gegen jeden (auch online). In Teams treffen sich Mitspieler nicht, Punkte zählen fürs Team, und wer abgeschossen wird, ist erst nach 6 Sekunden wieder dabei.
 
 ## Power-ups
 Laser, 3-fach, Rakete, Minen, Schrot, Bohrer, Streubombe, Schild, Turbo, Geist, Verwirrung und der seltene **Tintenfresser**, der 30 Sekunden lang die Gegner jagt. Die Übersicht steht im Menü unter „Power-ups“.
@@ -34,7 +34,6 @@ Neues kommt zuerst in den Demo-Modus: unten rechts im Menü „Demo: an“ klick
 - **Tintenfresser:** jagt 20 s, frisst nur einen, Schüsse lähmen ihn länger, Verwirrung verwirrt ihn kurz mit.
 - **Zielvisier:** zeigt 20 s die ganze Schussbahn mit allen Abprallern.
 - **Klon:** ein zweiter Panzer fährt 15 s als Trupp neben dir her und schießt mit, wenn du schießt.
-- **Teams:** Wer im Teamspiel (2 gegen 2, 3 gegen 3) abgeschossen wird, ist erst nach 6 statt 2 Sekunden wieder dabei – ein Abschuss bringt dem anderen Team spürbar Überzahl.
 - **Herausgenommen:** Minen und 3-fach.
 
 Mit `?demo&fresser` taucht der Tintenfresser alle paar Sekunden auf (zum Ausprobieren).

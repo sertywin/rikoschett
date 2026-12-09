@@ -682,8 +682,8 @@ const MODE_KEYS = Object.keys(MODES);
 let modeKey = 'classic';
 const MODE = () => MODES[modeKey];
 // Modustext; ab 3 Panzern gelten in Klassisch andere Punkte (n: im Spiel die echte, sonst die gewählte Anzahl)
-// Wartezeit bis zum Wiedereinstieg; Demo: im Teamspiel deutlich länger, damit ein Abschuss dem Team spürbar Überzahl bringt
-const respawnZeit = () => teamMode && demo ? 6 : 2;
+// Wartezeit bis zum Wiedereinstieg; im Teamspiel deutlich länger, damit ein Abschuss dem Team spürbar Überzahl bringt
+const respawnZeit = () => teamMode ? 6 : 2;
 const modeDesc = (n = state === 'play' ? players.length : tankCount) =>
   (teamMode && MODE().descTeam || n > 2 && MODE().descMany || MODE().desc).replace('Nach 2 Sekunden', 'Nach ' + respawnZeit() + ' Sekunden');
 let players = [], bullets = [], mines = [], parts = [], rings = [], pups = [], beams = [], floats = [], flags = [];
