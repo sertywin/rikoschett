@@ -27,7 +27,7 @@ Im Startmenü „Lobby erstellen“ und den Code oder Link an Freunde schicken; 
 Neues kommt zuerst hinter `?demo` (oder den Demo-Schalter im Spiel); ohne Demo bleibt alles, wie es war. Was gerade in der Demo steckt, steht bei den einzelnen Spielen.
 
 ## Für Entwickler
-- Jedes Spiel ist eine einzelne HTML-Datei ohne Build-Schritt. Gemeinsam genutzt werden `thema.js` (Hell/Dunkel), `profil.js` (Name, Farbe, Abend-Wertung) und `netz.js` (Online-Verbindung, bisher in Größen schätzen und Querschläger).
+- Jedes Spiel ist eine einzelne HTML-Datei ohne Build-Schritt. Gemeinsam genutzt werden `thema.js` (Hell/Dunkel), `profil.js` (Name, Farbe, Abend-Wertung) und `netz.js` (Online-Verbindung, bisher in Größen schätzen und Querschläger). Die Schriften liegen selbst gehostet in `schriften/` (keine Anfrage an Google Fonts; Lizenzen in `schriften/LIZENZ.md`).
 - **Tests:** `node tests/alle.mjs` führt alle schnellen Tests aus (Regeln und `netz.js` in Node, dann alle Seiten in Edge ohne Fenster, mit eigenem Webserver). Auf GitHub laufen sie bei jedem Hochladen von selbst (`.github/workflows/tests.yml`, dort mit Chrome und ohne Formklau).
 - **Online-Tests** mit echten Verbindungen laufen einzeln: `node tests/<spiel>-e2e.mjs <URL der Seite>` (z. B. `file:///…/groessen.html` oder die veröffentlichte Seite); sie brauchen Internet für den PeerJS-Server.
 - Entwürfe und Baupläne: `docs/superpowers/` (erledigte Pläne unter `plans/erledigt/`).
