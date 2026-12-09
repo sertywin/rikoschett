@@ -789,12 +789,16 @@
     setLobbyView(l.connected ? 'vote' : 'wait'); renderVotes();
   }
 
-  // fixed: Code vorgeben (Rückkehr aus dem Spiel, Tests), sonst ein neuer
-  function openLobby(fixed, tries = 0) {
+  // fixed: Code vorgeben (Rückkehr aus dem Spiel, Tests), sonst ein neuer.
+  // Beim Zurückkommen hält der PeerJS-Server den Code manchmal noch einige Sekunden für die verlassene Seite fest.
+  // Dann weiter versuchen – so lange, wie die Freunde auf genau diesen Code warten (joinPatience, 5 Minuten).
+  // Ein neuer Code würde den Abend und die Freunde verlieren.
+  const WIEDER_MS = 1500, WIEDER_BIS_MS = 300000;
+  function openLobby(fixed, tries = 0, seit = Date.now()) {
     if (!window.Peer) return noPeer();
     teardownLobby();
     const code = typeof fixed === 'string' && /^[A-Z0-9]{5}$/.test(fixed) ? fixed : newCode();
-    lobbyStatus('Lobby wird erstellt…');
+    lobbyStatus(tries ? 'Lobby wird wieder geöffnet – der Code ist gerade noch belegt…' : 'Lobby wird erstellt…');
     const peer = new Peer(LOBBY_PREFIX + code, { debug: 0 });
     const me = lobby = newLobby('host', code, peer);
     me.profile.host = Profil.laden();
@@ -822,8 +826,10 @@
     peer.on('error', e => {
       if (lobby !== me) return;
       if (e.type === 'unavailable-id') { // fester Code (Rückkehr aus dem Spiel): kurz noch belegt, die Freunde warten auf genau diesen
-        if (typeof fixed === 'string' && tries < 5) { teardownLobby(); setTimeout(() => { if (!lobby) openLobby(fixed, tries + 1); }, 1500); }
-        else openLobby();
+        if (typeof fixed === 'string' && Date.now() - seit < WIEDER_BIS_MS) {
+          teardownLobby(); lobbyStatus('Lobby wird wieder geöffnet – der Code ist gerade noch belegt…');
+          setTimeout(() => { if (!lobby) openLobby(fixed, tries + 1, seit); }, WIEDER_MS);
+        } else openLobby();
         return;
       }
       if (me.connected) return;

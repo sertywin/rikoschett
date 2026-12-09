@@ -161,6 +161,24 @@ test('Startmenü: ?demo bleibt im Tab gemerkt (Rückkehr aus dem Spiel ohne ?dem
   G(`sessionStorage.removeItem('spiele-demo'); history.replaceState(null,'',location.pathname + '?demo'); demoAusAdresse(); history.replaceState(null,'',location.pathname)`);
   eq(G(`Profil.demo()`), true);
 });
+test('Lobby: Code beim Zurückkommen noch belegt – der Gastgeber wartet weiter, Abend und Code bleiben', () => {
+  // PeerJS und setTimeout nachgebildet: jeder Versuch scheitert mit „unavailable-id“, die Wartezeit läuft von Hand ab
+  G(`window.__peer = window.Peer; window.__st = window.setTimeout; window.__pend = [];
+     window.Peer = function () { this.on = (ev, f) => { if (ev === 'error') this.fehler = f; }; this.destroy = () => {}; };
+     window.setTimeout = f => { __pend.push(f); return 0; };
+     abend = abendNeu('ABCDE'); abend.liste = [{ spiel: 'rikoschett', text: 'Robin' }];
+     openLobby('ABCDE')`);
+  try {
+    for (let k = 1; k <= 10; k++) {   // länger belegt, als der Gastgeber bisher gewartet hat (5 Versuche)
+      G(`lobby.peer.fehler({ type: 'unavailable-id' }); __pend.splice(0).forEach(f => f())`);
+      eq(G(`lobby && lobby.code`), 'ABCDE', 'nach Versuch ' + k + ':');
+    }
+    eq(G(`abend && abend.code`), 'ABCDE', 'Abend verloren:');
+    ok(G(`document.getElementById('lobbyStatus').textContent.includes('wieder geöffnet')`), G(`document.getElementById('lobbyStatus').textContent`));
+  } finally {
+    G(`window.Peer = window.__peer; window.setTimeout = window.__st; teardownLobby(); abend = null; setLobbyView('start'); lobbyStatus('')`);
+  }
+});
 test('Lobby ohne Demo: Namen, Stimmen und Abend gehen mit, demo ist aus', () => {
   G(`Profil.setzeDemo(false); history.replaceState(null,'',location.pathname)`);
   G(`lobby=newLobby('host','ABCDE',null); lobby.players=['host','g1']; lobby.connected=true; lobby.votes={host:'groessen'};
