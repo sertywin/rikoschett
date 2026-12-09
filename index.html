@@ -3065,6 +3065,13 @@ function planMapThumb(k, x, y, w) {   // Seitenverhältnis 2 : 1
   if (k === 'random') display('?', w / 2, w / 4 + 2, 40, INK);
   ctx.restore();
 }
+// Text mit Höchstbreite: In kleinen Fenstern hebt die Mindestschriftgröße (MIN_TEXT_PX) Text an; dann wird er
+// waagerecht gestaucht, statt über den Rand seiner Kachel zu laufen
+function textFit(t, x, y, size, color, weight, align, font, maxW) {
+  const w = textW(t, size, weight, font);
+  if (w <= maxW) return text(t, x, y, size, color, weight, align, font);
+  ctx.save(); ctx.translate(x, y); ctx.scale(maxW / w, 1); text(t, 0, 0, size, color, weight, align, font); ctx.restore();
+}
 function drawPlan() {
   planBegin();
   planTrack('art', menuSel); planTrack('mode', modeKey); planTrack('map', mapKind);
@@ -3084,11 +3091,17 @@ function drawPlan() {
     planMove('Art' + i, i, x + aw / 2, ay + ah / 2);
     planTile(x, ay, aw, ah, 'Art' + i, on);
     planArtIcon(i, x + 16, ay + 17);
-    display(o.label, x + 114, ay + (i === 1 ? 30 : 34), 30, INK, 'left');
+    const room = aw - 130;   // Platz rechts vom Bild
+    // Stufen-Knöpfe: passen sie nicht in eine Zeile (kleine Fenster, größere Mindestschrift), dann zwei Zeilen zu je zwei
+    const cw = AI_LEVELS.map(l => Math.max(22, textW(l.name, 11, 600) + 14)), zwei = i === 1 && cw.reduce((a, b) => a + b + 4, -4) > room;
+    textFit(o.label, x + 114, ay + (i !== 1 ? 34 : zwei ? 22 : 30), 30, INK, 400, 'left', HAND, room);
     if (i === 1) {   // Stufe gleich hier wählen
       let cx = x + 114;
-      AI_LEVELS.forEach((l, j) => { cx += planChip(cx, ay + 62, l.name, j === aiLevel, 'Ai:' + j, false, 22, 11) + 4; });
-    } else text(o.sub(), x + 114, ay + 60, 12, TEXT2, 400, 'left');
+      AI_LEVELS.forEach((l, j) => {
+        if (zwei && j === 2) cx = x + 114;
+        cx += planChip(cx, ay + (!zwei ? 62 : j < 2 ? 50 : 74), l.name, j === aiLevel, 'Ai:' + j, false, 22, 11) + 4;
+      });
+    } else textFit(o.sub(), x + 114, ay + 60, 12, TEXT2, 400, 'left', UI, room);
     hot(x, ay, aw, ah, 'Art' + i);
     if (on) planPencil(x, ay, aw, ah, 'art', i + 2);
     ctx.restore();
@@ -3102,22 +3115,24 @@ function drawPlan() {
     planMove('Mode:' + k, i, x + tw / 2, my + mh / 2);
     planTile(x, my, tw, mh, 'Mode:' + k, on);
     planModeIcon(k, x + tw / 2, my + 26);
-    text(MODES[k].name, x + tw / 2, my + 56, 14, INK, 600);
+    textFit(MODES[k].name, x + tw / 2, my + 56, 14, INK, 600, 'center', UI, tw - 12);
     hot(x, my, tw, mh, 'Mode:' + k);
     if (on) planPencil(x, my, tw, mh, 'mode', i + 3);
     ctx.restore();
   });
-  text(modeDesc(), PLAN_X, my + mh + 18, 13, TEXT2, 400, 'left');
+  textFit(modeDesc(), PLAN_X, my + mh + 18, 13, TEXT2, 400, 'left', UI, PLAN_W);
 
   // 3 · Wo?
   planStep(3, 'Wo?', 'Karte', 444);
   const py = 462, ph = 104;
+  // Skizze so groß, dass der Name darunter Platz hat – auch wenn die Mindestschrift ihn vergrößert
+  const nameH = Math.max(13, MIN_TEXT_PX / K), thW = Math.min(140, 2 * (ph - 10 - nameH - 14));
   MAP_KEYS.forEach((k, i) => {
     const x = PLAN_X + i * (tw + 16), on = k === mapKind;
     planMove('Map:' + k, i, x + tw / 2, py + ph / 2);
     planTile(x, py, tw, ph, 'Map:' + k, on);
-    planMapThumb(k, x + (tw - 140) / 2, py + 12, 140);
-    text(MAPS[k].name, x + tw / 2, py + 90, 13, INK, 600);
+    planMapThumb(k, x + (tw - thW) / 2, py + 10, thW);
+    textFit(MAPS[k].name, x + tw / 2, py + ph - 8 - nameH / 2, 13, INK, 600, 'center', UI, tw - 12);
     hot(x, py, tw, ph, 'Map:' + k);
     if (on) planPencil(x, py, tw, ph, 'map', i + 5);
     ctx.restore();

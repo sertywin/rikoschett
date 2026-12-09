@@ -896,6 +896,15 @@ test('Hauptmenü Gefechtsplan (ohne Demo): Klicks wählen Spielart, Stufe, Modus
     CLICK('Go'); eq(G(`[state, vsAI]`), ['play', true]);
   } finally { G(`demo = false; state = 'title'; menu = null; modeKey = 'classic'; mapKind = 'maze'; tankCount = 2; teamMode = false; target = 5; aiLevel = 1; menuSel = 0; genMaze()`); }
 });
+test('Hauptmenü in kleinen Fenstern: Stufen-Knöpfe bleiben in ihrer Kachel (Mindestschrift macht sie breiter)', () => {
+  const drin = k => G(`(() => { const k0 = K; K = ${k}; state = 'title'; menu = null; render();
+    const tile = hotspots.find(h => h.code === 'Art1'), ai = hotspots.filter(h => h.code.startsWith('Ai:'));
+    const ok = ai.length === 4 && ai.every(h => h.x >= tile.x && h.x + h.w <= tile.x + tile.w && h.y >= tile.y && h.y + h.h <= tile.y + tile.h);
+    K = k0; render(); return ok; })()`);
+  ok(drin(1), 'großes Fenster');
+  ok(drin(0.6), 'mittleres Fenster');
+  ok(drin(0.45), 'kleines Fenster');
+});
 test('Demo-Geist: der Tintenfresser sieht ihn nicht und jagt einen anderen (ohne Demo jagt er ihn)', () => {
   try {
     const setup = `Object.assign(players[1],{x:500,y:360,ghostT:20}); Object.assign(players[2],{x:1100,y:600,ghostT:0}); Object.assign(players[0],{x:150,y:150});
