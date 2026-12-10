@@ -3,6 +3,17 @@ test('2 Panzer: Klassisch – Überlebender bekommt den Punkt', () => {
   G(`hit(players[1])`); sim(3);
   eq(G(`players.map(p=>p.score).join(':')`), '1:0');
 });
+test('Klassisch: wer als Sieger angesagt ist, behält den Punkt – auch wenn er danach noch stirbt', () => {
+  G(`modeKey='classic'; mapKind='pillars'; target=99; tankCount=2; newGame(false); freezeT=0`);
+  G(`hit(players[1], players[0])`); sim(1);
+  eq(G(`lastRoundWinner`), 0, 'Ansage');
+  G(`hit(players[0], players[0])`); sim(2);
+  eq(G(`players.map(p=>p.score).join(':')`), '1:0');
+  // stirbt er noch vor der Ansage, ist es unentschieden und keiner punktet
+  G(`modeKey='classic'; mapKind='pillars'; target=99; tankCount=2; newGame(false); freezeT=0`);
+  G(`hit(players[1], players[0])`); sim(0.3); G(`hit(players[0], players[0])`); sim(3);
+  eq(G(`players.map(p=>p.score).join(':')`), '0:0');
+});
 test('2 Panzer: Jagd – auch Selbsttreffer gibt dem anderen den Punkt', () => {
   G(`modeKey='hunt'; target=99; tankCount=2; newGame(false)`); sim(2);
   G(`hit(players[0], players[0])`);
@@ -426,6 +437,20 @@ test('König: Krone liegt zu Beginn frei, nahe der Feldmitte und nicht in einer 
     ok(G(`crown && crown.holder === null`), m + ': Krone hat schon einen Träger');
     ok(!G(`hitsWall(crown.x, crown.y, 10)`), m + ': Krone in Wand');
     ok(G(`Math.hypot(crown.x - (OX + COLS*CS/2), crown.y - (OY + ROWS*CS/2)) <= 1.5*CS`), m + ': Krone zu weit von der Mitte');
+  }
+});
+test('König: Krone startet fair – frei in der Mitte, sonst nicht immer auf derselben Seite', () => {
+  KING(2);
+  G(`crown = { holder: null, ...crownHome() }`);
+  eq(G(`[crown.x, crown.y]`), G(`[OX + COLS*CS/2, OY + ROWS*CS/2]`), 'ohne Wände genau in der Mitte');
+  for (const m of ['maze', 'mirror']) {
+    let left = 0, right = 0;
+    for (let k = 0; k < 30; k++) {
+      G(`modeKey='king'; mapKind='${m}'; tankCount=2; newGame(true)`);
+      const x = G(`crown.x - (OX + COLS*CS/2)`);
+      if (x < -1) left++; else if (x > 1) right++;
+    }
+    ok(left <= 24 && right <= 24, `${m}: Krone ${left}× links, ${right}× rechts`);
   }
 });
 test('König: Krone aufnehmen, dann 1 Punkt pro Sekunde, Abschüsse zählen nicht', () => {
