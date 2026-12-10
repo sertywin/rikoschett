@@ -34,8 +34,8 @@ Neues kommt zuerst in den Demo-Modus: unten rechts im Menü „Demo: an“ klick
 
 - **Geist:** ganz unsichtbar bis zum ersten Schuss (höchstens 30 s); auch der Tintenfresser sieht einen dann nicht.
 - **Tintenfresser:** jagt 20 s, frisst nur einen, Schüsse lähmen ihn länger, Verwirrung verwirrt ihn kurz mit.
-- **Zielvisier:** zeigt 20 s die ganze Schussbahn mit allen Abprallern.
-- **Klon:** ein zweiter Panzer fährt 15 s als Trupp neben dir her und schießt mit, wenn du schießt.
+- **Zielvisier:** zeigt 20 s, wohin die nächste Kugel fliegt – bis zur ersten Wand.
+- **Klon:** ein zweiter Panzer fährt 30 s als Trupp neben dir her und schießt mit, wenn du schießt.
 - **Herausgenommen:** Minen und 3-fach.
 
 Mit `?demo&fresser` taucht der Tintenfresser alle paar Sekunden auf (zum Ausprobieren).

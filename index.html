@@ -880,12 +880,18 @@ function aliveTeams() { return [0, 1].filter(t => players.some(p => p.alive && p
 function champion() {
   return players.filter(p => p.score >= target).sort((a, b) => b.score - a.score || a.i - b.i)[0];
 }
+// Rundensieger aus den Lebenden: Platz (im Teamspiel der Kapitän) oder NOBODY_SPECIAL für unentschieden
+function roundWinner() {
+  const alive = players.filter(p => p.alive);
+  if (teamMode) return aliveTeams().length === 1 ? captain(alive[0].team).i : NOBODY_SPECIAL;
+  return alive.length === 1 ? alive[0].i : NOBODY_SPECIAL;
+}
 function finishRound() {
-  // Überlebensbonus nur, wenn das Spiel nicht schon mitten in der Runde entschieden wurde (checkWin)
+  // Überlebensbonus nur, wenn das Spiel nicht schon mitten in der Runde entschieden wurde (checkWin).
+  // Den Punkt bekommt, wer angesagt wurde („Punkt für …“) – auch wenn er danach noch stirbt
   if (!MODE().respawn && !champion()) {
-    const alive = players.filter(p => p.alive);
-    if (teamMode) { if (aliveTeams().length === 1) scoreFor(alive[0]).score++; }
-    else if (alive.length === 1) alive[0].score++;
+    const w = players[lastRoundWinner === -1 ? roundWinner() : lastRoundWinner];
+    if (w) w.score++;
   }
   const champ = champion();
   if (champ) { state = 'over'; winner = champ.i; fwT = 0; sfx('win'); profilSieg(); }
@@ -934,15 +940,19 @@ function respawn(p) {
   ring(p.x, p.y, 8, 0.5, p.def.color); burst(p.x, p.y, p.def.color, 20, 200, 0.5, 3);
   sfx('go');
 }
-// König: Startplatz der Krone = Mitte der freien Zelle, die der Feldmitte am nächsten liegt
+// König: Startplatz der Krone = genau die Feldmitte, wenn dort Platz ist; sonst eine der freien Zellen, die ihr am
+// nächsten liegen – unter gleich nahen zufällig (früher immer die oben links, also stets auf der Seite von Platz 1)
 function crownHome() {
   const mx = OX + COLS * CS / 2, my = OY + ROWS * CS / 2;
-  let best = { x: mx, y: my }, bd = Infinity;
+  if (!hitsWall(mx, my, TR + 4)) return { x: mx, y: my };
+  let best = [], bd = Infinity;
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const x = OX + c * CS + CS / 2, y = OY + r * CS + CS / 2, d = Math.hypot(x - mx, y - my);
-    if (d < bd && !hitsWall(x, y, TR + 4)) { bd = d; best = { x, y }; }
+    if (hitsWall(x, y, TR + 4) || d > bd + 1e-6) continue;
+    if (d < bd - 1e-6) { bd = d; best = []; }
+    best.push({ x, y });
   }
-  return best;
+  return best.length ? best[Math.random() * best.length | 0] : { x: mx, y: my };
 }
 function takeCrown(p) {
   crown.holder = p; p.hold = 0;
@@ -2267,10 +2277,7 @@ function simulate(dt) {
   }
   if (endT > 0) {
     endT -= dt;
-    if (endT < 1.4 && lastRoundWinner === -1) {
-      const alive = players.filter(p => p.alive);
-      lastRoundWinner = teamMode ? (aliveTeams().length === 1 ? captain(alive[0].team).i : NOBODY_SPECIAL) : alive.length === 1 ? alive[0].i : NOBODY_SPECIAL;
-    }
+    if (endT < 1.4 && lastRoundWinner === -1) lastRoundWinner = roundWinner();
     if (endT <= 0) finishRound();
   }
   updFx(dt);
