@@ -7,69 +7,83 @@
 <script src="thema.js"></script>
 <link rel="stylesheet" href="schriften/schriften.css">
 <style>
+  /* Grundfarben; rummel/rummel.css überschreibt die gemeinsamen Namen (--sheet, --ink …) mit dem Rummel-Lack */
   :root{
-    --desk:#e4dccd; --paper:#f3eee3; --sheet:#fbf8f1;
-    --ink:#1f1b16; --ink-2:#36302a; --text-2:#5e554a; --muted:#6f665a;
-    --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24);
-    --p1:#1f6f86; --ease:cubic-bezier(.22,1,.36,1);
-    --scrim:rgba(228,220,205,.72); --hover:rgba(31,27,22,.05); --shadow-1:rgba(31,27,22,.06); --shadow-2:rgba(31,27,22,.12);
+    --desk:#e9d9b4; --paper:#f4e7c9; --sheet:#fdf6e6;
+    --ink:#24182f; --ink-2:#3a2a48; --text-2:#5c4c62; --muted:#7a6b7d;
+    --line:rgba(36,24,47,.13); --line-strong:rgba(36,24,47,.27);
+    --p1:#1b7f8c; --ease:cubic-bezier(.22,1,.36,1);
+    --scrim:rgba(244,231,201,.78); --hover:rgba(36,24,47,.05); --shadow-1:rgba(60,30,20,.08); --shadow-2:rgba(60,30,20,.16);
     color-scheme:light;
     --ui:'Mali',system-ui,sans-serif; --hand:'Caveat Brush','Mali',cursive; --mono:'JetBrains Mono',ui-monospace,monospace;
   }
-  /* Dunkel: Tafel und Kreide */
+  /* Dunkel: Rummel bei Nacht */
   :root[data-theme="dark"]{
-    --desk:#111312; --paper:#1a1d1b; --sheet:#222624;
-    --ink:#ece9e1; --ink-2:#ffffff; --text-2:#aeaa9f; --muted:#959186;
-    --line:rgba(236,233,225,.10); --line-strong:rgba(236,233,225,.22); --p1:#4fb3cf;
-    --scrim:rgba(17,19,18,.72); --hover:rgba(236,233,225,.06); --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45);
+    --desk:#0e1330; --paper:#151a3b; --sheet:#1b2147;
+    --ink:#fbefd6; --ink-2:#fff8e8; --text-2:#c9bfcf; --muted:#9e94ab;
+    --line:rgba(251,239,214,.12); --line-strong:rgba(251,239,214,.25); --p1:#3fc3c0;
+    --scrim:rgba(14,19,48,.78); --hover:rgba(251,239,214,.06); --shadow-1:rgba(0,0,10,.35); --shadow-2:rgba(0,0,10,.5);
     color-scheme:dark;
   }
-  /* Das Spielfeld füllt den Bildschirm: Hintergrund in Papierfarbe, damit bei abweichendem
+  /* Das Spielfeld füllt den Bildschirm: Hintergrund in Budenfarbe, damit bei abweichendem
      Seitenverhältnis kein Rand sichtbar ist */
   html,body{margin:0;height:100%;background:var(--paper);overflow:hidden}
   canvas{position:absolute;inset:0;margin:auto;display:block}
   #lobby{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--scrim);
     font-family:var(--ui);color:var(--ink);z-index:5;padding:16px;box-sizing:border-box}
   #lobby[hidden]{display:none}
-  .card{width:min(400px,100%);background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:32px;
-    box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2);box-sizing:border-box;
+  /* Online-Karte: ein Kassenhäuschen – Markise mit Bögen wie an der Schießbude, Holzrahmen, Sahne- bzw. Nachtlack */
+  .card{position:relative;width:min(400px,100%);background:var(--sheet);border:0;border-radius:12px;padding:48px 32px 32px;
+    box-shadow:0 0 0 4px var(--r-holz,#b5733d),0 0 0 6px var(--r-holz-2,#9a5c2c),0 16px 36px var(--shadow-2);box-sizing:border-box;
     animation:enter .32s var(--ease) both}
+  .card::before{content:"";position:absolute;left:-6px;right:-6px;top:-6px;height:34px;border-radius:10px 10px 0 0;
+    background:linear-gradient(180deg,rgba(0,0,0,.18),transparent 45%),repeating-linear-gradient(90deg,var(--r-rot,#d63b2f) 0 24px,var(--r-sahne,#fbf0d9) 24px 48px);
+    -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 12px) no-repeat,radial-gradient(circle at 50% 0,#000 11.5px,#0000 12px) bottom/24px 12px repeat-x;
+    mask:linear-gradient(#000 0 0) top/100% calc(100% - 12px) no-repeat,radial-gradient(circle at 50% 0,#000 11.5px,#0000 12px) bottom/24px 12px repeat-x}
   @keyframes enter{from{opacity:0;transform:translateY(8px)}}
-  .card h2{margin:0 0 24px;font:400 32px/36px var(--hand);color:var(--ink)}
-  .card button{font:600 15px/20px var(--ui);color:var(--sheet);background:var(--ink);border:1px solid var(--ink);
-    border-radius:8px;height:44px;padding:0 20px;cursor:pointer;width:100%;
-    transition:background-color .15s var(--ease),border-color .15s var(--ease),transform .12s var(--ease)}
-  .card button:hover{background:var(--ink-2)}
-  .card button:active{transform:scale(.98)}
-  .card button:focus-visible,.card input:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .card h2{margin:0 0 24px;font:400 34px/38px var(--hand);color:var(--ink)}
+  /* Knöpfe: der dicke rote Jahrmarktsknopf mit Messingrand, der sich beim Klick eindrückt */
+  .card button{font:700 15px/20px var(--ui);color:var(--r-sahne,#fbf0d9);background:var(--r-rot,#d63b2f);border:0;
+    border-radius:999px;height:44px;padding:0 20px;cursor:pointer;width:100%;margin-bottom:4px;
+    box-shadow:inset 0 0 0 2.5px var(--r-gold,#f0b429),0 4px 0 var(--r-rot-tief,#8f2219),0 8px 16px var(--shadow-2);
+    transition:filter .15s var(--ease),translate .1s var(--ease),box-shadow .1s var(--ease)}
+  .card button:hover{filter:brightness(1.08)}
+  .card button:active{translate:0 3px;box-shadow:inset 0 0 0 2.5px var(--r-gold,#f0b429),0 1px 0 var(--r-rot-tief,#8f2219),0 3px 8px var(--shadow-2)}
+  .card button:focus-visible,.card input:focus-visible{outline:2px solid var(--r-ring,#d63b2f);outline-offset:3px}
   .card button[hidden]{display:none}
-  .card button.secondary{background:transparent;color:var(--ink);border-color:var(--line-strong)}
-  .card button.secondary:hover{background:var(--hover)}
+  .card button.secondary{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+  .card button.secondary:hover{background:var(--hover);filter:none}
+  .card button.secondary:active{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
   .stack{display:flex;flex-direction:column;gap:8px}
-  .card .row{display:flex;gap:8px}
+  .card .row{display:flex;gap:8px;align-items:flex-start}
   .card .row button{width:auto}
+  /* Schlitz am Kassenhäuschen: hier wird der Code eingetippt */
   .card input{flex:1;min-width:0;height:44px;box-sizing:border-box;font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;
-    text-align:center;text-transform:uppercase;color:var(--ink);background:var(--paper);border:1px solid var(--line-strong);
-    border-radius:8px;padding:0 12px;outline:none;transition:border-color .15s var(--ease)}
+    text-align:center;text-transform:uppercase;color:var(--ink);background:var(--paper);border:1.5px solid var(--line-strong);
+    border-radius:10px;padding:0 12px;outline:none;box-shadow:inset 0 2px 4px var(--shadow-1);transition:border-color .15s var(--ease)}
   .card input::placeholder{color:var(--muted);letter-spacing:.3em}
   .card input:focus{border-color:var(--ink)}
   .or{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--muted);font-size:14px}
   .or::before,.or::after{content:'';flex:1;border-top:1.5px dashed var(--line-strong)}
-  #codeOut{font:500 44px/52px var(--mono);letter-spacing:.2em;text-indent:.2em;text-align:center;color:var(--ink);
-    font-variant-numeric:tabular-nums;margin:8px 0 24px;padding:12px 0;background:var(--paper);border-radius:8px}
+  /* der Code: eine gelbe Eintrittskarte mit Kerben an den Seiten */
+  #codeOut{font:600 44px/52px var(--mono);letter-spacing:.2em;text-indent:.2em;text-align:center;color:var(--r-schild,#22172f);
+    font-variant-numeric:tabular-nums;margin:8px 0 24px;padding:12px 0;border-radius:8px;
+    background:radial-gradient(circle at 0 50%,transparent 11px,var(--r-senf,#f2c230) 11.5px) left/51% 100% no-repeat,
+      radial-gradient(circle at 100% 50%,transparent 11px,var(--r-senf,#f2c230) 11.5px) right/51% 100% no-repeat;
+    outline:1.5px dashed rgba(34,23,47,.35);outline-offset:-8px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.15))}
   .label{font-size:15px;line-height:24px;color:var(--text-2);margin:0}
   .status{min-height:24px;margin:16px 0 0;font-size:14px;color:var(--text-2);line-height:24px}
   .status:empty{margin:0;min-height:0}
-  .card button.ghost{width:auto;height:32px;padding:0 4px;margin-top:16px;background:transparent;border-color:transparent;
+  .card button.ghost{width:auto;height:32px;padding:0 4px;margin-top:16px;background:transparent;box-shadow:none;
     color:var(--text-2);font:500 15px var(--ui);display:inline-flex;align-items:center;gap:8px}
-  .card button.ghost:hover{color:var(--ink);background:transparent}
+  .card button.ghost:hover{color:var(--ink);background:transparent;filter:none}
+  .card button.ghost:active{translate:none;box-shadow:none}
   kbd{font:500 12px/1 var(--mono);color:var(--ink);background:var(--sheet);border:1px solid var(--line-strong);
     border-bottom-width:2px;border-radius:4px;padding:3px 6px}
-  .hint{font-size:14px;color:var(--text-2);line-height:22px;margin:16px 0 0;padding-top:16px;border-top:1px solid var(--line)}
-  .card a.home{display:inline-flex;margin:-12px 0 8px -4px;padding:2px 4px;border-radius:6px;font:500 15px/24px var(--ui);
-    color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
-  .card a.home:hover{color:var(--ink)}
-  .card a.home:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .hint{font-size:14px;color:var(--text-2);line-height:22px;margin:16px 0 0;padding-top:16px;border-top:1.5px dashed var(--line-strong)}
+  /* „‹ Alle Spiele“: kleines Wegweiserschild (Aussehen aus rummel.css, .r-wegweiser) */
+  .card a.home{margin:-8px 0 14px -4px}
+  .card a.home:focus-visible{outline:2px solid var(--r-ring,#d63b2f);outline-offset:2px}
   /* Kleiner Hell/Dunkel-Knopf oben rechts, auf jeder Seite gleich (Startmenü, Formklau, Rikoschett) */
   .theme-toggle{position:fixed;top:8px;right:8px;z-index:20;width:36px;height:36px;padding:0;border-radius:50%;
     display:grid;place-items:center;cursor:pointer;color:var(--text-2);background:var(--sheet);
@@ -88,16 +102,18 @@
 </style>
 <script src="lib/peerjs.min.js"></script>
 <script src="profil.js"></script>
-<!-- Demo: Ränder von Hand, Umblättern zwischen den Seiten (plan.css/plan.js); das Menü selbst zeichnet Rikoschett auf die Zeichenfläche -->
+<!-- Menü-Bausteine (plan.css/plan.js) und darüber das Rummel-Aussehen (rummel/); das Menü selbst zeichnet Rikoschett auf die Zeichenfläche -->
 <script>if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');</script>
 <link rel="stylesheet" href="plan.css">
+<link rel="stylesheet" href="rummel/rummel.css">
 <script src="plan.js"></script>
+<script src="rummel/rummel.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="lobby" hidden>
   <div class="card">
-    <a class="home" href="spiele.html">‹ Alle Spiele</a>
+    <a class="home r-wegweiser" href="spiele.html">‹ Alle Spiele</a>
     <h2>Online spielen</h2>
     <div id="lobbyMain">
       <button id="btnHost">Spiel erstellen</button>
@@ -145,25 +161,32 @@ function tankLabel() { return teamMode ? tankCount / 2 + ' gegen ' + tankCount /
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
-// ================== Farben: Papier & Tusche (hell), Tafel & Kreide (dunkel) ==================
+// ================== Farben: Rummel am Tag (hell) und Rummel bei Nacht (dunkel), wie docs/rummel.md ==================
 // Die hellen Spieler- und Power-up-Farben stehen direkt in PDEF/PUPS, die dunklen in THEMES.dark.
+// r: Lack der Bude (Schild, Birnen, Markise, Holz) – als eigenes Objekt, damit themeColor es nicht mit Spielerfarben verwechselt.
 const THEMES = {
   light: {
-    paper: '#f3eee3', sheet: '#fbf8f1', ink: '#1f1b16', ink2: '#2b2620', text2: '#5e554a', muted: '#6f665a',
-    shadow: 'rgba(31,27,22,0.16)', line: 'rgba(31,27,22,0.12)', go: '#2f7a4a', bad: '#c8372d', warn: '#8a640c',
-    grid: 'rgba(58,92,140,0.11)', scrim: '243,238,227', tread: 'rgba(243,238,227,0.45)', dot: 'rgba(31,27,22,0.25)',
-    dust: 'rgba(94,85,74,0.35)', smoke: 'rgba(94,85,74,0.45)', cap: 'rgba(31,27,22,0.30)', lift: 'rgba(31,27,22,0.06)',
-    hover: 'rgba(31,27,22,0.04)', primaryHover: '#36302a', onPrimary: 'rgba(251,248,241,0.7)', aim: 'rgba(31,27,22,0.45)',
-    noticeBg: '#f8e3dd', noticeLine: 'rgba(200,55,45,0.5)', noticeText: '#8f2a20',
+    paper: '#f4e7c9', sheet: '#fdf6e6', ink: '#24182f', ink2: '#33233f', text2: '#5c4c62', muted: '#7a6b7d',
+    shadow: 'rgba(60,30,20,0.18)', line: 'rgba(36,24,47,0.13)', go: '#3d7d27', bad: '#c42f22', warn: '#a8700a',
+    grid: 'rgba(29,127,140,0.09)', scrim: '244,231,201', tread: 'rgba(244,231,201,0.45)', dot: 'rgba(36,24,47,0.27)',
+    dust: 'rgba(92,76,98,0.35)', smoke: 'rgba(92,76,98,0.45)', cap: 'rgba(36,24,47,0.30)', lift: 'rgba(60,30,20,0.08)',
+    hover: 'rgba(36,24,47,0.05)', primaryHover: '#e34a3d', onPrimary: 'rgba(251,240,217,0.7)', aim: 'rgba(36,24,47,0.45)',
+    noticeBg: '#fbe1d6', noticeLine: 'rgba(214,59,47,0.5)', noticeText: '#8f2219',
+    r: { schild: '#22172f', schildRand: '#3d2c4d', birne: '#f6e6b9', birneAn: '#ffc642', kern: '#fff7dc', fassung: 'rgba(251,240,217,0.16)',
+      glut: null, glutAn: 'rgba(255,170,40,0.55)', ring: '#d63b2f', ringKern: '#ffb3a8', rot: '#d63b2f', rotTief: '#8f2219', rotHell: '#e34a3d',
+      sahne: '#fbf0d9', gold: '#f0b429', goldTief: '#b07a12', holz: '#b5733d', holz2: '#9a5c2c', streifen: 'rgba(181,115,61,0.06)' },
   },
   dark: {
-    paper: '#1a1d1b', sheet: '#222624', ink: '#ece9e1', ink2: '#d4d0c5', text2: '#aeaa9f', muted: '#959186',
-    shadow: 'rgba(0,0,0,0.40)', line: 'rgba(236,233,225,0.10)', go: '#6cc08b', bad: '#ef6b5e', warn: '#e0b13a',
-    grid: 'rgba(236,233,225,0.055)', scrim: '26,29,27', tread: 'rgba(26,29,27,0.55)', dot: 'rgba(236,233,225,0.25)',
-    dust: 'rgba(174,170,159,0.30)', smoke: 'rgba(174,170,159,0.40)', cap: 'rgba(0,0,0,0.55)', lift: 'rgba(0,0,0,0.25)',
-    hover: 'rgba(236,233,225,0.05)', primaryHover: '#ffffff', onPrimary: 'rgba(34,38,36,0.7)', aim: 'rgba(236,233,225,0.45)',
-    noticeBg: '#3a2421', noticeLine: 'rgba(239,107,94,0.5)', noticeText: '#f4b8ae',
-    p: [['#4fb3cf', '#73c6dd'], ['#f07a5c', '#f59a82'], ['#5fcf8a', '#85dda6'], ['#f0a83a', '#f5c06a'], ['#9c86e8', '#b6a5f0'], ['#f08fae', '#f4aec6']],
+    paper: '#0e1330', sheet: '#1b2147', ink: '#fbefd6', ink2: '#f3e4c4', text2: '#c9bfcf', muted: '#9e94ab',
+    shadow: 'rgba(0,0,10,0.45)', line: 'rgba(251,239,214,0.12)', go: '#7fdc8a', bad: '#ff7a63', warn: '#ffd36a',
+    grid: 'rgba(63,195,192,0.07)', scrim: '14,19,48', tread: 'rgba(14,19,48,0.55)', dot: 'rgba(251,239,214,0.27)',
+    dust: 'rgba(201,191,207,0.30)', smoke: 'rgba(201,191,207,0.40)', cap: 'rgba(0,0,10,0.55)', lift: 'rgba(0,0,10,0.30)',
+    hover: 'rgba(251,239,214,0.06)', primaryHover: '#e34a3d', onPrimary: 'rgba(27,33,71,0.7)', aim: 'rgba(251,239,214,0.45)',
+    noticeBg: '#3a1f2c', noticeLine: 'rgba(255,106,85,0.5)', noticeText: '#ffc2b5',
+    r: { schild: '#22172f', schildRand: '#3d2c4d', birne: '#ffd36a', birneAn: '#ffe08a', kern: '#fffbea', fassung: 'rgba(255,236,190,0.10)',
+      glut: 'rgba(255,184,64,0.55)', glutAn: 'rgba(255,196,80,0.95)', ring: '#ffe08a', ringKern: '#fffbea', rot: '#d63b2f', rotTief: '#8f2219', rotHell: '#e34a3d',
+      sahne: '#fbf0d9', gold: '#f0b429', goldTief: '#b07a12', holz: '#6e3c22', holz2: '#552c17', streifen: 'rgba(0,0,10,0.16)' },
+    p: [['#3fc3c0', '#7ad8d5'], ['#ff6a55', '#ff9585'], ['#8fd35e', '#b0e38c'], ['#ffa94a', '#ffc27f'], ['#c98ae0', '#dcadec'], ['#ff86bd', '#ffaed2']],
     pups: {
       laser: ['#e0b13a', '#ebc565'], triple: ['#86b86a', '#a0cc87'], rocket: ['#e05a74', '#ec8095'], mine: ['#b8b25a', '#cdc87a'],
       shotgun: ['#c89068', '#d8a985'], drill: ['#9aa7b3', '#b5c0ca'], cluster: ['#d4d0c5', '#e6e2d9'], shield: ['#7d8ff0', '#a0adf5'],
@@ -177,18 +200,18 @@ let PAPER, SHEET, INK, INK2, TEXT2, MUTED, SHADOW, LINE, GO;
 const UI = "'Mali', system-ui, sans-serif", MONO = "'JetBrains Mono', ui-monospace, monospace";
 const HAND = "'Caveat Brush', 'Mali', cursive";
 
-// color = Druckfarbe für Figuren und Spritzer, ink = dunklere Variante für Text auf Papier
+// color = Lackfarbe für Figuren und Spritzer, ink = dunklere Variante für Text auf hellem Grund
 const PDEF = [
-  { name: 'Spieler 1', color: '#1f6f86', ink: '#185a6d', rgb: '31,111,134',
+  { name: 'Spieler 1', color: '#1b7f8c', ink: '#14636d', rgb: '27,127,140',
     up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], fire: ['Space', 'KeyF'] },
-  { name: 'Spieler 2', color: '#d0553a', ink: '#a8402a', rgb: '208,85,58',
+  { name: 'Spieler 2', color: '#d63b2f', ink: '#a82c22', rgb: '214,59,47',
     up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
     fire: ['Enter', 'NumpadEnter', 'Numpad0', 'Period'] },
   // Plätze 3–6 fährt immer der Computer: keine Tastenfelder
-  { name: 'Spieler 3', color: '#2e8b57', ink: '#256f46', rgb: '46,139,87' },
-  { name: 'Spieler 4', color: '#e0861a', ink: '#b56a12', rgb: '224,134,26' },
-  { name: 'Spieler 5', color: '#6a4fb0', ink: '#563f91', rgb: '106,79,176' },
-  { name: 'Spieler 6', color: '#d66a8c', ink: '#b0536f', rgb: '214,106,140' },
+  { name: 'Spieler 3', color: '#4f8a2b', ink: '#3d6d21', rgb: '79,138,43' },
+  { name: 'Spieler 4', color: '#dc7a12', ink: '#a65a06', rgb: '220,122,18' },
+  { name: 'Spieler 5', color: '#7d3c8c', ink: '#62306e', rgb: '125,60,140' },
+  { name: 'Spieler 6', color: '#d0508a', ink: '#a33a69', rgb: '208,80,138' },
 ];
 const HUMAN = PDEF.slice(0, 2);   // Tastenbelegungen der zwei Menschen
 // ammo = Spezialwaffe mit so vielen Schüssen; sonst Effekt mit Dauer
@@ -218,7 +241,7 @@ THEMES.light.p = PDEF.map(d => [d.color, d.ink]);
 THEMES.light.pups = Object.fromEntries(PUP_KEYS.map(k => [k, [PUPS[k].color, PUPS[k].ink]]));
 // Demo: Profilfarben je Schlüssel (profil.js); die ersten sechs sind genau die heutigen Platzfarben
 const FARB_REIHE = ['blau', 'rot', 'gruen', 'orange', 'lila', 'pink', 'gelb', 'braun'];
-const PF_EXTRA = { light: { gelb: ['#b39a00', '#7a6900'], braun: ['#8a5a3b', '#6e4529'] }, dark: { gelb: ['#e6d25a', '#efe08a'], braun: ['#c4946a', '#d6ad8a'] } };
+const PF_EXTRA = { light: { gelb: ['#b39500', '#786300'], braun: ['#8f5e3c', '#6e4529'] }, dark: { gelb: ['#f2d65c', '#f7e48f'], braun: ['#d39b6d', '#e3b896'] } };
 for (const th of ['light', 'dark']) THEMES[th].pf = Object.fromEntries(FARB_REIHE.map((k, i) => [k, i < 6 ? THEMES[th].p[i] : PF_EXTRA[th][k]]));
 // Jede Farbe beider Themes → ihr Platz im Theme, damit Farben vom Host (online) und
 // laufende Effekte beim Umschalten ins eigene Theme übersetzt werden
@@ -576,49 +599,68 @@ function genMaze() {
   renderWalls();
   if (net && net.role === 'host' && net.connected) netSend({ t: 'm', w: walls });
 }
+// Spielfeld als Schießbude: Budenwand rundherum, Holzrahmen mit Glühbirnen, oben die Markise am Fensterrand.
+// Nur Aussehen: getroffen wird weiter genau das Rechteck jeder Wand.
 function renderWalls() {
   wallCv.width = cv.width; wallCv.height = cv.height;
-  const c = wctx;
+  const c = wctx, r = TH.r, aw = COLS * CS, ah = ROWS * CS;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.fillStyle = PAPER; c.fillRect(0, 0, wallCv.width, wallCv.height);
   c.setTransform(K * DPR, 0, 0, K * DPR, VX * DPR, VY * DPR);
-  // Karopapier
-  c.fillStyle = SHEET; c.fillRect(OX, OY, COLS * CS, ROWS * CS);
+  const v = view();
+  budenWand(c, v);
+  // Holzrahmen der Bude: oben schmal (darüber steht die Kopfzeile), an den Seiten und unten mit Birnen
+  const fx = OX - T / 2 - 12, fy = OY - T / 2 - 3, fw = aw + T + 24, fh = ah + T + 3 + 14;
+  c.fillStyle = SHADOW; c.beginPath(); c.roundRect(fx + 1, fy + 3, fw, fh, 6); c.fill();
+  c.fillStyle = r.holz2; c.beginPath(); c.roundRect(fx, fy, fw, fh, 6); c.fill();
+  c.fillStyle = r.holz; c.beginPath(); c.roundRect(fx + 1.5, fy + 1.5, fw - 3, fh - 4, 5); c.fill();
+  c.fillStyle = 'rgba(0,0,0,0.10)';   // Maserung
+  for (let y = fy + 6; y < fy + fh - 4; y += 7) { c.fillRect(fx + 3, y, 8, 1); c.fillRect(fx + fw - 11, y + 3, 8, 1); }
+  // Feld: Budenboden
+  c.fillStyle = SHEET; c.fillRect(OX, OY, aw, ah);
+  c.fillStyle = r.streifen;   // ganz leichtes Schachbrett in Zellengröße
+  for (let y = 0; y < ROWS; y++) for (let x = (y % 2); x < COLS; x += 2) c.fillRect(OX + x * CS, OY + y * CS, CS, CS);
   c.strokeStyle = TH.grid; c.lineWidth = 1;
   c.beginPath();
-  for (let x = OX; x <= OX + COLS * CS; x += 25) { c.moveTo(x + .5, OY); c.lineTo(x + .5, OY + ROWS * CS); }
-  for (let y = OY; y <= OY + ROWS * CS; y += 25) { c.moveTo(OX, y + .5); c.lineTo(OX + COLS * CS, y + .5); }
+  for (let x = OX; x <= OX + aw; x += 25) { c.moveTo(x + .5, OY); c.lineTo(x + .5, OY + ah); }
+  for (let y = OY; y <= OY + ah; y += 25) { c.moveTo(OX, y + .5); c.lineTo(OX + aw, y + .5); }
   c.stroke();
-  // Wände: Tuschestriche
-  if (document.documentElement.classList.contains('ui-neu')) return wandStriche(c);   // Demo (Klasse statt demo: läuft schon beim Laden)
+  // Birnen auf dem Rahmen: bei Tag aus (sahnefarben), bei Nacht leuchtend
+  const nacht = themeName === 'dark', bc = r.birne;
+  const bx0 = OX - T / 2 - 6, bx1 = OX + aw + T / 2 + 6, by1 = OY + ah + T / 2 + 6;
+  for (let y = OY + 18; y < OY + ah - 8; y += 30) { birne(c, bx0, y, 2.6, bc, nacht); birne(c, bx1, y, 2.6, bc, nacht); }
+  for (let x = OX + 20; x < OX + aw - 8; x += 30) birne(c, x, by1, 2.6, bc, nacht);
+  // Markise am oberen Fensterrand
+  markise(c, v.x, v.x + v.w, v.y, Math.max(v.y + 7, Math.min(7, v.y + 40)), 24, 6);
+  // Wände: lackierte Blechleisten mit Schatten, oben/links ein Glanz, unten/rechts etwas dunkler
+  c.fillStyle = SHADOW;
+  c.beginPath(); for (const w of walls) if (!w.border) c.roundRect(w.x + 1.5, w.y + 2.5, w.w, w.h, 2); c.fill();
   c.fillStyle = INK2;
-  c.beginPath();
-  for (const w of walls) c.roundRect(w.x, w.y, w.w, w.h, 2);
+  c.beginPath(); for (const w of walls) c.roundRect(w.x, w.y, w.w, w.h, 2); c.fill();
+  c.fillStyle = nacht ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.16)';
+  c.beginPath(); for (const w of walls) if (!w.border) { c.rect(w.x + 1, w.y + 1, w.w - 2, 1.4); c.rect(w.x + 1, w.y + 1, 1.4, w.h - 2); } c.fill();
+  c.fillStyle = nacht ? 'rgba(14,19,48,0.22)' : 'rgba(0,0,0,0.22)';
+  c.beginPath(); for (const w of walls) if (!w.border) { c.rect(w.x + 1, w.y + w.h - 2.4, w.w - 2, 1.4); c.rect(w.x + w.w - 2.4, w.y + 1, 1.4, w.h - 2); } c.fill();
+}
+// Budenwand hinter allem: senkrechte Tapetenstreifen (bei Tag Sahne, bei Nacht Nachtblau)
+function budenWand(c, v) {
+  c.fillStyle = TH.r.streifen;
+  for (let x = Math.floor(v.x / 56) * 56; x < v.x + v.w; x += 56) c.fillRect(x, v.y, 28, v.h);
+}
+// Markise: rot-sahne Streifen von x0 bis x1, Oberkante y0, Unterkante y1, darunter Bögen wie an der Schießbude
+function markise(c, x0, x1, y0, y1, sw, bogen) {
+  const r = TH.r;
+  for (let i = Math.floor(x0 / sw), x = i * sw; x < x1; x += sw, i++) {
+    c.fillStyle = i % 2 ? r.sahne : r.rot;
+    c.beginPath(); c.rect(x, y0, sw, y1 - y0); c.ellipse(x + sw / 2, y1 - 0.5, sw / 2, bogen, 0, 0, Math.PI); c.fill();
+  }
+  const g = c.createLinearGradient(0, y0, 0, y1 + bogen);
+  g.addColorStop(0, 'rgba(0,0,0,0.22)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.10)');
+  c.fillStyle = g;
+  c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0);
+  for (let x = Math.floor(x0 / sw) * sw; x < x1; x += sw) { c.moveTo(x + sw, y1); c.ellipse(x + sw / 2, y1 - 0.5, sw / 2, bogen, 0, 0, Math.PI); }
   c.fill();
 }
-// Demo: Wände mit dem Stift gezogen – ein kräftiger Strich und zwei dünnere daneben, leicht wackelig, an den Enden
-// etwas drüber hinaus. Nur Aussehen: getroffen wird weiter das Rechteck. Gleiche Karte, gleiche Striche (fester Startwert).
-function wandStriche(c) {
-  let z = 12345;
-  const rnd = () => (z = (z * 16807) % 2147483647) / 2147483647;
-  c.strokeStyle = INK2; c.lineCap = 'round'; c.lineJoin = 'round';
-  for (const w of walls) {
-    const hor = w.w >= w.h, len = hor ? w.w : w.h, th = hor ? w.h : w.w;
-    const x0 = hor ? w.x : w.x + w.w / 2, y0 = hor ? w.y + w.h / 2 : w.y;
-    for (let k = 0; k < 3; k++) {
-      c.globalAlpha = k ? 0.5 : 0.95; c.lineWidth = th * (k ? 0.4 : 0.85);
-      const off = k ? (rnd() - 0.5) * th * 0.7 : 0, n = Math.max(2, Math.round(len / 16));
-      c.beginPath();
-      for (let i = 0; i <= n; i++) {
-        const a = i / n * len + (i === 0 ? -rnd() * 2 : i === n ? rnd() * 2 : 0), d = off + (rnd() - 0.5) * 0.8;
-        i ? c.lineTo(hor ? x0 + a : x0 + d, hor ? y0 + d : y0 + a) : c.moveTo(hor ? x0 + a : x0 + d, hor ? y0 + d : y0 + a);
-      }
-      c.stroke();
-    }
-  }
-  c.globalAlpha = 1;
-}
-
 // ================== Physik-Helfer ==================
 function hitsWall(x, y, r) {
   for (const w of walls) {
@@ -1484,8 +1526,6 @@ const DEMO_URL = new URLSearchParams(location.search).has('demo');
 let demo = DEMO_URL;
 document.documentElement.classList.toggle('ui-neu', demo);   // Demo: einheitliche Oberfläche aller Spiele
 if (demo) document.querySelector('#lobby h2').textContent = 'Online';   // Demo, einheitlich: wie die Online-Karten der anderen Spiele
-// Demo: Online-Karten, ihre Knöpfe und Tasten mit Rand von Hand (plan.js zeichnet nur, solange .ui-neu an ist)
-if (window.Plan) { Plan.hand('.card', 'karte'); Plan.hand('.card kbd:not(button kbd)', 'karte'); Plan.hand('.card button'); }
 // Demo zum Ausprobieren: ?fresser im Link legt fast nur Tintenfresser aus, und das schnell hintereinander
 let fresserDemo = new URLSearchParams(location.search).has('fresser');
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -2294,6 +2334,145 @@ function text(t, x, y, size, color, weight = 500, align = 'center', font = UI) {
 // Pinselschrift für Schriftzug und große Ansagen
 function display(t, x, y, size, color, align = 'center') { text(t, x, y, size, color, 400, align, HAND); }
 function textW(t, size, weight = 500, font = UI) { ctx.font = fontStr(size, weight, font); return ctx.measureText(t).width; }
+// ---- Rummel: Glühbirnen, Leuchtschrift, Leuchtschild, Eintrittskarten, Birnenring ----
+// Lichthof einer Birne, einmal je Farbe vorgezeichnet (viele Birnen bleiben so billig, ohne shadowBlur)
+const hofCache = {};
+function hofBild(col) {
+  let h = hofCache[col];
+  if (h) return h;
+  h = hofCache[col] = document.createElement('canvas'); h.width = h.height = 64;
+  const g = h.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(0,0,0,0.85)'); gr.addColorStop(0.28, 'rgba(0,0,0,0.42)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, 64, 64);
+  return h;
+}
+// eine Glühbirne: Farbfleck mit hellem Kern; hof = mit Lichthof (bei Nacht)
+function birne(c, x, y, r, col, hof = false, kern = true) {
+  if (hof) c.drawImage(hofBild(col), x - r * 3.4, y - r * 3.4, r * 6.8, r * 6.8);
+  c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill();
+  if (kern) { c.fillStyle = TH.r.kern; c.globalAlpha *= 0.75; c.beginPath(); c.arc(x - r * 0.25, y - r * 0.25, r * 0.42, 0, 6.2832); c.fill(); c.globalAlpha /= 0.75; }
+}
+// Leuchtschrift: dieselbe 5 × 7-Birnen-Schrift wie rummel/rummel.js (Buchstaben, Ziffern, ein paar Zeichen)
+const LICHT_F = {
+  A: '.###.#...##...#######...##...##...#', B: '####.#...##...#####.#...##...#####.', C: '.###.#...##....#....#....#...#.###.',
+  D: '####.#...##...##...##...##...#####.', E: '######....#....####.#....#....#####', F: '######....#....####.#....#....#....',
+  G: '.###.#...##....#.####...##...#.####', H: '#...##...##...#######...##...##...#', I: '.###...#....#....#....#....#...###.',
+  J: '..###...#....#....#....#.#..#..##..', K: '#...##..#.#.#..##...#.#..#..#.#...#', L: '#....#....#....#....#....#....#####',
+  M: '#...###.###.#.##.#.##...##...##...#', N: '#...##...###..##.#.##..###...##...#', O: '.###.#...##...##...##...##...#.###.',
+  P: '####.#...##...#####.#....#....#....', Q: '.###.#...##...##...##.#.##..#..##.#', R: '####.#...##...#####.#.#..#..#.#...#',
+  S: '.#####....#.....###.....#....#####.', T: '#####..#....#....#....#....#....#..', U: '#...##...##...##...##...##...#.###.',
+  V: '#...##...##...##...##...#.#.#...#..', W: '#...##...##...##.#.##.#.##.#.#.#.#.', X: '#...##...#.#.#...#...#.#.#...##...#',
+  Y: '#...##...#.#.#...#....#....#....#..', Z: '#####....#...#...#...#...#....#####',
+  '0': '.###.#...##..###.#.###..##...#.###.', '1': '..#...##....#....#....#....#...###.', '2': '.###.#...#....#...#...#...#...#####',
+  '3': '####.....#....#.###.....#....#####.', '4': '...#...##..#.#.#..#.#####...#....#.', '5': '######....####.....#....##...#.###.',
+  '6': '.###.#....#....####.#...##...#.###.', '7': '#####....#...#...#...#....#....#...', '8': '.###.#...##...#.###.#...##...#.###.',
+  '9': '.###.#...##...#.####....#....#.###.', '!': '..#....#....#....#....#.........#..', '-': '................###................',
+};
+const lichtText = t => String(t).toUpperCase().replace(/ß|ẞ/g, 'SS').replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE');
+const lichtSpalten = t => [...lichtText(t)].reduce((a, ch) => a + (ch === ' ' ? 3 : 6), 0) - 1;
+// Text aus Birnen, Mitte (cx, cy), Birnenabstand z. o.an = Farbe der Birnen, o.hof = mit Lichthof, o.aus = Farbe der
+// dunklen Fassungen (oder null), o.start = Zeitpunkt zum Einschalten (die Spalten gehen nacheinander an)
+function lichtSchrift(t, cx, cy, z, o = {}) {
+  t = lichtText(t);
+  const x0 = cx - lichtSpalten(t) * z / 2 + z / 2, y0 = cy - 3 * z, br = z * 0.36;
+  let x = x0, sp = 0;
+  for (const ch of t) {
+    const g = LICHT_F[ch];
+    if (g) for (let c = 0; c < 5; c++) {
+      const an = o.start == null || REDUCED_MOTION ? 1 : clamp((time - o.start - (sp + c) * 0.014) / 0.3, 0.08, 1);
+      for (let r = 0; r < 7; r++) {
+        const px = x + c * z, py = y0 + r * z;
+        if (g[r * 5 + c] === '#') { ctx.save(); ctx.globalAlpha *= an; birne(ctx, px, py, br, o.an, o.hof, z > 4); ctx.restore(); }
+        else if (o.aus) { ctx.fillStyle = o.aus; ctx.beginPath(); ctx.arc(px, py, z * 0.14, 0, 6.2832); ctx.fill(); }
+      }
+    }
+    const step = ch === ' ' ? 3 : 6;
+    x += step * z; sp += step;
+  }
+}
+// Leuchtschild: dunkler Schildkasten mit Messingrand, außen ein Rahmen aus Birnen (Lauflicht), innen die Leuchtschrift.
+// bogen: Oberkante gewölbt wie das Rikoschett-Schild im Startmenü. Gibt den Kasten zurück.
+function leuchtSchild(t, cx, cy, z, o = {}) {
+  const r = TH.r, nacht = themeName === 'dark', padX = o.padX ?? z * 3.4, padY = o.padY ?? z * 2.4;
+  const w = lichtSpalten(t) * z + padX * 2, h = 7 * z + padY * 2, x = cx - w / 2, y = cy - h / 2, bg = o.bogen ? Math.min(42, w * 0.12) : 0;
+  const pfad = (d) => {
+    ctx.beginPath();
+    if (!bg) { ctx.roundRect(x - d, y - d, w + 2 * d, h + 2 * d, 8 + d); return; }
+    ctx.moveTo(x - d, y + h + d); ctx.lineTo(x - d, y + bg * 0.45);
+    ctx.quadraticCurveTo(x - d, y - d, x + bg, y - d); ctx.lineTo(x + w - bg, y - d);
+    ctx.quadraticCurveTo(x + w + d, y - d, x + w + d, y + bg * 0.45); ctx.lineTo(x + w + d, y + h + d); ctx.closePath();
+  };
+  ctx.save();
+  ctx.fillStyle = SHADOW; ctx.translate(0, 4); pfad(2.5); ctx.fill(); ctx.translate(0, -4);
+  ctx.fillStyle = r.gold; pfad(2.5); ctx.fill();
+  ctx.fillStyle = r.schild; pfad(0); ctx.fill();
+  ctx.strokeStyle = r.schildRand; ctx.lineWidth = 1; pfad(-3.5); ctx.stroke();
+  // Birnenrahmen innen am Rand, drei Gruppen fürs Lauflicht
+  const kz = Math.max(7, z * 1.25), lauf = REDUCED_MOTION ? -1 : Math.floor(time / 0.4) % 3;
+  if (o.rahmen !== false) {
+    const rx = x + kz * 0.75, ry = y + kz * 0.75 + bg * 0.18, rw = w - kz * 1.5, rh = h - kz * 1.5 - bg * 0.18;
+    const n = Math.max(8, Math.round((2 * (rw + rh)) / kz));
+    for (let i = 0; i < n; i++) {
+      const [px, py] = randPunkt(rx, ry, rw, rh, 0, i / n * 2 * (rw + rh));
+      const hell = lauf < 0 ? true : i % 3 === lauf;
+      ctx.globalAlpha = hell ? 1 : 0.45;
+      birne(ctx, px, py, z * 0.26, hell ? r.birneAn : r.birne, nacht && hell, false);
+    }
+    ctx.globalAlpha = 1;
+  }
+  lichtSchrift(t, cx, cy + (bg ? bg * 0.1 : 0), z, { an: o.an || r.birneAn, hof: nacht, aus: r.fassung, start: o.start });
+  ctx.restore();
+  return { x, y, w, h };
+}
+// Punkt auf dem Rand eines (abgerundeten) Rechtecks, d = Weg im Uhrzeigersinn ab der oberen linken Ecke (nach der Rundung)
+function randPunkt(x, y, w, h, rad, d) {
+  const sw = w - 2 * rad, sh = h - 2 * rad, q = rad * Math.PI / 2, per = 2 * (sw + sh) + 4 * q;
+  d = ((d % per) + per) % per;
+  const bogen = (cx, cy, a0, t) => [cx + Math.cos(a0 + t / q * Math.PI / 2) * rad, cy + Math.sin(a0 + t / q * Math.PI / 2) * rad];
+  if (d < sw) return [x + rad + d, y]; d -= sw;
+  if (d < q) return bogen(x + w - rad, y + rad, -Math.PI / 2, d); d -= q;
+  if (d < sh) return [x + w, y + rad + d]; d -= sh;
+  if (d < q) return bogen(x + w - rad, y + h - rad, 0, d); d -= q;
+  if (d < sw) return [x + w - rad - d, y + h]; d -= sw;
+  if (d < q) return bogen(x + rad, y + h - rad, Math.PI / 2, d); d -= q;
+  if (d < sh) return [x, y + h - rad - d]; d -= sh;
+  return bogen(x + rad, y + rad, Math.PI, d);
+}
+// Ring aus Glühbirnen um die Wahl (statt Rotstift): bei Tag rote Birnen, bei Nacht leuchtende gelbe.
+// p (0..1): die Birnen gehen nacheinander an; danach läuft das Licht langsam um (nicht bei weniger Bewegung)
+function birnenRing(x, y, w, h, p, seed = 0) {
+  if (p <= 0) return;
+  const r = TH.r, nacht = themeName === 'dark', pad = 7, rad = 16;
+  const rx = x - pad, ry = y - pad, rw = w + 2 * pad, rh = h + 2 * pad;
+  const per = 2 * (rw + rh) - (8 - 2 * Math.PI) * rad, n = Math.max(12, Math.round(per / 15)), on = Math.ceil(n * p);
+  const lauf = REDUCED_MOTION ? -1 : Math.floor(time / 0.22) % 4, start = seed * 5;
+  ctx.save();
+  for (let i = 0; i < on; i++) {
+    const [px, py] = randPunkt(rx, ry, rw, rh, rad, (i + start) / n * per);
+    const hell = lauf < 0 || (i % 4) !== lauf;
+    birne(ctx, px, py, hell ? 2.8 : 2.4, hell ? r.ring : r.ringKern, nacht);
+  }
+  ctx.restore();
+}
+// Eintrittskarte: abgerundet, links und rechts eine Kerbe, innen gestrichelte Abrisskante
+function ticketPfad(x, y, w, h, rad, kerbe) {
+  const m = y + h / 2;
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y); ctx.lineTo(x + w - rad, y); ctx.arcTo(x + w, y, x + w, y + rad, rad);
+  ctx.lineTo(x + w, m - kerbe); ctx.arc(x + w, m, kerbe, -Math.PI / 2, Math.PI / 2, true);
+  ctx.lineTo(x + w, y + h - rad); ctx.arcTo(x + w, y + h, x + w - rad, y + h, rad);
+  ctx.lineTo(x + rad, y + h); ctx.arcTo(x, y + h, x, y + h - rad, rad);
+  ctx.lineTo(x, m + kerbe); ctx.arc(x, m, kerbe, Math.PI / 2, -Math.PI / 2, true);
+  ctx.lineTo(x, y + rad); ctx.arcTo(x, y, x + rad, y, rad); ctx.closePath();
+}
+function ticket(x, y, w, h, rand, hov = false) {
+  ctx.fillStyle = hov ? TH.cap : TH.lift; ticketPfad(x, y + (hov ? 4 : 3), w, h, 12, 6); ctx.fill();
+  ctx.fillStyle = SHEET; ctx.strokeStyle = rand; ctx.lineWidth = 1.5;
+  ticketPfad(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 12, 6); ctx.fill(); ctx.stroke();
+  ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = LINE; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.roundRect(x + 9, y + 6, w - 18, h - 12, 7); ctx.stroke(); ctx.restore();
+}
 // Demo: Panzer aus dem Asset-Blatt (bilder/panzer-*.png: Buntstift, Rohr nach rechts). Die Mitte der Wanne (px, py im Bild)
 // liegt auf dem Drehpunkt, 112 px quer sind 32 Einheiten (etwas größer als der gezeichnete, damit die Schraffur lesbar bleibt).
 // Welches Bild, sagt die Farbe: Spieler- und Profilfarben, Grau für den Computer im Menü. Braun und noch nicht geladene
@@ -2367,7 +2546,7 @@ function drawTank(p) {
   const base = (ghost ? ghostAlpha(p) : 1)
     * (p.protT > 0 && Math.sin(time * 30) > 0 ? 0.35 : 1); // Schutz nach dem Wiedereinstieg blinkt
   ctx.save(); ctx.globalAlpha = base;
-  // harter Schatten: die Figur liegt auf dem Blatt (nicht unter dem Buntstift-Panzer der Demo, der hat keine harte Kante)
+  // harter Schatten: die Figur steht auf dem Budenboden (nicht unter dem Buntstift-Panzer der Demo, der hat keine harte Kante)
   if (!demo || !panzerBild(p.def)) { ctx.save(); ctx.translate(p.x + 2, p.y + 3); ctx.rotate(p.a); ctx.fillStyle = SHADOW;
   ctx.beginPath(); ctx.roundRect(-17, -15, 34, 30, 4); ctx.rect(4, -2.5, 21, 5); ctx.fill(); ctx.restore(); }
   ctx.translate(p.x, p.y);
@@ -2444,19 +2623,13 @@ function drawPupIcon(type, x, y, s, alpha = 1) {
   }
   ctx.restore();
 }
-// Spielmarke: Papierplättchen mit Druckfarbe und hartem Schatten
+// Spielmarke: Wertmarke der Bude in der Farbe des Power-ups, mit hartem Schatten
 function pupToken(type, x, y, size = 28, alpha = 1) {
   const h = size / 2;
   ctx.save(); ctx.globalAlpha = alpha;
-  if (demo) {   // Demo: Papiermarke von Hand, in der Farbe des Power-ups schraffiert
-    const sd = PUP_KEYS.indexOf(type) * 13 + 5;
-    handBox(x - h + 2, y - h + 2, size, size, 6, sd + 1, SHADOW, null, 0);
-    handBox(x - h, y - h, size, size, 6, sd, SHEET, PUPS[type].color, 0.16, PUPS[type].color);
-  } else {
-    ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.roundRect(x - h + 2, y - h + 2, size, size, 6); ctx.fill();
-    ctx.fillStyle = SHEET; ctx.strokeStyle = PUPS[type].color; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.roundRect(x - h, y - h, size, size, 6); ctx.fill(); ctx.stroke();
-  }
+  ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.roundRect(x - h + 2, y - h + 2, size, size, 6); ctx.fill();
+  ctx.fillStyle = SHEET; ctx.strokeStyle = PUPS[type].color; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(x - h, y - h, size, size, 6); ctx.fill(); ctx.stroke();
   ctx.restore();
   drawPupIcon(type, x, y, size / 28, alpha);
 }
@@ -2516,7 +2689,8 @@ function drawBullets() {
       for (let k = 0; k < 6; k++) { const a = k * 1.047 + time * 8; ctx.beginPath(); ctx.arc(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r, 1.8, 0, 6.2832); ctx.fill(); }
       continue;
     }
-    // Spur wie ein kurzer Bleistiftstrich, Kugel als Farbpunkt mit Tuschrand
+    // kurze Spur, Kugel als Farbpunkt mit Rand; bei Nacht leuchtet sie wie eine Birne
+    if (themeName === 'dark') { const hr = b.r * 2.6; ctx.drawImage(hofBild(b.color), b.x - hr, b.y - hr, hr * 2, hr * 2); }
     ctx.save(); ctx.globalAlpha = fade * 0.35;
     ctx.strokeStyle = b.color; ctx.lineWidth = b.r < 4 ? 2 : 3; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.05, b.y - b.vy * 0.05); ctx.lineTo(b.x, b.y); ctx.stroke();
@@ -2566,15 +2740,24 @@ function drawLaserAim() {
     ricochetLine(r.pts, r.bounces, 0.55, p.def.ink);
   }
 }
+// Funken und Ringe funkeln wie Glühbirnen: Funken mit hellem Kern (bei Nacht mit Lichthof), Ringe als Kranz aus Birnen
 function drawFx() {
+  const nacht = themeName === 'dark';
   ctx.save();
   for (const q of parts) {
-    ctx.globalAlpha = Math.max(0, q.life / q.max); ctx.fillStyle = q.color;
-    ctx.beginPath(); ctx.arc(q.x, q.y, q.size / 2, 0, 6.2832); ctx.fill();
+    const k = Math.max(0, q.life / q.max), rr = q.size / 2;
+    ctx.globalAlpha = k;
+    if (nacht && rr >= 0.7) ctx.drawImage(hofBild(q.color), q.x - rr * 3, q.y - rr * 3, rr * 6, rr * 6);
+    ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x, q.y, rr, 0, 6.2832); ctx.fill();
+    if (k > 0.5 && rr >= 0.7) { ctx.fillStyle = TH.r.kern; ctx.beginPath(); ctx.arc(q.x, q.y, rr * 0.45, 0, 6.2832); ctx.fill(); }
   }
   for (const r of rings) {
-    ctx.globalAlpha = r.life / r.max; ctx.strokeStyle = r.color; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, 6.2832); ctx.stroke();
+    const k = r.life / r.max, n = Math.max(8, Math.min(28, Math.round(r.r * 6.2832 / 9))), a0 = r.x * 0.01;
+    ctx.globalAlpha = k;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + i / n * 6.2832;
+      birne(ctx, r.x + Math.cos(a) * r.r, r.y + Math.sin(a) * r.r, 1.9, r.color, nacht, false);
+    }
   }
   ctx.restore();
   for (const f of floats) {
@@ -2686,15 +2869,11 @@ function drawHud() {
     text(p.def.name, x, 32, 20, p.def.ink, 600, al);
     for (let k = 0; k < target; k++) {
       const px = left ? x + 6 + k * 20 : x - 6 - k * 20;
-      if (demo) {   // Demo: Punkte wie mit dem Buntstift: Kringel, erzielte Punkte ausgemalt
-        handBox(px - 6.5, 57.5, 13, 13, 6.5, k * 7 + p.i, k < p.score ? p.def.color : null, k < p.score ? p.def.ink : TH.dot, k < p.score ? 0.35 : 0, SHEET);
-        continue;
-      }
       ctx.beginPath(); ctx.arc(px, 64, 6, 0, 6.2832);
       if (k < p.score) { ctx.fillStyle = p.def.color; ctx.fill(); }
       else { ctx.strokeStyle = TH.dot; ctx.lineWidth = 1.5; ctx.stroke(); }
     }
-    // aktive Power-ups als Papiermarken
+    // aktive Power-ups als Wertmarken
     const st = [];
     if (p.alive) {
       if (p.weapon) st.push([p.weapon, PUPS[p.weapon].label + (p.ammo > 1 ? ' ×' + p.ammo : '')]);
@@ -2704,11 +2883,8 @@ function drawHud() {
     let ox = left ? x + target * 20 + 12 : x - target * 20 - 12;
     for (const [type, label] of st) {
       const w = textW(label, 12) + 34, bx = left ? ox : ox - w;
-      if (demo) handBox(bx, 52, w, 24, 6, PUP_KEYS.indexOf(type) * 13 + 5, SHEET, PUPS[type].color, 0.1, PUPS[type].color);
-      else {
-        ctx.fillStyle = SHEET; ctx.strokeStyle = PUPS[type].color; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.roundRect(bx, 52, w, 24, 6); ctx.fill(); ctx.stroke();
-      }
+      ctx.fillStyle = SHEET; ctx.strokeStyle = PUPS[type].color; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(bx, 52, w, 24, 6); ctx.fill(); ctx.stroke();
       drawPupIcon(type, bx + 14, 64, 0.7);
       text(label, bx + 26, 64, 12, PUPS[type].ink, 500, 'left');
       ox += left ? w + 8 : -(w + 8);
@@ -2742,25 +2918,22 @@ function drawAiDebug() {
   }
 }
 function overlay(alpha = 0.6) { const v = view(); ctx.fillStyle = `rgba(${TH.scrim},${alpha})`; ctx.fillRect(v.x, v.y, v.w, v.h); }
-// Tastenkappe aus Papier mit Kante
+// Taste: Messingmarke mit dunklerer Kante (hell = Sahne-Marke auf dem roten Los-Knopf)
 function capW(label, size) { return Math.max(Math.round(size * 2.4), Math.ceil(textW(label, size, 500, MONO)) + 16); }
-function keycap(label, cx, cy, w, h = 28, size = 12) {
-  const x = cx - w / 2, y = cy - h / 2;
-  if (demo) {   // Demo: Papiertaste von Hand, die Kante darunter als zweiter Strich
-    const sd = handSeed(label);
-    handBox(x, y + 2, w, h, 5, sd + 3, TH.cap, null, 0);
-    handBox(x, y, w, h, 5, sd, SHEET, TEXT2, 0);
-  } else {
-    ctx.fillStyle = TH.cap; ctx.beginPath(); ctx.roundRect(x, y + 2, w, h, 5); ctx.fill();
-    ctx.fillStyle = SHEET; ctx.strokeStyle = TH.cap; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 5); ctx.fill(); ctx.stroke();
-  }
+function keycap(label, cx, cy, w, h = 28, size = 12, hell = false) {
+  const x = cx - w / 2, y = cy - h / 2, r = TH.r;
+  ctx.fillStyle = hell ? 'rgba(0,0,0,0.28)' : r.goldTief; ctx.beginPath(); ctx.roundRect(x, y + 2.5, w, h, 7); ctx.fill();
+  if (hell) ctx.fillStyle = r.sahne;
+  else { const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#ffd970'); g.addColorStop(1, r.gold); ctx.fillStyle = g; }
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x + 5, y + 1, w - 10, 1);
+  const tc = hell ? r.rotTief : r.schild;
   const dir = { '→': 0, '↓': 1, '←': 2, '↑': 3 }[label];
-  if (dir === undefined) { text(label, cx, cy + 1, size, INK, 500, 'center', MONO); return; }
-  const r = size * 0.42;
+  if (dir === undefined) { text(label, cx, cy + 1, size, tc, 700, 'center', MONO); return; }
+  const ar = size * 0.42;
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(dir * Math.PI / 2);
-  ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.moveTo(r - r * 0.7, -r * 0.7); ctx.lineTo(r, 0); ctx.lineTo(r - r * 0.7, r * 0.7); ctx.stroke();
+  ctx.strokeStyle = tc; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(-ar, 0); ctx.lineTo(ar, 0); ctx.moveTo(ar - ar * 0.7, -ar * 0.7); ctx.lineTo(ar, 0); ctx.lineTo(ar - ar * 0.7, ar * 0.7); ctx.stroke();
   ctx.restore();
 }
 // Reihe aus „Taste + Beschriftung“, zentriert
@@ -2784,11 +2957,7 @@ function keyHints(items, cx, y, size = 14, color = TEXT2, weight = 500, align = 
   }
   return parts; // Positionen, damit das Menü Mausklicks zuordnen kann
 }
-function sheet(x, y, w, h) {
-  ctx.fillStyle = TH.lift; ctx.beginPath(); ctx.roundRect(x, y + 3, w, h, 12); ctx.fill();
-  ctx.fillStyle = SHEET; ctx.strokeStyle = LINE; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 12); ctx.fill(); ctx.stroke();
-}
+function sheet(x, y, w, h) { ticket(x, y, w, h, LINE); }
 function drawControls(i, cx, top) {
   const p = PDEF[i], L = cx - 184;
   sheet(L, top, 368, 168);
@@ -2869,6 +3038,16 @@ function stepBtn(x, y, dir, code) {
   ctx.beginPath(); ctx.moveTo(x + 12 + dir * -2.5, y - 5); ctx.lineTo(x + 12 + dir * 2.5, y); ctx.lineTo(x + 12 + dir * -2.5, y + 5); ctx.stroke();
   hot(x - 2, y - 14, 28, 28, code);
 }
+// Fenster wie ein Schaukasten der Bude: Holzrahmen, oben die Markise mit Bögen
+function budenFenster(L, top, w, h) {
+  const r = TH.r;
+  ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.roundRect(L - 6, top - 2, w + 12, h + 14, 20); ctx.fill();
+  ctx.fillStyle = r.holz2; ctx.beginPath(); ctx.roundRect(L - 6, top - 6, w + 12, h + 12, 20); ctx.fill();
+  ctx.fillStyle = r.holz; ctx.beginPath(); ctx.roundRect(L - 4, top - 4, w + 8, h + 8, 18); ctx.fill();
+  ctx.fillStyle = TH.paper; ctx.beginPath(); ctx.roundRect(L, top, w, h, 16); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.rect(L - 8, top - 40, w + 16, 60); ctx.clip();
+  markise(ctx, L - 8, L + w + 8, top - 30, top - 4, 32, 9); ctx.restore();
+}
 // Aufklappfenster über dem Menü; Klick daneben oder Esc schließt
 function drawMenu() {
   hotspots = [];
@@ -2877,9 +3056,7 @@ function drawMenu() {
   const keysShown = pupKeys(), hP = 152 + Math.ceil(keysShown.length / 3) * 64;
   const L = W / 2 - 416, top = menu === 'controls' ? 164 : (H - hP) / 2, w = 832, h = menu === 'controls' ? 392 : hP;
   hot(0, 0, W, H, 'Close');
-  ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.roundRect(L, top + 4, w, h, 16); ctx.fill();
-  ctx.fillStyle = TH.paper; ctx.strokeStyle = LINE; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.roundRect(L + 0.5, top + 0.5, w - 1, h - 1, 16); ctx.fill(); ctx.stroke();
+  budenFenster(L, top, w, h);
   hotspots.unshift({ x: L, y: top, w, h, code: 'Noop' });
   display(menu === 'controls' ? 'Steuerung' : 'Power-ups und Waffen', L + 32, top + 44, 40, INK, 'left');
   // Schließen-Knopf oben rechts
@@ -2915,28 +3092,13 @@ const MENU_OPTS = [
 let menuSel = 0;
 function selectOpt(i) { menuSel = i; }
 function runOpt(i) { menuSel = i; if (i === 2) openLobby(); else if (!net) newGame(i === 1); }
-// Rotstift-Kreis, leicht unregelmäßig und mit Überschwung, zeichnet sich mit p (0..1) ein
-function pencilCircle(cx, cy, rx, ry, p, seed) {
-  if (p <= 0) return;
-  const a0 = -2.5 + seed * 0.7, span = Math.PI * 2 * 1.08 * p;
-  ctx.save(); ctx.strokeStyle = TH.bad; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.beginPath();
-  for (let a = 0; a <= span; a += 0.05) {
-    const t = a0 + a, wob = 1 + 0.035 * Math.sin(3 * t + seed) + 0.03 * a / (Math.PI * 2);
-    const px = cx + Math.cos(t) * rx * wob, py = cy + Math.sin(t) * ry * wob;
-    a === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-  }
-  ctx.stroke(); ctx.restore();
-}
 function drawTitle() {
   hotspots = [];
-  // ein ganzes, leeres Blatt statt des Labyrinths
-  const v = view(), x1 = v.x + v.w, y1 = v.y + v.h;
-  ctx.fillStyle = SHEET; ctx.fillRect(v.x, v.y, v.w, v.h);
-  ctx.strokeStyle = TH.grid; ctx.lineWidth = 1; ctx.beginPath();
-  for (let x = Math.floor(v.x / 25) * 25; x <= x1; x += 25) { ctx.moveTo(x + .5, v.y); ctx.lineTo(x + .5, y1); }
-  for (let y = Math.floor(v.y / 25) * 25; y <= y1; y += 25) { ctx.moveTo(v.x, y + .5); ctx.lineTo(x1, y + .5); }
-  ctx.stroke();
+  // statt des Labyrinths die Rückwand der Schießbude: Tapetenstreifen, oben die Markise
+  const v = view();
+  ctx.fillStyle = PAPER; ctx.fillRect(v.x, v.y, v.w, v.h);
+  budenWand(ctx, v);
+  markise(ctx, v.x, v.x + v.w, v.y, Math.max(v.y + 9, Math.min(10, v.y + 40)), 32, 8);
   drawPlan();
   titleOverlays();
 }
@@ -2952,7 +3114,7 @@ function titleOverlays() {
 }
 // ---- Gefechtsplan: Bausteine und Zeichnung ----
 // Drei nummerierte Schritte – wer spielt, was, wo – und alle Möglichkeiten liegen offen da: ein Klick wählt,
-// der Rotstift kreist die Wahl ein. Tastatur wie im alten Menü: ↑/↓ Spielart, Leertaste los.
+// ein Ring aus Glühbirnen geht um die Wahl an. Tastatur wie im alten Menü: ↑/↓ Spielart, Leertaste los.
 const PLAN_X = 64, PLAN_W = W - 128;
 const PLAN_GOALS = { classic: [3, 5, 10], hunt: [5, 10, 20], koth: [3, 5, 10], ctf: [1, 3, 5], chaos: [3, 5, 10], king: [10, 20, 30] };
 // Kartenskizzen im 12 × 6-Raster (feste Wandstücke [x1, y1, x2, y2]; das echte Labyrinth entsteht erst beim Start)
@@ -2971,11 +3133,11 @@ const PLAN_MAPS = (() => {
     random: maze.filter((s, i) => i % 2),
   };
 })();
-// Demo: Ränder von Hand wie im Asset-Blatt: dieselben Pfade wie die Knöpfe der anderen Seiten (Plan.rand aus plan.js)
-const handSeed = s => { let n = 0; for (const c of s) n = (n * 31 + c.charCodeAt(0)) | 0; return Math.abs(n); };
-// Fläche (fill oder null), Buntstift-Schraffur (Deckkraft hatch, 0 = keine) und doppelt nachgezogener Tusche-Strich
-function handBox(x, y, w, h, r, seed, fill, stroke, hatch, hatchColor = INK) {
-  Plan.kasten(ctx, x, y, w, h, r, seed, { fill, stroke, hatch, hatchColor });
+// Kasten mit Fläche (fill oder null) und Rand (stroke oder null); früher mit Rand von Hand, auf dem Rummel sauber lackiert
+function kasten(x, y, w, h, r, fill, stroke) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
 }
 // Demo: Bewegung der Kacheln: Aufploppen beim Öffnen des Menüs (je Reihe gestaffelt), kurzes Wackeln beim Draufzeigen,
 // Eindrücken beim Klick – wie plan.css auf den anderen Seiten, alles unter 400 ms
@@ -2996,37 +3158,39 @@ function planMove(code, i, cx, cy) {   // ctx.save() mit Verschiebung; der Aufru
   if (pressCode === code) { s *= 0.98; dy = 1; }
   ctx.translate(cx, cy + dy); ctx.rotate(r); ctx.scale(s, s); ctx.translate(-cx, -cy);
 }
-// wann zuletzt gewählt (je Gruppe): der Rotstift zeichnet sich dann neu ein – egal ob per Klick, Taste oder Modus-Regel
+// wann zuletzt gewählt (je Gruppe): der Birnenring geht dann neu an – egal ob per Klick, Taste oder Modus-Regel
 const planSeen = { art: -1, mode: '', map: '' }, planPick = { art: 0, mode: 0, map: 0 };
 function planTrack(group, v) { if (planSeen[group] !== v) { planSeen[group] = v; planPick[group] = time; } }
 function planPencil(x, y, w, h, group, seed) {
   const p = REDUCED_MOTION ? 1 : clamp((time - planPick[group]) / 0.32, 0, 1);
-  pencilCircle(x + w / 2, y + h / 2, w / 2 + 8, h / 2 + 7, p, seed);
+  birnenRing(x, y, w, h, p, seed);
 }
-function planTile(x, y, w, h, code, on) {   // Papierkachel; in der Demo mit Rand von Hand, beim Draufzeigen kommt Schraffur dazu
+function planTile(x, y, w, h, code, on) {   // Eintrittskarte; beim Draufzeigen hebt sie sich etwas
   const hov = hoverCode === code && !on;
-  if (demo) { handBox(x, y, w, h, 10, handSeed(code), SHEET, on || hov ? INK : TH.dot, hov ? 0.1 : 0); return; }
-  if (hov) { ctx.fillStyle = TH.lift; ctx.beginPath(); ctx.roundRect(x, y + 3, w, h, 10); ctx.fill(); }
-  ctx.fillStyle = SHEET; ctx.strokeStyle = on ? INK : hov ? TH.cap : LINE; ctx.lineWidth = on ? 1.5 : 1;
-  ctx.beginPath(); ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 10); ctx.fill(); ctx.stroke();
+  ticket(x, y, w, h, on ? INK : hov ? MUTED : LINE, hov);
 }
-// runde Wahlknöpfe (Ziel, Panzer, Computer-Stufe); gibt die Breite zurück
+// runde Wahlknöpfe (Ziel, Panzer, Computer-Stufe) als Wertmarken, die gewählte in Budenrot; gibt die Breite zurück
 function planChip(x, y, label, on, code, off = false, h = 30, size = 13) {
-  const w = Math.max(h, textW(label, size, 600) + (h > 24 ? 20 : 14)), hov = hoverCode === code && !on && !off;
+  const w = Math.max(h, textW(label, size, 600) + (h > 24 ? 20 : 14)), hov = hoverCode === code && !on && !off, r = TH.r;
   ctx.save(); if (off) ctx.globalAlpha *= 0.35;
-  if (demo) handBox(x, y - h / 2, w, h, h / 2, handSeed(code), on ? INK : null, on || hov ? INK : TH.dot, on ? 0.12 : hov ? 0.13 : 0.06, on ? SHEET : INK);
-  else {
-    ctx.fillStyle = on ? INK : hov ? TH.hover : 'transparent'; ctx.strokeStyle = on ? INK : TH.cap; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.roundRect(x + 0.5, y - h / 2 + 0.5, w - 1, h - 1, h / 2); ctx.fill(); ctx.stroke();
-  }
-  text(label, x + w / 2, y + 1, size, on ? SHEET : hov ? INK : TEXT2, 600);
+  if (on) {
+    if (themeName === 'dark') { ctx.shadowColor = 'rgba(255,90,70,0.45)'; ctx.shadowBlur = 12; }
+    kasten(x, y - h / 2, w, h, h / 2, r.rot, null); ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(x + 2.25, y - h / 2 + 2.25, w - 4.5, h - 4.5, h / 2 - 2); ctx.stroke();
+  } else kasten(x + 0.75, y - h / 2 + 0.75, w - 1.5, h - 1.5, h / 2, hov ? TH.hover : null, hov ? INK : TH.dot);
+  text(label, x + w / 2, y + 1, size, on ? r.sahne : hov ? INK : TEXT2, on ? 700 : 600);
   ctx.restore();
   if (!off) hot(x, y - h / 2, w, h, code);
   return w;
 }
+// Schritt: Nummer als Messingmarke (dunkles Schild, Messingrand), daneben ein gemaltes Budenschild
 function planStep(n, label, note, y) {
-  ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(PLAN_X + 12, y, 12, 0, 6.2832); ctx.stroke();
-  text(String(n), PLAN_X + 12, y + 1, 13, INK, 500, 'center', MONO);
+  const r = TH.r;
+  ctx.fillStyle = r.gold; ctx.beginPath(); ctx.arc(PLAN_X + 12, y, 14, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = r.schild; ctx.beginPath(); ctx.arc(PLAN_X + 12, y, 12, 0, 6.2832); ctx.fill();
+  ctx.save(); if (themeName === 'dark') { ctx.shadowColor = r.glut; ctx.shadowBlur = 6; }
+  text(String(n), PLAN_X + 12, y + 1, 14, r.birne, 700, 'center', UI); ctx.restore();
   display(label, PLAN_X + 34, y + 1, 28, INK, 'left');
   if (note) text(note, PLAN_X + 46 + textW(label, 28, 400, HAND), y + 3, 13, TEXT2, 400, 'left');
 }
@@ -3079,12 +3243,23 @@ function textFit(t, x, y, size, color, weight, align, font, maxW) {
   if (w <= maxW) return text(t, x, y, size, color, weight, align, font);
   ctx.save(); ctx.translate(x, y); ctx.scale(maxW / w, 1); text(t, 0, 0, size, color, weight, align, font); ctx.restore();
 }
+// „‹ Alle Spiele“ als kleines Wegweiserschild (wie .r-wegweiser): dunkles Schild mit Spitze nach links
+function wegweiser(t, x, y, hov) {
+  const r = TH.r, w = textW(t, 14, 600) + 22, x0 = x - 12, h = 24;
+  ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.moveTo(x0 + 1, y + 2); ctx.lineTo(x0 + 11, y - h / 2 + 2); ctx.lineTo(x0 + w + 1, y - h / 2 + 2);
+  ctx.lineTo(x0 + w + 1, y + h / 2 + 2); ctx.lineTo(x0 + 11, y + h / 2 + 2); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = r.schild; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + 10, y - h / 2); ctx.lineTo(x0 + w - 6, y - h / 2);
+  ctx.arcTo(x0 + w, y - h / 2, x0 + w, y, 6); ctx.arcTo(x0 + w, y + h / 2, x0 + w - 6, y + h / 2, 6); ctx.lineTo(x0 + 10, y + h / 2); ctx.closePath(); ctx.fill();
+  text(t, x0 + 12, y + 1, 14, hov ? r.birneAn : r.birne, 600, 'left');
+}
 function drawPlan() {
   planBegin();
   planTrack('art', menuSel); planTrack('mode', modeKey); planTrack('map', mapKind);
-  text('‹ Alle Spiele', PLAN_X, 34, 14, TEXT2, 500, 'left');
+  wegweiser('‹ Alle Spiele', PLAN_X, 34, hoverCode === 'GameMenu');
   hot(PLAN_X - 8, 16, textW('‹ Alle Spiele', 14, 500) + 16, 36, 'GameMenu');
-  ctx.save(); ctx.translate(PLAN_X - 4, 84); ctx.rotate(-0.03); display('Rikoschett', 0, 0, 80, INK, 'left'); ctx.restore();
+  // Spieltitel: Leuchtschrift auf dem gewölbten Schild der Schießbude; schaltet sich beim Öffnen einmal ein
+  const zt = 6.2;
+  leuchtSchild('Rikoschett', PLAN_X - 4 + (lichtSpalten('Rikoschett') * zt + zt * 7) / 2, 86, zt, { bogen: true, padY: zt * 1.8, start: planAnim.open });
   text('Jede Kugel prallt bis zu dreimal ab – pass auf dich selbst auf', PLAN_X, 134, 14, TEXT2, 400, 'left');
   const foot = [{ label: demo ? 'Demo: an' : 'Demo: aus' }, { label: 'Steuerung' }, { label: 'Power-ups' }];
   if (!demo) foot.push({ label: muted ? 'Ton an' : 'Ton aus' });   // in der Demo sitzt der Ton-Knopf oben rechts
@@ -3159,11 +3334,17 @@ function drawPlan() {
   });
   const bw = 236, bx = W - PLAN_X - bw, hovGo = hoverCode === 'Go';
   planMove('Go', 0, bx + bw / 2, ly);
-  if (demo) handBox(bx, ly - 26, bw, 52, 10, 7, hovGo ? TH.primaryHover : INK, hovGo ? TH.primaryHover : INK, 0.12, SHEET);
-  else { ctx.fillStyle = hovGo ? TH.primaryHover : INK; ctx.beginPath(); ctx.roundRect(bx, ly - 26, bw, 52, 10); ctx.fill(); }
-  const goLabel = menuSel === 2 ? 'Spiel erstellen' : 'Los', gw = textW(goLabel, 17, 600) + 12 + capW('Leertaste', 11);
-  text(goLabel, bx + (bw - gw) / 2, ly + 1, 17, SHEET, 600, 'left');
-  keycap('Leertaste', bx + (bw + gw) / 2 - capW('Leertaste', 11) / 2, ly, capW('Leertaste', 11), 24, 11);
+  // Los: der dicke rote Jahrmarktsknopf mit Messingrand; beim Drücken sinkt er auf seine dunkle Kante
+  const r = TH.r, dn = pressCode === 'Go' ? 4 : 0, gy = ly - 26 + dn;
+  ctx.fillStyle = SHADOW; ctx.beginPath(); ctx.roundRect(bx + 2, ly - 26 + 9, bw - 4, 52, 26); ctx.fill();
+  ctx.fillStyle = r.rotTief; ctx.beginPath(); ctx.roundRect(bx, ly - 26 + 5, bw, 52, 26); ctx.fill();
+  ctx.save(); if (themeName === 'dark') { ctx.shadowColor = 'rgba(255,90,70,0.4)'; ctx.shadowBlur = 18; }
+  ctx.fillStyle = hovGo ? r.rotHell : r.rot; ctx.beginPath(); ctx.roundRect(bx, gy, bw, 52, 26); ctx.fill(); ctx.restore();
+  ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.beginPath(); ctx.roundRect(bx + 10, gy + 5, bw - 20, 16, 8); ctx.fill();
+  ctx.strokeStyle = r.gold; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(bx + 2.5, gy + 2.5, bw - 5, 47, 23.5); ctx.stroke();
+  const goLabel = menuSel === 2 ? 'Spiel erstellen' : 'Los', gw = textW(goLabel, 18, 700) + 12 + capW('Leertaste', 11);
+  text(goLabel, bx + (bw - gw) / 2, gy + 27, 18, r.sahne, 700, 'left');
+  keycap('Leertaste', bx + (bw + gw) / 2 - capW('Leertaste', 11) / 2, gy + 26, capW('Leertaste', 11), 24, 11, true);
   ctx.restore();
   hot(bx, ly - 26, bw, 52, 'Go');
 
@@ -3227,7 +3408,7 @@ function crownInfo() {
   if (!crown) return '';
   return crown.holder ? ' · Krone: ' + crown.holder.def.name : ' · Krone liegt frei';
 }
-// Krone aus Papier: über dem König (auch als Geist sichtbar) oder frei auf dem Feld mit Schimmer
+// Krone aus Blech: über dem König (auch als Geist sichtbar) oder frei auf dem Feld mit Schimmer
 function drawCrown() {
   if (!crown) return;
   const k = crown.holder, bob = k ? 0 : Math.sin(time * 3) * 3;
@@ -3273,20 +3454,11 @@ function drawNotice() {
 function hintSpots(parts, y, codes) {
   parts.forEach((p, i) => { if (codes[i]) hot(p.x0 - 8, y - 18, p.x1 - p.x0 + 16, 36, codes[i]); });
 }
-// „gewinnt“ unter dem Siegernamen; in der Demo in Krakel-Schrift wie im Asset-Blatt: jeder Buchstabe etwas schief,
-// in den Buntstiftfarben der Spieler (nur für große Momente, nicht für Menüs)
+// „gewinnt“ unter dem Siegernamen: ein großer Moment, also Leuchtschrift auf einem kleinen Schild
 function winWord(x, y, size) {
-  if (!demo) return display('gewinnt', x, y, size, INK);
-  const t = 'gewinnt', ws = [...t].map(ch => textW(ch, size, 400, HAND) + 2), sum = ws.reduce((a, b) => a + b, 0);
-  let cx = x - sum / 2;
-  [...t].forEach((ch, i) => {
-    const col = PDEF[i % PDEF.length].color;
-    ctx.save(); ctx.translate(cx + ws[i] / 2, y + Math.sin(i * 2.3) * size * 0.05); ctx.rotate(Math.sin(i * 1.7 + 0.4) * 0.12);
-    display(ch, 0, 0, size, col); ctx.restore();
-    cx += ws[i];
-  });
+  leuchtSchild('gewinnt', x, y, size / 10, { rahmen: false, padX: size * 0.3, padY: size * 0.22 });
 }
-// Demo: Kettenspur – fahrende Panzer lassen kurze graue Bleistiftstriche quer zu beiden Ketten zurück, die in 1,6 s
+// Demo: Kettenspur – fahrende Panzer lassen kurze Striche im Sägemehl quer zu beiden Ketten zurück, die in 1,6 s
 // verblassen. Nur Anzeige: gemerkt wird allein, wo jeder Panzer gezeichnet wurde, das Spiel selbst weiß davon nichts.
 const SPUR_ZEIT = 1.6, SPUR_ABSTAND = 6, spuren = [], spurLetzt = new WeakMap();
 function drawTracks() {

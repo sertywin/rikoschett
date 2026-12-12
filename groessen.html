@@ -16,19 +16,19 @@
     --desk:#e4dccd; --sheet:#fbf8f1; --paper:#f3eee3;
     --ink:#1f1b16; --text-2:#5e554a; --muted:#6f665a;
     --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24); --grid:rgba(31,111,134,.09);
-    --ref:#4a433b;
+    --ref:#4a3b55;   /* das Vergleichsding: Pflaumengrau (Rummel am Tag) */
     --p1:#1f6f86; --p1-soft:rgba(31,111,134,.30); --p2:#d0553a; --p2-soft:rgba(208,85,58,.28); --p3:#4d7a2a; --p3-soft:rgba(77,122,42,.30); --p4:#7a4a8c; --p4-soft:rgba(122,74,140,.30);
     --shadow-1:rgba(31,27,22,.06); --shadow-2:rgba(31,27,22,.12);
     --ease:cubic-bezier(.22,1,.36,1);
     --ui:'Mali',system-ui,sans-serif; --brush:'Caveat Brush','Mali',cursive; --mono:'JetBrains Mono',ui-monospace,monospace;
     color-scheme:light;
   }
-  /* Dunkel: Tafel und Kreide, wie in Rikoschett */
+  /* Eigene Farben nur noch als Rückfall: rummel/rummel.css überschreibt sie (Tag/Nacht), --ref bleibt von hier */
   :root[data-theme="dark"]{
     --desk:#111312; --sheet:#222624; --paper:#1a1d1b;
     --ink:#ece9e1; --text-2:#aeaa9f; --muted:#959186;
     --line:rgba(236,233,225,.10); --line-strong:rgba(236,233,225,.22); --grid:rgba(79,179,207,.08);
-    --ref:#c9c5bb;
+    --ref:#d9ccb6;   /* Rummel bei Nacht: warmes Sahnegrau */
     --p1:#4fb3cf; --p1-soft:rgba(79,179,207,.32); --p2:#f07a5c; --p2-soft:rgba(240,122,92,.30); --p3:#8cc65a; --p3-soft:rgba(140,198,90,.30); --p4:#c08ad6; --p4-soft:rgba(192,138,214,.30);
     --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45);
     color-scheme:dark;
@@ -44,14 +44,19 @@
     background:var(--sheet)}
   #start,#end{width:min(860px,100%);margin:0 auto}
 
-  .top{display:flex;align-items:center;justify-content:space-between;gap:16px;
-    padding:0 44px 14px 0;margin-bottom:20px;border-bottom:1.5px dashed var(--line-strong)}
-  .top a{padding:2px 4px;margin-left:-4px;border-radius:6px;font:500 15px/24px var(--ui);
-    color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
-  .top a:hover{color:var(--ink)}
-  .score{display:flex;gap:16px;font:500 15px/24px var(--mono);color:var(--text-2)}
-  .score b{font-weight:500;color:var(--ink)}
-  .score .s1 b{color:var(--p1)} .score .s2 b{color:var(--p2)} .score .s3 b{color:var(--p3)} .score .s4 b{color:var(--p4)}
+  /* Kopfzeile: Wegweiser „‹ Alle Spiele“ (rummel.css) links, Punktetafel rechts */
+  .top{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:30px;
+    padding:0 44px 0 0;margin-bottom:18px}
+  :root[data-theme="dark"] .top .r-wegweiser{text-shadow:0 0 8px var(--r-glut)}
+  /* Punktetafel: kleine Schilder, die Zahl leuchtet, die Birne davor in der Farbe des Spielers */
+  .score{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;font:500 14px/20px var(--mono)}
+  .score span{display:inline-flex;align-items:center;gap:7px;padding:4px 12px 4px 9px;border-radius:6px;
+    background:var(--r-schild);color:var(--r-sahne);box-shadow:inset 0 0 0 2px var(--r-schild-rand)}
+  .score span::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--pc,var(--r-birne))}
+  .score b{font-weight:500;color:var(--r-birne-an)}
+  .score .s1{--pc:var(--p1)} .score .s2{--pc:var(--p2)} .score .s3{--pc:var(--p3)} .score .s4{--pc:var(--p4)}
+  :root[data-theme="dark"] .score b{text-shadow:0 0 8px var(--r-glut)}
+  :root[data-theme="dark"] .score span::before{box-shadow:0 0 6px var(--pc)}
 
   /* Kleiner Hell/Dunkel-Knopf oben rechts, auf jeder Seite gleich (Startmenü, Formklau, Rikoschett) */
   .theme-toggle{position:fixed;top:8px;right:8px;z-index:20;width:36px;height:36px;padding:0;border-radius:50%;
@@ -66,20 +71,27 @@
   h1{margin:0;font:400 46px/48px var(--brush)}
   .lead{margin:8px 0 24px;color:var(--text-2);font-size:17px;line-height:26px;max-width:54ch}
 
-  button.btn{font:600 16px/20px var(--ui);color:var(--sheet);background:var(--ink);border:1px solid var(--ink);
-    border-radius:8px;height:48px;padding:0 24px;cursor:pointer;
-    transition:opacity .15s var(--ease),transform .12s var(--ease)}
-  button.btn:hover{opacity:.88}
-  button.btn:active{transform:scale(.98)}
-  button.step{width:48px;height:48px;padding:0;border-radius:8px;cursor:pointer;font:600 22px/1 var(--ui);
-    color:var(--ink);background:transparent;border:1px solid var(--line-strong);transition:background-color .15s var(--ease)}
-  button.step:hover{background:var(--paper)}
-  button:focus-visible,a:focus-visible,.stage:focus-visible{outline:2px solid var(--p1);outline-offset:3px}
+  /* Knöpfe: der rote Jahrmarktsknopf mit Messingrand, der sich beim Drücken eindrückt (wie „Los“) */
+  button.btn{display:inline-flex;align-items:center;justify-content:center;font:700 16px/20px var(--ui);color:var(--r-sahne);
+    background:var(--r-rot);border:0;border-radius:999px;height:48px;padding:0 24px;cursor:pointer;
+    box-shadow:inset 0 0 0 2px var(--r-gold),0 4px 0 var(--r-rot-tief);
+    transition:translate .1s var(--ease),box-shadow .1s var(--ease),filter .15s}
+  button.btn:hover{filter:brightness(1.07)}
+  button.btn:active,button.btn:disabled{translate:0 3px;box-shadow:inset 0 0 0 2px var(--r-gold),0 1px 0 var(--r-rot-tief)}
+  button.btn:disabled{cursor:default;filter:saturate(.45);opacity:.75}
+  /* kleiner/größer: zwei Messingmarken */
+  button.step{width:48px;height:48px;padding:0;border:0;border-radius:50%;cursor:pointer;font:700 24px/1 var(--ui);
+    color:var(--r-schild);background:radial-gradient(circle at 36% 30%,#ffe9a6,var(--r-gold) 58%,#c98d14);
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.3),0 3px 0 #9a6a10;
+    transition:translate .1s var(--ease),box-shadow .1s var(--ease),filter .15s}
+  button.step:hover{filter:brightness(1.06)}
+  button.step:active{translate:0 2px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.3),0 1px 0 #9a6a10}
+  button:focus-visible,a:focus-visible,.stage:focus-visible{outline:3px solid var(--r-ring);outline-offset:3px}
   kbd{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 6px;
     font:600 13px/1 var(--ui);color:var(--text-2);background:var(--paper);
     border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:5px}
-  .btn kbd{margin-left:10px;color:var(--sheet);background:transparent;border-color:color-mix(in srgb,var(--sheet) 40%,transparent)}
-  .btn.secondary kbd{color:var(--text-2);border-color:var(--line-strong)}
+  .btn kbd{margin-left:10px}
+  :root:root .btn:not(.secondary):not(.quiet) kbd{background:var(--r-sahne);color:var(--r-rot-tief);border-bottom-color:rgba(0,0,0,.25)}
 
   /* ---------- Start ---------- */
   .pick{display:inline-flex;padding:4px;gap:4px;border-radius:10px;background:var(--paper);border:1px solid var(--line);margin-bottom:24px}
@@ -92,7 +104,8 @@
   .pick input:focus-visible+span{outline:2px solid var(--p1);outline-offset:2px}
   .how{margin:28px 0 0;padding:0;list-style:none;color:var(--text-2);font-size:15px;line-height:23px}
   .how li{display:flex;gap:10px;margin-top:6px}
-  .how li::before{content:'–';color:var(--muted)}
+  .how li::before{content:'';flex:none;width:7px;height:7px;margin-top:8px;border-radius:50%;background:var(--r-gold)}   /* eine Birne als Aufzählungspunkt */
+  :root[data-theme="dark"] .how li::before{background:var(--r-birne);box-shadow:0 0 6px var(--r-glut)}
   .best{margin:16px 0 0;font-size:15px;color:var(--text-2)}
 
   /* ---------- Runde ---------- */
@@ -103,12 +116,19 @@
   .task .ref{color:var(--ref)}
   .task .tar{color:var(--c,var(--ink))}
 
-  /* Bühne: Karopapier, Boden, zwei Silhouetten nebeneinander */
-  .stage{position:relative;border-radius:6px;border:1px solid var(--line);overflow:hidden;
+  /* Bühne: Schaukasten der Bude mit Holzrahmen, Millimeterpapier, Holzboden, zwei Silhouetten nebeneinander */
+  .stage{position:relative;border-radius:0 0 8px 8px;overflow:hidden;
     background-color:var(--paper);
-    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
-    background-size:24px 24px;background-position:-1px -1px;
+    background-image:linear-gradient(var(--mm-strong) 1px,transparent 1px),linear-gradient(90deg,var(--mm-strong) 1px,transparent 1px),
+      linear-gradient(var(--mm) 1px,transparent 1px),linear-gradient(90deg,var(--mm) 1px,transparent 1px);
+    background-size:24px 24px,24px 24px,6px 6px,6px 6px;background-position:-1px -1px;
+    box-shadow:0 0 0 5px var(--r-holz),0 0 0 7px var(--r-holz-2),0 14px 26px -10px var(--shadow-3);
     touch-action:none;user-select:none}
+  /* darüber, wie die Markise der Bude im Startmenü: ein gelbes Maßband */
+  #play .play-head::after{content:"";display:block;height:14px;margin:0 -7px;border-radius:3px 3px 0 0;
+    background:linear-gradient(90deg,var(--r-schild) 1px,transparent 0) 0 0/6px 5px repeat-x,
+      linear-gradient(90deg,var(--r-schild) 1.5px,transparent 0) 0 0/30px 9px repeat-x,
+      linear-gradient(180deg,rgba(255,255,255,.2),transparent 40%,rgba(0,0,0,.12)),var(--r-senf)}
   [data-drag=ref],[data-drag=tar]{cursor:grab}
   [data-drag=size]{cursor:nwse-resize}
   .stage.dragging,.stage.dragging *{cursor:grabbing}
@@ -120,7 +140,7 @@
   #play{flex:1;min-height:0;display:flex;flex-direction:column}
   #play .task{margin-bottom:12px}
   #play .stage{flex:1;min-height:320px}
-  .play-side{min-height:96px;padding-top:14px}
+  .play-side{min-height:96px;padding-top:22px}
   #guessUi{display:flex;align-items:center;gap:20px}
   #guessUi .keys{flex:1;margin:0}
   #guessUi .actions,#revealUi .actions{margin:0}
@@ -143,23 +163,40 @@
     #revealUi .lines li+li{border-top:1px solid var(--line)}
     #revealUi .facts{margin:8px 0 0}
   }
-  .ground{stroke:var(--ink);stroke-width:2}
+  .floor{fill:var(--r-holz)}   /* Holzboden der Bude */
+  .floor-kante{fill:rgba(0,0,0,.14)}
+  .floor-fugen{stroke:rgba(0,0,0,.1);stroke-dasharray:1.5 94.5}   /* senkrechte Fugen: ein breiter, gestrichelter Strich */
+  .ground{stroke:var(--r-holz-2);stroke-width:3}
   .guide{stroke:var(--ref);stroke-width:1.25;stroke-dasharray:2 5;opacity:.6}
   .item path{vector-effect:non-scaling-stroke;stroke-linejoin:round}
   .item.ref{fill:var(--ref)}
   .item.live{fill:var(--c)}
   .item.guess{fill:var(--cs);stroke:var(--c);stroke-width:1.5}
-  .item.truth{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-dasharray:6 4}
-  .knob{fill:var(--sheet);stroke:var(--c);stroke-width:3}
-  .knob-ring{fill:none;stroke:var(--c);stroke-width:1.5;opacity:.35}
+  /* die echte Größe: eine Kette aus Glühbirnen (bei Tag dunkel, bei Nacht leuchtend) */
+  .item.truth{fill:none;stroke:var(--ink);stroke-width:3.5;stroke-linecap:round;stroke-dasharray:0 7}
+  :root[data-theme="dark"] .item.truth{stroke:var(--r-birne-an)}
+  /* Griff: eine Birne in der Farbe des Spielers, außen ein Ring aus kleinen Birnen */
+  .knob{fill:var(--r-birne-an);stroke:var(--c);stroke-width:3}
+  .knob-ring{fill:none;stroke:var(--c);stroke-width:3.5;stroke-linecap:round;stroke-dasharray:0 6.28;opacity:.6}
+  :root[data-theme="dark"] .knob{filter:drop-shadow(0 0 4px var(--r-glut-an))}
   .stage text{font:500 14px var(--mono);fill:var(--ink)}
   .stage text.who-tag{font:600 12px var(--ui);fill:var(--sheet)}
-  .pill{fill:var(--ink)}
+  /* Schildchen mit dem echten Maß: dunkles Leuchtschild mit Messingrand */
+  .pill{fill:var(--r-schild);stroke:var(--r-gold);stroke-width:1.5}
+  .stage text.pill-text{fill:var(--r-birne-an)}
+  :root[data-theme="dark"] .stage text.pill-text{filter:drop-shadow(0 0 3px var(--r-glut))}
   @media (prefers-reduced-motion:no-preference){
-    .item.truth{animation:fade .5s var(--ease) both}
+    /* Aufdecken wie die Glocke beim Hau den Lukas: die Birnen blitzen dreimal auf, dann bleiben sie an */
+    .item.truth{animation:blitz 1.1s ease-out both}
+    .pill,.stage text.pill-text{animation:fade .35s var(--ease) .45s both}
     .item.guess{animation:fade .3s var(--ease) both}
   }
   @keyframes fade{from{opacity:0}to{opacity:1}}
+  @keyframes blitz{
+    0%{opacity:0}
+    12%,42%,72%{opacity:1;stroke:var(--r-birne-an);filter:drop-shadow(0 0 3px var(--r-glut-an)) drop-shadow(0 0 8px var(--r-glut-an))}
+    27%,57%{opacity:.2}
+    100%{opacity:1}}
 
   .keys{margin:10px 0 0;font-size:14px;line-height:28px;color:var(--muted)}
   .keys kbd{margin:0 2px}
@@ -178,7 +215,10 @@
   .facts b{font-weight:600;color:var(--ink)}
 
   /* ---------- Ende ---------- */
-  .final{margin:8px 0 24px;font:400 34px/40px var(--brush)}
+  /* „Fertig!“ als Leuchtschild, das ganz angeht (großer Moment) */
+  #end h1.r-lichter{width:min(340px,100%);padding:14px 18px;background:var(--r-schild);border-radius:14px;
+    box-shadow:inset 0 0 0 3px var(--r-schild-rand),inset 0 0 0 5px var(--r-schild),inset 0 0 0 7px var(--r-gold),0 18px 30px -14px var(--shadow-3)}
+  .final{margin:18px 0 24px;font:400 34px/40px var(--brush)}
   table{width:100%;border-collapse:collapse;font-size:15px;line-height:22px}
   th{text-align:left;font-weight:600;color:var(--text-2);font-size:13px;padding:0 8px 8px 0;border-bottom:1px solid var(--line-strong)}
   td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
@@ -187,13 +227,15 @@
   td .sub{color:var(--text-2);font-size:13px}
   tfoot td{font-weight:600;border-bottom:0;padding-top:12px}
 
-  /* Bewertung: eine Karte pro Spieler */
+  /* Bewertung: ein Gewinnzettel der Losbude pro Spieler (roter Rand, Abrisskante innen) */
   .ratings{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:0 0 32px}
-  .rating{padding:20px 20px 18px;border-radius:6px;background:var(--paper);border:1px solid var(--line)}
+  .rating{padding:22px 22px 20px;border-radius:6px;background:var(--r-wand);border:2px solid var(--r-rot);
+    outline:1.5px dashed var(--line-strong);outline-offset:-9px;box-shadow:0 3px 0 var(--line),0 18px 28px -16px var(--shadow-3)}
   .rating .who{margin:0;font-size:14px;line-height:20px;font-weight:600;color:var(--c)}
   .stars{display:flex;gap:4px;margin:10px 0 6px}
   .stars svg{width:30px;height:30px;overflow:visible}
-  .stars .on{fill:var(--c)}
+  .stars .on{fill:var(--r-senf);stroke:var(--r-rot-tief);stroke-width:1;stroke-linejoin:round}
+  :root[data-theme="dark"] .stars .on{fill:var(--r-birne-an);stroke:none;filter:drop-shadow(0 0 5px var(--r-glut-an))}
   .stars .off{fill:none;stroke:var(--line-strong);stroke-width:1.5}
   .rank{margin:0;font:400 36px/40px var(--brush)}
   .comment{margin:4px 0 16px;color:var(--text-2);font-size:15px;line-height:23px}
@@ -216,14 +258,24 @@
   .online input:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
   .code-row{display:flex;gap:8px}
   .code-row input{flex:1}
-  #codeIn{font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;text-align:center}
-  #codeIn::placeholder{color:var(--muted);letter-spacing:.3em}
-  .online .code{margin:4px 0 12px;font:500 40px/48px var(--mono);letter-spacing:.2em;color:var(--ink)}
+  /* Code eingeben: der Schlitz am Kassenhäuschen, Buchstaben in Leuchtfarbe (wie im Startmenü) */
+  .online #codeIn{font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;text-align:center;
+    background:var(--r-schild);color:var(--r-birne-an);border-color:var(--r-schild-rand)}
+  :root[data-theme="dark"] .online #codeIn{text-shadow:0 0 8px var(--r-glut)}
+  #codeIn::placeholder{color:rgba(255,224,150,.45);letter-spacing:.3em}
+  /* der eigene Code: gelbe Eintrittskarte mit eingestanzten Kerben */
+  .online .code{display:inline-block;margin:8px 0 14px;padding:10px 40px;font:500 40px/48px var(--mono);letter-spacing:.2em;
+    background:var(--r-senf);color:var(--r-schild);border-radius:6px;box-shadow:inset 0 0 0 3px rgba(34,23,47,.15);
+    -webkit-mask:radial-gradient(circle 11px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 11px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat;
+    mask:radial-gradient(circle 11px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 11px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
+  .online .code:empty{display:none}
   #link{display:block;width:100%;margin-bottom:4px}
-  button.btn.secondary{color:var(--ink);background:transparent;border-color:var(--line-strong)}
-  button.btn.secondary:hover{opacity:1;background:var(--paper)}
-  button.btn.quiet{color:var(--text-2);background:transparent;border-color:transparent;padding:0 8px}
-  button.btn.quiet:hover{opacity:1;color:var(--ink)}
+  button.btn.secondary{color:var(--ink);background:transparent;box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+  button.btn.secondary:hover{filter:none;background:var(--paper)}
+  button.btn.secondary:active,button.btn.secondary:disabled{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+  button.btn.quiet{color:var(--text-2);background:transparent;box-shadow:none;padding:0 8px}
+  button.btn.quiet:hover{filter:none;color:var(--ink)}
+  button.btn.quiet:active{translate:none;box-shadow:none}
   .net-status{margin:12px 0 0;min-height:23px;color:var(--text-2);font-size:15px;line-height:23px}
   .net-status:empty{display:none}
   .end-note{margin:-12px 0 20px;color:var(--text-2);font-size:15px}
@@ -239,45 +291,84 @@
     .task{font-size:19px;line-height:26px}
     .keys,.hide-sm{display:none}
   }
-  /* Demo, einheitlich: Startseite als Menükarte, Auswahl als Kästen (wie Hakenschlag/Rauswurf) */
-  /* Gefechtsplan (plan.css/plan.js): breites Blatt auf Millimeterpapier, „Wer spielt?“ als Bildkacheln,
-     die Wahl kreist der Rotstift ein, Los unten rechts */
-  .sheet:has(#start:not([hidden])){background-color:var(--sheet);
-    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px),
-      linear-gradient(color-mix(in srgb,var(--grid) 45%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--grid) 45%,transparent) 1px,transparent 1px);
-    background-size:25px 25px,25px 25px,5px 5px,5px 5px}
-  #start{width:min(1000px,100%);box-sizing:border-box;padding:28px 8px 32px;margin:0 auto}
+  /* Gefechtsplan (plan.css/plan.js) im Rummel-Look: Millimeterpapier in Rummel-Farben, oben das Leuchtschild der Bude
+     mit dem gelben Maßband darunter, „Wer spielt?“ als Eintrittskarten, Ring aus Glühbirnen um die Wahl, Los unten rechts.
+     Rechts daneben steht der Hau-den-Lukas-Turm (lukasZeigen): seine Stufen sind die Bewertungen vom Ende. */
+  .sheet:has(#start:not([hidden])),.sheet:has(#end:not([hidden])){background-color:var(--sheet);
+    background-image:linear-gradient(var(--mm-strong) 1px,transparent 1px),linear-gradient(90deg,var(--mm-strong) 1px,transparent 1px),
+      linear-gradient(var(--mm) 1px,transparent 1px),linear-gradient(90deg,var(--mm) 1px,transparent 1px);
+    background-size:25px 25px,25px 25px,5px 5px,5px 5px;background-position:-1px -1px}
+  #start{position:relative;width:min(1000px,100%);box-sizing:border-box;padding:28px 8px 32px;margin:0 auto}
   #start h1{font-size:72px;line-height:1;margin:8px 0 0}
-  #start .lead{margin:10px 0 28px}
+  /* Leuchtschild: dunkler Kasten mit Messingrand, steht auf dem Maßband */
+  #start h1.r-lichter{width:min(440px,100%);margin:0;padding:16px 20px 14px;background:var(--r-schild);border-radius:16px 16px 0 0;
+    box-shadow:inset 0 0 0 3px var(--r-schild-rand),inset 0 0 0 5px var(--r-schild),inset 0 0 0 7px var(--r-gold)}
+  /* Maßband: gelb, Striche oben, Zentimeter-Zahlen, vorne der Haken aus Messing */
+  .massband{position:relative;display:flex;height:34px;margin:0 -8px 0 -8px;padding-left:14px;overflow:hidden;border-radius:2px 3px 3px 2px;
+    background:linear-gradient(90deg,var(--r-schild) 1.5px,transparent 0) 14px 0/7px 8px repeat-x,
+      linear-gradient(90deg,var(--r-schild) 2px,transparent 0) 14px 0/35px 15px repeat-x,
+      linear-gradient(180deg,rgba(255,255,255,.22),transparent 35%,rgba(0,0,0,.14)),var(--r-senf);
+    box-shadow:0 3px 0 rgba(0,0,0,.14),0 12px 18px -12px var(--shadow-3)}
+  .massband::before{content:"";position:absolute;left:0;top:0;bottom:0;width:10px;border-radius:2px;
+    background:linear-gradient(90deg,#8d6a1c,#e7c66a 45%,#9b7726)}
+  .massband span{flex:none;width:35px;padding:14px 0 0 4px;box-sizing:border-box;font:500 11px/1 var(--mono);color:var(--r-schild)}
+  .massband span:nth-child(5n){color:var(--r-rot-tief);font-weight:700}
+  #start .lead{margin:22px 0 28px}
   .pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0;background:none;border:0;border-radius:0;margin:0}
   .pick .plan-tile{min-height:96px}
   .pick .plan-ic{width:72px;height:56px}
-  .pick label:has(input:focus-visible){outline:2px solid var(--p1);outline-offset:3px}
+  .pick label:has(input:focus-visible){outline:3px solid var(--r-ring);outline-offset:3px}
   #online{margin-top:24px}
   #start .how{margin:0;max-width:70ch}
   #goWrap{display:flex;justify-content:flex-end;margin-top:28px}
+  /* Hau den Lukas: nur, wenn rechts genug Platz ist */
+  .lukas{display:none}
+  @media (min-width:1100px){
+    #start{width:min(1200px,100%);padding-right:250px}
+    .lukas{display:block;position:absolute;top:14px;right:8px;width:206px;pointer-events:none}
+  }
+  .lukas svg{display:block;width:100%;height:auto;overflow:visible}
+  .lukas .mast{fill:var(--r-schild);stroke:var(--r-schild-rand);stroke-width:3}
+  .lukas .schiene{stroke:var(--r-schild-rand);stroke-width:4;stroke-linecap:round}
+  .lukas .aus{fill:var(--r-birne);opacity:.3}
+  .lukas .an{fill:var(--r-birne-an)}
+  :root[data-theme="dark"] .lukas .aus{opacity:.16}
+  :root[data-theme="dark"] .lukas .an{filter:drop-shadow(0 0 3px var(--r-glut-an))}
+  .lukas .glocke path,.lukas .glocke rect,.lukas .glocke circle{fill:var(--r-gold);stroke:#a87412;stroke-width:1.5}
+  .lukas .glocke.an path{fill:var(--r-birne-an)}
+  .lukas .strahl{display:none;stroke:var(--r-birne-an);stroke-width:2.5;stroke-linecap:round}
+  .lukas .glocke.an .strahl{display:inline}
+  :root[data-theme="dark"] .lukas .glocke.an{filter:drop-shadow(0 0 6px var(--r-glut-an))}
+  .lukas .stufe line{stroke:var(--r-gold);stroke-width:2.5;stroke-linecap:round}
+  .lukas .stufe text{font:400 15px var(--brush);fill:var(--text-2)}
+  .lukas .stufe.erreicht text{fill:var(--ink)}
+  .lukas .schlitten{fill:var(--r-rot);stroke:var(--r-rot-tief);stroke-width:1.5}
+  .lukas .marke path{fill:var(--r-schild);stroke:var(--r-gold);stroke-width:1.5}
+  .lukas .marke text{font:500 13px var(--mono);fill:var(--r-birne-an)}
+  .lukas .sockel{fill:var(--r-holz);stroke:var(--r-holz-2);stroke-width:2}
+  .lukas .polster{fill:var(--r-rot)}
+  .lukas .boden{stroke:var(--line-strong);stroke-width:2;stroke-linecap:round}
+  .lukas .stiel{stroke:var(--r-holz);stroke-width:6;stroke-linecap:round}
+  .lukas .kopf{fill:var(--r-holz-2);stroke:rgba(0,0,0,.25);stroke-width:1}
   .ui-neu button.btn{height:44px;padding:0 20px;font:600 15px/20px var(--ui)}
   @media (max-width:640px){.pick{grid-template-columns:1fr}#start h1{font-size:52px}}
   .ui-neu .sheet:has(#start:not([hidden])) .top{display:none}
-  .ui-neu #start a.home{display:inline-flex;margin:-12px 0 8px -4px;padding:2px 4px;border-radius:6px;font:500 15px/24px var(--ui);
-    color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
-  .ui-neu #start a.home:hover{color:var(--ink)}
-  .ui-neu .btn kbd{margin-left:10px;color:var(--sheet);background:transparent;border-color:color-mix(in srgb,var(--sheet) 45%,transparent)}
-  .ui-neu .btn.secondary kbd{color:var(--ink);border-color:var(--line-strong)}
-  .ui-neu :not(.btn)>kbd{display:inline-block;min-width:0;height:auto;font:500 12px/1 var(--mono);color:var(--ink);background:var(--sheet);
-    border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;padding:3px 6px;box-sizing:border-box}
+  .ui-neu #start a.home{margin:-12px 0 16px}
+  .ui-neu :not(.btn)>kbd{display:inline-block;min-width:0;height:auto;font:500 12px/1 var(--mono);padding:3px 6px;box-sizing:border-box}
 </style>
 <script src="lib/peerjs.min.js"></script>
 <script src="netz.js"></script>
 <script src="profil.js"></script>
-<!-- Gefechtsplan-Menü: Schritte, Rotstift um die Wahl -->
+<!-- Gefechtsplan-Menü: Schritte, Kreis um die Wahl; darüber das Rummel-Aussehen der Sammlung -->
 <link rel="stylesheet" href="plan.css">
+<link rel="stylesheet" href="rummel/rummel.css">
 <script src="plan.js"></script>
+<script src="rummel/rummel.js"></script>
 </head>
 <body>
 <main class="sheet">
   <div class="top">
-    <a href="spiele.html">‹ Alle Spiele</a>
+    <a class="r-wegweiser" href="spiele.html">‹ Alle Spiele</a>
     <div class="score" id="score" aria-live="polite"></div>
   </div>
 
@@ -405,7 +496,7 @@ let DEMO = new URLSearchParams(location.search).has('demo');
 const UI_NEU = document.documentElement.classList.contains('ui-neu');
 if (UI_NEU) {
   document.querySelector('#end h1').innerHTML = Plan.krakel('Fertig');   // Demo: großer Moment in Krakel-Schrift
-  const home = document.createElement('a'); home.className = 'home'; home.href = 'spiele.html'; home.textContent = '‹ Alle Spiele';
+  const home = document.createElement('a'); home.className = 'home r-wegweiser'; home.href = 'spiele.html'; home.textContent = '‹ Alle Spiele';
   document.getElementById('start').prepend(home);
   document.querySelectorAll('#go kbd, #again kbd').forEach(k => { k.textContent = 'Leertaste'; });
   document.querySelector('#again').firstChild.textContent = 'Noch mal';
@@ -431,11 +522,18 @@ if (UI_NEU) {
   document.getElementById('start').append(document.getElementById('goWrap'));
   document.getElementById('go').classList.add('plan-go');
   Plan.hand('button.btn, button.step');   // Demo: Knöpfe mit Rand von Hand (wirkt nur mit .ui-neu)
+  // Rummel: Titel als Leuchtschild (die Bude ist offen, also an), darunter das Maßband; „Fertig!“ ebenso
+  if (window.Rummel) {
+    const titel = document.querySelector('#start h1'), fertig = document.querySelector('#end h1');
+    Rummel.lichter(titel, { breite: 9 }); titel.classList.add('r-hell');
+    titel.insertAdjacentHTML('afterend', '<div class="massband" aria-hidden="true">' + Array.from({ length: 40 }, (_, i) => `<span>${i + 1}</span>`).join('') + '</div>');
+    Rummel.lichter(fertig, { text: fertig.textContent }); fertig.classList.add('r-hell');
+  }
 }
-// Töne je Farbschlüssel; die ersten vier sind die heutigen --p1…--p4
+// Töne je Farbschlüssel; die ersten vier sind die heutigen --p1…--p4 (Rummel-Farben aus rummel/rummel.css)
 const PF_TOENE = {
-  light: { blau: '#1f6f86', rot: '#d0553a', gruen: '#4d7a2a', lila: '#7a4a8c', orange: '#d98612', pink: '#cc4f8a', gelb: '#a89000', braun: '#8a5a3b' },
-  dark:  { blau: '#4fb3cf', rot: '#f07a5c', gruen: '#8cc65a', lila: '#c08ad6', orange: '#f0a040', pink: '#f28cba', gelb: '#e6d25a', braun: '#c4946a' }
+  light: { blau: '#1b7f8c', rot: '#d63b2f', gruen: '#4f8a2b', lila: '#7d3c8c', orange: '#d98612', pink: '#cc4f8a', gelb: '#a89000', braun: '#8a5a3b' },
+  dark:  { blau: '#3fc3c0', rot: '#ff6a55', gruen: '#8fd35e', lila: '#c98ae0', orange: '#f0a040', pink: '#f28cba', gelb: '#e6d25a', braun: '#c4946a' }
 };
 const FARB_REIHE = ['blau', 'rot', 'gruen', 'lila', 'orange', 'pink', 'gelb', 'braun'];
 let pfFarben = [];     // Farbschlüssel je Platz (null = heutige Platzfarbe)
@@ -684,6 +782,8 @@ function render() {
   const rk = refK();
   const refTop = rp.y - ref.bb.h * rk;
   let s = `<line class="guide" x1="0" x2="${VB.w}" y1="${refTop}" y2="${refTop}"/>`;
+  s += `<rect class="floor" x="0" y="${VB.ground}" width="${VB.w}" height="${VB.h - VB.ground}"/><rect class="floor-kante" x="0" y="${VB.ground + 1}" width="${VB.w}" height="4"/>`
+    + `<line class="floor-fugen" x1="0" x2="${VB.w}" y1="${(VB.ground + VB.h) / 2}" y2="${(VB.ground + VB.h) / 2}" stroke-width="${VB.h - VB.ground}"/>`;   // Holzboden mit Fugen zwischen den Brettern
   s += `<line class="ground" x1="0" x2="${VB.w}" y1="${VB.ground}" y2="${VB.ground}"/>`;
   s += itemG(ref, rp.x, rk, 'ref', '', rp.y, guessing ? 'ref' : '');
 
@@ -707,7 +807,7 @@ function render() {
     const label = measure(tar, tar.size);
     const tx = Math.min(ax + tar.bb.w * cur.kTrue / 2, VB.w - 90), ty = Math.max(VB.ground - tar.bb.h * cur.kTrue - 14, 22);
     const tw = label.length * 8.6 + 20;
-    s += `<rect class="pill" x="${tx - tw / 2}" y="${ty - 16}" width="${tw}" height="24" rx="6"/><text x="${tx}" y="${ty + 1}" text-anchor="middle" style="fill:var(--sheet)">${label}</text>`;
+    s += `<rect class="pill" x="${tx - tw / 2}" y="${ty - 16}" width="${tw}" height="24" rx="6"/><text x="${tx}" y="${ty + 1}" text-anchor="middle" class="pill-text">${label}</text>`;
   }
   $('svg').innerHTML = s;
 
@@ -857,7 +957,36 @@ function toStart() {
   const best = getBest();
   $('best').hidden = !best;
   $('best').textContent = 'Dein Rekord allein: ' + best + ' Punkte';
+  lukasZeigen(best);
   renderScore();
+}
+
+// Rummel: Hau-den-Lukas-Turm neben dem Startmenü (nur Schmuck). Die Stufen sind die Bewertungen vom Ende,
+// der Schlitten steht auf dem Rekord allein, bis dorthin leuchten die Birnen; ab der obersten Stufe läutet die Glocke.
+function lukasZeigen(best) {
+  let el = document.querySelector('#start .lukas');
+  if (!el) { el = document.createElement('div'); el.className = 'lukas'; el.setAttribute('aria-hidden', 'true'); $('start').prepend(el); }
+  const UNTEN = 520, OBEN = 92, hoehe = f => UNTEN - (UNTEN - OBEN) * f;
+  const f = Math.min(1, best / (ROUNDS * 100)), sy = hoehe(f);
+  let s = `<line class="boden" x1="70" x2="206" y1="566" y2="566"/>`;
+  // Glocke oben, mit Strahlen, wenn sie geläutet hat
+  s += `<g class="glocke${f >= RANKS[0][0] / 100 ? ' an' : ''}"><path d="M114 66q0-44 22-44t22 44z"/><rect x="106" y="63" width="60" height="8" rx="4"/><circle cx="136" cy="17" r="5"/>`
+    + `<path class="strahl" d="M98 30l-12-8M96 50h-14M174 30l12-8M176 50h14" fill="none"/></g>`;
+  // Mast mit Schiene, Birnen links und rechts
+  s += `<rect class="mast" x="121" y="71" width="30" height="463" rx="4"/><line class="schiene" x1="136" y1="82" x2="136" y2="526"/>`;
+  for (let by = UNTEN; by >= OBEN - 1; by -= 12) for (const bx of [127.5, 144.5]) s += `<circle class="${best && by >= sy - 1 ? 'an' : 'aus'}" cx="${bx}" cy="${by}" r="2.9"/>`;
+  // Stufen links: die Bewertungen (ab so viel Prozent der Punkte)
+  for (const [ab, , titel] of RANKS) {
+    const y = hoehe(ab / 100);
+    s += `<g class="stufe${f * 100 >= ab && best ? ' erreicht' : ''}"><line x1="104" x2="116" y1="${y}" y2="${y}"/><text x="99" y="${y + 5}" text-anchor="end">${titel}</text></g>`;
+  }
+  // Schlitten und Marke mit dem Rekord
+  s += `<rect class="schlitten" x="129" y="${sy - 6}" width="14" height="12" rx="2"/>`;
+  if (best) s += `<g class="marke"><path d="M156 ${sy}l8-9h38v18h-38z"/><text x="183" y="${sy + 4.5}" text-anchor="middle">${best}</text></g>`;
+  // Sockel mit Schlagpolster, daneben lehnt der Hammer
+  s += `<rect class="sockel" x="104" y="534" width="64" height="32" rx="3"/><rect class="polster" x="114" y="529" width="44" height="6" rx="2"/>`;
+  s += `<line class="stiel" x1="182" y1="563" x2="196" y2="470"/><rect class="kopf" x="181" y="452" width="32" height="18" rx="4" transform="rotate(9 197 461)"/>`;
+  el.innerHTML = `<svg viewBox="0 0 210 572">${s}</svg>`;
 }
 
 // Ziehen: an einer Silhouette verschiebt sie, am runden Griff ändert sich die Größe

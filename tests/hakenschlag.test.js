@@ -78,8 +78,9 @@ test('Hakenschlag online: Freund übernimmt die Farben je Platz (geprüft)', () 
   G(`teardown(); state = 'menu'`);
 });
 test('Hakenschlag: Farbtöne heutig, lesbar, unterscheidbar', () => {
-  const heute = { light: ['#1f6f86', '#d0553a', '#3d8a4c', '#b8841c', '#7b4fa6'], dark: ['#4fb3cf', '#f07a5c', '#6cc47a', '#e6b54a', '#b48ae0'] };
-  const bg = { light: ['#f6f2e8', '#fbf8f1'], dark: ['#1d201e', '#222624'] };
+  // Rummel-Farben (rummel/rummel.css, Höhle --hk-luft): Platzfarben und Flächen bei Tag und bei Nacht
+  const heute = { light: ['#1b7f8c', '#d63b2f', '#4f8a2b', '#b98a10', '#7d3c8c'], dark: ['#3fc3c0', '#ff6a55', '#8fd35e', '#f2c230', '#c98ae0'] };
+  const bg = { light: ['#f3e4c2', '#fdf6e6'], dark: ['#161c40', '#1b2147'] };
   for (const th of ['light', 'dark']) {
     const t = G(`PF_TOENE.${th}`);
     eq(G(`FARB_REIHE.slice(0, 5)`).map(k => t[k]), heute[th]);

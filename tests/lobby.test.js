@@ -101,12 +101,12 @@ test('Startmenü: Demo-Schalter aus – Profil bleibt, nur ?demo fällt weg', ()
 });
 test('Lobby-Farben: heutige Töne, lesbar, unterscheidbar', () => {
   for (const th of ['light','dark']) {
-    const t = G(`LOBBY_TOENE.${th}`), bg = th === 'light' ? '#fbf8f1' : '#222624';
+    const t = G(`LOBBY_TOENE.${th}`), bg = th === 'light' ? '#fdf6e6' : '#1b2147';   // Rummel-Flächen
     const keys = G(`Profil.FARBEN`);
     for (const k of keys) ok(kontrast(t[k][0], bg) >= 2.2, th + ' ' + k + ' zu blass');
     for (const a of keys) for (const b of keys) if (a < b) ok(abstand(t[a][0], t[b][0]) >= 20, th + ' ' + a + '/' + b + ' zu ähnlich');
   }
-  eq(G(`LOBBY_TOENE.light.blau[0]`), '#1f6f86'); eq(G(`LOBBY_TOENE.dark.rot[0]`), '#f07a5c');
+  eq(G(`LOBBY_TOENE.light.blau[0]`), '#1b7f8c'); eq(G(`LOBBY_TOENE.dark.rot[0]`), '#ff6a55');
   eq(G(`LOBBY_REIHE`), ['blau','rot','gruen','lila','orange','pink','gelb','braun']);
 });
 
