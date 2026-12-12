@@ -172,6 +172,7 @@ const THEMES = {
     dust: 'rgba(92,76,98,0.35)', smoke: 'rgba(92,76,98,0.45)', cap: 'rgba(36,24,47,0.30)', lift: 'rgba(60,30,20,0.08)',
     hover: 'rgba(36,24,47,0.05)', primaryHover: '#e34a3d', onPrimary: 'rgba(251,240,217,0.7)', aim: 'rgba(36,24,47,0.45)',
     noticeBg: '#fbe1d6', noticeLine: 'rgba(214,59,47,0.5)', noticeText: '#8f2219',
+    kette: '#2b2620', glied: 'rgba(243,238,227,0.45)', turm: '#fbf8f1',
     r: { schild: '#22172f', schildRand: '#3d2c4d', birne: '#f6e6b9', birneAn: '#ffc642', kern: '#fff7dc', fassung: 'rgba(251,240,217,0.16)',
       glut: null, glutAn: 'rgba(255,170,40,0.55)', ring: '#d63b2f', ringKern: '#ffb3a8', rot: '#d63b2f', rotTief: '#8f2219', rotHell: '#e34a3d',
       sahne: '#fbf0d9', gold: '#f0b429', goldTief: '#b07a12', holz: '#b5733d', holz2: '#9a5c2c', streifen: 'rgba(181,115,61,0.06)' },
@@ -183,10 +184,11 @@ const THEMES = {
     dust: 'rgba(201,191,207,0.30)', smoke: 'rgba(201,191,207,0.40)', cap: 'rgba(0,0,10,0.55)', lift: 'rgba(0,0,10,0.30)',
     hover: 'rgba(251,239,214,0.06)', primaryHover: '#e34a3d', onPrimary: 'rgba(27,33,71,0.7)', aim: 'rgba(251,239,214,0.45)',
     noticeBg: '#3a1f2c', noticeLine: 'rgba(255,106,85,0.5)', noticeText: '#ffc2b5',
+    kette: '#d4d0c5', glied: 'rgba(26,29,27,0.55)', turm: '#222624',
     r: { schild: '#22172f', schildRand: '#3d2c4d', birne: '#ffd36a', birneAn: '#ffe08a', kern: '#fffbea', fassung: 'rgba(255,236,190,0.10)',
       glut: 'rgba(255,184,64,0.55)', glutAn: 'rgba(255,196,80,0.95)', ring: '#ffe08a', ringKern: '#fffbea', rot: '#d63b2f', rotTief: '#8f2219', rotHell: '#e34a3d',
       sahne: '#fbf0d9', gold: '#f0b429', goldTief: '#b07a12', holz: '#6e3c22', holz2: '#552c17', streifen: 'rgba(0,0,10,0.16)' },
-    p: [['#3fc3c0', '#7ad8d5'], ['#ff6a55', '#ff9585'], ['#8fd35e', '#b0e38c'], ['#ffa94a', '#ffc27f'], ['#c98ae0', '#dcadec'], ['#ff86bd', '#ffaed2']],
+    p: [['#4fb3cf', '#73c6dd'], ['#f07a5c', '#f59a82'], ['#5fcf8a', '#85dda6'], ['#f0a83a', '#f5c06a'], ['#9c86e8', '#b6a5f0'], ['#f08fae', '#f4aec6']],
     pups: {
       laser: ['#e0b13a', '#ebc565'], triple: ['#86b86a', '#a0cc87'], rocket: ['#e05a74', '#ec8095'], mine: ['#b8b25a', '#cdc87a'],
       shotgun: ['#c89068', '#d8a985'], drill: ['#9aa7b3', '#b5c0ca'], cluster: ['#d4d0c5', '#e6e2d9'], shield: ['#7d8ff0', '#a0adf5'],
@@ -200,18 +202,19 @@ let PAPER, SHEET, INK, INK2, TEXT2, MUTED, SHADOW, LINE, GO;
 const UI = "'Mali', system-ui, sans-serif", MONO = "'JetBrains Mono', ui-monospace, monospace";
 const HAND = "'Caveat Brush', 'Mali', cursive";
 
-// color = Lackfarbe für Figuren und Spritzer, ink = dunklere Variante für Text auf hellem Grund
+// color = Druckfarbe für Figuren und Spritzer, ink = dunklere Variante für Text auf hellem Grund.
+// Die Panzer behalten ihre Farben von vor dem Rummel (Robins Wunsch, 2026-12-13); kette, glied, turm in THEMES ebenso.
 const PDEF = [
-  { name: 'Spieler 1', color: '#1b7f8c', ink: '#14636d', rgb: '27,127,140',
+  { name: 'Spieler 1', color: '#1f6f86', ink: '#185a6d', rgb: '31,111,134',
     up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], fire: ['Space', 'KeyF'] },
-  { name: 'Spieler 2', color: '#d63b2f', ink: '#a82c22', rgb: '214,59,47',
+  { name: 'Spieler 2', color: '#d0553a', ink: '#a8402a', rgb: '208,85,58',
     up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
     fire: ['Enter', 'NumpadEnter', 'Numpad0', 'Period'] },
   // Plätze 3–6 fährt immer der Computer: keine Tastenfelder
-  { name: 'Spieler 3', color: '#4f8a2b', ink: '#3d6d21', rgb: '79,138,43' },
-  { name: 'Spieler 4', color: '#dc7a12', ink: '#a65a06', rgb: '220,122,18' },
-  { name: 'Spieler 5', color: '#7d3c8c', ink: '#62306e', rgb: '125,60,140' },
-  { name: 'Spieler 6', color: '#d0508a', ink: '#a33a69', rgb: '208,80,138' },
+  { name: 'Spieler 3', color: '#2e8b57', ink: '#256f46', rgb: '46,139,87' },
+  { name: 'Spieler 4', color: '#e0861a', ink: '#b56a12', rgb: '224,134,26' },
+  { name: 'Spieler 5', color: '#6a4fb0', ink: '#563f91', rgb: '106,79,176' },
+  { name: 'Spieler 6', color: '#d66a8c', ink: '#b0536f', rgb: '214,106,140' },
 ];
 const HUMAN = PDEF.slice(0, 2);   // Tastenbelegungen der zwei Menschen
 // ammo = Spezialwaffe mit so vielen Schüssen; sonst Effekt mit Dauer
@@ -241,7 +244,7 @@ THEMES.light.p = PDEF.map(d => [d.color, d.ink]);
 THEMES.light.pups = Object.fromEntries(PUP_KEYS.map(k => [k, [PUPS[k].color, PUPS[k].ink]]));
 // Demo: Profilfarben je Schlüssel (profil.js); die ersten sechs sind genau die heutigen Platzfarben
 const FARB_REIHE = ['blau', 'rot', 'gruen', 'orange', 'lila', 'pink', 'gelb', 'braun'];
-const PF_EXTRA = { light: { gelb: ['#b39500', '#786300'], braun: ['#8f5e3c', '#6e4529'] }, dark: { gelb: ['#f2d65c', '#f7e48f'], braun: ['#d39b6d', '#e3b896'] } };
+const PF_EXTRA = { light: { gelb: ['#b39a00', '#7a6900'], braun: ['#8a5a3b', '#6e4529'] }, dark: { gelb: ['#e6d25a', '#efe08a'], braun: ['#c4946a', '#d6ad8a'] } };
 for (const th of ['light', 'dark']) THEMES[th].pf = Object.fromEntries(FARB_REIHE.map((k, i) => [k, i < 6 ? THEMES[th].p[i] : PF_EXTRA[th][k]]));
 // Jede Farbe beider Themes → ihr Platz im Theme, damit Farben vom Host (online) und
 // laufende Effekte beim Umschalten ins eigene Theme übersetzt werden
@@ -2542,7 +2545,7 @@ function tankSprite(p) {
   }
   if (p.num && players.length > 2) {   // ab 3 Panzern: Nummer aufrecht auf dem Turm
     c.save(); c.rotate(-(p.a || 0)); c.fillStyle = p.def.ink; c.beginPath(); c.arc(0, 0, 8, 0, 6.2832); c.fill();
-    text(String(p.num), 0, 0.5, 12, SHEET, 700, 'center', MONO); c.restore();
+    text(String(p.num), 0, 0.5, 12, TH.turm, 700, 'center', MONO); c.restore();
   }
   return true;
 }
@@ -2550,22 +2553,22 @@ function tankBody(p) {
   if (demo && tankSprite(p)) return;
   const c = ctx;
   // Ketten
-  c.fillStyle = INK2;
+  c.fillStyle = TH.kette;
   c.beginPath(); c.roundRect(-17, -15, 34, 8, 3); c.roundRect(-17, 7, 34, 8, 3); c.fill();
-  c.fillStyle = TH.tread;
+  c.fillStyle = TH.glied;
   for (const sy of [-15, 7]) for (let k = 0; k < 5; k++) {
     const off = ((k * 8 + (p.tread || 0)) % 40 + 40) % 40 - 18;
     if (off > -16 && off < 14) c.fillRect(off, sy + 2, 2, 4);
   }
   // Wanne, Rohr, Turm
   c.fillStyle = p.def.color; c.beginPath(); c.roundRect(-14, -9, 28, 18, 3); c.fill();
-  c.fillStyle = p.flash > 0 ? p.def.color : INK2; c.fillRect(4, -2.5, 21, 5);
+  c.fillStyle = p.flash > 0 ? p.def.color : TH.kette; c.fillRect(4, -2.5, 21, 5);
   if (p.weapon) { c.fillStyle = PUPS[p.weapon].color; c.fillRect(19, -3.5, 7, 7); }
   c.fillStyle = p.def.ink; c.beginPath(); c.arc(0, 0, 8, 0, 6.2832); c.fill();
-  c.fillStyle = SHEET; c.beginPath(); c.arc(0, 0, 3, 0, 6.2832); c.fill();
+  c.fillStyle = TH.turm; c.beginPath(); c.arc(0, 0, 3, 0, 6.2832); c.fill();
   if (p.num && players.length > 2) { // ab 3 Panzern: Nummer aufrecht auf dem Turm (hilft, ähnliche Farben zu unterscheiden)
     c.save(); c.rotate(-(p.a || 0)); c.fillStyle = p.def.ink; c.beginPath(); c.arc(0, 0, 8, 0, 6.2832); c.fill();
-    text(String(p.num), 0, 0.5, 12, SHEET, 700, 'center', MONO); c.restore();
+    text(String(p.num), 0, 0.5, 12, TH.turm, 700, 'center', MONO); c.restore();
   }
 }
 // Wer schaut auf diesen Bildschirm? Online der eigene Panzer (Host 0, Gäste ihr Platz), lokal nur, wenn genau ein Mensch spielt; sonst -1

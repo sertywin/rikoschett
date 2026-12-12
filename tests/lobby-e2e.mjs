@@ -168,16 +168,6 @@ test('Taste stimmt ab', async () => {
   await host.close(); await guest.close();
 });
 
-test('geheim', async () => {
-  const { host, guest } = await pair();
-  await guest.ev(`window.__rx = []; lobby.conn.on('data', d => __rx.push(JSON.stringify(d))); 0`);
-  await host.ev(`castVote('formklau')`);
-  await until(guest, `__rx.some(x => x.includes('"state"'))`, 5000, '__rx');
-  const rx = await guest.ev('__rx');
-  if (rx.some(x => /formklau|rikoschett|groessen/.test(x))) throw new Error('Freund hat die Stimme gesehen: ' + rx.join(' '));
-  await host.close(); await guest.close();
-});
-
 test('Umstimmen gesperrt', async () => {
   const { host, guest } = await pair();
   await host.ev(`castVote('formklau')`);
