@@ -54,8 +54,9 @@ test('Größen: auch ohne Demo gilt das Profil', () => {
   } finally { G(`DEMO = true`); }
 });
 test('Größen: Farbtöne heutig, lesbar, unterscheidbar', () => {
-  const heute = { light: ['#1f6f86', '#d0553a', '#4d7a2a', '#7a4a8c'], dark: ['#4fb3cf', '#f07a5c', '#8cc65a', '#c08ad6'] };
-  const bg = { light: ['#fbf8f1', '#f3eee3'], dark: ['#222624', '#1a1d1b'] };
+  // Rummel-Farben (rummel/rummel.css): Platzfarben und Flächen bei Tag und bei Nacht
+  const heute = { light: ['#1b7f8c', '#d63b2f', '#4f8a2b', '#7d3c8c'], dark: ['#3fc3c0', '#ff6a55', '#8fd35e', '#c98ae0'] };
+  const bg = { light: ['#fdf6e6', '#f4e7c9'], dark: ['#1b2147', '#151a3b'] };
   for (const th of ['light', 'dark']) {
     const t = G(`PF_TOENE.${th}`);
     eq(G(`FARB_REIHE.slice(0,4)`).map(k => t[k]), heute[th]);

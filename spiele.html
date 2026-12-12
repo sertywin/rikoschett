@@ -1299,11 +1299,11 @@
   }
   // ---------- Profil (Name, Farbe) im Startmenü ----------
   // Der Demo-Schalter erscheint erst, wenn der Tab einmal mit ?demo geöffnet wurde; er betrifft nur noch Demo-Spiele und Demo-Funktionen.
-  // Töne je Farbschlüssel: die ersten vier sind die bisherigen Platzfarben --p1…--p4
+  // Töne je Farbschlüssel: die ersten vier sind die Platzfarben --p1…--p4 aus rummel/rummel.css
   const LOBBY_TOENE = (() => {
     const H = {
-      light: { blau: '#1f6f86', rot: '#d0553a', gruen: '#4d7a2a', lila: '#7a4a8c', orange: '#d98612', pink: '#cc4f8a', gelb: '#a89000', braun: '#8a5a3b' },
-      dark:  { blau: '#4fb3cf', rot: '#f07a5c', gruen: '#8cc65a', lila: '#c08ad6', orange: '#f0a040', pink: '#f28cba', gelb: '#e6d25a', braun: '#c4946a' }
+      light: { blau: '#1b7f8c', rot: '#d63b2f', gruen: '#4f8a2b', lila: '#7d3c8c', orange: '#d98612', pink: '#cc4f8a', gelb: '#a89000', braun: '#8a5a3b' },
+      dark:  { blau: '#3fc3c0', rot: '#ff6a55', gruen: '#8fd35e', lila: '#c98ae0', orange: '#f0a040', pink: '#f28cba', gelb: '#e6d25a', braun: '#c4946a' }
     };
     const o = {};
     for (const th in H) { o[th] = {}; for (const k in H[th]) o[th][k] = [H[th][k], 'rgba(' + Profil.hexRgb(H[th][k]) + (th === 'dark' ? ',.26)' : ',.22)')]; }
