@@ -1503,16 +1503,17 @@ function breakWall(w) {
 const AI_LEVELS = [
   // react = Zeit vom Erkennen eines Schusses bis zum Abdrücken, noise = Zielfehler (rad), bounces = geplante Abpraller,
   // horizon = so weit (s) sieht sie Kugeln voraus, dodgeAge = so alt muss eine Kugel sein, bevor sie bemerkt wird,
-  // lead = Vorhalt auf fahrende Gegner, verify = Schuss vor dem Abdrücken nachprüfen, adapt = merkt Verwirrung nach (s)
-  { name: 'Leicht', react: 0.8,  noise: 0.12,  bounces: 1, fireGap: 1.4,  horizon: 0.25, dodgeAge: 0.4, lead: 0,   verify: false, adapt: 99,  greed: 0.5 },
-  { name: 'Mittel', react: 0.5,  noise: 0.055, bounces: 1, fireGap: 0.85, horizon: 0.32, dodgeAge: 0.3,  lead: 0.3, verify: true,  adapt: 3,   greed: 0.85 },
-  { name: 'Schwer', react: 0.28, noise: 0.022, bounces: 2, fireGap: 0.5,  horizon: 0.55, dodgeAge: 0.15, lead: 0.7, verify: true,  adapt: 1.5, greed: 1.1 },
+  // lead = Vorhalt auf fahrende Gegner, verify = Schuss vor dem Abdrücken nachprüfen, adapt = merkt Verwirrung nach (s),
+  // obj = Anteil der Zeit, in der sie ein Modusziel verfolgt (Demo: Hügel, Fahnenraub)
+  { name: 'Leicht', react: 0.8,  noise: 0.12,  bounces: 1, fireGap: 1.4,  horizon: 0.25, dodgeAge: 0.4, lead: 0,   verify: false, adapt: 99,  greed: 0.5, obj: 0.55 },
+  { name: 'Mittel', react: 0.5,  noise: 0.055, bounces: 1, fireGap: 0.85, horizon: 0.32, dodgeAge: 0.3,  lead: 0.3, verify: true,  adapt: 3,   greed: 0.85, obj: 0.8 },
+  { name: 'Schwer', react: 0.28, noise: 0.022, bounces: 2, fireGap: 0.5,  horizon: 0.55, dodgeAge: 0.15, lead: 0.7, verify: true,  adapt: 1.5, greed: 1.1, obj: 0.95 },
   // Extrem: fair, aber perfekt – dieselben Regeln (Nachladen, 5 Kugeln, MAX_BOUNCES), dazu Fähigkeiten, die nur sie nutzt:
   // fine = feiner zielen, robust = Schüsse, denen man schwer ausweicht (aus: kostete ~2/3 der Rechenzeit, gegen Schwer
   // je 30 min mit 66:70, ohne 84:71), intercept = Kugeln abschießen,
   // fireOnMove = schießt, sobald der Lauf trifft, auch beim Fahren/Ausweichen,
   // dodge2 = zweistufig ausweichen (erst drehen, dann fahren), wenn keins der einfachen Manöver sicher ist
-  { name: 'Extrem', react: 0.05, noise: 0,     bounces: MAX_BOUNCES, fireGap: 0.12, horizon: 1.1, dodgeAge: 0, lead: 1, verify: true, adapt: 0.3, greed: 1.3,
+  { name: 'Extrem', react: 0.05, noise: 0,     bounces: MAX_BOUNCES, fireGap: 0.12, horizon: 1.1, dodgeAge: 0, lead: 1, verify: true, adapt: 0.3, greed: 1.3, obj: 1,
     fine: true, robust: false, intercept: true, fireOnMove: true, dodge2: true },
 ];
 const AI_PUP_VALUE = { klon: 0.6, visier: 0.3, fresser: 0.95, laser: 1, rocket: 0.9, shield: 0.85, confuse: 0.75, triple: 0.7, cluster: 0.6, shotgun: 0.55, drill: 0.5, speed: 0.5, ghost: 0.45, mine: 0.45 };
@@ -1703,6 +1704,8 @@ function aiTargetScore(p, q) {
   if (q.protT > 0) s *= 0.2;
   else if (q.shieldT > 0) s *= 0.5;
   if (modeKey === 'king' && crown && crown.holder === q) s *= 2.5;   // König: alle jagen den Kronenträger
+  if (demo && modeKey === 'ctf' && flags.some(f => f.carrier === q)) s *= 2.5;   // Demo: Fahnenträger zuerst
+  if (demo && modeKey === 'koth' && Math.hypot(q.x - ZONE.x, q.y - ZONE.y) < ZONE.r) s *= 1.5;   // Demo: wer in der Zone steht
   return s;
 }
 // Trägheit: das bisherige Ziel bleibt, solange es lebt und kein anderes um mehr als 30 % besser ist.
@@ -1725,6 +1728,37 @@ function aiRetarget(c, p, t) {
   Object.assign(c, { shotSeen: -9, wander: -1, volley: 0, aimClock: 0 });
 }
 
+// ---- Modusziele (Demo): Hügel und Fahnenraub ----
+// Wegziel { cell, x, y, kind, u } oder null (dann jagt die KI wie sonst). u = Wert wie bei Power-ups: ein Power-up wird
+// nur geholt, wenn es mehr wert ist; dringende Ziele (u ≥ 6) schlagen jedes. kind 'halten' = innerhalb von r stehen
+// bleiben und zum Gegner drehen; rush = auf dem Weg nicht für Fernschüsse anhalten (Fahnenläufe; aus der Nähe wird geschossen).
+// Nicht dringende Ziele verfolgt die KI nur, solange c.objOn gilt: alle 2,5 s neu gewürfelt mit der Stufe (L.obj).
+function aiObjective(c, p, g, L) {
+  if (!(c.objT > time)) { c.objT = time + 2.5; c.objOn = Math.random() < L.obj; }
+  const at = (x, y, kind, u, extra) => ({ cell: cellOf(x, y), x, y, kind, u, ...extra });
+  const worth = (x, y, k) => k / (Math.min(g.dist[cellOf(x, y)], 99) + 1);
+  if (modeKey === 'koth') {
+    if (!c.objOn) return null;
+    if (Math.hypot(ZONE.x - p.x, ZONE.y - p.y) < ZONE.r - TR - 6) return at(ZONE.x, ZONE.y, 'halten', 9, { r: ZONE.r - TR });
+    // steht ein Gegner in der Zone, ist sie wichtiger (er punktet sonst gleich)
+    const foeIn = players.some(q => q.alive && q.team !== p.team && Math.hypot(q.x - ZONE.x, q.y - ZONE.y) < ZONE.r);
+    return at(ZONE.x, ZONE.y, 'erobern', worth(ZONE.x, ZONE.y, foeIn ? 3 : 1.5));
+  }
+  if (modeKey === 'ctf' && flags.length) {
+    const own = flags[flagSlot(p)], loot = flags.find(f => f.carrier === p), foe = flags.find(f => f.i !== flagSlot(p));
+    if (loot) {
+      // mit der Beute: eigene Fahne liegt draußen → erst anfassen (sie kehrt heim); trägt sie ein Gegner → ihn jagen; sonst heim
+      if (!own.home && !own.carrier) return at(own.x, own.y, 'erobern', 9, { rush: true });
+      if (own.carrier) return at(own.carrier.x, own.carrier.y, 'erobern', 9);
+      return at(own.hx, own.hy, 'erobern', 9, { rush: true });
+    }
+    if (!own.home && !own.carrier) return at(own.x, own.y, 'erobern', 6, { rush: true });   // eigene Fahne liegt: zurückholen
+    if (own.carrier) return at(own.carrier.x, own.carrier.y, 'erobern', 6);            // Fahnendieb jagen
+    if (!c.objOn || !foe || foe.carrier) return null;                                  // trägt ein Mitspieler sie: normal kämpfen
+    return at(foe.x, foe.y, 'erobern', worth(foe.x, foe.y, 1.5), { rush: true });
+  }
+  return null;
+}
 // ---- Wahrnehmung + Planung: schreibt Fakten auf die Tafel (bb), die Entscheidung liest nur dort ----
 function aiSense(c, p, L) {
   const bb = c.bb, t = aiPickTarget(c, p);
@@ -1756,20 +1790,23 @@ function aiSense(c, p, L) {
   }
   // Ziel wählen: Gegner (bzw. wo er zuletzt war) oder ein Power-up, wenn es sich lohnt
   let goal = null;
-  if (o.alive) {
-    const ec = cellOf(bb.ex, bb.ey);
-    if (!fresh && (me === ec || c.wander >= 0)) {
+  // Demo: Modusziel (Hügel-Zone, Fahnen) statt Gegnerjagd – auch, wenn gerade kein Gegner lebt
+  const obj = demo ? aiObjective(c, p, g, L) : null;
+  if (o.alive || obj) {
+    const ec = o.alive ? cellOf(bb.ex, bb.ey) : -1;
+    if (obj) goal = obj;
+    else if (!fresh && (me === ec || c.wander >= 0)) {
       if (c.wander < 0 || c.wander === me) c.wander = Math.random() * COLS * ROWS | 0;
       goal = { cell: c.wander, x: cellX(c.wander), y: cellY(c.wander), kind: 'suchen' };
     } else goal = { cell: ec, x: bb.ex, y: bb.ey, kind: 'gegner' };
-    const ge = bfs(ec, new Set());
-    let bestU = 0.12;
+    const ge = o.alive ? bfs(ec, new Set()) : null;
+    let bestU = obj ? Math.max(0.12, obj.u) : 0.12;   // ein Power-up lohnt nur, wenn es mehr wert ist als das Modusziel
     for (const u of pups) {
       const uc = cellOf(u.x, u.y), du = g.dist[uc], def = PUPS[u.type];
       if (du === Infinity || u.life - u.age < du * 0.7 + 0.5) continue;
       if (def.ammo && p.weapon && p.ammo > 0) continue;
       if ((u.type === 'shield' && p.shieldT > 2) || (u.type === 'speed' && p.speedT > 2) || (u.type === 'ghost' && p.ghostT > 2) || (u.type === 'visier' && p.visT > 2) || (u.type === 'klon' && p.cloneT > 2)) continue;
-      const util = AI_PUP_VALUE[u.type] * L.greed * (du <= ge.dist[uc] + 1 ? 1 : 0.4) / (du + 1);
+      const util = AI_PUP_VALUE[u.type] * L.greed * (!ge || du <= ge.dist[uc] + 1 ? 1 : 0.4) / (du + 1);
       if (util > bestU) { bestU = util; goal = { cell: uc, x: u.x, y: u.y, kind: 'pup' }; }
     }
     // König: eine freie Krone ist wertvoller als jedes Power-up
@@ -1803,6 +1840,10 @@ function aiSteer(p, tx, ty, dt) {
 function aiFollow(c, p, dt) {
   const { path, goal } = c.bb;
   if (!goal) return { thr: 0, rot: 0 };
+  if (goal.kind === 'halten' && Math.hypot(goal.x - p.x, goal.y - p.y) < goal.r) {
+    const o = c.target, a = o && o.alive ? Math.atan2(c.bb.ey - p.y, c.bb.ex - p.x) : p.a;
+    return { thr: 0, rot: aiTurn(p, angDiff(a, p.a), dt) };
+  }
   // Nicht in den Gegner hineinfahren – kurz vor ihm zu ihm drehen und Abstand gewinnen (z. B. alle 5 Kugeln unterwegs).
   // Nur, wenn sie ihn gerade sieht: Ist er weg (Geist, außer Sicht), fährt sie bis an die zuletzt bekannte Stelle,
   // statt 90 px davor endlos vor- und zurückzusetzen
@@ -2014,12 +2055,13 @@ function aiThink(c, dt) {
   // statt ewig aus derselben Ecke zu schießen (bricht Pattsituationen auf)
   c.moveT -= dt;
   if (c.moveT > 0 && o.alive && Math.hypot(o.x - p.x, o.y - p.y) < 150) c.moveT = 0; // aus nächster Nähe wird geschossen
-  const bb = c.bb, shot = c.moveT > 0 ? null : bb.shot;
+  const bb = c.bb, rush = bb.goal && bb.goal.rush && !(o.alive && Math.hypot(o.x - p.x, o.y - p.y) < 220);
+  const shot = c.moveT > 0 || rush ? null : bb.shot;
   // Grundabsicht
   let act, st;
   if (c.unstuckT > 0) { act = { thr: -1, rot: c.unstuckRot }; st = 'befreien'; }
   else if (shot) { act = { thr: 0, rot: aiTurn(p, angDiff(c.aimA, p.a), dt) }; st = 'zielen'; }
-  else { act = aiFollow(c, p, dt); st = bb.goal ? { pup: 'sammeln', suchen: 'suchen' }[bb.goal.kind] || 'jagen' : 'warten'; }
+  else { act = aiFollow(c, p, dt); st = bb.goal ? { pup: 'sammeln', suchen: 'suchen', erobern: 'erobern', halten: 'halten' }[bb.goal.kind] || 'jagen' : 'warten'; }
   // Ausweichen hat Vorrang (15-mal pro Sekunde geprüft, eine Entscheidung hält mindestens 0,3 s;
   // rein ab 4 px Restabstand, raus erst wenn die eigentliche Absicht wieder 16 px Luft hat)
   if (c.evT <= 0) {
@@ -2046,7 +2088,7 @@ function aiThink(c, dt) {
   aiSetState(c, st);
   if (st === 'zielen') { c.aimClock += dt; if (c.aimClock > 3) { c.moveT = 1.2; c.aimClock = 0; } } else c.aimClock = 0;
   // Feststecken: kommt sie beim Fahren 1,2 s kaum vom Fleck, kurz zurücksetzen und drehen
-  if (st === 'jagen' || st === 'sammeln' || st === 'suchen') {
+  if (st === 'jagen' || st === 'sammeln' || st === 'suchen' || st === 'erobern') {
     c.stuckClock += dt;
     if (c.stuckClock > 1.2) {
       if (Math.hypot(p.x - c.sx, p.y - c.sy) < 14) { c.unstuckT = 0.45; c.unstuckRot = Math.random() < 0.5 ? -1 : 1; }

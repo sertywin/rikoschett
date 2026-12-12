@@ -239,3 +239,43 @@ test('Extrem fängt nicht ab, solange ein sicheres Ausweichmanöver bleibt', () 
     try { const c = aiCtl[1]; aiThink(c, 1/60); c.evT = 0; aiThink(c, 1/60); return c.state; } finally { aiEvade = ev; } })()`);
   ok(icpt !== 'abfangen', 'KI fängt ab statt auszuweichen');
 });
+
+// ---- Modusziele (Demo): Hügel und Fahnenraub ----
+// 2 Panzer, Spieler 0 Mensch (tut nichts), Spieler 1 Computer; demo nur für diesen Test an
+const modeDuel = (mode, lvl = 2, tg = 99) => G(`demo=true; modeKey='${mode}'; mapKind='pillars'; teamMode=false; target=${tg}; tankCount=2;
+  newGame(true); aiCtl=[null, aiNew(1, ${lvl})]; freezeT=0; keys.clear()`);
+const demoAus = () => G(`demo=false`);
+const goalOf = (i = 1) => G(`(() => { const c = aiCtl[${i}]; c.objT = time + 99; c.objOn = true; c.sense = 0; aiThink(c, 1/60); return c.bb.goal && { kind: c.bb.goal.kind, x: c.bb.goal.x, y: c.bb.goal.y, rush: !!c.bb.goal.rush }; })()`);
+test('Demo Hügel: Computer fährt in die Zone, bleibt dort stehen und punktet', () => {
+  try {
+    modeDuel('koth');
+    eq(goalOf().kind, 'erobern', 'außerhalb der Zone: hinfahren');
+    place(1, G(`ZONE.x`), G(`ZONE.y`)); place(0, 100, 150);
+    const gl = goalOf(); eq(gl.kind, 'halten', 'in der Zone: halten');
+    eq(G(`aiFollow(aiCtl[1], players[1], 1/60).thr`), 0, 'beim Halten fährt er nicht');
+    modeDuel('koth'); sim(40);
+    ok(G(`players[1].score`) > 0, 'nach 40 s kein Punkt für den Computer');
+  } finally { demoAus(); }
+});
+test('Demo Fahnenraub: Computer holt die Fahne und bringt sie heim', () => {
+  try { modeDuel('ctf'); sim(60); ok(G(`players[1].score`) >= 1, 'nach 60 s keine Fahne erobert'); }
+  finally { demoAus(); }
+});
+test('Demo Fahnenraub: mit Beute heim, eigene liegende Fahne zuerst zurückholen, Dieb jagen', () => {
+  try {
+    modeDuel('ctf');
+    let g = goalOf();
+    eq([g.kind, g.x, g.y], ['erobern', G(`flags[0].x`), G(`flags[0].y`)], 'ohne Beute: gegnerische Fahne holen');
+    G(`Object.assign(flags[0], { carrier: players[1], home: false })`);
+    g = goalOf(); eq([g.x, g.y, g.rush], [G(`flags[1].hx`), G(`flags[1].hy`), true], 'mit Beute: heim, ohne Anhalten');
+    G(`Object.assign(flags[1], { home: false, x: 500, y: 300, dropT: 10 })`);
+    g = goalOf(); eq([g.x, g.y], [500, 300], 'eigene Fahne liegt: erst zurückholen');
+    G(`Object.assign(flags[0], { carrier: null, home: true, x: flags[0].hx, y: flags[0].hy }); Object.assign(flags[1], { carrier: players[0], home: false, dropT: 0 })`);
+    g = goalOf(); eq([g.x, g.y, g.rush], [G(`players[0].x`), G(`players[0].y`), false], 'Dieb mit der eigenen Fahne jagen');
+  } finally { demoAus(); }
+});
+test('Ohne Demo: Computer kennt keine Modusziele (Spiel bleibt wie bisher)', () => {
+  G(`demo=false; modeKey='koth'; mapKind='pillars'; target=99; tankCount=2; newGame(true); aiCtl=[null, aiNew(1, 2)]; freezeT=0`);
+  const g = G(`(() => { const c = aiCtl[1]; c.sense = 0; aiThink(c, 1/60); return c.bb.goal && c.bb.goal.kind; })()`);
+  ok(g !== 'erobern' && g !== 'halten', 'Modusziel ohne Demo: ' + g);
+});
