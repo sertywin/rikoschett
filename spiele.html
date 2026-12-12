@@ -5,98 +5,100 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Spieleauswahl</title>
 <meta name="description" content="Spiele für den Abend: Formklau, Rikoschett, Größen schätzen und Hakenschlag – an einem Gerät oder online mit Freunden.">
-<link rel="stylesheet" href="schriften/schriften-mali-400-600.css">
+<link rel="stylesheet" href="schriften/schriften.css">
 <script src="thema.js"></script>
 <script>
   // Demo: einheitliche Oberfläche aller Spiele (nur mit ?demo im Link)
   if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
 </script>
 <style>
-  :root{
-    --desk:#e4dccd; --sheet:#fbf8f1; --paper:#f3eee3;
-    --ink:#1f1b16; --text-2:#5e554a; --muted:#6f665a;
-    --line:rgba(31,27,22,.12); --line-strong:rgba(31,27,22,.24); --grid:rgba(31,111,134,.10);
-    --mm:rgba(196,110,40,.09); --mm-strong:rgba(196,110,40,.18);
-    --p1:#1f6f86; --p1-soft:rgba(31,111,134,.22); --p2:#d0553a; --p2-soft:rgba(208,85,58,.20); --p3:#4d7a2a; --p4:#7a4a8c;
-    --rule:rgba(31,111,134,.14); --margin:rgba(208,85,58,.34); --hot:#b8321c;
-    --shadow-1:rgba(31,27,22,.06); --shadow-2:rgba(31,27,22,.12); --shadow-3:rgba(31,27,22,.18);
-    --ease:cubic-bezier(.22,1,.36,1);
-    --ui:'Mali',system-ui,sans-serif; --marker:'Permanent Marker','Mali',cursive; --brush:'Caveat Brush','Mali',cursive; --mono:'JetBrains Mono',ui-monospace,monospace;
-    color-scheme:light;
-  }
-  /* Dunkel: Tafel und Kreide, wie in Rikoschett */
-  :root[data-theme="dark"]{
-    --desk:#111312; --sheet:#222624; --paper:#1a1d1b;
-    --ink:#ece9e1; --text-2:#aeaa9f; --muted:#959186;
-    --line:rgba(236,233,225,.10); --line-strong:rgba(236,233,225,.22); --grid:rgba(79,179,207,.10);
-    --mm:rgba(232,150,80,.07); --mm-strong:rgba(232,150,80,.15);
-    --p1:#4fb3cf; --p1-soft:rgba(79,179,207,.26); --p2:#f07a5c; --p2-soft:rgba(240,122,92,.24); --p3:#8cc65a; --p4:#c08ad6;
-    --rule:rgba(79,179,207,.10); --margin:rgba(240,122,92,.24); --hot:#ff6a4a;
-    --shadow-1:rgba(0,0,0,.30); --shadow-2:rgba(0,0,0,.45); --shadow-3:rgba(0,0,0,.55);
-    color-scheme:dark;
-  }
-
+  /* Startmenü: der Rummelplatz. Oben das Eingangsschild in Leuchtschrift, darunter eine Reihe Buden (eine je Spiel,
+     das ganze Budenbild ist der Startknopf), unten die Kasse für Online-Spiele. Farben, Leuchtschrift und Himmel:
+     rummel/rummel.css und rummel/rummel.js. Die gewählte Bude (Maus, Pfeiltasten, zuletzt gespielt) schaltet ihr
+     Schild an; die Leertaste startet sie. */
   *{box-sizing:border-box}
   html,body{margin:0;min-height:100%}
-  body{background:var(--desk);color:var(--ink);font:400 16px/24px var(--ui);
-    display:flex;align-items:center;justify-content:center;min-height:100vh;padding:48px 16px}
+  body{background:var(--r-himmel-oben);color:var(--ink);font:400 16px/24px var(--ui);
+    display:flex;justify-content:center;min-height:100vh;padding:86px 20px 64px}
+  main{width:min(1320px,100%)}
 
-  main{width:min(1300px,100%)}
-  header{margin:0 0 40px;padding:0 8px;display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
-  h1{margin:0 0 8px;font:600 28px/36px var(--ui);letter-spacing:-.01em}
-  header p{margin:0;max-width:52ch;color:var(--text-2);font-size:17px;line-height:26px}
+  /* ---------- Eingang: großes Bogenschild ---------- */
+  .eingang{position:relative;width:min(900px,100%);margin:0 auto 30px;padding:58px 46px 26px;text-align:center;
+    background:var(--r-schild);border-radius:50% 50% 18px 18px / 120px 120px 18px 18px;
+    box-shadow:inset 0 0 0 4px var(--r-schild-rand),inset 0 0 0 7px var(--r-schild),inset 0 0 0 9px var(--r-gold),0 22px 40px -14px var(--shadow-3)}
+  .eingang::before,.eingang::after{content:"";position:absolute;bottom:-28px;width:14px;height:28px;background:var(--r-schild-rand)}
+  .eingang::before{left:18%} .eingang::after{right:18%}
+  .eingang .r-lichter{width:min(760px,100%);margin:0 auto}
+  .eingang .willkommen{position:absolute;left:0;right:0;top:20px;margin:0;font:400 26px/1 var(--brush);color:var(--r-birne);letter-spacing:.5px}
+  :root[data-theme="dark"] .eingang .willkommen{text-shadow:0 0 10px var(--r-glut)}
 
-  .desk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:36px;list-style:none;margin:0;padding:0}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin:52px 0 34px;padding:0 4px}
+  h1{margin:0 0 6px;font:400 52px/1 var(--brush);letter-spacing:.2px;color:var(--ink);text-wrap:balance}
+  header p{margin:0;max-width:56ch;color:var(--text-2);font-size:17px;line-height:26px}
 
-  /* Ein Blatt pro Spiel: das ganze Blatt ist der Startknopf */
-  .sheet{display:flex;flex-direction:column;height:100%;padding:24px 24px 20px;border-radius:4px;
-    background:var(--sheet);border:1px solid var(--line);color:inherit;text-decoration:none;
-    box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2);
-    transform:rotate(var(--tilt));
-    transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
-  .desk li:first-child .sheet{--tilt:-1.2deg}
-  .desk li:nth-child(2) .sheet{--tilt:.9deg}
-  .desk li:nth-child(3) .sheet{--tilt:-.6deg}
-  .desk li:nth-child(4) .sheet{--tilt:1.2deg}
-  .sheet:hover,.sheet:focus-visible{transform:rotate(0) translateY(-4px);
-    box-shadow:0 2px 4px var(--shadow-1),0 20px 44px var(--shadow-3)}
-  .sheet:focus-visible{outline:2px solid var(--p1);outline-offset:6px}
-  .sheet:active{transform:rotate(0) translateY(-1px) scale(.995)}
+  /* ---------- Budenreihe ---------- */
+  .plan-step.start-schritt{margin:0 4px 18px}
+  .desk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px;align-items:end;list-style:none;margin:0;padding:0}
+  .desk li{display:flex;align-self:stretch}
+  .desk li[hidden]{display:none}
+  .sheet{--a:var(--r-rot);--b:var(--r-sahne);--kante:none;
+    position:relative;display:flex;flex-direction:column;width:100%;padding:0;color:inherit;text-decoration:none;
+    background:repeating-linear-gradient(90deg,transparent 0 41px,var(--line) 41px 42px),var(--r-wand);
+    border-radius:4px;box-shadow:0 2px 0 var(--line-strong),0 26px 34px -18px var(--shadow-3);
+    transition:translate .35s var(--ease),box-shadow .35s var(--ease)}
+  .sheet:focus-visible{outline:3px solid var(--r-ring);outline-offset:6px}
+  .sheet.on,.sheet:hover,.sheet.pick,.sheet.winner{translate:0 -6px;box-shadow:0 2px 0 var(--line-strong),0 34px 40px -18px var(--shadow-3)}
+  .sheet:active{translate:0 -2px}
 
-  /* Formklau liegt auf Karopapier, Rikoschett auf blankem Blatt */
-  .sheet.formklau{background-image:
-      linear-gradient(var(--grid) 1px,transparent 1px),
-      linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  /* Schild obendrauf (die Überschrift selbst, in Leuchtschrift) */
+  .sheet h2{order:1;margin:0;padding:14px 16px;background:var(--r-schild);border-radius:14px 14px 0 0;
+    box-shadow:inset 0 0 0 3px var(--r-schild-rand)}
+  .sheet h2 .r-schrift{max-height:76px;width:auto;max-width:100%;margin:0 auto}
+  /* nachts glimmen die Schilder der anderen Buden nur, die gewählte strahlt */
+  :root[data-theme="dark"] .sheet:not(.on):not(.pick):not(.winner) > h2 .r-an{filter:drop-shadow(0 0 3px rgba(255,184,64,.35));opacity:.72}
+  .sheet.pick > h2 .r-an .b,.sheet.winner > h2 .r-an .b{fill:var(--r-birne-an)}
+  :root[data-theme="dark"] .sheet.pick > h2 .r-an,:root[data-theme="dark"] .sheet.winner > h2 .r-an{filter:drop-shadow(0 0 3px var(--r-glut-an)) drop-shadow(0 0 12px var(--r-glut-an))}
+  /* Markise unter dem Schild: Streifen in der Farbe der Bude, die untere Kante verrät das Spiel */
+  .sheet::before{content:"";order:2;display:block;height:46px;margin:0 -12px;
+    background:linear-gradient(180deg,rgba(0,0,0,.2),transparent 40%),repeating-linear-gradient(90deg,var(--a) 0 28px,var(--b) 28px 56px);
+    -webkit-mask:var(--kante);mask:var(--kante);transform-origin:50% 0;transition:scale .35s var(--ease)}
+  .sheet.on::before,.sheet:hover::before{scale:1 1.08}
+  .scene{order:3;display:block;width:calc(100% - 36px);height:auto;margin:16px 18px 16px;overflow:visible;
+    background:var(--sheet);border-radius:8px;box-shadow:0 0 0 4px var(--r-holz),0 0 0 6px var(--r-holz-2),inset 0 0 0 1px var(--line)}
+  .sheet p.marken{order:4}
+  .sheet p{order:5;margin:0 18px 18px;color:var(--text-2);font-size:15.5px;line-height:24px;max-width:42ch}
+  .go{order:6;margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;
+    border-radius:0 0 4px 4px;font-weight:700;font-size:16px;
+    background:repeating-linear-gradient(90deg,transparent 0 70px,rgba(0,0,0,.1) 70px 71px),
+      repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 3px,transparent 3px 7px),var(--r-holz);color:var(--r-holz-text);
+    box-shadow:inset 0 3px 0 rgba(255,255,255,.12),inset 0 -3px 0 rgba(0,0,0,.18)}
+  .go span{transition:translate .25s var(--ease)}
+  .sheet:hover .go span,.sheet.on .go span{translate:3px 0}
+  kbd{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 8px;font:700 14px/1 var(--ui)}
+  .ui-neu .go kbd{display:none}
+
+  /* Formklau: türkise Markise mit Klötzchen-Kante, eckiges Schild */
+  .sheet.formklau{--a:var(--r-tuerkis);--kante:linear-gradient(#000 0 0) top/100% calc(100% - 12px) no-repeat,linear-gradient(90deg,#000 50%,#0000 0) bottom/28px 12px repeat-x}
+  .sheet.formklau h2{border-radius:4px 4px 0 0}
+  .sheet.formklau .scene{background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
     background-size:18px 18px;background-position:-1px -1px}
-  /* Größen schätzen liegt auf Millimeterpapier: feine Linien alle 4 px, kräftige alle 20 px */
-  .sheet.groessen{background-image:
-      linear-gradient(var(--mm-strong) 1px,transparent 1px),
-      linear-gradient(90deg,var(--mm-strong) 1px,transparent 1px),
-      linear-gradient(var(--mm) 1px,transparent 1px),
-      linear-gradient(90deg,var(--mm) 1px,transparent 1px);
+  /* Rikoschett: rote Markise mit Bögen wie an einer Schießbude, gewölbtes Schild */
+  .sheet.rikoschett{--kante:linear-gradient(#000 0 0) top/100% calc(100% - 14px) no-repeat,radial-gradient(circle at 50% 0,#000 13.5px,#0000 14px) bottom/28px 14px repeat-x}
+  .sheet.rikoschett h2{border-radius:60px 60px 0 0 / 26px 26px 0 0}
+  /* Größen schätzen: die Markise ist ein gelbes Maßband */
+  .sheet.groessen::before{height:40px;background:
+      linear-gradient(90deg,var(--r-schild) 1.5px,transparent 0) 0 100%/7px 9px repeat-x,
+      linear-gradient(90deg,var(--r-schild) 2px,transparent 0) 0 100%/35px 18px repeat-x,
+      linear-gradient(180deg,rgba(0,0,0,.14),transparent 45%),var(--r-senf)}
+  .sheet.groessen .scene{background-image:linear-gradient(var(--mm-strong) 1px,transparent 1px),linear-gradient(90deg,var(--mm-strong) 1px,transparent 1px),
+      linear-gradient(var(--mm) 1px,transparent 1px),linear-gradient(90deg,var(--mm) 1px,transparent 1px);
     background-size:20px 20px,20px 20px,4px 4px,4px 4px;background-position:-1px -1px}
-  /* Hakenschlag liegt auf Punktrasterpapier */
-  .sheet.hakenschlag{background-image:radial-gradient(var(--line-strong) 1.2px,transparent 1.6px);background-size:18px 18px;background-position:-9px -9px}
+  /* Hakenschlag: pflaumenfarbene Markise mit Wimpeln, spitzes Schild */
+  .sheet.hakenschlag{--a:var(--r-pflaume);--kante:linear-gradient(#000 0 0) top/100% calc(100% - 16px) no-repeat,conic-gradient(from -45deg at 50% 100%,#000 90deg,#0000 0) bottom/28px 16px repeat-x}
+  .sheet.hakenschlag h2{border-radius:4px 4px 0 0;clip-path:polygon(0 14px,50% 0,100% 14px,100% 100%,0 100%);padding-top:24px}
+  .sheet.hakenschlag .scene{background-image:radial-gradient(var(--line-strong) 1.2px,transparent 1.6px);background-size:18px 18px;background-position:-9px -9px}
 
-  .scene{display:block;width:100%;height:auto;margin:0 0 20px;overflow:visible}
-
-  .sheet h2{margin:0 0 8px;font-weight:400}
-  .formklau h2{font:400 34px/40px var(--marker)}
-  .rikoschett h2{font:400 42px/40px var(--brush)}
-  .groessen h2{font:600 28px/40px var(--ui);letter-spacing:-.01em}
-  .sheet.hakenschlag h2{font:400 40px/40px var(--brush);margin-bottom:16px}
-  .hakenschlag h2 span{border-bottom:3px dashed var(--p1);padding-bottom:1px}
-  .sheet p{margin:0 0 24px;color:var(--text-2);font-size:16px;line-height:25px;max-width:42ch}
-
-  .go{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;
-    padding-top:16px;border-top:1.5px dashed var(--line-strong);font-weight:600;font-size:16px}
-  .go span{transition:transform .25s var(--ease)}
-  .sheet:hover .go span,.sheet:focus-visible .go span{transform:translateX(3px)}
-  kbd{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 8px;
-    font:600 14px/1 var(--ui);color:var(--text-2);background:var(--paper);
-    border:1px solid var(--line-strong);border-bottom-width:2.5px;border-radius:6px}
-
-  /* ---------- Formklau-Szene: Pool in der Mitte, zwei 4×4-Felder ---------- */
+  /* ---------- Szenen in den Schaukästen (Spielfarben aus rummel.css) ---------- */
   .fk .cell{fill:none;stroke:var(--line-strong);stroke-width:1}
   .fk .frame{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
   .fk .mine{fill:var(--p1-soft);stroke:var(--p1);stroke-width:1.5;stroke-linejoin:round}
@@ -106,25 +108,22 @@
   .fk .hand{fill:none;stroke:var(--p1);stroke-width:1.75;stroke-linecap:round;stroke-dasharray:3 6;opacity:.8}
   .fk .grab{transition:transform .7s var(--ease)}
   .fk .grab .free{transition:fill .3s var(--ease) .45s,stroke .3s var(--ease) .45s}
-  .sheet:hover .fk .grab,.sheet:focus-visible .fk .grab{transform:translate(-84px,28px)}
-  .sheet:hover .fk .grab .free,.sheet:focus-visible .fk .grab .free{fill:var(--p1-soft);stroke:var(--p1)}
+  .sheet:hover .fk .grab,.sheet.on .fk .grab{transform:translate(-84px,28px)}
+  .sheet:hover .fk .grab .free,.sheet.on .fk .grab .free{fill:var(--p1-soft);stroke:var(--p1)}
   .sheet .fk .hand{transition:opacity .25s var(--ease)}
-  .sheet:hover .fk .hand,.sheet:focus-visible .fk .hand{opacity:0}
+  .sheet:hover .fk .hand,.sheet.on .fk .hand{opacity:0}
 
-  /* ---------- Rikoschett-Szene: Bande, zwei Panzer, eine Schussbahn ---------- */
   .rk .wall{fill:none;stroke:var(--ink);stroke-width:3;stroke-linejoin:round}
   .rk .block{fill:var(--ink)}
-  .rk .trail{fill:none;stroke:var(--ink);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:2 6}
-  .rk .reveal{fill:none;stroke:#fff;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;
-    stroke-dasharray:var(--len);stroke-dashoffset:0}
-  .rk .bounce{fill:none;stroke:var(--p2);stroke-width:1.5}
+  .rk .trail{fill:none;stroke:var(--r-ring);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:2 6}
+  .rk .reveal{fill:none;stroke:#fff;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:var(--len);stroke-dashoffset:0}
+  .rk .bounce{fill:var(--r-birne-an);stroke:var(--r-rot);stroke-width:1.5}
+  :root[data-theme="dark"] .rk .bounce{filter:drop-shadow(0 0 4px var(--r-glut-an))}
   .rk .shot{fill:var(--ink);offset-path:path('M76 129 L114 16 L172 184 L229 15 L252 84');offset-rotate:0deg;offset-distance:100%}
   .t1 .body{fill:var(--p1)} .t1 .turret{fill:var(--sheet);stroke:var(--p1);stroke-width:2.5}
   .t2 .body{fill:var(--p2)} .t2 .turret{fill:var(--sheet);stroke:var(--p2);stroke-width:2.5}
   .t1 .barrel{stroke:var(--p1)} .t2 .barrel{stroke:var(--p2)}
   .barrel{stroke-width:5;stroke-linecap:round}
-
-  /* Der eine orchestrierte Moment: beim Laden einmal schießen, beim Zeigen erneut */
   @media (prefers-reduced-motion:no-preference){
     .rk.firing .reveal{animation:draw 1.5s linear both}
     .rk.firing .shot{animation:fly 1.5s linear both}
@@ -136,11 +135,10 @@
   }
   @keyframes draw{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
   @keyframes fly{from{offset-distance:0%}to{offset-distance:100%}}
-  @keyframes pop{0%{opacity:0;transform:scale(.2)}60%{opacity:1;transform:scale(1.25)}100%{opacity:1;transform:scale(1)}}
+  @keyframes pop{0%{opacity:0;transform:scale(.2)}60%{opacity:1;transform:scale(1.4)}100%{opacity:1;transform:scale(1)}}
   @keyframes hit{0%,100%{transform:translate(0,0)}30%{transform:translate(4px,-2px)}60%{transform:translate(-2px,1px)}}
   .rk .bounce{transform-box:fill-box;transform-origin:center}
 
-  /* ---------- Größen-Szene: Mensch im Maßstab, die Giraffe wird auf ihre echte Größe gezogen ---------- */
   .gs .ground{stroke:var(--ink);stroke-width:2;stroke-linecap:round}
   .gs .guide{stroke:var(--ink);stroke-width:1.25;stroke-dasharray:2 4;opacity:.45}
   .gs .ref{fill:var(--ink)}
@@ -150,93 +148,108 @@
   .gs .knob{fill:var(--sheet);stroke:var(--p2);stroke-width:2.5}
   .gs .grow{transform-origin:150px 180px;transform:scale(.6);transition:transform .7s var(--ease)}
   .gs .knob{transition:transform .7s var(--ease)}
-  .sheet:hover .gs .grow,.sheet:focus-visible .gs .grow{transform:scale(1)}
-  .sheet:hover .gs .knob,.sheet:focus-visible .gs .knob{transform:translate(40.9px,-56px)}
+  .sheet:hover .gs .grow,.sheet.on .gs .grow{transform:scale(1)}
+  .sheet:hover .gs .knob,.sheet.on .gs .knob{transform:translate(40.9px,-56px)}
 
-
-  /* ---------- Hakenschlag-Szene: Blau hängt am Haken und schwingt über den Rotstift auf Rot zu ---------- */
   .hk .earth{fill:var(--ink)}
   .hk .spikes{fill:var(--hot)}
   .hk .rope{stroke:var(--ink);stroke-width:2;stroke-dasharray:5 4;stroke-linecap:round}
   .hk .claw{fill:none;stroke:var(--p1);stroke-width:3;stroke-linecap:round}
   .hk .b1 .body{fill:var(--p1)} .hk .b2 .body{fill:var(--p2)}
-  .hk .body{stroke:var(--ink);stroke-width:2}
+  .hk .body{stroke:var(--sheet);stroke-width:2}
   .hk .gun{fill:var(--ink)}
   .hk .eye{fill:#fff} .hk .pupil{fill:#1f1b16}
-  .hk .heart{fill:var(--hot);stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+  .hk .heart{fill:var(--hot);stroke:var(--sheet);stroke-width:1.5;stroke-linejoin:round}
   .hk .swing{transform-box:view-box;transform-origin:214px 44px;transition:transform .8s var(--ease)}
   .hk .upright{transform-box:fill-box;transform-origin:center;transition:transform .8s var(--ease)}
-  .sheet:hover .hk .swing,.sheet:focus-visible .hk .swing{transform:rotate(-38deg)}
-  .sheet:hover .hk .upright,.sheet:focus-visible .hk .upright{transform:rotate(38deg)}
+  .sheet:hover .hk .swing,.sheet.on .hk .swing{transform:rotate(-38deg)}
+  .sheet:hover .hk .upright,.sheet.on .hk .upright{transform:rotate(38deg)}
 
-  /* ---------- Online: ein Zettel unter den Blättern ---------- */
-  .invite{margin-top:48px;padding:28px;border-radius:4px;background:var(--sheet);border:1px solid var(--line);
-    box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2);
+  .plan-tasten{display:flex;align-items:center;justify-content:center;gap:8px;margin:34px 8px 0;font-size:14px;color:var(--text-2)}
+  .plan-tasten kbd + span{margin-right:14px}
+  body.lobby-on .plan-tasten{display:none}
+  .desk .plan-kreis{display:none}   /* auf dem Rummel zeigt das angeschaltete Schild die Wahl */
+
+  /* ---------- Kasse: Online mit Freunden ---------- */
+  .invite{position:relative;margin-top:64px;padding:62px 32px 28px;border-radius:6px;
+    background:repeating-linear-gradient(90deg,transparent 0 41px,var(--line) 41px 42px),var(--r-wand);
+    box-shadow:0 2px 0 var(--line-strong),0 26px 34px -18px var(--shadow-3);
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:48px;row-gap:24px}
+  .invite::before{content:"";position:absolute;left:-12px;right:-12px;top:0;height:40px;
+    background:linear-gradient(180deg,rgba(0,0,0,.2),transparent 40%),repeating-linear-gradient(90deg,var(--r-rot) 0 28px,var(--r-sahne) 28px 56px);
+    -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 14px) no-repeat,radial-gradient(circle at 50% 0,#000 13.5px,#0000 14px) bottom/28px 14px repeat-x;
+    mask:linear-gradient(#000 0 0) top/100% calc(100% - 14px) no-repeat,radial-gradient(circle at 50% 0,#000 13.5px,#0000 14px) bottom/28px 14px repeat-x}
   .inv-head{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;
-    padding-bottom:20px;border-bottom:1.5px dashed var(--line-strong)}
-  .invite h2{margin:0;font:600 22px/28px var(--ui)}
-  .invite h3{margin:0 0 4px;font:600 17px/24px var(--ui)}
-  .invite p{margin:0 0 16px;color:var(--text-2);font-size:15px;line-height:23px;max-width:40ch}
-  .inv-join{padding-left:48px;margin-left:-48px;border-left:1px solid var(--line)}
+    padding-bottom:18px;border-bottom:2px dashed var(--line-strong)}
+  .invite h2{margin:0;font:400 28px/1 var(--brush)}
+  .invite h2.plan-step{margin:0}
+  .invite h3{margin:0 0 4px;font:700 17px/24px var(--ui)}
+  .invite p{margin:0 0 16px;color:var(--text-2);font-size:15px;line-height:23px;max-width:42ch}
+  .inv-join{padding-left:48px;margin-left:-48px;border-left:2px dashed var(--line)}
 
-  .invite button{font:600 15px/20px var(--ui);color:var(--sheet);background:var(--ink);border:1px solid var(--ink);
-    border-radius:8px;height:44px;padding:0 20px;cursor:pointer;
-    transition:opacity .15s var(--ease),background-color .15s var(--ease),transform .12s var(--ease)}
-  .invite button:hover{opacity:.88}
-  .invite button:active{transform:scale(.98)}
-  .invite button.secondary{background:transparent;color:var(--ink);border-color:var(--line-strong)}
-  .invite button.secondary:hover{opacity:1;background:var(--paper)}
-  .invite button:focus-visible,.invite input:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
+  .invite button{font:700 15px/20px var(--ui);color:var(--r-sahne);background:var(--r-rot);border:0;border-radius:999px;height:44px;padding:0 22px;cursor:pointer;
+    box-shadow:inset 0 0 0 2px var(--r-gold),0 4px 0 var(--r-rot-tief);transition:translate .1s var(--ease),box-shadow .1s var(--ease),filter .15s}
+  .invite button:hover{filter:brightness(1.07)}
+  .invite button:active{translate:0 3px;box-shadow:inset 0 0 0 2px var(--r-gold),0 1px 0 var(--r-rot-tief)}
+  .invite button.secondary{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+  .invite button.secondary:hover{filter:none;background:var(--paper)}
+  .invite button.secondary:active{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+  .invite button:focus-visible,.invite input:focus-visible{outline:3px solid var(--r-ring);outline-offset:2px}
   .invite [hidden]{display:none}
-  .invite .row{display:flex;gap:8px}
+  .invite .row{display:flex;gap:10px}
   .invite .wide{width:100%}
-
-  .invite p.code{margin:4px 0 12px;font:500 40px/48px var(--mono);letter-spacing:.2em;color:var(--ink)}
+  /* der Code ist eine gelbe Eintrittskarte mit eingestanzten Kerben */
+  .invite p.code{position:relative;display:inline-block;max-width:none;margin:8px 0 16px;padding:30px 44px 16px;
+    background:var(--r-senf);color:var(--r-schild);font:500 44px/48px var(--mono);letter-spacing:.22em;
+    border-radius:6px;box-shadow:inset 0 0 0 3px rgba(34,23,47,.15);
+    -webkit-mask:radial-gradient(circle 12px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 12px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat;
+    mask:radial-gradient(circle 12px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 12px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
+  .invite p.code::before{content:"Eintrittskarte für eure Lobby";position:absolute;left:44px;top:8px;font:700 12px/16px var(--ui);letter-spacing:0;opacity:.7}
+  .invite p.code:empty{display:none}
   .invite input[type=text]{flex:1;min-width:0;height:44px;padding:0 12px;border-radius:8px;outline:none;
-    color:var(--ink);background:var(--paper);border:1px solid var(--line-strong);transition:border-color .15s var(--ease)}
+    color:var(--ink);background:var(--paper);border:1.5px solid var(--line-strong);transition:border-color .15s var(--ease)}
   .invite input[type=text]:focus{border-color:var(--ink)}
-  .invite #link{display:block;width:100%;margin-bottom:8px;font:400 14px var(--ui);color:var(--text-2)}
-  .invite #codeIn{font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;text-align:center}
-  .invite #codeIn::placeholder{color:var(--muted);letter-spacing:.3em}
+  .invite #link{display:block;width:100%;margin-bottom:10px;font:400 14px var(--ui);color:var(--text-2)}
+  /* Code eingeben: der Schlitz am Kassenhäuschen, Buchstaben in Leuchtfarbe */
+  .invite #codeIn{font:500 22px var(--mono);letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;text-align:center;
+    background:var(--r-schild);color:var(--r-birne-an);border-color:var(--r-schild-rand)}
+  :root[data-theme="dark"] .invite #codeIn{text-shadow:0 0 8px var(--r-glut)}
+  .invite #codeIn::placeholder{color:rgba(255,224,150,.45);letter-spacing:.3em}
   .inv-wait .row{margin-bottom:8px}
   .inv-wait .row button{flex:1}
-  /* Lobby: eine Ansicht nach der anderen (data-view auf dem Kasten, data-show auf den Teilen) */
   .invite [data-show]{display:none}
   .invite[data-view="start"] [data-show~="start"],.invite[data-view="wait"] [data-show~="wait"],
   .invite[data-view="vote"] [data-show~="vote"],.invite[data-view="result"] [data-show~="result"]{display:block}
   .inv-wait,.inv-vote,.inv-foot{grid-column:1/-1}
-  .inv-wait p.code{margin:4px 0 12px}
   .inv-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
   .inv-foot p.status{margin:0}
-  .invite button.ghost{height:32px;padding:0 4px;background:transparent;border-color:transparent;color:var(--text-2);font-weight:500}
-  .invite button.ghost:hover{opacity:1;color:var(--ink)}
+  .invite button.ghost{height:32px;padding:0 6px;background:transparent;box-shadow:none;color:var(--text-2);font-weight:600}
+  .invite button.ghost:hover{color:var(--ink)}
+  .invite button.ghost:active{translate:none;box-shadow:none}
   .inv-foot p.status:empty{display:none}
   .invite[data-view="start"] .inv-foot:has(p.status:empty),.invite[data-view="result"] .inv-foot:has(p.status:empty){display:none}
   .inv-foot #btnLeave{margin-left:auto}
   .invite p.status{margin:12px 0 0;min-height:21px;font-size:14px;line-height:21px}
-  /* Spieleranzahl: vier Plätze, besetzte in der Farbe des Spielers */
-  .invite p.seats{display:none;align-items:center;gap:6px;margin:0;font:500 14px/20px var(--ui);color:var(--text-2);max-width:none}
+  /* Plätze: vier Glühbirnen, besetzte leuchten in der Farbe des Spielers */
+  .invite p.seats{display:none;align-items:center;gap:8px;margin:0;font:600 14px/20px var(--ui);color:var(--text-2);max-width:none}
   .invite:not([data-view="start"]) p.seats{display:flex}
-  .seats .seat{width:12px;height:12px;border-radius:50%;border:2px solid var(--line-strong);box-sizing:border-box;transition:background-color .2s var(--ease),border-color .2s var(--ease)}
+  .seats .seat{width:14px;height:14px;border-radius:50%;background:var(--r-fassung);box-shadow:inset 0 0 0 2px var(--line-strong);transition:background-color .2s var(--ease),box-shadow .2s var(--ease)}
   .seats .seat:nth-child(1){--c:var(--p1)} .seats .seat:nth-child(2){--c:var(--p2)} .seats .seat:nth-child(3){--c:var(--p3)} .seats .seat:nth-child(4){--c:var(--p4)}
-  .seats .seat.on{border-color:var(--c);background:var(--c)}
+  .seats .seat.on{background:var(--c);box-shadow:0 0 0 2px var(--sheet),0 0 10px var(--c)}
   .invite p.more{margin:0;font-size:14px;color:var(--muted)}
   .seats #seatsText{margin-left:4px}
-  /* Teilnehmer mit Namen und Farbe statt der Punkte */
   .seats .chips{display:contents}
   .seats.dm > .seat{display:none}
-  .seats .chip{display:inline-flex;align-items:center;gap:6px;padding:2px 10px 2px 8px;border:1.5px solid var(--line-strong);border-radius:14px;
-    background:var(--sheet);color:var(--ink);font:600 14px/20px var(--ui);white-space:nowrap}
-  .seats .chip .dot{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
-  .seats .chip.doppelt{border-style:dashed;border-color:var(--hot)}
-  .seats .chip .hinweis{font-weight:500;color:var(--hot);font-size:13px}
+  .seats .chip{display:inline-flex;align-items:center;gap:6px;padding:3px 12px 3px 8px;border-radius:999px;
+    background:var(--r-schild);color:var(--r-sahne);font:700 14px/20px var(--ui);white-space:nowrap}
+  .seats .chip .dot{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 8px var(--c)}
+  .seats .chip.doppelt{box-shadow:0 0 0 2px var(--hot)}
+  .seats .chip .hinweis{font-weight:600;color:#ff9a84;font-size:13px}
   .seats.dm{flex-wrap:wrap}
   .invite .inv-profil{grid-column:1/-1}
-  /* Abend-Wertung oben im Lobby-Kasten */
   .invite .inv-abend{grid-column:1/-1}
   .invite .inv-abend[hidden]{display:none}
-  .invite .inv-abend p.stand{margin:0 0 6px;max-width:none;color:var(--ink);font:600 16px/24px var(--ui)}
+  .invite .inv-abend p.stand{margin:0 0 6px;max-width:none;color:var(--ink);font:700 16px/24px var(--ui)}
   .inv-abend .wer{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
   .inv-abend .wer .dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
   .inv-abend .trenn{color:var(--muted);margin:0 6px}
@@ -247,192 +260,165 @@
   .invite .inv-profil .pf-edit{max-width:360px;transform:none}
   .invite p.status:empty{margin:0;min-height:0}
 
-  /* ---------- Lobby: Stimmen als Stempel auf den Karten ---------- */
-  .sheet{position:relative}
-  .stamps{position:absolute;top:12px;right:12px;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
-  .stamp{--rot:-7deg;display:none;padding:2px 10px;border:2.5px solid currentColor;border-radius:6px;background:var(--sheet);
-    font:700 14px/20px var(--ui);transform:rotate(var(--rot))}
+  /* ---------- Stimmen: Lochstempel auf den Buden ---------- */
+  .stamps{position:absolute;top:96px;right:14px;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+  .stamp{--rot:-7deg;display:none;padding:3px 12px;border:3px double currentColor;border-radius:8px;background:var(--r-sahne);
+    font:400 20px/24px var(--brush);transform:rotate(var(--rot));box-shadow:0 3px 8px var(--shadow-2)}
   .stamp.friend{--rot:5deg}
   .stamp.open{color:var(--c)}
   .stamp.open:nth-child(even){--rot:5deg}
   .stamp.on{display:block;animation:stamp .3s var(--ease) both}
-  @keyframes stamp{from{opacity:0;transform:rotate(var(--rot)) scale(1.6)}}
-  /* eigene Stimme in der eigenen Farbe; die anderen zu zweit in der Farbe des Freundes, mehr als zwei neutral */
+  @keyframes stamp{from{opacity:0;transform:rotate(var(--rot)) scale(1.7)}}
   .stamp.me{color:var(--me,var(--p1))}
   body[data-role="host"] .stamp.friend{color:var(--p2)} body[data-role="guest"] .stamp.friend{color:var(--p1)}
-  body[data-many="1"] .stamp.friend{color:var(--ink)}
-  .soon{display:none;padding:2px 10px;border:1.5px dashed var(--line-strong);border-radius:6px;background:var(--sheet);
-    font:600 13px/20px var(--ui);color:var(--muted)}
+  body[data-many="1"] .stamp.friend{color:var(--r-schild)}
+  .soon,.zuletzt{display:none;padding:3px 12px;border-radius:999px;background:var(--r-schild);font:700 13px/20px var(--ui);color:var(--r-birne)}
   body.lobby-on .soon{display:block}
   .soon.only2,body.lobby-on .soon.only2{display:none}
   body.lobby-on .sheet.toomany .soon.only2{display:block}
-  body.lobby-on .sheet.toomany{cursor:not-allowed}
-  body.lobby-on .sheet.toomany > :not(.stamps){opacity:.5}
-  body.lobby-on .sheet.offline{cursor:not-allowed}
-  body.lobby-on .sheet.offline > :not(.stamps){opacity:.5}
-  /* Auslosen: eine Markierung springt zwischen den gewählten Karten, bleibt auf dem Gewinner stehen */
-  .sheet.pick,.sheet.winner{box-shadow:0 0 0 3px var(--ink),0 20px 44px var(--shadow-3);transform:rotate(0) translateY(-4px)}
-  body[data-view="result"] .sheet:not(.winner):not(.pick){opacity:.55}
+  body.lobby-on .sheet.toomany,body.lobby-on .sheet.offline{cursor:not-allowed}
+  body.lobby-on .sheet.toomany > :not(.stamps),body.lobby-on .sheet.offline > :not(.stamps){opacity:.45;filter:grayscale(.6)}
+  .zuletzt{display:block;transform:rotate(-3deg)}
+  .zuletzt[hidden],body.lobby-on .zuletzt{display:none}
+  /* Auslosen: das Licht springt zwischen den gewählten Buden und bleibt beim Gewinner stehen */
+  body[data-view="result"] .sheet:not(.winner):not(.pick){opacity:.5;filter:saturate(.5)}
+  .sheet.oben{z-index:1}
+  .sheet p.marken{display:none;margin:0 18px 8px;font:700 13px/20px var(--ui);color:var(--muted)}
+  body.v-a .sheet p.marken{display:block}
 
   @media (prefers-reduced-motion:reduce){
     .stamp.on{animation:none}
-    .sheet,.fk .grab,.fk .grab .free,.go span,.gs .grow,.gs .knob,
-    .hk .swing,.hk .upright{transition:none!important}
-    .sheet:hover,.sheet:focus-visible{transform:rotate(0)}
+    .sheet,.sheet::before,.fk .grab,.fk .grab .free,.go span,.gs .grow,.gs .knob,.hk .swing,.hk .upright{transition:none!important}
   }
 
-  /* Vier Blätter nebeneinander nur auf breiten Bildschirmen, sonst zwei mal zwei */
-  @media (max-width:1240px){
-    main{width:min(1000px,100%)}
-    .desk{grid-template-columns:repeat(2,minmax(0,1fr))}
-  }
-  @media (max-width:720px){
-    body{align-items:flex-start;padding:32px 16px 48px}
-    header{margin-bottom:28px;padding:0}
-    h1{font-size:24px;line-height:32px}
-    .desk{grid-template-columns:minmax(0,1fr);gap:28px}
-    .sheet{padding:20px 20px 16px}
-    .scene{max-width:400px}
-    .go kbd{display:none}
-    .invite{margin-top:36px;padding:20px;grid-template-columns:minmax(0,1fr);row-gap:28px}
-    .inv-join{padding:24px 0 0;margin:0;border-left:0;border-top:1px solid var(--line)}
-  }
-  /* Kleiner Hell/Dunkel-Knopf oben rechts, auf jeder Seite gleich (Startmenü, Formklau, Rikoschett) */
-  .theme-toggle{position:fixed;top:8px;right:8px;z-index:20;width:36px;height:36px;padding:0;border-radius:50%;
-    display:grid;place-items:center;cursor:pointer;color:var(--text-2);background:var(--sheet);
-    border:1px solid var(--line-strong);box-shadow:0 1px 2px var(--shadow-1);
-    transition:color .15s var(--ease),transform .12s var(--ease)}
-  .theme-toggle:hover{color:var(--ink)}
-  .theme-toggle:active{transform:scale(.94)}
-  .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
-  .theme-toggle svg{width:18px;height:18px;display:block}
-  /* ---------- Profil im Kopf, Demo-Schalter neben Hell/Dunkel ---------- */
-  .demo-leiste{position:fixed;top:8px;right:52px;z-index:20;display:flex;align-items:center;gap:8px}
-  .demo-toggle{height:36px;padding:0 14px;border-radius:18px;cursor:pointer;
-    font:600 13px/20px var(--ui);color:var(--text-2);background:var(--sheet);border:1px solid var(--line-strong);
-    box-shadow:0 1px 2px var(--shadow-1);transition:color .15s var(--ease),transform .12s var(--ease)}
-  .demo-toggle[aria-pressed="true"]{color:var(--ink);border-color:var(--ink)}
-  .demo-toggle:hover{color:var(--ink)}
-  .demo-toggle:active{transform:scale(.96)}
-  .demo-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
-  .demo-toggle[hidden]{display:none}
-  .profil{flex:none;display:flex;align-items:center;gap:10px;margin-top:4px;font:500 15px/22px var(--ui);color:var(--text-2)}
+  /* ---------- Profil: Eintrittsband am Handgelenk ---------- */
+  .profil{flex:none;display:flex;align-items:center;gap:10px;font:600 15px/22px var(--ui);color:var(--text-2)}
   .profil[hidden]{display:none}
   .profil .dot{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
-  .profil .name{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
-  .profil button,.pf-edit button{font:600 14px/20px var(--ui);cursor:pointer;border-radius:8px;height:36px;padding:0 14px;
-    color:var(--ink);background:transparent;border:1px solid var(--line-strong);transition:background-color .15s var(--ease)}
+  .profil .name{font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+  .profil button,.pf-edit button{font:700 14px/20px var(--ui);cursor:pointer;border-radius:999px;height:36px;padding:0 16px;
+    color:var(--ink);background:transparent;border:0;box-shadow:inset 0 0 0 1.5px var(--line-strong);transition:background-color .15s var(--ease)}
   .profil button:hover,.pf-edit button:hover{background:var(--paper)}
-  .profil button:focus-visible,.pf-edit button:focus-visible,.pf-edit input:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
-  .pf-edit{display:flex;flex-direction:column;gap:12px;padding:16px 18px;background:var(--sheet);border:1px solid var(--line);border-radius:4px;
-    box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2);transform:rotate(.6deg);min-width:280px}
-  .pf-edit label{font:600 15px/22px var(--ui);color:var(--ink)}
-  .pf-edit input[type=text]{height:40px;padding:0 12px;border-radius:8px;outline:none;font:500 16px var(--ui);
-    color:var(--ink);background:var(--paper);border:1px solid var(--line-strong)}
+  .profil button:focus-visible,.pf-edit button:focus-visible,.pf-edit input:focus-visible{outline:3px solid var(--r-ring);outline-offset:2px}
+  .pf-edit{display:flex;flex-direction:column;gap:12px;padding:16px 18px;background:var(--r-wand);border-radius:10px;
+    box-shadow:0 2px 0 var(--line-strong),0 18px 30px -14px var(--shadow-3);min-width:280px}
+  .pf-edit label{font:700 15px/22px var(--ui);color:var(--ink)}
+  .pf-edit input[type=text]{height:40px;padding:0 12px;border-radius:8px;outline:none;font:600 16px var(--ui);
+    color:var(--ink);background:var(--paper);border:1.5px solid var(--line-strong)}
   .pf-edit input[type=text]:focus{border-color:var(--ink)}
   .pf-edit .farben{display:flex;flex-wrap:wrap;gap:8px}
-  .pf-edit .farben button{position:relative;width:30px;height:30px;padding:0;border-radius:50%;background:var(--c);
-    border:3px solid var(--sheet);box-shadow:0 0 0 1.5px var(--line-strong)}
+  .pf-edit .farben button{position:relative;width:30px;height:30px;padding:0;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--r-wand),0 0 0 4.5px var(--line-strong)}
   .pf-edit .farben button:hover{background:var(--c);transform:scale(1.08)}
-  .pf-edit .farben button[aria-checked="true"]{box-shadow:0 0 0 2.5px var(--ink)}
-  /* schon vergeben (Lobby): durchgestrichen, aber wählbar */
+  .pf-edit .farben button[aria-checked="true"]{box-shadow:0 0 0 3px var(--r-wand),0 0 0 6px var(--ink)}
   .pf-edit .farben button.belegt::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;height:2.5px;margin-top:-1px;
     background:var(--ink);transform:rotate(-40deg);border-radius:2px}
   .pf-edit .row{display:flex;gap:8px}
-  .pf-edit button[type=submit]{color:var(--sheet);background:var(--ink);border-color:var(--ink)}
-  .pf-edit button[type=submit]:hover{background:var(--ink);opacity:.88}
+  .pf-edit button[type=submit]{color:var(--r-sahne);background:var(--r-rot);box-shadow:inset 0 0 0 2px var(--r-gold)}
+  .pf-edit button[type=submit]:hover{background:var(--r-rot);filter:brightness(1.07)}
   .pf-edit .fehler{margin:0;font-size:14px;line-height:20px;color:var(--hot)}
   .pf-edit .fehler:empty{display:none}
-  .zuletzt{display:block;padding:2px 10px;border:1.5px dashed var(--line-strong);border-radius:6px;background:var(--sheet);
-    font:600 13px/20px var(--ui);color:var(--muted);transform:rotate(-3deg)}
-  .zuletzt[hidden],body.lobby-on .zuletzt{display:none}
-
-  /* ---------- Startmenü: Namensschild, Spielerzahl, obenauf liegendes Blatt, Abend-Zettel, ruhiger Online-Kasten ---------- */
-  /* Namensschild: aufgeklebtes Etikett, Band in der eigenen Farbe, Name zum Tippen, acht Farbkleckse */
-  .schild{--c:var(--p1);width:272px;border-radius:10px;overflow:hidden;background:var(--sheet);border:1px solid var(--line-strong);
-    box-shadow:0 1px 2px var(--shadow-1),0 10px 24px var(--shadow-2);transform:rotate(-2.5deg);transition:transform .3s var(--ease)}
+  /* das Band: gewebter Stoff in der eigenen Farbe, Druckknopf links, der Name auf einem Sahne-Etikett */
+  .schild{--c:var(--p1);position:relative;width:300px;padding:10px 16px 12px 46px;border-radius:16px;
+    background:repeating-linear-gradient(45deg,rgba(255,255,255,.09) 0 3px,transparent 3px 7px),var(--c);
+    box-shadow:0 2px 0 rgba(0,0,0,.18),0 14px 26px -10px var(--shadow-3);transform:rotate(-3deg);transition:transform .3s var(--ease),background-color .2s var(--ease)}
+  .schild::before{content:"";position:absolute;left:14px;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#fff7dc,#d9b25a 45%,#8a6420)}
   .schild:focus-within{transform:rotate(0)}
-  .schild .band{display:block;padding:5px 16px 3px;background:var(--c);color:var(--sheet);font:400 21px/26px var(--brush);transition:background-color .2s var(--ease)}
-  .schild input.name{display:block;width:calc(100% - 32px);margin:8px 16px 0;padding:0 0 2px;border:0;border-bottom:1.5px dashed var(--line-strong);border-radius:0;
-    background:transparent;color:var(--ink);font:400 34px/42px var(--brush);outline:none}
-  .schild input.name::placeholder{color:var(--muted)}
-  .schild input.name:focus{border-bottom-color:var(--c)}
-  .schild .farben{display:flex;gap:7px;padding:12px 16px 14px}
-  .schild .farben button{width:22px;height:22px;padding:0;border-radius:50%;background:var(--k);cursor:pointer;
-    border:2.5px solid var(--sheet);box-shadow:0 0 0 1.5px var(--line-strong);transition:transform .12s var(--ease)}
+  .schild .band{display:block;color:rgba(255,255,255,.88);font:700 13px/18px var(--ui)}
+  .schild input.name{display:block;width:100%;margin:4px 0 0;padding:2px 10px;border:0;border-radius:6px;
+    background:var(--r-sahne);color:var(--r-schild);font:400 30px/38px var(--brush);outline:none}
+  .schild input.name::placeholder{color:#a69aa5}
+  .schild input.name:focus{box-shadow:0 0 0 3px rgba(255,255,255,.6)}
+  .schild .farben{display:flex;gap:7px;padding:10px 0 0}
+  .schild .farben button{width:20px;height:20px;padding:0;border-radius:50%;background:var(--k);cursor:pointer;border:0;
+    box-shadow:0 0 0 2px rgba(255,255,255,.85);transition:transform .12s var(--ease)}
   .schild .farben button:hover{transform:scale(1.15)}
-  .schild .farben button[aria-checked="true"]{box-shadow:0 0 0 2.5px var(--ink)}
-  .schild .farben button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-  /* das zuletzt gespielte Blatt liegt obenauf */
-  .sheet.oben{--tilt:0deg;transform:translateY(-6px);z-index:1;box-shadow:0 2px 4px var(--shadow-1),0 22px 48px var(--shadow-3)}
-  /* Spielerzahl je Blatt */
-  .sheet p.marken{display:none;margin:-2px 0 14px;font:600 13px/20px var(--ui);color:var(--muted)}
-  body.v-a .sheet p.marken{display:block}
-  /* Abend-Zettel: liegt im Startmenü, solange ein Abend läuft */
-  .zettel{--note:#f6e8a6;position:relative;width:min(440px,100%);margin:44px 0 -20px 24px;padding:18px 22px 16px;
-    background:var(--note);color:#2b2620;border-radius:2px;transform:rotate(-1.2deg);
-    box-shadow:0 1px 2px var(--shadow-1),0 12px 28px var(--shadow-2);z-index:1}
-  :root[data-theme="dark"] .zettel{--note:#4a4632;color:#ece9e1}
+  .schild .farben button[aria-checked="true"]{box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 0 4.5px var(--r-schild)}
+  .schild .farben button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+  /* ---------- Heute Abend: Gewinnzettel aus der Losbude ---------- */
+  .zettel{position:relative;width:min(460px,100%);margin:52px 0 -24px 24px;padding:22px 26px 18px;z-index:1;
+    background:linear-gradient(var(--r-rot) 0 10px,transparent 10px),var(--r-sahne);color:var(--r-schild);border-radius:6px;transform:rotate(-1.4deg);
+    box-shadow:0 18px 30px -14px var(--shadow-3);
+    -webkit-mask:radial-gradient(circle 10px at 0 60%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 10px at 100% 60%,#0000 98%,#000) right/51% 100% no-repeat;
+    mask:radial-gradient(circle 10px at 0 60%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 10px at 100% 60%,#0000 98%,#000) right/51% 100% no-repeat}
   .zettel[hidden]{display:none}
-  .zettel .titel{margin:0 0 6px;font:400 26px/30px var(--brush)}
-  .zettel .stand{margin:0 0 8px;font:600 16px/24px var(--ui)}
+  .zettel .titel{margin:0 0 6px;font:400 30px/34px var(--brush)}
+  .zettel .stand{margin:0 0 8px;font:700 16px/24px var(--ui)}
   .zettel .wer{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
   .zettel .wer .dot{width:10px;height:10px;border-radius:50%;background:var(--c);border:1px solid rgba(0,0,0,.25)}
   .zettel .trenn{opacity:.5;margin:0 6px}
   .zettel ol{list-style:none;margin:0 0 12px;padding:0;font-size:14px;line-height:21px;opacity:.85}
   .zettel .row{display:flex;flex-wrap:wrap;gap:8px}
-  .zettel button{font:600 14px/20px var(--ui);height:36px;padding:0 14px;border-radius:8px;cursor:pointer;
-    color:var(--note);background:currentColor;border:1px solid transparent}
-  .zettel button{color:inherit;background:transparent;border-color:currentColor}
-  .zettel button.haupt{background:#2b2620;color:#f6e8a6;border-color:#2b2620}
-  :root[data-theme="dark"] .zettel button.haupt{background:#ece9e1;color:#2b2620;border-color:#ece9e1}
-  .zettel button:hover{opacity:.85}
+  .zettel button{font:700 14px/20px var(--ui);height:36px;padding:0 16px;border-radius:999px;cursor:pointer;
+    color:inherit;background:transparent;border:0;box-shadow:inset 0 0 0 1.5px currentColor}
+  .zettel button.haupt{background:var(--r-rot);color:var(--r-sahne);box-shadow:inset 0 0 0 2px var(--r-gold)}
+  .zettel button:hover{filter:brightness(1.07)}
   .zettel button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-  /* ruhiger: weniger Abstand, Online-Kasten im Startzustand auf einer Zeile */
-  body.v-c header{margin-bottom:32px}
-  body.v-c .invite{margin-top:40px}
-  body.v-c .invite[data-view="start"]{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;padding:18px 24px}
+
+  /* ---------- oben rechts: Hell/Dunkel und Demo ---------- */
+  .theme-toggle{position:fixed;top:10px;right:10px;z-index:20;width:40px;height:40px;padding:0;border-radius:50%;
+    display:grid;place-items:center;cursor:pointer;transition:transform .12s var(--ease)}
+  .theme-toggle:active{transform:scale(.94)}
+  .theme-toggle:focus-visible{outline:3px solid var(--r-ring);outline-offset:2px}
+  .theme-toggle svg{width:18px;height:18px;display:block}
+  .demo-leiste{position:fixed;top:10px;right:58px;z-index:20;display:flex;align-items:center;gap:8px}
+  .demo-toggle{height:40px;padding:0 16px;border-radius:999px;cursor:pointer;font:700 13px/20px var(--ui);
+    color:var(--r-birne);background:var(--r-schild);border:2px solid var(--r-schild-rand);transition:transform .12s var(--ease)}
+  .demo-toggle[aria-pressed="true"]{border-color:var(--r-gold);color:var(--r-birne-an)}
+  .demo-toggle:active{transform:scale(.96)}
+  .demo-toggle:focus-visible{outline:3px solid var(--r-ring);outline-offset:2px}
+  .demo-toggle[hidden]{display:none}
+
+  /* ruhiger Startzustand der Kasse: alles auf einer Zeile */
+  body.v-c .invite[data-view="start"]{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;padding:58px 28px 22px}
   body.v-c .invite[data-view="start"] .inv-head{padding:0;border:0;flex:none;margin-right:8px}
   body.v-c .invite[data-view="start"] .inv-host h3,body.v-c .invite[data-view="start"] .inv-host p,
   body.v-c .invite[data-view="start"] .inv-join h3,body.v-c .invite[data-view="start"] .inv-join p{display:none}
   body.v-c .invite[data-view="start"] .inv-join{display:flex;align-items:center;gap:12px;margin:0;padding:0;border:0;flex:1 1 320px}
   body.v-c .invite[data-view="start"] .inv-join::before{content:"oder Code:";color:var(--text-2);font-size:15px;white-space:nowrap}
-  body.v-c .invite[data-view="start"] .inv-join .row{flex:1;max-width:340px}
+  body.v-c .invite[data-view="start"] .inv-join .row{flex:1;max-width:360px}
   body.v-c .invite[data-view="start"] .inv-foot{flex-basis:100%}
+
+  @media (max-width:1240px){
+    main{width:min(1000px,100%)}
+    .desk{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:40px}
+  }
   @media (max-width:720px){
-    body.v-c .invite[data-view="start"]{flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:18px 20px}
+    body{padding:70px 14px 48px}
+    .eingang{padding:44px 20px 16px;border-radius:50% 50% 14px 14px / 70px 70px 14px 14px}
+    .eingang .willkommen{top:14px;font-size:20px}
+    header{flex-wrap:wrap;margin:44px 0 26px;padding:0}
+    h1{font-size:38px}
+    .desk{grid-template-columns:minmax(0,1fr);gap:34px}
+    .scene{max-width:none}
+    .go kbd,.plan-tasten{display:none}
+    .invite{margin-top:44px;padding:58px 20px 20px;grid-template-columns:minmax(0,1fr);row-gap:28px}
+    .inv-join{padding:24px 0 0;margin:0;border-left:0;border-top:2px dashed var(--line)}
+    .invite p.code{font-size:34px;padding:28px 30px 14px}
+    .invite p.code::before{left:30px}
+    body.v-c .invite[data-view="start"]{flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:56px 20px 18px}
     body.v-c .invite[data-view="start"] .inv-join{flex-direction:column;align-items:stretch;gap:6px;flex:none}
     body.v-c .invite[data-view="start"] .inv-join .row{max-width:none}
     body.v-c .invite[data-view="start"] #btnLobby{width:100%}
     .zettel{margin-left:0;width:100%}
-  }
-  @media (max-width:720px){
-    header{flex-wrap:wrap}
     .pf-edit{min-width:0;width:100%}
-    body:has(.demo-toggle:not([hidden])){padding-top:56px}
+    .schild{width:100%;max-width:320px}
+    body:has(.demo-toggle:not([hidden])){padding-top:70px}
   }
-  /* Demo, einheitlich: keine Buchstaben-Tasten an den Blättern */
-  .ui-neu .go kbd{display:none}
-  /* Gefechtsplan (plan.css/plan.js): Titel in Pinselschrift, nummerierte Schritte; das gewählte Blatt kreist der
-     Rotstift ein (Maus darüber oder Pfeiltasten), die Leertaste startet es. Die Blätter behalten ihren eigenen Look. */
-  h1{font:400 64px/1 var(--plan-hand);letter-spacing:.3px;margin:0 0 10px}
-  header{margin-bottom:30px}
-  .plan-step.start-schritt{margin:0 8px 18px}
-  .desk .sheet .plan-kreis{z-index:3}
-  .invite h2.plan-step{margin:0;font:400 26px/1 var(--plan-hand)}
-  .plan-tasten{display:flex;align-items:center;gap:8px;margin:28px 8px 0;font-size:13px;color:var(--text-2)}
-  .plan-tasten kbd + span{margin-right:12px}
-  body.lobby-on .plan-tasten{display:none}
-  @media (max-width:720px){h1{font-size:48px}.plan-tasten{display:none}}
 </style>
 <script src="lib/peerjs.min.js"></script>
 <script src="profil.js"></script>
 <!-- Gefechtsplan-Menü: Schritte, Rotstift um die Wahl -->
 <link rel="stylesheet" href="plan.css">
 <script src="plan.js"></script>
+<!-- Rummel: Farben, Leuchtschrift, Himmel (nach plan.css/plan.js laden) -->
+<link rel="stylesheet" href="rummel/rummel.css">
+<script src="rummel/rummel.js"></script>
 </head>
 <body>
 <main>
+  <div class="eingang"><p class="willkommen">Willkommen zum</p><p class="r-hell" id="eingangSchild" data-lichter="Spieleabend"></p></div>
   <header>
     <div>
       <h1>Was spielt ihr?</h1>
@@ -623,6 +609,11 @@
 
   // ---------- Hell/Dunkel: eine Wahl für alle Spiele (thema.js) ----------
   Thema.knopf();
+
+  // ---------- Rummel: Himmel mit Riesenrad, Eingangsschild und Budenschilder in Leuchtschrift ----------
+  Rummel.himmel();
+  Rummel.lichter('#eingangSchild');
+  Rummel.lichter('.sheet h2', { breite: 9 });
 
   // ---------- Spiele ----------
   // online: kann das Spiel per ?host=CODE / ?join=CODE gestartet werden (nur dann in der Lobby wählbar); max: so viele Spieler online
@@ -1285,7 +1276,6 @@
   // Der Rotstift kreist das gewählte Blatt ein – das zuletzt gespielte, dann das unter der Maus oder den Pfeiltasten –,
   // die Leertaste startet es (in der Lobby: stimmt dafür).
   {
-    document.querySelector('header h1').innerHTML = Plan.krakel('Spieleabend');   // Demo: in Krakel-Schrift, sonst wie gehabt
     const desk = document.querySelector('.desk');
     desk.insertAdjacentHTML('beforebegin', '<h2 class="plan-step start-schritt"><i>1</i>Welches Spiel?</h2>');
     desk.insertAdjacentHTML('afterend', '<p class="plan-tasten"><kbd>←</kbd><kbd>→</kbd><span>Spiel wählen</span><kbd>Leertaste</kbd><span>los</span></p>');
@@ -1458,7 +1448,7 @@
     if (!an) { editorOffen = false; box.hidden = true; box.replaceChildren(); }
     else if (!editorOffen) { box.hidden = false; profilKopf(); }
     if (p) document.querySelector('h1').textContent = 'Hallo ' + p.name + ' – was spielt ihr?';
-    else document.querySelector('h1').innerHTML = Plan.krakel(H1_TEXT);   // Demo: „Spieleabend“ in Krakel-Schrift (sonst Text wie gehabt)
+    else document.querySelector('h1').textContent = H1_TEXT;   // „Spieleabend“ steht schon in Leuchtschrift über dem Eingang
     const st = document.body.style;
     ['--p1', '--p1-soft', '--p2', '--p2-soft'].forEach(v => st.removeProperty(v));
     if (p) {

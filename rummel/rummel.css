@@ -1,0 +1,189 @@
+/* Rummel: gemeinsames Aussehen der Spielesammlung. Die Sammlung ist ein Rummelplatz, jedes Spiel eine Bude.
+   Hell = Rummel am Tag: Sägemehl, Sahne-Lack, Glühbirnen aus. Dunkel = Rummel bei Nacht: Nachtblau, die Birnen leuchten.
+   Diese Datei legt die Farben aller Seiten fest (sie überschreibt die alten Papier-Farben der Seiten), die Leuchtschrift
+   (rummel.js), den Himmel mit Riesenrad und das Aussehen der Menü-Bausteine aus plan.css (Kacheln, Wahlknöpfe, Los,
+   Kreis um die Wahl). Jedes Spiel bleibt eine eigene Bude: eigene Markise, eigener Hintergrund im Spiel.
+   „:root:root“ hebt die Regeln über die Farben und Knopfregeln, die jede Seite noch selbst mitbringt. */
+
+/* ---------- Farben ---------- */
+:root:root{
+  /* Lack der Buden, in beiden Tageszeiten gleich */
+  --r-rot:#d63b2f; --r-rot-tief:#8f2219; --r-sahne:#fbf0d9; --r-gold:#f0b429; --r-tuerkis:#1d8f8a; --r-pflaume:#6e3a86;
+  --r-blau:#2c4f9e; --r-senf:#f2c230; --r-schild:#22172f; --r-schild-rand:#3d2c4d;
+
+  /* Tag */
+  --r-himmel-oben:#9fcfe0; --r-himmel-unten:#f6e9cc; --r-boden:#e2cc9c; --r-boden-2:#d3b885;
+  --r-silhouette:rgba(46,70,104,.16); --r-silhouette-2:rgba(46,70,104,.10);
+  --r-birne:#f6e6b9; --r-birne-an:#ffc642; --r-birne-kern:#fff7dc; --r-glut:rgba(255,186,60,.0); --r-glut-an:rgba(255,170,40,.55);
+  --r-fassung:rgba(251,240,217,.16); --r-holz:#b5733d; --r-holz-2:#9a5c2c; --r-holz-text:#fff3dc;
+  --r-wand:#fbf3e2; --r-ring:var(--r-rot);
+
+  /* gemeinsame Seitenfarben (dieselben Namen wie bisher, damit jedes Spiel sie übernimmt) */
+  --desk:#e9d9b4; --sheet:#fdf6e6; --paper:#f4e7c9;
+  --ink:#24182f; --text-2:#5c4c62; --muted:#7a6b7d;
+  --line:rgba(36,24,47,.13); --line-strong:rgba(36,24,47,.27); --grid:rgba(29,127,140,.11);
+  --mm:rgba(214,59,47,.08); --mm-strong:rgba(214,59,47,.16);
+  --p1:#1b7f8c; --p1-soft:rgba(27,127,140,.24); --p2:#d63b2f; --p2-soft:rgba(214,59,47,.22);
+  --p3:#4f8a2b; --p3-soft:rgba(79,138,43,.26); --p4:#7d3c8c; --p4-soft:rgba(125,60,140,.26);
+  --rule:rgba(27,127,140,.15); --margin:rgba(214,59,47,.34); --hot:#c62d1f;
+  --shadow-1:rgba(60,30,20,.08); --shadow-2:rgba(60,30,20,.16); --shadow-3:rgba(60,30,20,.24);
+  --ease:cubic-bezier(.22,1,.36,1);
+  --ui:'Mali',system-ui,sans-serif; --brush:'Caveat Brush','Mali',cursive; --marker:'Permanent Marker','Mali',cursive;
+  --mono:'JetBrains Mono',ui-monospace,monospace; --plan-hand:var(--brush); --plan-rot:var(--r-ring);
+  color-scheme:light;
+}
+:root:root[data-theme="dark"]{
+  --r-himmel-oben:#060a1d; --r-himmel-unten:#2b1f4f; --r-boden:#1b1431; --r-boden-2:#130e24;
+  --r-silhouette:rgba(4,4,18,.78); --r-silhouette-2:rgba(4,4,18,.55);
+  --r-birne:#ffd36a; --r-birne-an:#ffe08a; --r-birne-kern:#fffbea; --r-glut:rgba(255,184,64,.55); --r-glut-an:rgba(255,196,80,.95);
+  --r-fassung:rgba(255,236,190,.10); --r-holz:#6e3c22; --r-holz-2:#552c17; --r-holz-text:#ffe9c4;
+  --r-wand:#1d2348; --r-ring:var(--r-birne-an);
+
+  --desk:#0e1330; --sheet:#1b2147; --paper:#151a3b;
+  --ink:#fbefd6; --text-2:#c9bfcf; --muted:#9e94ab;
+  --line:rgba(251,239,214,.12); --line-strong:rgba(251,239,214,.25); --grid:rgba(63,195,192,.10);
+  --mm:rgba(255,106,85,.07); --mm-strong:rgba(255,106,85,.14);
+  --p1:#3fc3c0; --p1-soft:rgba(63,195,192,.28); --p2:#ff6a55; --p2-soft:rgba(255,106,85,.26);
+  --p3:#8fd35e; --p3-soft:rgba(143,211,94,.28); --p4:#c98ae0; --p4-soft:rgba(201,138,224,.28);
+  --rule:rgba(63,195,192,.11); --margin:rgba(255,106,85,.26); --hot:#ff6a4a;
+  --shadow-1:rgba(0,0,10,.35); --shadow-2:rgba(0,0,10,.5); --shadow-3:rgba(0,0,10,.6);
+  color-scheme:dark;
+}
+
+/* ---------- Leuchtschrift (rummel.js) ---------- */
+.r-lesen{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.r-lichter{display:block}
+.r-schrift{display:block;width:100%;height:auto;overflow:visible}
+.r-schrift .r-aus circle{fill:var(--r-fassung)}
+.r-schrift .r-an .b{fill:var(--r-birne)}
+.r-schrift .r-kette circle{fill:var(--r-birne);opacity:.55}
+:root[data-theme="dark"] .r-schrift .r-an{filter:drop-shadow(0 0 2px var(--r-glut)) drop-shadow(0 0 7px var(--r-glut))}
+:root[data-theme="dark"] .r-schrift .r-kette{filter:drop-shadow(0 0 3px var(--r-glut))}
+/* angeschaltet: hell und warm (bei Tag gehen die Birnen an, bei Nacht strahlen sie stärker), außen läuft das Licht */
+.r-hell .r-schrift .r-an .b,.on > .r-lichter .r-an .b{fill:var(--r-birne-an)}
+:root[data-theme="dark"] .r-hell .r-schrift .r-an,:root[data-theme="dark"] .on > .r-lichter .r-an{filter:drop-shadow(0 0 2px var(--r-glut-an)) drop-shadow(0 0 10px var(--r-glut-an))}
+:root:not([data-theme="dark"]) .r-hell .r-schrift .r-an{filter:drop-shadow(0 0 3px var(--r-glut-an))}
+.r-hell .r-schrift .r-kette circle{opacity:1;fill:var(--r-birne-an)}
+@media (prefers-reduced-motion:no-preference){
+  /* Einschalten: einmal von links nach rechts, wenn die Schrift erscheint */
+  .r-schrift .r-an .b{animation:r-einschalten .5s cubic-bezier(.3,.7,.3,1) backwards;animation-delay:calc(var(--i,0) * 14ms)}
+  /* Lauflicht im Rahmen: nur bei Leuchtschrift, die gerade gewählt ist oder immer leuchtet */
+  .r-hell .r-kette circle,.on > .r-lichter .r-kette circle{animation:r-lauf 1.2s steps(1) infinite}
+  .r-hell .r-kette .k1,.on > .r-lichter .r-kette .k1{animation-delay:-.4s}
+  .r-hell .r-kette .k2,.on > .r-lichter .r-kette .k2{animation-delay:-.8s}
+}
+@keyframes r-einschalten{0%{opacity:.08}55%{opacity:1;fill:var(--r-birne-kern)}}
+@keyframes r-lauf{0%{opacity:1;fill:var(--r-birne-kern)}33%{opacity:.35;fill:var(--r-birne)}}
+/* große Momente (früher Krakel-Schrift): Leuchtschrift ohne Rahmen, so hoch wie die Schrift drumherum */
+.r-moment{display:inline-block;vertical-align:middle}
+.r-moment .r-schrift{height:1em;width:auto}
+.r-moment .r-an .b{fill:var(--r-birne-an)}
+
+/* ---------- Himmel hinter der Seite (Rummel.himmel) ---------- */
+.r-himmel{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  background:linear-gradient(180deg,var(--r-himmel-oben) 0%,var(--r-himmel-unten) 78%,var(--r-boden) 78%,var(--r-boden-2) 100%)}
+.r-sterne{position:absolute;inset:0 0 30% 0;opacity:0;
+  background-image:radial-gradient(1.2px 1.2px at 12% 18%,#fff8e0 98%,transparent),radial-gradient(1px 1px at 27% 8%,#fff 98%,transparent),
+    radial-gradient(1.4px 1.4px at 44% 26%,#ffe9b0 98%,transparent),radial-gradient(1px 1px at 61% 12%,#fff 98%,transparent),
+    radial-gradient(1.2px 1.2px at 78% 22%,#fff8e0 98%,transparent),radial-gradient(1px 1px at 90% 6%,#fff 98%,transparent),
+    radial-gradient(1px 1px at 6% 40%,#fff 98%,transparent),radial-gradient(1.3px 1.3px at 35% 44%,#ffe9b0 98%,transparent),
+    radial-gradient(1px 1px at 70% 38%,#fff 98%,transparent),radial-gradient(1px 1px at 96% 34%,#fff 98%,transparent);
+  background-size:620px 420px}
+:root[data-theme="dark"] .r-sterne{opacity:.8}
+.r-rad{position:absolute;right:-60px;bottom:14%;width:min(560px,52vw);height:auto;overflow:visible}
+.r-rad line,.r-rad .r-felge,.r-rad .r-stuetze{fill:none;stroke:var(--r-silhouette);stroke-width:3}
+.r-rad .r-felge{stroke-width:5}
+.r-rad .r-stuetze{stroke-width:7;stroke-linecap:round}
+.r-rad .r-nabe{fill:var(--r-silhouette)}
+.r-rad .gondel path{fill:var(--r-silhouette)}
+.r-rad .gondel line{stroke:var(--r-silhouette);stroke-width:2}
+.r-rad .r-lampen circle{fill:var(--r-silhouette-2)}
+:root[data-theme="dark"] .r-rad .r-lampen circle{fill:var(--r-birne);filter:drop-shadow(0 0 3px var(--r-glut))}
+:root[data-theme="dark"] .r-rad .r-lampen .z1{fill:#ff8a6a} :root[data-theme="dark"] .r-rad .r-lampen .z2{fill:#7fe0d8}
+.r-dreh{transform-origin:0 0}
+.r-rad .gondel > g{transform-box:fill-box;transform-origin:50% 0}
+@media (prefers-reduced-motion:no-preference){
+  .r-dreh{animation:r-drehen 140s linear infinite}
+  .r-rad .gondel > g{animation:r-drehen 140s linear infinite reverse}
+  :root[data-theme="dark"] .r-rad .r-lampen .z3{animation:r-funkeln 2.6s ease-in-out infinite}
+}
+@keyframes r-drehen{to{rotate:360deg}}
+@keyframes r-funkeln{50%{opacity:.25}}
+.r-zelt{position:absolute;left:-40px;bottom:16%;width:min(380px,34vw);height:auto}
+.r-zelt .za{fill:var(--r-silhouette)} .r-zelt .zb{fill:var(--r-silhouette-2)}
+.r-zelt .r-zeltwand{fill:var(--r-silhouette-2)} .r-zelt .r-zelttuer{fill:var(--r-silhouette)}
+.r-zelt .r-wimpel{fill:var(--r-silhouette);stroke:var(--r-silhouette);stroke-width:2}
+.r-boden{position:absolute;left:0;right:0;bottom:0;height:22%;
+  background-image:radial-gradient(rgba(0,0,0,.07) 1px,transparent 1.4px),radial-gradient(rgba(255,255,255,.08) 1px,transparent 1.4px);
+  background-size:13px 11px,17px 15px;background-position:0 0,6px 5px}
+.r-girlande{position:absolute;left:0;top:0;width:100%;height:96px}
+.r-girlande path{fill:none;stroke:var(--r-schild);stroke-width:1.6;vector-effect:non-scaling-stroke;opacity:.6}
+.r-girlande rect{fill:#3b3140}
+.r-girlande ellipse{stroke:rgba(0,0,0,.18);stroke-width:1;vector-effect:non-scaling-stroke}
+.r-girlande .g-rot ellipse{fill:#e8846f} .r-girlande .g-gold ellipse{fill:#f3cf72} .r-girlande .g-tuerkis ellipse{fill:#8fd0c9} .r-girlande .g-sahne ellipse{fill:#fbf0d9}
+:root[data-theme="dark"] .r-girlande path{stroke:#000;opacity:.8}
+:root[data-theme="dark"] .r-girlande .g-rot ellipse{fill:#ff6a55;filter:drop-shadow(0 0 6px rgba(255,90,70,.9))}
+:root[data-theme="dark"] .r-girlande .g-gold ellipse{fill:#ffd36a;filter:drop-shadow(0 0 6px rgba(255,200,90,.9))}
+:root[data-theme="dark"] .r-girlande .g-tuerkis ellipse{fill:#6ff0e4;filter:drop-shadow(0 0 6px rgba(80,230,220,.8))}
+:root[data-theme="dark"] .r-girlande .g-sahne ellipse{fill:#fff4dc;filter:drop-shadow(0 0 6px rgba(255,240,210,.8))}
+@media (prefers-reduced-motion:no-preference){
+  :root[data-theme="dark"] .r-girlande .z2 ellipse{animation:r-funkeln 3.2s ease-in-out infinite}
+  :root[data-theme="dark"] .r-girlande .z4 ellipse{animation:r-funkeln 4.1s ease-in-out -1.3s infinite}
+}
+
+/* ---------- Hell/Dunkel-Knopf: Emailleschild mit Messingrand (Mond = Nacht einschalten, Sonne = Tag) ---------- */
+:root:root .theme-toggle{background:var(--r-schild);color:var(--r-birne);border:2px solid var(--r-gold);
+  box-shadow:0 2px 0 var(--r-holz-2),0 4px 12px var(--shadow-2)}
+:root:root .theme-toggle:hover{color:var(--r-birne-an);background:var(--r-schild)}
+:root[data-theme="dark"] .theme-toggle svg{filter:drop-shadow(0 0 4px var(--r-glut))}
+
+/* ---------- Tasten: Messingmarken ---------- */
+:root:root kbd{background:linear-gradient(180deg,#ffd970,var(--r-gold));color:var(--r-schild);border:0;border-bottom:2.5px solid #b07a12;
+  border-radius:7px;font-weight:700;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+
+/* ---------- Menü-Bausteine aus plan.css im Rummel-Look ---------- */
+/* Schritt-Nummer: eine Messingmarke, der Schritt selbst in Pinselschrift wie ein gemaltes Budenschild */
+:root:root .plan-step{font:400 28px/1 var(--brush)}
+:root:root .plan-step i{border:0;width:28px;height:28px;background:var(--r-schild);color:var(--r-birne);font:700 14px/1 var(--ui);
+  box-shadow:0 0 0 2px var(--r-gold)}
+:root[data-theme="dark"] .plan-step i{text-shadow:0 0 6px var(--r-glut)}
+/* Kacheln: Eintrittskarten mit gestrichelter Abrisskante innen */
+:root:root .plan-tile{border-radius:12px;border:1.5px solid var(--line-strong);background:var(--sheet);
+  outline:1.5px dashed var(--line);outline-offset:-7px;box-shadow:0 3px 0 var(--line)}
+:root:root .plan-tile:hover{border-color:var(--ink);box-shadow:0 5px 0 var(--line-strong);translate:0 -2px}
+:root:root .plan-tile:focus-visible{outline:2px solid var(--r-ring);outline-offset:3px}
+:root:root .plan-tile[aria-pressed="true"],:root:root .plan-tile.on,:root:root .plan-tile:has(input:checked){
+  border-color:var(--ink);outline-color:var(--r-ring);outline-style:dashed}
+:root:root .plan-tile .plan-t{font:400 30px/1.05 var(--brush)}
+/* Wahlknöpfe: runde Wertmarken, die gewählte in Budenrot */
+:root:root .plan-chip{border:1.5px solid var(--line-strong);font-weight:700}
+:root:root .plan-chip[aria-pressed="true"]{background:var(--r-rot);border-color:var(--r-rot);color:var(--r-sahne);box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+:root[data-theme="dark"] .plan-chip[aria-pressed="true"]{box-shadow:inset 0 0 0 2px rgba(255,255,255,.25),0 0 12px rgba(255,90,70,.45)}
+/* Los: der dicke rote Jahrmarktsknopf mit Messingrand, den man richtig drückt */
+:root:root .plan-go{border-radius:999px;background:var(--r-rot);color:var(--r-sahne);font:700 18px/1 var(--ui);
+  box-shadow:inset 0 0 0 2.5px var(--r-gold),0 5px 0 var(--r-rot-tief),0 10px 20px var(--shadow-2);
+  transition:translate .1s var(--ease),box-shadow .1s var(--ease),filter .15s}
+:root:root .plan-go:hover{background:var(--r-rot);opacity:1;filter:brightness(1.07)}
+:root:root .plan-go:active{transform:none;translate:0 4px;box-shadow:inset 0 0 0 2.5px var(--r-gold),0 1px 0 var(--r-rot-tief),0 3px 8px var(--shadow-2)}
+:root:root .plan-go kbd{background:var(--r-sahne);color:var(--r-rot-tief);border-bottom-color:rgba(0,0,0,.25)}
+:root:root .plan-go.zweit{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-strong);border:0}
+:root:root .plan-go.zweit:hover{background:var(--hover,var(--paper));filter:none}
+:root:root .plan-go.zweit:active{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+/* Kreis um die Wahl: ein Ring aus Glühbirnen statt Rotstift (bei Tag rote Birnen, bei Nacht leuchtende) */
+:root:root .plan-kreis path{stroke:var(--r-ring);stroke-width:5.5;stroke-dasharray:0 .0125;stroke-linecap:round}
+:root[data-theme="dark"] .plan-kreis{filter:drop-shadow(0 0 3px var(--r-glut-an))}
+:root:root .plan-kreis.neu path{stroke-dasharray:0 .0125;stroke-dashoffset:0;animation:r-ring-an .45s var(--ease) both}
+@keyframes r-ring-an{from{opacity:0;stroke-width:1}}
+@media (prefers-reduced-motion:reduce){:root:root .plan-kreis.neu path{animation:none}}
+/* Ränder von Hand gibt es auf dem Rummel nicht */
+.plan-rand{display:none!important}
+
+/* ---------- Bausteine für alle Seiten ---------- */
+/* Rücksprung „‹ Alle Spiele“: kleines Wegweiserschild */
+.r-wegweiser{display:inline-flex;align-items:center;gap:6px;padding:4px 14px 4px 10px;border-radius:4px 14px 14px 4px;
+  background:var(--r-schild);color:var(--r-birne);font:700 14px/20px var(--ui);text-decoration:none;
+  clip-path:polygon(10px 0,100% 0,100% 100%,10px 100%,0 50%)}
+.r-wegweiser:hover{color:var(--r-birne-an)}
+/* Holztresen: der Streifen ganz unten an einer Bude */
+.r-tresen{background:repeating-linear-gradient(90deg,transparent 0 70px,rgba(0,0,0,.08) 70px 71px),
+  repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 3px,transparent 3px 7px),var(--r-holz);color:var(--r-holz-text)}
