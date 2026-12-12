@@ -39,6 +39,17 @@ Belege „Simulation“: Computer (Stufe Schwer) gegen Computer, direkt im Spiel
 - **Vorschlag (Demo):** Jedes verbundene Gamepad bekommt einen Platz. Im Menü unter „Wer spielt?“ steht, wie viele Menschen erkannt sind.
 - **Aufwand:** mittel.
 
+### V4 · Demo-Panzer passen nicht zum Rummel · 2026-12-13 *(Idee Claude)*
+- **Was:** Mit `?demo` zeichnet Rikoschett die Panzer aus `bilder/panzer-*.png`: gemalte Buntstift-Bilder in den alten Papierfarben. Sie wirken auf dem Rummel fremd, und ihre Farben weichen leicht von den neuen Spielerfarben ab.
+- **Beleg:** Angesehen auf der Live-Seite mit `?demo` (2026-12-13); im Code in `tankBody`.
+- **Sinn? Ja.** Die Panzer sind das, worauf man im Spiel die ganze Zeit schaut. Entweder abschalten (dann gelten die gezeichneten Rummel-Panzer, ein Einzeiler) oder neue Bilder im Rummel-Stil.
+- **Aufwand:** klein (abschalten) bis mittel (neue Bilder).
+
+### V5 · Menü-Kopf etwas eng · 2026-12-13 *(Idee Claude)*
+- **Was:** Unter dem Leuchtschild „RIKOSCHETT“ klebt die Unterzeile fast am Schild, und „1 Wer spielt?“ sitzt dicht auf den Kacheln (gesehen bei 1280 × 720).
+- **Sinn? Eher ja.** Reiner Feinschliff, aber man sieht es in jedem Menü.
+- **Aufwand:** klein.
+
 ## Inhalte (neue Modi, Karten, Power-ups …)
 
 ### I1 · Partie-Rückblick am Ende · 2026-12-10 *(Idee Claude)*
