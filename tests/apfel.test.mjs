@@ -94,6 +94,23 @@ test('Apfel: Kontrast erhöhen, Bewegung reduzieren, kein Glas auf Glas', () => 
   assert.ok(css.includes('.a-zurueck:active{transform:scale(1.06)}'));
 });
 
+test('Apfel: räumliche Navigation findet den Nachbarn in der Richtung', () => {
+  const R = (x, y, w, h) => ({ x, y, w, h });
+  const A_ = A, P = R(0,0,100,40), B = R(120,0,100,40), C = R(0,60,100,40), D = R(120,60,100,40), L = [P,B,C,D];
+  assert.equal(A_.naechstes(P, 'rechts', L), 1);
+  assert.equal(A_.naechstes(P, 'runter', L), 2);
+  assert.equal(A_.naechstes(D, 'links', L), 2);
+  assert.equal(A_.naechstes(D, 'hoch', L), 1);
+  assert.equal(A_.naechstes(P, 'links', L), -1);
+  assert.equal(A_.naechstes(P, 'hoch', L), -1);
+  // gleiche Zeile schlägt näheres, aber schräg liegendes Ziel
+  assert.equal(A_.naechstes(P, 'rechts', [R(300,0,100,40), R(130,200,100,40)]), 0);
+  // breites Element darunter wird gefunden, auch von rechts oben
+  assert.equal(A_.naechstes(B, 'runter', [R(0,60,220,40)]), 0);
+  // das Ausgangsrechteck selbst ist nie das Ziel
+  assert.equal(A_.naechstes(P, 'rechts', [P]), -1);
+});
+
 test('Figuren: eine pro Profilfarbe, in der Farbe des Themas, eigene Form, scharf in jeder Größe', () => {
   const formen = new Set();
   for (const k of A.REIHE) {

@@ -14,6 +14,7 @@
 //   Apfel.symbol(name, groesse)  : Symbol im Stil von SF Symbols als SVG-Zeichenkette (currentColor)
 //   Apfel.ruhig()                : true bei „Bewegung reduzieren“ (dann kein Wackeln, Zoomen, Pulsieren)
 //   Apfel.mehrKontrast()         : true bei „Kontrast erhöhen“; farben() liefert dann die kräftigeren Werte
+//   Apfel.naechstes(von, richtung, rechtecke): Index des nächsten Rechtecks in der Richtung (Controller), sonst -1
 //   Von selbst: Sheets (.a-sheet) wachsen aus dem Knopf, der sie geöffnet hat; Scroll-Rand unter Leiste und Los;
 //   in Chromium brechen kleine Glasknöpfe das Licht am Rand (Safari behält die Unschärfe).
 (function () {
@@ -257,10 +258,32 @@
   }
 
 
+  // Räumliche Navigation (Controller): von einem Rechteck {x,y,w,h} aus das nächste in der Richtung
+  // ('hoch' | 'runter' | 'links' | 'rechts'). Gibt den Index in rechtecke zurück, -1 wenn dort nichts liegt.
+  // Wertung: Abstand Kante zu Kante in Richtung plus dreimal der Versatz quer dazu (0, wenn sie sich überlappen),
+  // so gewinnt, was in derselben Zeile oder Spalte liegt; bei Gleichstand der kleinere Mittenabstand.
+  function naechstes(von, richtung, rechtecke) {
+    var waag = richtung === 'links' || richtung === 'rechts', vor = richtung === 'rechts' || richtung === 'runter' ? 1 : -1;
+    var mx = function (r) { return r.x + r.w / 2; }, my = function (r) { return r.y + r.h / 2; };
+    var lueke = function (a1, a2, b1, b2) { return Math.max(0, b1 - a2, a1 - b2); };
+    var best = -1, bWert = Infinity, bAbst = Infinity;
+    for (var i = 0; i < rechtecke.length; i++) {
+      var k = rechtecke[i];
+      if (k.x === von.x && k.y === von.y && k.w === von.w && k.h === von.h) continue;
+      var d = waag ? (mx(k) - mx(von)) * vor : (my(k) - my(von)) * vor;
+      if (d <= 0) continue;
+      var haupt = waag ? lueke(von.x, von.x + von.w, k.x, k.x + k.w) : lueke(von.y, von.y + von.h, k.y, k.y + k.h);
+      var quer = waag ? lueke(von.y, von.y + von.h, k.y, k.y + k.h) : lueke(von.x, von.x + von.w, k.x, k.x + k.w);
+      var wert = haupt + 3 * quer, abst = Math.hypot(mx(k) - mx(von), my(k) - my(von));
+      if (wert < bWert || (wert === bWert && abst < bAbst)) { best = i; bWert = wert; bAbst = abst; }
+    }
+    return best;
+  }
+
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
   window.Apfel = { TOENE: TOENE, REIHE: REIHE, FARBEN: FARBEN, farben: farben, SCHRIFT: SCHRIFT, glas: glas, ring: ring, symbol: symbol, SYMBOLE: S, figur: figur, figurBild: figurBild, FIGUREN: FIGUREN,
-    ruhig: function () { return !!(ruhig && ruhig.matches); }, mehrKontrast: mehrKontrast };
+    ruhig: function () { return !!(ruhig && ruhig.matches); }, mehrKontrast: mehrKontrast, naechstes: naechstes };
 
   // Große Momente (früher Krakel- oder Leuchtschrift) sind schlichter, fetter Text; Ränder von Hand gibt es nicht
   if (window.Plan) {
