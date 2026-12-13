@@ -534,6 +534,7 @@
       if (ks.indexOf(akt) < 0) { fokussiere(anfang(ks)); return; }
       var i = naechstes(rechteck(akt), r, ks.map(rechteck));
       if (i >= 0) fokussiere(ks[i]);
+      else if (typeof api.amRand === 'function') api.amRand(r, akt);   // die Seite darf den Rand übernehmen
     }
     // Klasse nur schreiben, wenn sie sich ändert: jede Änderung an <html class> lässt die Lichtbrechung neu messen
     function benutzt() { zuletzt = 'controller'; if (!root.classList.contains('a-controller-fokus')) root.classList.add('a-controller-fokus'); }
@@ -587,10 +588,12 @@
     document.addEventListener('pointerdown', andere, true);
     document.addEventListener('keydown', function (e) { if (e.isTrusted) andere(); }, true);
     bereit(function () { if (pads().length) laufen(); });
-    return {
+    var api = {
+      amRand: null,   // function (richtung, von): in der Richtung liegt kein Ziel mehr
       schritt: schritt, verbunden: verbunden,
       menue: function (an) { if (an && !menueAn) frisch = true; menueAn = !!an; if (!an) halten = null; },
       zuletzt: function () { return zuletzt; }
     };
+    return api;
   })();
 })();

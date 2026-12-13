@@ -141,6 +141,8 @@ Ist ein Menü oder Sheet offen (`[role=dialog]`, `[role=menu]`, `.a-sheet`), ble
 - `Apfel.controller.verbunden()` gibt den Namen des Controllers (oder `null`), das Ereignis `apfel-controller`
   meldet Verbinden und Trennen, `Apfel.controller.zuletzt()` sagt, ob zuletzt der Controller benutzt wurde.
 - `Apfel.naechstes(von, richtung, rechtecke)` ist die räumliche Suche dahinter, auch für Zeichenflächen nutzbar.
+- `Apfel.controller.amRand = function (richtung, von) {…}` wird gerufen, wenn in der Richtung kein Knopf mehr liegt;
+  so holt Rikoschett den Fokus aus der Leiste zurück auf sein Canvas-Menü.
 
 ## Einstellungen
 
