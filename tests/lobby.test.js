@@ -120,7 +120,7 @@ test('Startmenü: Demo-Schalter aus – Profil bleibt, nur ?demo fällt weg, die
 });
 test('Lobby-Farben: Apple-Töne aus Apfel.TOENE, lesbar, unterscheidbar', () => {
   for (const th of ['light','dark']) {
-    const t = G(`LOBBY_TOENE.${th}`), bg = th === 'light' ? '#F2F2F7' : '#000000';   // iOS-Hintergrund (systemGroupedBackground)
+    const t = G(`LOBBY_TOENE.${th}`), bg = th === 'light' ? '#F2F2F7' : '#1C1C1E';   // iOS-Hintergrund (hell systemGroupedBackground, dunkel die erhöhte Fassung, anthrazit)
     const keys = G(`Profil.FARBEN`);
     for (const k of keys) ok(kontrast(t[k][0], bg) >= 2.2, th + ' ' + k + ' zu blass');
     for (const a of keys) for (const b of keys) if (a < b) ok(abstand(t[a][0], t[b][0]) >= 20, th + ' ' + a + '/' + b + ' zu ähnlich');
@@ -140,7 +140,7 @@ test('Apfel statt Rummel: Systemfarben, kein Rummel geladen, kein Himmel', () =>
   eq(G(`document.querySelector('h1').textContent`), 'Spieleabend');
   eq(G(`document.querySelectorAll('a.sheet.a-karte').length`), 4, 'Spiele als App-Store-Karten');
   G(`Thema.anwenden('dark')`);
-  eq(G(`getComputedStyle(document.body).backgroundColor`), 'rgb(0, 0, 0)');
+  eq(G(`getComputedStyle(document.body).backgroundColor`), 'rgb(28, 28, 30)');   // dunkel anthrazit (#1C1C1E)
   G(`Thema.anwenden(Thema.bevorzugt())`);
 });
 

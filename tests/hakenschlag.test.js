@@ -80,8 +80,8 @@ test('Hakenschlag online: Freund übernimmt die Farben je Platz (geprüft)', () 
 test('Hakenschlag: Farbtöne heutig, lesbar, unterscheidbar', () => {
   // Apfel (apfel/apfel.js): Platzfarben aus Apfel.TOENE; Flächen sind die iOS-Hintergründe und die Höhle (--hk-luft)
   const heute = { light: ['#007AFF', '#FF3B30', '#248A3D', '#A88300', '#AF52DE'], dark: ['#0A84FF', '#FF453A', '#30D158', '#FFD60A', '#BF5AF2'] };
-  const bg = { light: ['#FFFFFF', '#F2F2F7'], dark: ['#000000', '#1C1C1E'] };
-  const luft = { light: '#FFFFFF', dark: '#1C1C1E' };
+  const bg = { light: ['#FFFFFF', '#F2F2F7'], dark: ['#1C1C1E', '#2C2C2E'] };
+  const luft = { light: '#FFFFFF', dark: '#2C2C2E' };
   const t0 = THEMA();
   try {
     for (const th of ['light', 'dark']) {

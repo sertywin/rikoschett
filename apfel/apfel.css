@@ -51,7 +51,8 @@
   color-scheme:light;
 }
 :root:root[data-theme="dark"]{
-  --a-bg:#000000; --a-flaeche:#1C1C1E; --a-flaeche3:#2C2C2E;
+  /* dunkel: die erhöhten Grautöne von iOS (anthrazit statt Schwarz), darauf wirken Glas und Karten weicher */
+  --a-bg:#1C1C1E; --a-flaeche:#2C2C2E; --a-flaeche3:#3A3A3C;
   --a-label:#FFFFFF; --a-label2:rgba(235,235,245,.6); --a-label3:rgba(235,235,245,.3); --a-trenner:rgba(84,84,88,.65);
   --a-fuell:rgba(120,120,128,.36); --a-fuell2:rgba(120,120,128,.32); --a-fuell3:rgba(118,118,128,.24);
   --a-blau:#0A84FF; --a-rot:#FF453A; --a-gruen:#30D158; --a-orange:#FF9F0A; --a-gelb:#FFD60A; --a-tuerkis:#40C8E0;
@@ -324,6 +325,13 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   --a-ring-pause:#d1d1d6;                          /* ruhige Stellen im Ring */
   --a-ring-glut:0 -5px 16px rgba(255,170,80,.30),-3px 2px 12px rgba(80,150,255,.20);
   --a-ring-innen:rgba(255,255,255,.78);            /* Innenkapsel von Los */
+  /* Glasknopf (nach der Glas-Anleitung): getönte Grundfläche Blau zu Indigo, heller Innenschein oben, leuchtender Rand,
+     farbiger Schein darunter. Los getönt, Zurück neutral (gleiches Glas ohne Tönung) */
+  --a-glasknopf-ton:linear-gradient(135deg,rgba(0,122,255,.20),rgba(88,86,214,.30));
+  --a-glasknopf-innen:inset 0 8px 24px rgba(255,255,255,.55);
+  --a-glasknopf-glut:0 16px 40px rgba(88,86,214,.26),0 4px 12px rgba(0,122,255,.12);
+  --a-glasknopf-rand:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.3) 45%,rgba(0,122,255,.5));
+  --a-glasknopf-rand-neutral:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.25) 50%,rgba(0,0,0,.08));
   --a-icon-haus:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%237c7c82'/%3E%3Cstop offset='1' stop-color='%232c2c30'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M12 2.6 1.6 12.2h3.2v9.2h5.4v-6.3h3.6v6.3h5.4v-9.2h3.2z' fill='url(%23g)'/%3E%3C/svg%3E");
   --a-icon-spielen:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%237c7c82'/%3E%3Cstop offset='1' stop-color='%232c2c30'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M8.2 5.2v13.6c0 .8.9 1.3 1.6.9l10.6-6.8c.6-.4.6-1.3 0-1.7L9.8 4.4c-.7-.5-1.6 0-1.6.8z' fill='url(%23g)'/%3E%3C/svg%3E");
 }
@@ -331,7 +339,12 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   --a-knauf:radial-gradient(circle at 50% 28%,#4a4a4f,#26262a 72%);
   --a-ring-pause:#2c2c30;
   --a-ring-glut:0 -6px 20px rgba(255,170,80,.5),-4px 2px 16px rgba(80,150,255,.34),0 0 6px rgba(255,255,255,.12);
-  --a-ring-innen:rgba(30,30,32,.78);
+  --a-ring-innen:rgba(30,30,32,.72);
+  --a-glasknopf-ton:linear-gradient(135deg,rgba(10,132,255,.30),rgba(94,92,230,.40));
+  --a-glasknopf-innen:inset 0 8px 24px rgba(255,255,255,.12);
+  --a-glasknopf-glut:0 16px 40px rgba(94,92,230,.34),0 6px 18px rgba(10,132,255,.18);
+  --a-glasknopf-rand:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.08) 45%,rgba(100,170,255,.8));
+  --a-glasknopf-rand-neutral:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.06) 50%,rgba(255,255,255,.2));
   --a-icon-haus:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%23b4b4ba'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M12 2.6 1.6 12.2h3.2v9.2h5.4v-6.3h3.6v6.3h5.4v-9.2h3.2z' fill='url(%23g)'/%3E%3C/svg%3E");
   --a-icon-spielen:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%23b4b4ba'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M8.2 5.2v13.6c0 .8.9 1.3 1.6.9l10.6-6.8c.6-.4.6-1.3 0-1.7L9.8 4.4c-.7-.5-1.6 0-1.6.8z' fill='url(%23g)'/%3E%3C/svg%3E");
 }
@@ -345,14 +358,19 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   box-shadow:var(--a-ring-glut),inset 0 1px 0 rgba(255,255,255,.2);
   animation:a-ring 9s linear infinite}
 @keyframes a-ring{to{--a-ring-w:360deg}}
-.a-zurueck{gap:10px;padding:0 18px 0 5px}
+.a-zurueck{position:relative;gap:10px;padding:0 18px 0 5px;box-shadow:var(--a-glasknopf-innen),var(--a-glas-schatten)}
+/* leuchtender Rand des Glasknopfs: 1,2 px, oben hell, unten in der Farbe des Knopfs */
+.a-zurueck::after,:root:root .a-los .plan-go:not(.zweit)::after,:root:root .a-los .a-knopf:not(.zweit):not(.glas)::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;background:var(--a-glasknopf-rand-neutral);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 /* Los: Innenkapsel in der Glas-Leiste, Knauf links, Text rechts */
 :root:root .a-los .plan-go:not(.zweit),:root:root .a-los .a-knopf:not(.zweit):not(.glas){
-  --a-knauf-g:40px;--a-icon:var(--a-icon-spielen);justify-content:flex-start;gap:12px;padding:0 22px 0 5px;
-  background:var(--a-ring-innen);color:var(--a-label);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 .5px rgba(127,127,127,.18)}
+  --a-knauf-g:40px;--a-icon:var(--a-icon-spielen);position:relative;justify-content:flex-start;gap:12px;padding:0 22px 0 5px;
+  background:var(--a-glasknopf-ton),var(--a-ring-innen);color:var(--a-label);
+  box-shadow:var(--a-glasknopf-innen),var(--a-glasknopf-glut)}
+:root:root .a-los .plan-go:not(.zweit)::after,:root:root .a-los .a-knopf:not(.zweit):not(.glas)::after{background:var(--a-glasknopf-rand)}
 :root:root .a-los .plan-go:not(.zweit):hover,:root:root .a-los .a-knopf:not(.zweit):not(.glas):hover{
-  background:var(--a-ring-innen);filter:brightness(1.06)}
+  background:var(--a-glasknopf-ton),var(--a-ring-innen);filter:brightness(1.08)}
 :root:root .a-los .plan-go:not(.zweit) kbd,:root:root .a-los .a-knopf:not(.zweit):not(.glas) kbd{
   margin-left:auto;background:var(--a-fuell3);color:var(--a-label);box-shadow:none}
 

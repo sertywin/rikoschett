@@ -137,7 +137,7 @@ const THEMES = {
     kette: '#2b2620', glied: 'rgba(243,238,227,0.45)', turm: '#fbf8f1',
   },
   dark: {
-    paper: '#000000', sheet: '#1C1C1E', ink: '#FFFFFF', ink2: '#D1D1D6', text2: 'rgba(235,235,245,0.6)', muted: '#8E8E93',
+    paper: '#1C1C1E', sheet: '#2C2C2E', ink: '#FFFFFF', ink2: '#D1D1D6', text2: 'rgba(235,235,245,0.6)', muted: '#8E8E93',
     shadow: 'rgba(0,0,0,0.5)', line: 'rgba(84,84,88,0.65)', go: '#30D158', bad: '#FF453A', warn: '#FF9F0A',
     scrim: '0,0,0', dot: 'rgba(235,235,245,0.3)', dust: 'rgba(235,235,245,0.25)', smoke: 'rgba(235,235,245,0.35)',
     hover: 'rgba(118,118,128,0.24)', aim: 'rgba(255,255,255,0.45)', wand: '#8E8E93',
@@ -3134,9 +3134,18 @@ function planGo(bx, cy, bw, label) {
   const h = 56, y = cy - h / 2, hov = hoverCode === 'Go', s = pressCode === 'Go' ? 0.96 : 1;
   ctx.save(); ctx.translate(bx + bw / 2, cy); ctx.scale(s, s); ctx.translate(-bx - bw / 2, -cy);
   glas(bx, y, bw, h, h / 2);
-  const ix = bx + 6, iy = y + 6, iw = bw - 12, ih = h - 12;
-  kapsel(ix, iy, iw, ih, ih / 2); ctx.fillStyle = themeName === 'dark' ? 'rgba(30,30,32,0.78)' : 'rgba(255,255,255,0.78)'; ctx.fill();
-  if (hov) { kapsel(ix, iy, iw, ih, ih / 2); ctx.fillStyle = themeName === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)'; ctx.fill(); }
+  // Innenkapsel als getöntes Glas wie Los auf den anderen Seiten: Blau zu Indigo, Schein darunter, leuchtender Rand
+  const ix = bx + 6, iy = y + 6, iw = bw - 12, ih = h - 12, dk = themeName === 'dark';
+  ctx.save(); ctx.shadowColor = dk ? 'rgba(94,92,230,0.34)' : 'rgba(88,86,214,0.26)'; ctx.shadowBlur = px(40); ctx.shadowOffsetY = px(16);
+  kapsel(ix, iy, iw, ih, ih / 2); ctx.fillStyle = dk ? 'rgba(30,30,32,0.72)' : 'rgba(255,255,255,0.78)'; ctx.fill(); ctx.restore();
+  const ton = ctx.createLinearGradient(ix, iy, ix + iw, iy + ih);
+  ton.addColorStop(0, dk ? 'rgba(10,132,255,0.30)' : 'rgba(0,122,255,0.20)'); ton.addColorStop(1, dk ? 'rgba(94,92,230,0.40)' : 'rgba(88,86,214,0.30)');
+  kapsel(ix, iy, iw, ih, ih / 2); ctx.fillStyle = ton; ctx.fill();
+  if (hov) { kapsel(ix, iy, iw, ih, ih / 2); ctx.fillStyle = dk ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.18)'; ctx.fill(); }
+  const rand = ctx.createLinearGradient(0, iy, 0, iy + ih);
+  rand.addColorStop(0, dk ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.95)'); rand.addColorStop(0.45, dk ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.3)');
+  rand.addColorStop(1, dk ? 'rgba(100,170,255,0.8)' : 'rgba(0,122,255,0.5)');
+  kapsel(ix + 0.6, iy + 0.6, iw - 1.2, ih - 1.2, ih / 2 - 0.6); ctx.lineWidth = 1.2; ctx.strokeStyle = rand; ctx.stroke();
   const r = ih / 2 - 1, rx = ix + 1 + r;
   Apfel.ring(ctx, rx, cy, r, { symbol: 'spielen', dunkel: themeName === 'dark' });
   const cw = capW('Leertaste', 11);

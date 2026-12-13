@@ -31,7 +31,7 @@
       glas: 'rgba(255,255,255,0.62)', glasKante: 'rgba(255,255,255,0.9)', glasRand: 'rgba(0,0,0,0.08)', schatten: 'rgba(0,0,0,0.12)'
     },
     dark: {
-      bg: '#000000', flaeche: '#1C1C1E', flaeche3: '#2C2C2E',
+      bg: '#1C1C1E', flaeche: '#2C2C2E', flaeche3: '#3A3A3C',   // erhöhte Grautöne (anthrazit)
       label: '#FFFFFF', label2: 'rgba(235,235,245,0.6)', label3: 'rgba(235,235,245,0.3)', trenner: 'rgba(84,84,88,0.65)',
       fuell: 'rgba(120,120,128,0.36)', fuell2: 'rgba(120,120,128,0.32)', fuell3: 'rgba(118,118,128,0.24)',
       blau: '#0A84FF', rot: '#FF453A', gruen: '#30D158', orange: '#FF9F0A', gelb: '#FFD60A', tuerkis: '#40C8E0',

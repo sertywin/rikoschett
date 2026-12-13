@@ -56,7 +56,7 @@ test('Größen: auch ohne Demo gilt das Profil', () => {
 test('Größen: Farbtöne heutig, lesbar, unterscheidbar', () => {
   // Apfel-Farben (apfel/apfel.js): Platzfarben und Flächen in Hell und Dunkel
   const heute = { light: ['#007AFF', '#FF3B30', '#248A3D', '#AF52DE'], dark: ['#0A84FF', '#FF453A', '#30D158', '#BF5AF2'] };
-  const bg = { light: ['#FFFFFF', '#F2F2F7'], dark: ['#000000', '#1C1C1E'] };
+  const bg = { light: ['#FFFFFF', '#F2F2F7'], dark: ['#1C1C1E', '#2C2C2E'] };
   for (const th of ['light', 'dark']) {
     const t = G(`PF_TOENE.${th}`);
     eq(t, G(`Apfel.TOENE.${th}`), th + ': PF_TOENE weicht von Apfel.TOENE ab');
