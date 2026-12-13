@@ -5,10 +5,8 @@ selbst einsetzt: **Der Inhalt bleibt flach** (Karten, gruppierte Listen, Spielfl
 Bedienebene**, die über dem Inhalt schwebt (Leiste oben, Los, Anzeigen im Spiel, Dialoge). Hell und Dunkel folgen
 der Systemeinstellung oder dem runden Knopf oben rechts (Mond = Dunkel einschalten, Sonne = Hell).
 
-Apfel ist das Aussehen aller Seiten (seit 2026-12-13, zuerst nur in der Demo, seit dem Abend für alle). Es hat den
-Rummel ([rummel.md](rummel.md)) abgelöst. Der Aufbau der Menüs blieb (Schritte, alles auf einen Blick, Los unten rechts),
-nur das Aussehen ist neu. Die alten Adressen der Demo-Zeit (`spiele-apfel.html`, `rikoschett-apfel.html` …) leiten auf die
-Seiten weiter, damit geteilte Links nicht ins Leere führen.
+Apfel ist das Aussehen aller Seiten (seit 2026-12-13). Es hat den früheren Rummel-Look abgelöst; der Aufbau der Menüs
+blieb (Schritte, alles auf einen Blick, Los unten rechts), nur das Aussehen ist neu.
 
 ## Dateien
 

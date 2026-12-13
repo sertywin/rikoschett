@@ -6,5 +6,4 @@
 
 ## Aussehen
 - Alle Seiten sind im Apfel-Look (`apfel/`, Details: `docs/apfel.md`). `?demo` schaltet nur neue Spielfunktionen frei, nicht das Aussehen.
-- `rummel/`, `plan.css`, `plan.js`, `profil.js` und die alten Schriften in `schriften/` nicht löschen oder umbauen: Formklau (eigenes Projekt) lädt sie von hier.
-- Die `*-apfel.html` sind nur Weiterleitungen für alte Links aus der Demo-Zeit.
+- Formklau (eigenes Projekt) lädt `plan.css`, `plan.js` und `profil.js` von hier: nicht löschen und nicht umbenennen.
