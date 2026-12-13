@@ -167,3 +167,20 @@ test('Demo-Menü Gefechtsplan: Spielart und Karte als Kacheln, die Wahl zeigt da
     G(`showCard('pause')`); ok(G(`!card.classList.contains('plan-karte')`), 'Pause-Blatt ist breit');
   } finally { G(`setMode('dm'); setBots(3); state = 'menu'; ov.hidden = true`); }
 });
+test('Bewegung reduzieren: kein Bildschirmwackeln, Countdown ohne Zoom', () => {
+  // Erste Verschiebung der Welt und Zoomaufrufe im Countdown, einmal mit, einmal ohne „Bewegung reduzieren“
+  const lauf = ruhig => G(`(() => { const r = Apfel.ruhig, tr = g.translate, sc = g.scale; let welt = null, zoom = 0;
+    Apfel.ruhig = () => ${ruhig};
+    g.translate = function (x, y) { if (!welt) welt = [x - W / 2, y - H / 2]; return tr.apply(this, arguments); };
+    try { shake = 20; draw(); g.translate = tr; g.scale = function () { zoom++; return sc.apply(this, arguments); }; state = 'count'; countT = 1.2; drawCount(); }
+    finally { Apfel.ruhig = r; g.translate = tr; g.scale = sc; shake = 0; state = 'play'; countT = -1; }
+    return [welt, zoom]; })()`);
+  try {
+    G(`net = null; setMode('dm'); startMatch(); state = 'play'; countT = -1; ov.hidden = true`);
+    const [still, zoomStill] = lauf(true), [wackel, zoomWackel] = lauf(false);
+    eq(still, [0, 0], 'Wackelversatz bei „Bewegung reduzieren“');
+    ok(Math.abs(wackel[0]) + Math.abs(wackel[1]) > 0, 'ohne „Bewegung reduzieren“ wackelt nichts');
+    eq(zoomStill, 0, 'Countdown zoomt bei „Bewegung reduzieren“');
+    ok(zoomWackel > 0, 'Countdown zoomt sonst nicht');
+  } finally { G(`state = 'menu'; showCard('menu'); ov.hidden = true`); }
+});
