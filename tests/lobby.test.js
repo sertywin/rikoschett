@@ -52,6 +52,8 @@ test('Startmenü ohne Demo: Profil gilt, Links ohne ?demo', () => {
 test('Startmenü: Avatar oben rechts ist die Figur der Profilfarbe, Klick führt zum Namensfeld', () => {
   eq(G(`document.querySelector('#avatar svg.a-figur').getAttribute('aria-label')`), 'Kleeblatt', 'Grün ist das Kleeblatt');
   eq(G(`document.getElementById('avatar').dataset.figur`), 'gruen');
+  eq(G(`document.getElementById('kontoName').textContent`), 'Robin', 'Name unter dem Avatar');
+  ok(G(`getComputedStyle(document.getElementById('kontoName')).display !== 'none'`), 'Name unter dem Avatar unsichtbar');
   eq(G(`document.querySelectorAll('#profil .farben button svg.a-figur').length`), 8, 'Farbwahl zeigt die acht Figuren');
   G(`document.getElementById('avatar').click()`);
   ok(G(`document.activeElement === document.querySelector('#profil .schild input')`), 'Namensfeld nicht im Fokus');
