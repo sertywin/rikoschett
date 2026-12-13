@@ -43,12 +43,16 @@ test('Controller: Steuerkreuz runter fokussiert und wandert nach unten', () => {
   druecke(13);
   ok(G(`document.activeElement.getBoundingClientRect().top`) > oben, 'Fokus nicht nach unten gewandert');
 });
-test('Controller: A klickt, B schickt Escape', () => {
+test('Controller: A klickt, B schickt Escape in einem offenen Fenster', () => {
   G(TESTKNOPF);
   druecke(0);
   eq(G('__klicks'), 1, 'A');
-  druecke(1);
-  eq(G('__esc'), 1, 'B');
+  G(`(() => { const d = document.createElement('div'); d.setAttribute('role', 'dialog'); d.id = 'tbdlg';
+    d.style.cssText = 'position:fixed;left:40px;top:40px;z-index:99;background:#fff';
+    d.innerHTML = '<button id="tbk">x</button>'; document.body.appendChild(d); window.__escD = 0;
+    const b = document.getElementById('tbk'); b.addEventListener('keydown', e => { if (e.key === 'Escape') __escD++; }); b.focus(); })()`);
+  try { druecke(1); eq(G('__escD'), 1, 'B'); }
+  finally { G(`document.getElementById('tbdlg').remove(); document.getElementById('tk').focus()`); }
 });
 test('Controller: Start drückt Los', () => {
   G(`(() => { const d = document.createElement('div'); d.className = 'a-los'; d.id = 'tl';
@@ -134,6 +138,45 @@ test('Controller: Tastatur bleibt unberührt', () => {
   G(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', bubbles: true }))`);
   ok(!klasse(), 'Pfeiltaste setzt Controller-Fokus');
   eq(G('Apfel.controller.zuletzt()'), 'andere');
+});
+test('Controller: B ohne offenes Fenster schickt kein Escape', () => {
+  G(TESTKNOPF);
+  druecke(1);
+  eq(G('__esc'), 0, 'B ohne Menü oder Sheet hat Escape geschickt');
+  G(`document.getElementById('tk').remove()`);
+});
+test('Controller: Schalter in einer Zeile sind nach unten erreichbar', () => {
+  G(`(() => { const d = document.createElement('div'); d.setAttribute('role', 'dialog'); d.id = 'tzeilen';
+    d.style.cssText = 'position:fixed;left:20px;top:20px;width:400px;z-index:99;background:#fff';
+    d.innerHTML = '<button id="z0" style="width:120px">links</button><div class="a-liste">' +
+      '<label class="a-zeile"><span>Schalter</span><input type="checkbox" class="a-schalter" id="z1" style="margin-left:auto"></label>' +
+      '<button class="a-zeile" id="z2">Zeile</button></div>';
+    document.body.appendChild(d); document.getElementById('z0').focus(); })()`);
+  try { druecke(13); eq(fokus(), 'z1', 'Schalter übersprungen'); }
+  finally { G(`document.getElementById('tzeilen').remove()`); }
+});
+test('Controller: Fokus wird nicht von Los oder der Leiste verdeckt', () => {
+  G(`(() => { const s = document.createElement('div'); s.id = 'tlang';
+    s.innerHTML = Array.from({ length: 40 }, (_, i) => '<button style="display:block;height:40px;margin:8px 0" id="tl' + i + '">' + i + '</button>').join('');
+    document.querySelector('main').appendChild(s);
+    const l = document.createElement('div'); l.className = 'a-los'; l.id = 'tlos2'; l.innerHTML = '<button class="a-knopf zweit" id="tlosk">x</button>';
+    document.body.appendChild(l); document.getElementById('tl0').focus(); })()`);
+  try { for (let i = 0; i < 30; i++) {
+    druecke(13);
+    const r = G(`(() => { const a = document.activeElement.getBoundingClientRect(), l = document.getElementById('tlos2').getBoundingClientRect(),
+      t = document.querySelector('.a-leiste') ? document.querySelector('.a-leiste').getBoundingClientRect() : { bottom: 0 };
+      return document.activeElement.closest('.a-los') ? 'ok' : (a.bottom <= l.top && a.top >= 0 ? 'ok' : document.activeElement.id + ' ' + a.top + '-' + a.bottom + ' los ' + l.top); })()`);
+    eq(r, 'ok', 'verdeckt');
+  } } finally { G(`document.getElementById('tlang').remove(); document.getElementById('tlos2').remove(); scrollTo(0, 0)`); }
+});
+test('Controller: Klasse wird nicht ständig neu gesetzt', () => {
+  const zaehleKlasse = code => G(`(() => { const mo = new MutationObserver(() => {}); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    ${code}; const n = mo.takeRecords().length; mo.disconnect(); return n; })()`);
+  druecke(13);
+  eq(zaehleKlasse(`for (let i = 0; i < 5; i++) { __pads[0].buttons[13].pressed = true; Apfel.controller.schritt(${uhr += 16});
+    __pads[0].buttons[13].pressed = false; Apfel.controller.schritt(${uhr += 16}); }`), 0, 'Controller schreibt die Klasse neu');
+  G(`document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
+  eq(zaehleKlasse(`for (let i = 0; i < 5; i++) document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`), 0, 'Zeiger schreibt die Klasse neu');
 });
 test('Controller: aufräumen', () => {
   G(`document.getElementById('tk') && document.getElementById('tk').remove(); __pads = []`);

@@ -78,6 +78,13 @@ test('Startmenü: Avatar-Menü schließt bei Klick daneben und Escape', () => {
   ok(G(`document.activeElement === document.getElementById('avatar')`), 'Fokus nicht zurück auf dem Avatar');
   G(`document.activeElement.blur()`);
 });
+test('Startmenü: Escape schließt das Avatar-Menü auch ohne Fokus darin (iPad-Tipp)', () => {
+  G(`document.getElementById('avatar').click(); document.activeElement && document.activeElement.blur()`);
+  try {
+    G(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }))`);
+    ok(G(`document.getElementById('kontoMenue').hidden`), 'Menü bleibt offen');
+  } finally { G(`if (!document.getElementById('kontoMenue').hidden) document.getElementById('avatar').click()`); }
+});
 test('Startmenü: Avatar-Menü ohne Profil und Name nur als Text', () => {
   G(`Profil.speichern({name:'<b>x</b>', farbe:'gruen'}); renderProfil(); document.getElementById('avatar').click()`);
   eq(G(`document.querySelector('#kontoMenue .a-menue-name').textContent`), '<b>x</b>');

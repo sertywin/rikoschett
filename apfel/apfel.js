@@ -482,10 +482,35 @@
       if (el.closest('[hidden], [inert], .away')) return false;
       return getComputedStyle(el).visibility !== 'hidden';
     }
-    // Rechteck fürs Navigieren: unsichtbare Radios im Segmented Control zählen mit ihrem Segment
-    function rechteck(el) {
-      var z = el.matches('.a-segmente input') && el.closest('label') || el, r = z.getBoundingClientRect();
-      return { x: r.left, y: r.top, w: r.width, h: r.height };
+    // Was man sieht, wenn el den Fokus hat: unsichtbare Radios im Segmented Control zählen mit ihrem Segment,
+    // Schalter in einer Listenzeile mit der ganzen Zeile (sonst läge der Schalter rechts außen und würde übersprungen)
+    function flaeche(el) {
+      if (el.matches('.a-segmente input')) return el.closest('label') || el;
+      if (el.matches('input, select, textarea')) return el.closest('label.a-zeile') || el;
+      return el;
+    }
+    function rechteck(el) { var r = flaeche(el).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
+    // Schwebendes (Leiste oben, Los unten) darf den Fokus nicht verdecken: um den Rest weiterscrollen
+    function scroller(el) {
+      for (var e = el.parentElement; e && e !== document.body && e !== root; e = e.parentElement) {
+        var oy = getComputedStyle(e).overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && e.scrollHeight > e.clientHeight + 1) return e;
+      }
+      return null;
+    }
+    function freilegen(z) {
+      if (z.closest('.a-los, .a-leiste')) return;
+      var r = z.getBoundingClientRect(), oben = 0, unten = innerHeight;
+      [].slice.call(document.querySelectorAll('.a-los')).filter(sichtbar).forEach(function (l) {
+        [].slice.call(l.children).forEach(function (k) { var kr = k.getBoundingClientRect(); if (kr.height) unten = Math.min(unten, kr.top); });
+      });
+      [].slice.call(document.querySelectorAll('.a-leiste > *, body > .theme-toggle')).filter(sichtbar).forEach(function (k) {
+        var kr = k.getBoundingClientRect(); if (kr.height && kr.left < r.right && kr.right > r.left) oben = Math.max(oben, kr.bottom);
+      });
+      var d = r.bottom + 12 > unten ? r.bottom + 12 - unten : r.top - 12 < oben ? r.top - 12 - oben : 0;
+      if (!d) return;
+      var sc = scroller(z);
+      if (sc) sc.scrollTop += d; else scrollBy(0, d);
     }
     function fenster() {
       var f = [].slice.call(document.querySelectorAll(FENSTER)).filter(sichtbar);
@@ -494,8 +519,9 @@
     function kandidaten() { return [].slice.call(fenster().querySelectorAll(SEL)).filter(sichtbar); }
     function fokussiere(el) {
       el.focus({ preventScroll: true });
-      var z = el.matches('.a-segmente input') && el.closest('label') || el;
+      var z = flaeche(el);
       if (z.scrollIntoView) z.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      freilegen(z);
     }
     function anfang(ks) {
       var los = [].slice.call(document.querySelectorAll(LOS)).filter(function (el) { return ks.indexOf(el) >= 0; })[0];
@@ -509,7 +535,9 @@
       var i = naechstes(rechteck(akt), r, ks.map(rechteck));
       if (i >= 0) fokussiere(ks[i]);
     }
-    function benutzt() { zuletzt = 'controller'; root.classList.add('a-controller-fokus'); }
+    // Klasse nur schreiben, wenn sie sich ändert: jede Änderung an <html class> lässt die Lichtbrechung neu messen
+    function benutzt() { zuletzt = 'controller'; if (!root.classList.contains('a-controller-fokus')) root.classList.add('a-controller-fokus'); }
+    function andere() { zuletzt = 'andere'; if (root.classList.contains('a-controller-fokus')) root.classList.remove('a-controller-fokus'); }
     function schritt(zeit) {
       var ps = pads();
       if (!ps.length) { halten = null; vorher = {}; return; }
@@ -530,7 +558,8 @@
         var el = document.activeElement;
         if (el && kandidaten().indexOf(el) >= 0) el.click(); else bewegen('runter');
       }
-      if (neu('b')) {
+      // B nur, wenn ein Menü oder Sheet offen ist (sonst nichts: im Spiel wäre Escape sonst Pause oder Verlassen)
+      if (neu('b') && fenster() !== document) {
         benutzt();
         (document.activeElement || document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
       }
@@ -555,8 +584,8 @@
     var mitteilen = function () { dispatchEvent(new CustomEvent('apfel-controller', { detail: { verbunden: verbunden() } })); };
     addEventListener('gamepadconnected', function () { melden('Controller verbunden'); mitteilen(); laufen(); });
     addEventListener('gamepaddisconnected', mitteilen);
-    document.addEventListener('pointerdown', function () { zuletzt = 'andere'; root.classList.remove('a-controller-fokus'); }, true);
-    document.addEventListener('keydown', function (e) { if (e.isTrusted) { zuletzt = 'andere'; root.classList.remove('a-controller-fokus'); } }, true);
+    document.addEventListener('pointerdown', andere, true);
+    document.addEventListener('keydown', function (e) { if (e.isTrusted) andere(); }, true);
     bereit(function () { if (pads().length) laufen(); });
     return {
       schritt: schritt, verbunden: verbunden,

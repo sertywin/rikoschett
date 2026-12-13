@@ -475,6 +475,8 @@ html.a-unter-leiste .a-rand.oben,html.a-unter-los .a-rand.unten{opacity:1}
    immer den blauen Ring (auch nach Maus oder Finger, wo :focus-visible ihn sonst weglässt). Segmente zeigen ihn am
    sichtbaren Segment, nicht am unsichtbaren Radio. */
 html.a-controller-fokus :focus{outline:4px solid var(--a-fokus);outline-offset:2px}
+/* Zeilen liegen in Listen und Menüs mit overflow:hidden: Ring innen, sonst wäre er abgeschnitten */
+html.a-controller-fokus .a-zeile:focus{outline-offset:-4px}
 html.a-controller-fokus .a-segmente input:focus{outline:0}
 html.a-controller-fokus .a-segmente input:focus + span{outline:4px solid var(--a-fokus);outline-offset:1px}
 /* kurze Meldung unten in der Mitte („Controller verbunden“) */

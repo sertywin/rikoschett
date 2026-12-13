@@ -1392,9 +1392,10 @@
   }
   $('avatar').addEventListener('click', () => { if (kontoMenue.hidden) kontoMenueAuf(); else kontoMenueZu(false); });
   document.addEventListener('pointerdown', e => { if (!kontoMenue.hidden && !e.target.closest('.konto')) kontoMenueZu(false); }, true);
-  kontoMenue.parentElement.addEventListener('keydown', e => {
+  // Escape (und B am Controller) schließt, auch wenn der Fokus nicht im Menü liegt (nach einem Tipp auf dem iPad)
+  document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !kontoMenue.hidden) { e.preventDefault(); e.stopPropagation(); kontoMenueZu(true); }
-  });
+  }, true);
 
   // Einstellungen (Sheet): Darstellung, Demo, Controller; zweite Ansicht Tastenbelegung
   const einst = $('einstellungen');

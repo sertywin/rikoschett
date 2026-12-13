@@ -90,6 +90,9 @@ test('Apfel: Kontrast erhöhen, Bewegung reduzieren, kein Glas auf Glas', () => 
   assert.match(css, /\.a-sheet \.a-knopf\.glas\{background:var\(--a-fuell3\);-webkit-backdrop-filter:none;backdrop-filter:none/);
   // Transparenz reduzieren nimmt auch Schein und Leuchtrand von Los und Zurück
   assert.match(css, /prefers-reduced-transparency:reduce\)\{\s*:root:root\{--a-glasknopf-ton/);
+  // Controller: Fokusring immer sichtbar, auf Zeilen innen (Listen und Menüs schneiden außen ab)
+  assert.ok(css.includes('html.a-controller-fokus :focus{outline:4px solid var(--a-fokus);outline-offset:2px}'));
+  assert.ok(css.includes('html.a-controller-fokus .a-zeile:focus{outline-offset:-4px}'), 'Ring auf Zeilen nicht innen');
   // Glas wird beim Drücken größer, nicht kleiner
   assert.ok(css.includes('.a-zurueck:active{transform:scale(1.06)}'));
 });

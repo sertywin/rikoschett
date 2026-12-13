@@ -251,6 +251,8 @@ let leisteSync = () => {};
   drueck(demoKnopf, 'Demo'); drueck(id('btnSteuerung'), 'ShowControls'); drueck(id('btnPups'), 'ShowPups');
   leisteSync = () => {
     // Während einer laufenden Runde ausblenden, sonst decken sie die Anzeigen oben zu; in der Pause sind sie wieder da
+    // Den Controller liest Rikoschett selbst (pollPads): die Menübedienung von apfel.js nur in der Online-Lobby (HTML)
+    if (window.Apfel && Apfel.controller) Apfel.controller.menue(lobbyOpen());
     const away = state === 'play' && !paused && !lobbyOpen();
     b.classList.toggle('away', away); sb.classList.toggle('away', away); zurueck.classList.toggle('away', away);
     menue.classList.toggle('away', state !== 'title' || !!menu || lobbyOpen() || !!(net && net.role === 'client'));
