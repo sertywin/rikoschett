@@ -30,7 +30,7 @@ test('Größen: Rot als Profilfarbe – der Zweite wird blau', () => {
 });
 test('Größen: Punktestand zeigt die Figuren der Profilfarben statt der Punkte', () => {
   // Robin rot, der Zweite blau: Herz und Kugel; ohne Profil die Punkte wie heute
-  renderScore();
+  G(`renderScore()`);
   eq(G(`[...document.querySelectorAll('#score svg.a-figur')].map(s => s.getAttribute('aria-label'))`), ['Herz', 'Kugel']);
   eq(G(`getComputedStyle(document.querySelector('#score > span'), '::before').content`), 'none');
   try {

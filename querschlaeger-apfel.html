@@ -74,6 +74,8 @@
   /* mit Profilfarbe: die Figur dieser Farbe (Apfel.figur) statt des Punkts */
   .zeile .name.f::before{content:none}
   .zeile .name .fig{flex:none;display:grid}
+  /* der Punkt des Dealers steht dann mittig in der Spalte der Figuren */
+  .block:has(.name.f) .zeile.dealer .name::before{margin:0 6px}
   .zeile .chips{margin-top:2px;font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2);font-variant-numeric:tabular-nums}
   .zeile .delta{margin-left:6px;font:600 13px/18px var(--a-schrift)}
   .zeile .delta.plus{color:var(--a-gruen)} .zeile .delta.minus{color:var(--hot)}
