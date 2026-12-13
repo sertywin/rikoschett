@@ -96,7 +96,7 @@ test('Startmenü: Profil im Editor ändern, Name nur als Text', () => {
 test('Startmenü: Tippen im Namensfeld startet kein Spiel', () => {
   G(`profilEditor(); window.__weg = false; const f=document.querySelector('.profil input[type=text]'); f.focus();
      f.dispatchEvent(new KeyboardEvent('keydown', {key:'r', bubbles:true}))`);
-  ok(G(`/spiele(-apfel)?\\.html$/.test(location.pathname)`)); ok(G(`document.activeElement === document.querySelector('.profil input[type=text]')`));
+  ok(G(`location.pathname.endsWith('spiele.html')`)); ok(G(`document.activeElement === document.querySelector('.profil input[type=text]')`));
   G(`document.querySelector('.profil form').dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}))`);
   ok(G(`!document.querySelector('.profil form')`), 'Escape schließt den Editor');
 });
@@ -105,12 +105,9 @@ test('Startmenü: Zuletzt gespielt', () => {
   ok(G(`!!document.querySelector('a.sheet.groessen .zuletzt:not([hidden])')`));
   ok(G(`!document.querySelector('a.sheet.rikoschett .zuletzt:not([hidden])')`));
 });
-test('Startmenü: Demo-Schalter aus – Profil bleibt, nur ?demo fällt weg, die Weiche entscheidet neu', () => {
-  // Weiche.pruefen() leitet in echt auf die Rummel-Seite um; hier nur mitzählen, damit der Test auf dieser Seite bleibt
-  G(`window.__wp = Weiche.pruefen; window.__wpN = 0; Weiche.pruefen = () => { window.__wpN++; }`);
-  try {
+test('Startmenü: Demo-Schalter aus – Profil bleibt, nur ?demo fällt weg', () => {
   G(`document.querySelector('.demo-toggle').click()`);
-  eq(G(`[window.__wpN, sessionStorage.getItem('spiele-demo')]`), [1, '0'], 'Weiche nach dem Ausschalten nicht gefragt');
+  eq(G(`sessionStorage.getItem('spiele-demo')`), '0');
   eq(G(`document.getElementById('gruss').textContent`), 'Hallo <i>Max</i>, was spielt ihr?');
   ok(G(`!document.querySelector('.profil').hidden`));
   ok(G(`!!document.querySelector('a.sheet.groessen .zuletzt:not([hidden])')`));
@@ -118,8 +115,6 @@ test('Startmenü: Demo-Schalter aus – Profil bleibt, nur ?demo fällt weg, die
   ok(G(`!document.querySelector('.demo-toggle').hidden`), 'Schalter bleibt im Tab sichtbar');
   G(`document.querySelector('.demo-toggle').click()`);
   ok(G(`new URL(document.querySelector('a.sheet.rikoschett').href).searchParams.has('demo')`));
-  eq(G(`window.__wpN`), 2, 'Weiche nach dem Einschalten nicht gefragt');
-  } finally { G(`Weiche.pruefen = window.__wp`); }
 });
 test('Lobby-Farben: Apple-Töne aus Apfel.TOENE, lesbar, unterscheidbar', () => {
   for (const th of ['light','dark']) {
@@ -347,7 +342,7 @@ test('Schild: Name ändern beim Verlassen des Feldes, leerer Name wird nicht ges
 });
 test('Schild: Tippen startet kein Spiel', () => {
   G(`const i = document.querySelector('#profil .schild input'); i.focus(); i.dispatchEvent(new KeyboardEvent('keydown', {key:'r', bubbles:true}))`);
-  ok(G(`/spiele(-apfel)?\\.html$/.test(location.pathname)`));
+  ok(G(`location.pathname.endsWith('spiele.html')`));
 });
 test('Blatt: zuletzt gespielt liegt obenauf, Marken mit Spielerzahl', () => {
   G(`localStorage.setItem('spiele-zuletzt','rikoschett'); renderProfil()`);

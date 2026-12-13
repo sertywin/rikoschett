@@ -5,4 +5,5 @@
 - Den Pull Request selbst zusammenführen, sobald alle Tests auf GitHub grün sind. Ist etwas rot: Ursache finden und beheben, nicht zusammenführen.
 
 ## Aussehen
-- Ohne Demo sind die Seiten im Rummel-Look (`spiele.html`, `index.html`, `groessen.html` …), mit `?demo` zeigt jede Seite ihre Apfel-Fassung (`*-apfel.html`). Änderungen am Apple-Look nur in den Apfel-Fassungen, die Rummel-Seiten bleiben, wie sie sind. Details: `docs/apfel.md`.
+- Alle Seiten sind im Apfel-Look (`apfel/`, Details: `docs/apfel.md`). `?demo` schaltet nur neue Spielfunktionen frei, nicht das Aussehen.
+- Formklau (eigenes Projekt) lädt `plan.css`, `plan.js` und `profil.js` von hier: nicht löschen und nicht umbenennen.

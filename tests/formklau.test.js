@@ -71,13 +71,43 @@ test('Formklau: ohne profil.js läuft das Spiel', () => {
     eq(G(`players[0].name`), 'Spieler 1'); eq(G(`players[0].color`), G(`COLORS[0].c`));
   } finally { G(`PF = window.Profil`); }
 });
-test('Formklau: Farbtöne heutig, lesbar, unterscheidbar', () => {
+test('Formklau: Farbtöne aus Apfel, lesbar, unterscheidbar', () => {
   for (const th of ['light', 'dark']) {
-    const t = G(`PF_TOENE.${th}`), p = G(`THEMES.${th}.p`), bg = G(`THEMES.${th}.paper`);
+    const t = G(`PF_TOENE.${th}`), p = G(`THEMES.${th}.p`), bg = G(`THEMES.${th}.flaeche`);
     eq([t.blau, t.rot], p);
+    eq(bg, G(`Apfel.FARBEN.${th}.flaeche`), th + ' Fläche');
     const ks = G('Profil.FARBEN');
-    for (const k of ks) { ok(kontrast(t[k].c, bg) >= 2.2, th + ' ' + k); ok(kontrast(t[k].ink, bg) >= 3, th + ' ' + k + ' ink'); eq(t[k].rgb, G(`Profil.hexRgb('${t[k].c}')`)); }
+    for (const k of ks) {
+      eq(t[k].c, G(`Apfel.TOENE.${th}.${k}`), th + ' ' + k + ' wie Apfel.TOENE');
+      ok(kontrast(t[k].c, bg) >= 2.2, th + ' ' + k); ok(kontrast(t[k].ink, bg) >= 3, th + ' ' + k + ' ink'); eq(t[k].rgb, G(`Profil.hexRgb('${t[k].c}')`));
+    }
     for (const a of ks) for (const b of ks) if (a < b) ok(abstand(t[a].c, t[b].c) >= 20, th + ' ' + a + '/' + b);
   }
+});
+test('Formklau: Apple-Look (Apfel), nichts mehr vom Rummel', () => {
+  const quellen = G(`[...document.querySelectorAll('link[href],script[src]')].map(e => e.getAttribute('href') || e.getAttribute('src'))`);
+  ok(!quellen.some(q => /rummel/i.test(q)), 'lädt noch aus rummel/: ' + quellen.join(', '));
+  for (const q of ['../rikoschett/thema.js', '../rikoschett/schriften/schriften.css', '../rikoschett/apfel/apfel.css', '../rikoschett/apfel/apfel.js'])
+    ok(quellen.includes(q), 'fehlt: ' + q);
+  ok(!G(`performance.getEntriesByType('resource').some(r => /rummel|caveat|mali|kalam|permanent-marker/i.test(r.name))`), 'Anfrage an Rummel oder alte Schriften');
+  eq(G(`typeof window.Rummel`), 'undefined');
+  ok(G(`document.documentElement.classList.contains('apfel')`), 'html.apfel fehlt');
+  eq(G(`[...document.querySelectorAll('*')].filter(e => [...e.classList].some(c => /^r-/.test(c))).length`), 0, 'r-*-Klassen');
+  eq(G(`[...document.fonts].map(f => f.family).filter(f => /caveat|mali|kalam|permanent/i.test(f))`), [], 'alte Schriften');
+  ok(G(`/spiele\.html$/.test(document.querySelector('.a-leiste .a-zurueck').getAttribute('href'))`), 'Zurück zu allen Spielen');
+  ok(G(`!!document.querySelector('.a-los #planLos') && !!document.querySelector('#lobby.a-abdunkeln > .a-sheet') && !!document.querySelector('#ende.a-abdunkeln > .a-sheet')`), 'Los-Leiste oder Sheets fehlen');
+  eq(G(`UI`), G(`Apfel.SCHRIFT`), 'Schrift auf der Zeichenfläche');
+});
+test('Formklau: Ende als Sheet, Hell/Dunkel-Knopf im Spiel weg', () => {
+  speicherLeeren();
+  G(`startMatch('2p'); menu.hidden = true; players[0].wins = WINS_NEEDED - 1; winRound(players[0]); stateT = 1; syncUi()`);
+  ok(!G(`$('ende').hidden`), 'Sheet nicht da');
+  eq(G(`$('endeTitel').textContent`), G(`winLine(true)`));
+  ok(G(`$('btnZurLobby').hidden`), 'Zur Lobby ohne Online');
+  G(`state = 'play'; syncUi()`);
+  ok(G(`$('ende').hidden`), 'Sheet bleibt im Spiel');
+  ok(G(`themaKnopf.classList.contains('away') && $('leiste').classList.contains('away')`), 'Leiste im Spiel nicht weg');
+  G(`showMenu(); syncUi()`);
+  ok(G(`!themaKnopf.classList.contains('away') && !$('leiste').classList.contains('away')`), 'Leiste im Menü weg');
 });
 test('aufräumen', () => { G(`net = null; state = 'menu'`); speicherLeeren(); });
