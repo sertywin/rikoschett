@@ -120,7 +120,7 @@ const THEMES = {
   light: {
     paper: '#F2F2F7', sheet: '#FFFFFF', ink: '#000000', ink2: '#3A3A3C', text2: 'rgba(60,60,67,0.6)', muted: '#8E8E93',
     shadow: 'rgba(0,0,0,0.14)', line: 'rgba(60,60,67,0.29)', go: '#248A3D', bad: '#FF3B30', warn: '#FF9500',
-    scrim: '242,242,247', dot: 'rgba(60,60,67,0.3)', dust: 'rgba(60,60,67,0.3)', smoke: 'rgba(60,60,67,0.4)',
+    scrim: '242,242,247', dot: 'rgba(60,60,67,0.3)', dust: 'rgba(60,60,67,0.32)', smoke: 'rgba(60,60,67,0.4)',
     hover: 'rgba(118,118,128,0.12)', aim: 'rgba(0,0,0,0.45)', wand: '#000000',
     kette: '#2b2620', glied: 'rgba(243,238,227,0.45)', turm: '#fbf8f1',
   },
@@ -190,26 +190,31 @@ const PF_EXTRA = { light: { gelb: ['#b39a00', '#7a6900'], braun: ['#8a5a3b', '#6
 for (const th of ['light', 'dark']) THEMES[th].pf = Object.fromEntries(FARB_REIHE.map((k, i) => [k, i < 6 ? THEMES[th].p[i] : PF_EXTRA[th][k]]));
 // Jede Farbe beider Themes → ihr Platz im Theme, damit Farben vom Host (online) und
 // laufende Effekte beim Umschalten ins eigene Theme übersetzt werden
-const CIDX = {};
-for (const th of [THEMES.light, THEMES.dark]) {
-  for (const [k, v] of Object.entries(th)) if (typeof v === 'string') CIDX[v] = CIDX[v] || [k];
-  th.p.forEach((pr, i) => pr.forEach((v, j) => { CIDX[v] = CIDX[v] || ['p', i, j]; }));
-  for (const [k, pr] of Object.entries(th.pups)) pr.forEach((v, j) => { CIDX[v] = CIDX[v] || ['pups', k, j]; });
-  for (const [k, pr] of Object.entries(th.pf)) pr.forEach((v, j) => { CIDX[v] = CIDX[v] || ['pf', k, j]; });
+const CIDX = { light: {}, dark: {} };
+for (const th of ['light', 'dark']) {
+  const T = THEMES[th], M = CIDX[th];
+  for (const [k, v] of Object.entries(T)) if (typeof v === 'string') M[v] = M[v] || [k];
+  T.p.forEach((pr, i) => pr.forEach((v, j) => { M[v] = M[v] || ['p', i, j]; }));
+  for (const [k, pr] of Object.entries(T.pups)) pr.forEach((v, j) => { M[v] = M[v] || ['pups', k, j]; });
+  for (const [k, pr] of Object.entries(T.pf)) pr.forEach((v, j) => { M[v] = M[v] || ['pf', k, j]; });
 }
-function themeColor(c) {
-  const k = typeof c === 'string' && CIDX[c];
+// von: aus welchem Thema die Farbe stammt; ohne Angabe (Farben vom Host) bleibt eine Farbe des eigenen Themas,
+// wie sie ist, sonst wird sie aus dem anderen übersetzt. Je Thema getrennt, weil Hell-Weiß und Dunkel-Schrift gleich sind.
+function themeColor(c, von) {
+  if (typeof c !== 'string') return c;
+  const k = von ? CIDX[von][c] : CIDX[themeName][c] ? null : CIDX[themeName === 'light' ? 'dark' : 'light'][c];
   if (!k) return c;
   return k[0] === 'p' ? TH.p[k[1]][k[2]] : k[0] === 'pups' ? TH.pups[k[1]][k[2]] : k[0] === 'pf' ? TH.pf[k[1]][k[2]] : TH[k[0]];
 }
 function applyTheme(name, redraw = true) {
+  const alt = themeName;
   themeName = THEMES[name] ? name : 'light'; TH = THEMES[themeName]; AF = Apfel.FARBEN[themeName];
   ({ paper: PAPER, sheet: SHEET, ink: INK, ink2: INK2, text2: TEXT2, muted: MUTED, shadow: SHADOW, line: LINE, go: GO } = TH);
   PDEF.forEach((d, i) => { d.color = TH.p[i][0]; d.ink = TH.p[i][1]; });
   for (const k of PUP_KEYS) { PUPS[k].color = TH.pups[k][0]; PUPS[k].ink = TH.pups[k][1]; }
   document.documentElement.dataset.theme = themeName;
   if (!redraw) return;
-  for (const list of [parts, rings, floats, beams, bullets]) for (const o of list) o.color = themeColor(o.color);
+  for (const list of [parts, rings, floats, beams, bullets]) for (const o of list) o.color = themeColor(o.color, alt);
   renderWalls();
 }
 // Hell/Dunkel: eine Wahl für alle Spiele (thema.js); beim Wechsel die Spielfarben mitziehen
@@ -2683,39 +2688,12 @@ function drawHudTeams() {
   }
   drawHudMid();
 }
-// Zwei Panzer: links und rechts je eine Glas-Kapsel mit Name und Punkten, daneben kleine Kapseln für Power-ups;
-// in der Mitte eine Glas-Fläche mit Runde, Ziel und Karte (online: Rolle und Ping, sonst die Computer-Stufe)
+// Zwei Panzer: in der Mitte eine Glas-Fläche mit Runde, Ziel und Karte (online: Rolle und Ping, sonst die Computer-Stufe),
+// links und rechts je eine Glas-Kapsel mit Name und Punkten, daneben kleine Kapseln für Power-ups. Alles richtet sich nach
+// der Mitte: was neben der Kapsel keinen Platz hat, rückt in eine zweite Reihe darunter; nichts reicht über die obere Feldwand.
 function drawHud() {
   if (players.length > 2) { if (teamMode) drawHudTeams(); else drawHudMulti(); return; }
-  const cy = 36, sp = 15;
-  for (const p of players) {
-    const left = p.i === 0, al = left ? 'left' : 'right', nw = textW(p.def.name, 17, 600);
-    const w = 20 + nw + 14 + target * sp - 5 + 20, x = left ? 40 : W - 40 - w;
-    glas(x, cy - 22, w, 44, 22);
-    // links: Name, dann Punkte nach rechts; rechts gespiegelt (Punkte füllen sich vom Namen nach außen)
-    text(p.def.name, left ? x + 20 : x + w - 20, cy + 0.5, 17, p.def.ink, 600, al);
-    for (let k = 0; k < target; k++) {
-      ctx.beginPath(); ctx.arc(left ? x + 20 + nw + 19 + k * sp : x + w - 20 - nw - 19 - k * sp, cy, 5, 0, 6.2832);
-      if (k < p.score) { ctx.fillStyle = p.def.color; ctx.fill(); }
-      else { ctx.strokeStyle = TH.dot; ctx.lineWidth = 1.5; ctx.stroke(); }
-    }
-    // aktive Power-ups als kleine Glas-Kapseln neben dem Namen
-    const st = [];
-    if (p.alive) {
-      if (p.weapon) st.push([p.weapon, PUPS[p.weapon].label + (p.ammo > 1 ? ' ×' + p.ammo : '')]);
-      for (const [k, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT'], ['visier', 'visT'], ['klon', 'cloneT']])
-        if (p[f] > 0) st.push([k, Math.ceil(p[f]) + ' s']);
-    }
-    let ox = left ? x + w + 8 : x - 8;
-    for (const [type, label] of st) {
-      const cw = textW(label, 13, 500) + 40, bx = left ? ox : ox - cw;
-      glas(bx, cy - 16, cw, 32, 16);
-      drawPupIcon(type, bx + 16, cy, 0.72);
-      text(label, bx + 28, cy + 0.5, 13, PUPS[type].ink, 500, 'left');
-      ox += left ? cw + 8 : -(cw + 8);
-    }
-    if (!p.alive && p.respawnT > 0) text('zurück in ' + p.respawnT.toFixed(1) + ' s', ox + (left ? 4 : -4), cy + 0.5, 13, TEXT2, 500, al);
-  }
+  const fs = v => Math.max(v, MIN_TEXT_PX / K), vw = view(), unten = OY - T / 2 - 4;   // Unterkante der Kopfzeile
   const t1 = MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round;
   const t2 = 'Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name + crownInfo();
   // dritte Zeile: online Rolle und Ping, sonst die Computer-Stufe
@@ -2726,17 +2704,70 @@ function drawHud() {
     z3 = [['Online · du bist ' + ich.name, ich.ink], ['· ' + Math.round(net.ping) + ' ms', pc]];
   } else if (aiCtl[1]) z3 = [['Computer · ' + AI_LEVELS[aiCtl[1].lvl].name, PDEF[1].ink]];
   const w3 = z3 ? z3.reduce((a, [t]) => a + textW(t, 12, 500), 0) + (z3.length - 1) * 6 : 0;
-  // Zeilenhöhen nach der wirksamen Schriftgröße (in kleinen Fenstern hebt MIN_TEXT_PX sie an)
-  const fs = v => Math.max(v, MIN_TEXT_PX / K), y1 = 8 + 8 + fs(17) * 0.62, y2 = y1 + fs(17) * 0.62 + fs(13) * 0.72, y3 = y2 + fs(13) * 0.62 + fs(12) * 0.72;
-  const bw = Math.max(textW(t1, 17, 600), textW(t2, 13, 400), w3) + 40, bh = (z3 ? y3 + fs(12) * 0.6 : y2 + fs(13) * 0.6) + 8 - 8;
-  glas(W / 2 - bw / 2, 8, bw, bh, 24);
-  text(t1, W / 2, y1, 17, INK, 600);
-  text(t2, W / 2, y2, 13, TEXT2, 400);
+  // Mitte: Zeilenhöhen nach der wirksamen Schriftgröße (in kleinen Fenstern hebt MIN_TEXT_PX sie an); passt sie nicht
+  // über das Feld, rückt sie nach oben, soweit das Fenster dort Platz hat
+  const l1 = fs(17) * 1.15, l2 = fs(13) * 1.15, l3 = z3 ? fs(12) * 1.15 : 0;
+  const bw = Math.max(textW(t1, 17, 600), textW(t2, 13, 400), w3) + 40, bh = 10 + l1 + l2 + l3;
+  const by = Math.max(vw.y + 6, Math.min(8, unten - bh)), mx0 = W / 2 - bw / 2, mx1 = W / 2 + bw / 2;
+  glas(mx0, by, bw, bh, 24);
+  text(t1, W / 2, by + 5 + l1 / 2, 17, INK, 600);
+  text(t2, W / 2, by + 5 + l1 + l2 / 2, 13, TEXT2, 400);
   if (z3) {
     let zx = W / 2 - w3 / 2;
-    for (const [t, c] of z3) { text(t, zx, y3, 12, c, 500, 'left'); zx += textW(t, 12, 500) + 6; }
+    for (const [t, c] of z3) { text(t, zx, by + 5 + l1 + l2 + l3 / 2, 12, c, 500, 'left'); zx += textW(t, 12, 500) + 6; }
   }
-  if (showTimeLapse()) zeitraffer(W / 2, 8 + bh + 22);
+  if (showTimeLapse()) zeitraffer(W / 2, by + bh + 22);
+
+  // Punkte: bis Ziel 10 als Kreise, darüber als Zahl „7 / 30“ (wie die Kopfzeile ab 3 Panzern)
+  const dots = target <= 10, sp = 15, rh = Math.max(44, fs(17) * 1.25 + 14), ch = Math.max(30, fs(13) * 1.3 + 8);
+  const punkteW = p => dots ? target * sp - 5 : textW(String(p.score), 20, 700, MONO) + 6 + textW('/ ' + target, 13, 500);
+  // Hochformat: passt eine Kapsel mit lesbarem Namen nicht neben die Mitte, stehen beide Spieler darüber (dort ist Platz)
+  const eng = players.some(p => 54 + punkteW(p) + Math.min(textW(p.def.name, 17, 600), fs(17) * 4) > mx0 - 52);
+  const oben = eng && by - 8 - rh - 4 - ch >= vw.y + 6;
+  const pu = oben ? by - 8 : unten, g0 = oben ? W / 2 - 6 : mx0 - 12, g1 = oben ? W / 2 + 6 : mx1 + 12;
+  for (const p of players) {
+    const left = p.i === 0, al = left ? 'left' : 'right', dir = left ? 1 : -1;
+    const platz = left ? g0 - 40 : W - 40 - g1;   // Breite bis vor die Mitte
+    const sc = String(p.score), tt = '/ ' + target, pw = punkteW(p);
+    const nw = Math.max(20, Math.min(textW(p.def.name, 17, 600), platz - 54 - pw));
+    const w = 20 + nw + 14 + pw + 20, x = left ? 40 : W - 40 - w;
+    // aktive Power-ups als kleine Glas-Kapseln; neben der Kapsel, sonst darunter, notfalls nur mit Symbol
+    const st = [];
+    if (p.alive) {
+      if (p.weapon) st.push([p.weapon, PUPS[p.weapon].label + (p.ammo > 1 ? ' ×' + p.ammo : '')]);
+      for (const [k, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT'], ['visier', 'visT'], ['klon', 'cloneT']])
+        if (p[f] > 0) st.push([k, Math.ceil(p[f]) + ' s']);
+    }
+    const reihe = kurz => st.reduce((a, [, l]) => a + (kurz ? ch : textW(l, 13, 500) + 40) + 8, 0);
+    const zurueck = !p.alive && p.respawnT > 0 ? 'zurück in ' + p.respawnT.toFixed(1) + ' s' : null;
+    const breit = reihe(false) + (zurueck ? textW(zurueck, 13, 500) + 8 : 0);
+    const neben = w + 8 + breit <= platz, kurz = !neben && reihe(false) - 8 > platz;
+    const zwei = breit > 0 && !neben;
+    const cy = Math.max(vw.y + 6 + rh / 2, Math.min(36, (zwei ? pu - ch - 4 : pu) - rh / 2));
+    glas(x, cy - rh / 2, w, rh, rh / 2);
+    // links: Name, dann Punkte nach rechts; rechts gespiegelt (Punkte füllen sich vom Namen nach außen)
+    textFit(p.def.name, left ? x + 20 : x + w - 20, cy + 0.5, 17, p.def.ink, 600, al, UI, nw);
+    const p0 = left ? x + 20 + nw + 14 : x + w - 20 - nw - 14;   // Beginn der Punkte (innen am Namen)
+    if (dots) for (let k = 0; k < target; k++) {
+      ctx.beginPath(); ctx.arc(p0 + dir * (5 + k * sp), cy, 5, 0, 6.2832);
+      if (k < p.score) { ctx.fillStyle = p.def.color; ctx.fill(); }
+      else { ctx.strokeStyle = TH.dot; ctx.lineWidth = 1.5; ctx.stroke(); }
+    } else {
+      const sw = textW(sc, 20, 700, MONO), z0 = left ? p0 : p0 - pw;   // auch rechts in Lesereihenfolge „9 / 30“
+      text(sc, z0, cy + 0.5, 20, p.def.ink, 700, 'left', MONO);
+      text(tt, z0 + sw + 6, cy + 1, 13, TEXT2, 500, 'left');
+    }
+    const ry = zwei ? cy + rh / 2 + 4 + ch / 2 : cy;
+    let ox = zwei ? (left ? x : x + w) : (left ? x + w + 8 : x - 8);
+    for (const [type, label] of st) {
+      const cw = kurz ? ch : textW(label, 13, 500) + 40, bx = left ? ox : ox - cw;
+      glas(bx, ry - ch / 2, cw, ch, ch / 2);
+      drawPupIcon(type, kurz ? bx + cw / 2 : bx + 16, ry, 0.72);
+      if (!kurz) text(label, bx + 28, ry + 0.5, 13, PUPS[type].ink, 500, 'left');
+      ox += dir * (cw + 8);
+    }
+    if (zurueck) text(zurueck, ox + dir * 4, ry + 0.5, 13, TEXT2, 500, al);
+  }
 }
 // Hinweis „Zeitraffer“ als kleine Glas-Kapsel, Mitte (cx, cy)
 function zeitraffer(cx, cy) {
@@ -3044,7 +3075,7 @@ function planArtIcon(i, x, y) {   // 84 × 52, links oben bei (x, y)
   }
   planTank(PDEF[0], x + 20, cy, 0);
   if (i === 0) planTank(PDEF[1], x + 64, cy, Math.PI);
-  else { planTank({ color: MUTED, ink: '#636366' }, x + 64, cy - 4, Math.PI); text('CPU', x + 64, cy + 20, 10, TEXT2, 700, 'center', UI); }
+  else { planTank({ color: MUTED, ink: AF.grau2 }, x + 64, cy - 4, Math.PI); text('CPU', x + 64, cy + 20, 10, TEXT2, 700, 'center', UI); }
 }
 // Modus-Symbol in Blau wie ein SF Symbol, 32 × 32, Mitte (cx, cy)
 function planModeIcon(k, cx, cy) {

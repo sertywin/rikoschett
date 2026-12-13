@@ -1320,3 +1320,31 @@ test('Apfel: Panzer behalten ihre Farben (PDEF, Ketten, Turm)', () => {
     eq(G(`PDEF.map(d => [d.color, d.ink])`), PANZER_DUNKEL, 'PDEF dunkel');
   } finally { G(`applyTheme('light')`); }
 });
+// Kopfzeile zu zweit: Power-ups, Punkte und Kapseln liegen nie unter der Glas-Fläche in der Mitte und nie über der oberen Feldwand
+test('Apfel: Kopfzeile zu zweit überdeckt nichts (Ziel 10 mit 4 Wirkungen, König bis 30, kleine Fenster)', () => {
+  const lage = (k, vy, setup) => G(`(() => { const k0 = K, vy0 = VY, g0 = glas, r = [];
+    try { K = ${k}; VY = ${vy}; ${setup}; state = 'play'; freezeT = 0; goT = 0; paused = false; endT = 0; lastRoundWinner = -1;
+      glas = (x, y, w, h) => r.push([x, y, w, h]); drawHud(); } finally { K = k0; VY = vy0; glas = g0; }
+    return r; })()`);
+  const faelle = [
+    ['Ziel 10, 4 Wirkungen', 1, 0, `modeKey='classic'; tankCount=2; teamMode=false; newGame(true); target=10;`],
+    ['König bis 30', 1, 0, `modeKey='king'; tankCount=2; teamMode=false; newGame(true); target=30; players[0].score=22;`],
+    ['Querformat 844 × 390', 0.54, 0, `modeKey='classic'; tankCount=2; teamMode=false; newGame(true); target=10;`],
+    ['Hochformat 390 × 844', 0.3047, 312, `modeKey='classic'; tankCount=2; teamMode=false; newGame(true); target=5;`],
+    ['Hochformat, König bis 30', 0.3047, 312, `modeKey='king'; tankCount=2; teamMode=false; newGame(true); target=30;`],
+  ];
+  try {
+    for (const [name, k, vy, setup] of faelle) {
+      const r = lage(k, vy, setup + ` for (const p of players) { p.weapon='laser'; p.ammo=1; p.shieldT=8; p.speedT=6; p.confT=4; }`);
+      const mitte = r.find(([x, y, w]) => Math.abs(x + w / 2 - G('W') / 2) < 1);
+      ok(mitte, name + ': Mitte fehlt');
+      ok(r.length === 1 + 2 + 2 * 4, name + ': Kapseln fehlen (' + r.length + ')');
+      const wand = G('OY - T / 2');
+      const schnitt = (a, b) => a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1];
+      r.forEach((q, i) => {
+        ok(q[1] + q[3] <= wand + 0.5, name + ': reicht über die Feldwand ' + JSON.stringify(q));
+        r.forEach((o, j) => { if (j > i) ok(!schnitt(q, o), name + ': Kapseln überdecken sich ' + JSON.stringify([q, o])); });
+      });
+    }
+  } finally { G(`modeKey='classic'; target=5; state='title'; for (const p of players) { p.weapon=null; p.shieldT=0; p.speedT=0; p.confT=0; }`); }
+});
