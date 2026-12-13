@@ -38,14 +38,11 @@
 
   /* Seite: unter der schwebenden Leiste, die ganze Höhe des Fensters */
   .sheet{display:flex;flex-direction:column;width:100%;min-height:100vh;min-height:100dvh;
-    padding:76px max(20px,env(safe-area-inset-right)) 24px max(20px,env(safe-area-inset-left))}
+    padding:var(--a-leiste-platz) max(20px,env(safe-area-inset-right)) 24px max(20px,env(safe-area-inset-left))}
 
-  /* Leiste oben (Glas): Zurück links, Punktestand rechts, daneben Hell/Dunkel */
-  .top{padding-right:calc(max(16px,env(safe-area-inset-right)) + 56px)}
-  .theme-toggle{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:31}
+  /* Leiste oben (Glas, apfel.css): Zurück links, Punktestand rechts, daneben Hell/Dunkel */
   .score{display:flex;align-items:center;gap:16px;min-width:0;height:44px;padding:0 18px;border-radius:999px;
-    background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
-    box-shadow:var(--a-glas-schatten);font:500 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label);white-space:nowrap}
+    font:500 15px/20px var(--a-schrift);letter-spacing:-.24px;white-space:nowrap}
   .score:empty{display:none}
   .score > span{display:inline-flex;align-items:center;gap:7px;min-width:0}
   .score > span::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--pc)}
@@ -54,7 +51,6 @@
   .score .s1{--pc:var(--p1)} .score .s2{--pc:var(--p2)} .score .s3{--pc:var(--p3)} .score .s4{--pc:var(--p4)}
 
   /* Knöpfe im Inhalt */
-  button:focus-visible,a:focus-visible,.stage:focus-visible{outline:3px solid var(--a-fokus);outline-offset:3px}
   .a-knopf kbd{margin-left:2px}
   .actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .actions .grow{flex:1}
@@ -68,13 +64,12 @@
   button.step svg{width:20px;height:20px;display:block}
 
   /* ---------- Start (wie die Einstellungen) ---------- */
-  #start{width:min(960px,100%);margin:0 auto;padding-bottom:104px}
-  .g-spalten .a-kopf:first-child,.online > .a-kopf:first-child{margin-top:28px}   /* unten Platz für das schwebende Los */
+  #start{width:min(960px,100%);margin:0 auto;padding-bottom:var(--a-los-platz)}   /* unten Platz für das schwebende Los */
+  .g-spalten .a-kopf:first-child,.online > .a-kopf:first-child{margin-top:28px}
   #start .lead{margin:4px 0 0;max-width:60ch}
   .pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}
   .pick .plan-tile{min-height:76px;cursor:pointer}
   .pick .g-ic{display:grid;place-items:center;flex:none;width:32px;color:var(--a-blau)}
-  :root:root .pick label:has(input:focus-visible){outline:3px solid var(--a-fokus);outline-offset:2px}
   .g-spalten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-items:start}
   /* So geht’s: Zeilen mit Symbol im farbigen Quadrat, wie in den Einstellungen */
   .how{--a-einzug:60px}
@@ -89,8 +84,6 @@
   #raenge .jetzt .g-rang{font-weight:600}
   #raenge .a-wert{font-size:15px;letter-spacing:-.24px}
   .g-haken{display:grid;place-items:center;flex:none;width:20px;margin-left:-4px;color:var(--a-blau)}
-  /* Los schwebt unten rechts */
-  #goWrap{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:20;display:flex}
 
   /* ---------- Online zu zweit ---------- */
   .on-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -183,9 +176,7 @@
   /* die letzte Runde bleibt (abgedunkelt, nicht bedienbar) hinter dem Sheet stehen; #play behält dabei sein hidden */
   .sheet:has(> #end:not([hidden])) > #play[hidden]{display:flex !important}
   #end{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;padding:max(40px,env(safe-area-inset-top)) 16px 0}
-  /* abgedunkelt wird auf einer eigenen Ebene: blendete #end selbst ein, sähe das Glas des Sheets nichts dahinter */
-  #end::before{content:"";position:fixed;inset:0;background:var(--a-abdunkeln);animation:a-ein .3s var(--a-feder) both}
-  @media (prefers-reduced-motion:reduce){#end::before{animation:none}}
+  /* abgedunkelt wird auf einer eigenen Ebene (.a-abdunkeln): blendete #end selbst ein, sähe das Glas des Sheets nichts dahinter */
   #end .g-ende{width:min(760px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;
     padding:8px 20px max(28px,env(safe-area-inset-bottom));border-radius:var(--a-r-sheet) var(--a-r-sheet) 0 0}
   .g-griff{width:36px;height:5px;margin:0 auto 14px;border-radius:999px;background:var(--a-label3)}
@@ -264,8 +255,6 @@
     .pick,.on-cols{grid-template-columns:minmax(0,1fr)}
     .task{font-size:20px;line-height:25px;letter-spacing:.38px}
     .keys,:root:root .hide-sm{display:none}
-    #goWrap{left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right))}
-    #goWrap .plan-go{width:100%;min-width:0}
     /* im Spiel nur der Chevron, wie die Zurück-Taste in iOS 26: mehr Platz für den Punktestand */
     .sheet:has(> #start[hidden]) .a-zurueck{width:44px;padding:0;justify-content:center;font-size:0;gap:0}
     .score{gap:12px;padding:0 14px}
@@ -281,7 +270,7 @@
 <main class="sheet">
   <div class="top a-leiste">
     <a class="a-zurueck" href="spiele.html" aria-label="Alle Spiele">Alle Spiele</a>
-    <div class="score" id="score" aria-live="polite"></div>
+    <div class="score a-glas" id="score" aria-live="polite"></div>
   </div>
 
   <!-- Start -->
@@ -340,7 +329,7 @@
         <p class="best a-kopf-fuss" id="best" hidden></p>
       </div>
     </div>
-    <div id="goWrap"><button class="plan-go" id="go">Los geht’s<kbd class="hide-sm">Enter</kbd></button></div>
+    <div id="goWrap" class="a-los"><button class="plan-go" id="go">Los geht’s<kbd class="hide-sm">Enter</kbd></button></div>
   </section>
 
   <!-- Runde -->
@@ -377,6 +366,7 @@
 
   <!-- Ende -->
   <section id="end" hidden>
+    <div class="a-abdunkeln" aria-hidden="true"></div>
     <div class="a-sheet g-ende" role="dialog" aria-modal="true" aria-labelledby="endTitel">
       <div class="g-griff" aria-hidden="true"></div>
       <h1 class="a-titel" id="endTitel">Fertig</h1>
