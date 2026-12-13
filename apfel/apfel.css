@@ -1,0 +1,256 @@
+/* Apfel: gemeinsames Aussehen der Spielesammlung im Stil einer Apple-App von heute (iOS 26, Liquid Glass).
+   Inhalt bleibt flach (Karten, gruppierte Listen, Spielflächen). Glas nur auf der Bedienebene, die über dem Inhalt
+   schwebt: Leiste oben, Los, Anzeigen im Spiel, Dialoge. Farben sind die iOS-Systemfarben (Hell und Dunkel).
+   Diese Datei setzt die gemeinsamen Variablen aller Seiten (--sheet, --ink, --p1 …) auf Apple-Werte und gibt den
+   Menü-Bausteinen aus plan.css (Kacheln, Wahlknöpfe, Los) das iOS-Aussehen. Nach plan.css laden.
+   „:root:root“ hebt die Regeln über die Farben und Knopfregeln, die jede Seite noch selbst mitbringt. */
+
+/* ---------- Farben und Maße ---------- */
+:root:root{
+  /* iOS-Systemfarben, hell */
+  --a-bg:#F2F2F7; --a-flaeche:#FFFFFF; --a-flaeche3:#F2F2F7;
+  --a-label:#000000; --a-label2:rgba(60,60,67,.6); --a-label3:rgba(60,60,67,.3); --a-trenner:rgba(60,60,67,.29);
+  --a-fuell:rgba(120,120,128,.2); --a-fuell2:rgba(120,120,128,.16); --a-fuell3:rgba(118,118,128,.12);
+  --a-blau:#007AFF; --a-rot:#FF3B30; --a-gruen:#34C759; --a-orange:#FF9500; --a-gelb:#FFCC00; --a-tuerkis:#30B0C7;
+  --a-lila:#AF52DE; --a-indigo:#5856D6; --a-pink:#FF2D55; --a-braun:#A2845E;
+  --a-grau:#8E8E93; --a-grau2:#AEAEB2; --a-grau3:#C7C7CC; --a-grau4:#D1D1D6; --a-grau5:#E5E5EA; --a-grau6:#F2F2F7;
+  --a-segment:#FFFFFF;                               /* gewähltes Segment im Segmented Control */
+  --a-hover:color-mix(in srgb,var(--a-flaeche),#000 3%);
+  --a-fokus:color-mix(in srgb,var(--a-blau) 55%,transparent);
+  --a-abdunkeln:rgba(0,0,0,.2);                      /* hinter Dialogen */
+  /* Glas */
+  --a-glas:rgba(255,255,255,.62); --a-glas-dicht:rgba(250,250,252,.82);
+  --a-glas-blur:blur(24px) saturate(180%);
+  --a-glas-glanz:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0) 52%);
+  --a-glas-schatten:inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 .5px rgba(255,255,255,.45),0 0 0 .5px rgba(0,0,0,.06),0 8px 32px rgba(0,0,0,.12);
+  --a-karte-schatten:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.08);
+  /* Schrift: SF auf Apple-Geräten (Systemschrift), sonst Inter (schriften/) */
+  --a-schrift:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter",system-ui,sans-serif;
+  --a-mono:ui-monospace,"SF Mono","JetBrains Mono",monospace;
+  /* Federn wie in iOS */
+  --a-feder:cubic-bezier(.32,.72,0,1); --a-druck:cubic-bezier(.2,.8,.2,1.1);
+  /* Radien wie iOS 26 */
+  --a-r-gruppe:26px; --a-r-kachel:22px; --a-r-klein:16px; --a-r-sheet:34px;
+
+  /* gemeinsame Seitenfarben (dieselben Namen wie bisher, damit jedes Spiel sie übernimmt) */
+  --desk:var(--a-bg); --paper:var(--a-bg); --sheet:var(--a-flaeche);
+  --ink:var(--a-label); --ink-2:var(--a-label); --text-2:var(--a-label2); --muted:var(--a-grau);
+  --line:rgba(60,60,67,.16); --line-strong:var(--a-trenner); --hover:var(--a-fuell3); --grid:var(--a-fuell3);
+  --mm:var(--a-fuell3); --mm-strong:var(--a-fuell2); --rule:var(--a-fuell3); --margin:var(--a-trenner);
+  --p1:#007AFF; --p1-soft:rgba(0,122,255,.2); --p2:#FF3B30; --p2-soft:rgba(255,59,48,.2);
+  --p3:#248A3D; --p3-soft:rgba(36,138,61,.2); --p4:#AF52DE; --p4-soft:rgba(175,82,222,.2);
+  --hot:var(--a-rot); --scrim:var(--a-abdunkeln);
+  --shadow-1:rgba(0,0,0,.06); --shadow-2:rgba(0,0,0,.12); --shadow-3:rgba(0,0,0,.18);
+  --ease:var(--a-feder);
+  --ui:var(--a-schrift); --hand:var(--a-schrift); --brush:var(--a-schrift); --marker:var(--a-schrift); --plan-hand:var(--a-schrift);
+  --mono:var(--a-mono); --plan-rot:var(--a-blau);
+  color-scheme:light;
+}
+:root:root[data-theme="dark"]{
+  --a-bg:#000000; --a-flaeche:#1C1C1E; --a-flaeche3:#2C2C2E;
+  --a-label:#FFFFFF; --a-label2:rgba(235,235,245,.6); --a-label3:rgba(235,235,245,.3); --a-trenner:rgba(84,84,88,.65);
+  --a-fuell:rgba(120,120,128,.36); --a-fuell2:rgba(120,120,128,.32); --a-fuell3:rgba(118,118,128,.24);
+  --a-blau:#0A84FF; --a-rot:#FF453A; --a-gruen:#30D158; --a-orange:#FF9F0A; --a-gelb:#FFD60A; --a-tuerkis:#40C8E0;
+  --a-lila:#BF5AF2; --a-indigo:#5E5CE6; --a-pink:#FF375F; --a-braun:#AC8E68;
+  --a-grau:#8E8E93; --a-grau2:#636366; --a-grau3:#48484A; --a-grau4:#3A3A3C; --a-grau5:#2C2C2E; --a-grau6:#1C1C1E;
+  --a-segment:#636366;
+  --a-hover:color-mix(in srgb,var(--a-flaeche),#fff 5%);
+  --a-abdunkeln:rgba(0,0,0,.48);
+  --a-glas:rgba(44,44,46,.55); --a-glas-dicht:rgba(36,36,38,.82);
+  --a-glas-glanz:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 52%);
+  --a-glas-schatten:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 .5px rgba(255,255,255,.1),0 0 0 .5px rgba(0,0,0,.5),0 8px 32px rgba(0,0,0,.45);
+  --a-karte-schatten:0 0 0 .5px rgba(255,255,255,.06);
+
+  --line:rgba(84,84,88,.4);
+  --p1:#0A84FF; --p1-soft:rgba(10,132,255,.28); --p2:#FF453A; --p2-soft:rgba(255,69,58,.28);
+  --p3:#30D158; --p3-soft:rgba(48,209,88,.28); --p4:#BF5AF2; --p4-soft:rgba(191,90,242,.28);
+  --shadow-1:rgba(0,0,0,.3); --shadow-2:rgba(0,0,0,.45); --shadow-3:rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+/* Ohne Glas: Browser ohne backdrop-filter, „Transparenz reduzieren“, oder die Testklasse a-ohne-glas */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  :root:root{--a-glas:#F9F9F9;--a-glas-dicht:#F9F9F9;--a-glas-glanz:none}
+  :root:root[data-theme="dark"]{--a-glas:#2C2C2E;--a-glas-dicht:#2C2C2E}
+}
+@media (prefers-reduced-transparency:reduce){
+  :root:root{--a-glas:#F9F9F9;--a-glas-dicht:#F9F9F9;--a-glas-glanz:none;--a-glas-blur:none}
+  :root:root[data-theme="dark"]{--a-glas:#2C2C2E;--a-glas-dicht:#2C2C2E}
+}
+:root:root.a-ohne-glas{--a-glas:#F9F9F9;--a-glas-dicht:#F9F9F9;--a-glas-glanz:none;--a-glas-blur:none}
+:root:root.a-ohne-glas[data-theme="dark"]{--a-glas:#2C2C2E;--a-glas-dicht:#2C2C2E}
+
+/* ---------- Grundlage ---------- */
+html.apfel{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;
+  -webkit-tap-highlight-color:transparent}
+html.apfel ::selection{background:color-mix(in srgb,var(--a-blau) 28%,transparent)}
+html.apfel :focus-visible{outline:3px solid var(--a-fokus);outline-offset:2px}
+.a-symbol{display:block;flex:none}
+
+/* Textstile wie iOS (Größe/Zeile, Laufweite der SF-Tabelle) */
+.a-titel{margin:0;font:700 34px/41px var(--a-schrift);letter-spacing:.37px;color:var(--a-label)}
+.a-titel1{font:700 28px/34px var(--a-schrift);letter-spacing:.36px}
+.a-titel2{font:700 22px/28px var(--a-schrift);letter-spacing:.35px}
+.a-titel3{font:600 20px/25px var(--a-schrift);letter-spacing:.38px}
+.a-headline{font:600 17px/22px var(--a-schrift);letter-spacing:-.43px}
+.a-text{font:400 17px/22px var(--a-schrift);letter-spacing:-.43px}
+.a-callout{font:400 16px/21px var(--a-schrift);letter-spacing:-.32px}
+.a-sub{font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
+.a-fussnote{font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2)}
+.a-caption{font:400 12px/16px var(--a-schrift);letter-spacing:0;color:var(--a-label2)}
+.a-moment{font-weight:700;letter-spacing:.35px}
+.a-zahl{font-variant-numeric:tabular-nums}
+
+/* ---------- Glas (nur Bedienebene) ---------- */
+.a-glas{background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
+  box-shadow:var(--a-glas-schatten);border:0;color:var(--a-label)}
+
+/* Leiste oben: schwebt, nur die Knöpfe darauf nehmen Klicks an */
+.a-leiste{position:fixed;left:0;right:0;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));pointer-events:none}
+.a-leiste > *{pointer-events:auto}
+
+/* Zurück „‹ Alle Spiele“: Glas-Kapsel mit Chevron */
+.a-zurueck{display:inline-flex;align-items:center;gap:4px;height:44px;padding:0 16px 0 10px;border-radius:999px;box-sizing:border-box;
+  background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);box-shadow:var(--a-glas-schatten);
+  color:var(--a-label);font:500 17px/22px var(--a-schrift);letter-spacing:-.43px;text-decoration:none;white-space:nowrap;cursor:pointer;
+  transition:transform .4s var(--a-druck)}
+.a-zurueck::before{content:"";width:20px;height:20px;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4.5 7.5 12l7.5 7.5' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4.5 7.5 12l7.5 7.5' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+.a-zurueck:active{transform:scale(.94)}
+
+/* Hell/Dunkel, Ton, runde Leistenknöpfe: Glas-Kreis 44 px */
+:root:root .theme-toggle,:root:root .sound-toggle,:root:root .a-rund{width:44px;height:44px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;
+  cursor:pointer;color:var(--a-label);background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
+  box-shadow:var(--a-glas-schatten);transition:transform .4s var(--a-druck),opacity .2s}
+:root:root .theme-toggle:hover,:root:root .sound-toggle:hover,:root:root .a-rund:hover{color:var(--a-label);background:var(--a-glas-glanz),var(--a-glas)}
+:root:root .theme-toggle:active,:root:root .sound-toggle:active,:root:root .a-rund:active{transform:scale(.9)}
+:root:root .theme-toggle svg,:root:root .sound-toggle svg,:root:root .a-rund svg{width:20px;height:20px;filter:none}
+
+/* ---------- Inhalt (flach) ---------- */
+/* Abschnittsüberschrift über einer Gruppe, wie in den Einstellungen */
+.a-kopf,:root:root .plan-step{display:flex;align-items:baseline;gap:6px;margin:28px 0 8px;padding:0 16px;
+  font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;text-transform:uppercase;color:var(--a-label2)}
+.a-kopf:first-child,:root:root .plan-step:first-child{margin-top:0}
+/* Nummer der Schritte: nur für Vorleseprogramme */
+:root:root .plan-step i{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);border:0;padding:0}
+:root:root .plan-step small{font:inherit;color:var(--a-label3);letter-spacing:inherit}
+:root:root .plan-step small::before{content:"· "}
+.a-kopf-fuss{margin:8px 0 0;padding:0 16px;font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2)}
+
+/* Gruppe (Inset Grouped) und Liste */
+.a-gruppe{background:var(--a-flaeche);border-radius:var(--a-r-gruppe);overflow:hidden;color:var(--a-label)}
+.a-liste{margin:0;padding:0;list-style:none;background:var(--a-flaeche);border-radius:var(--a-r-gruppe);overflow:hidden}
+.a-zeile{position:relative;display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 16px;box-sizing:border-box;
+  font:400 17px/22px var(--a-schrift);letter-spacing:-.43px;color:var(--a-label);background:transparent;border:0;width:100%;text-align:left;text-decoration:none}
+.a-zeile + .a-zeile::before{content:"";position:absolute;left:var(--a-einzug,16px);right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
+.a-zeile .a-wert{margin-left:auto;color:var(--a-label2)}
+.a-zeile.mehr::after{content:"";flex:none;width:14px;height:14px;margin-left:auto;background:var(--a-label3);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4.5 16.5 12 9 19.5' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4.5 16.5 12 9 19.5' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+/* Wert und Chevron rücken zusammen an den rechten Rand */
+.a-zeile.mehr:has(.a-wert)::after{margin-left:6px}
+button.a-zeile,a.a-zeile{cursor:pointer;transition:background-color .2s}
+button.a-zeile:hover,a.a-zeile:hover{background:var(--a-hover)}
+button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
+
+/* Karte (App Store): flach, große Radien, weicher Schatten */
+.a-karte{background:var(--a-flaeche);border-radius:var(--a-r-gruppe);box-shadow:var(--a-karte-schatten);overflow:hidden;color:var(--a-label)}
+
+/* Kacheln (plan.css): Fläche ohne Rand; gewählt = blauer Ring innen und blaues Häkchen oben rechts */
+:root:root .plan-tile{border:0;border-radius:var(--a-r-kachel);background:var(--a-flaeche);outline:0;box-shadow:none;min-height:76px;padding:14px 16px;
+  color:var(--a-label);transition:transform .4s var(--a-druck),background-color .2s,box-shadow .2s}
+:root:root .plan-tile:hover{background:var(--a-hover);border-color:transparent;box-shadow:none;translate:none}
+:root:root .plan-tile:active{transform:scale(.97)}
+:root:root .plan-tile:focus-visible{outline:3px solid var(--a-fokus);outline-offset:2px}
+:root:root .plan-tile[aria-pressed="true"],:root:root .plan-tile.on,:root:root .plan-tile:has(input:checked){border-color:transparent;outline:0;
+  box-shadow:inset 0 0 0 2.5px var(--a-blau)}
+:root:root .plan-tile[aria-pressed="true"]:focus-visible,:root:root .plan-tile.on:focus-visible{outline:3px solid var(--a-fokus);outline-offset:2px}
+:root:root .plan-tile[aria-pressed="true"]::after,:root:root .plan-tile.on::after,:root:root .plan-tile:has(input:checked)::after{content:"";position:absolute;top:10px;right:10px;
+  width:22px;height:22px;border-radius:50%;background:var(--a-blau) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5 10.3 16.2 17.5 8.2' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat;
+  animation:a-haken .4s var(--a-druck) both;pointer-events:none}
+@keyframes a-haken{from{transform:scale(.4);opacity:0}}
+:root:root .plan-tile .plan-t{font:600 17px/22px var(--a-schrift);letter-spacing:-.43px;color:var(--a-label)}
+:root:root .plan-tile .plan-s{margin-top:2px;font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2)}
+:root:root .plan-tile .plan-n{font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label)}
+
+/* Wahlknöpfe (plan.css) als Segmented Control in Kapselform */
+:root:root .plan-chips{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0;width:fit-content;max-width:100%;padding:2px;box-sizing:border-box;
+  border-radius:999px;background:var(--a-fuell3)}
+:root:root .plan-chip{height:28px;min-width:44px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--a-label);
+  font:500 13px/18px var(--a-schrift);letter-spacing:-.08px;box-shadow:none;transition:background-color .25s var(--a-feder),box-shadow .25s var(--a-feder),color .2s}
+:root:root .plan-chip:hover{background:transparent;color:var(--a-label)}
+:root:root .plan-chip:hover:not([aria-pressed="true"]):not(:disabled){background:var(--a-fuell3)}
+:root:root .plan-chip[aria-pressed="true"]{background:var(--a-segment);color:var(--a-label);font-weight:600;border-color:transparent;
+  box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04),0 0 0 .5px rgba(0,0,0,.04)}
+:root:root .plan-chip:focus-visible{outline:3px solid var(--a-fokus);outline-offset:1px}
+:root:root .plan-chip.klein{height:22px;min-width:30px;padding:0 9px;font-size:11px;line-height:13px;letter-spacing:.07px}
+:root:root .plan-chip:disabled{opacity:.35;background:transparent;color:var(--a-label)}
+:root:root .plan-zeile .plan-k{font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
+
+/* Los (plan.css): große blaue Kapsel mit Lichtkante; Zweitknopf als Glas */
+:root:root .plan-go,.a-knopf{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:50px;padding:0 28px;box-sizing:border-box;
+  border:0;border-radius:999px;background:var(--a-blau);color:#fff;font:600 17px/22px var(--a-schrift);letter-spacing:-.43px;cursor:pointer;text-decoration:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.08),0 6px 20px color-mix(in srgb,var(--a-blau) 32%,transparent);
+  transition:transform .4s var(--a-druck),filter .2s,background-color .2s}
+:root:root .plan-go{min-width:200px}
+:root:root .plan-go:hover,.a-knopf:hover{background:var(--a-blau);opacity:1;filter:brightness(1.06)}
+:root:root .plan-go:active,.a-knopf:active{transform:scale(.96);translate:none}
+:root:root .plan-go:focus-visible,.a-knopf:focus-visible{outline:3px solid var(--a-fokus);outline-offset:3px}
+:root:root .plan-go:disabled,.a-knopf:disabled{opacity:.4;cursor:default;filter:none;transform:none}
+:root:root .plan-go kbd,.a-knopf kbd{background:rgba(255,255,255,.22);color:#fff;box-shadow:none}
+:root:root .plan-go.zweit,.a-knopf.glas{background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
+  color:var(--a-label);box-shadow:var(--a-glas-schatten);border:0;min-width:0}
+:root:root .plan-go.zweit:hover,.a-knopf.glas:hover{background:var(--a-glas-glanz),var(--a-glas);filter:none}
+:root:root .plan-go.zweit:active{box-shadow:var(--a-glas-schatten)}
+:root:root .plan-go.zweit kbd,.a-knopf.glas kbd{background:var(--a-fuell3);color:var(--a-label)}
+/* grau getönt (im Inhalt, wie „Bearbeiten“-Knöpfe), klein, App-Store-„Laden“, Text-Knopf, zerstörend */
+.a-knopf.zweit{background:var(--a-fuell3);color:var(--a-blau);box-shadow:none}
+.a-knopf.zweit:hover{background:var(--a-fuell2);filter:none}
+.a-knopf.klein{height:34px;padding:0 16px;font-size:15px;line-height:20px;letter-spacing:-.24px;gap:6px}
+.a-knopf.laden{height:30px;min-width:76px;padding:0 16px;background:var(--a-fuell3);color:var(--a-blau);font:700 15px/20px var(--a-schrift);letter-spacing:-.24px;box-shadow:none}
+.a-knopf.laden:hover{background:var(--a-fuell2);filter:none}
+.a-knopf.text{background:transparent;color:var(--a-blau);box-shadow:none;padding:0 8px;height:44px;font-weight:400}
+.a-knopf.text:hover{background:transparent;filter:none;opacity:.7}
+.a-knopf.rot{background:var(--a-rot);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 6px 20px color-mix(in srgb,var(--a-rot) 30%,transparent)}
+.a-knopf.breit{width:100%}
+
+/* Schalter (iOS-Switch): <input type="checkbox" class="a-schalter" role="switch"> */
+.a-schalter{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:51px;height:31px;margin:0;border-radius:999px;background:var(--a-fuell2);
+  cursor:pointer;transition:background-color .3s var(--a-feder)}
+.a-schalter::before{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;
+  box-shadow:0 3px 8px rgba(0,0,0,.15),0 3px 1px rgba(0,0,0,.06),0 0 0 .5px rgba(0,0,0,.04);transition:transform .3s var(--a-feder)}
+.a-schalter:checked{background:var(--a-gruen)}
+.a-schalter:checked::before{transform:translateX(20px)}
+.a-schalter:focus-visible{outline:3px solid var(--a-fokus);outline-offset:2px}
+
+/* Textfeld */
+.a-feld{height:44px;box-sizing:border-box;padding:0 14px;border:0;border-radius:12px;background:var(--a-fuell3);color:var(--a-label);
+  font:400 17px/22px var(--a-schrift);letter-spacing:-.43px;outline:0;transition:box-shadow .2s}
+.a-feld::placeholder{color:var(--a-label3)}
+.a-feld:focus{box-shadow:0 0 0 3px var(--a-fokus)}
+
+/* Tasten: kleine macOS-Tastenkappe */
+:root:root kbd{display:inline-block;min-width:12px;padding:3px 6px;border:0;border-radius:5px;background:var(--a-flaeche);color:var(--a-label);
+  font:500 12px/14px var(--a-schrift);letter-spacing:0;text-align:center;box-shadow:0 0 0 .5px var(--a-trenner),0 1px 0 .5px rgba(0,0,0,.14)}
+:root:root[data-theme="dark"] kbd{background:var(--a-grau4);box-shadow:0 0 0 .5px rgba(0,0,0,.6),0 1px 0 .5px rgba(0,0,0,.5)}
+
+/* Kreis um die Wahl und Ränder von Hand (plan.js) gibt es nicht: die Wahl zeigt der blaue Ring */
+:root:root .plan-kreis,.plan-rand{display:none!important}
+
+/* ---------- Dialoge ---------- */
+.a-abdunkeln{position:fixed;inset:0;background:var(--a-abdunkeln);animation:a-ein .3s var(--a-feder) both}
+.a-sheet{position:relative;box-sizing:border-box;padding:24px;border-radius:var(--a-r-sheet);color:var(--a-label);
+  background:var(--a-glas-glanz),var(--a-glas-dicht);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 0 .5px rgba(0,0,0,.08),0 24px 64px rgba(0,0,0,.24);
+  animation:a-sheet .4s var(--a-feder) both}
+:root[data-theme="dark"] .a-sheet{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 .5px rgba(255,255,255,.08),0 24px 64px rgba(0,0,0,.6)}
+@keyframes a-sheet{from{transform:translateY(48px);opacity:0}}
+@keyframes a-ein{from{opacity:0}}
+
+@media (prefers-reduced-motion:reduce){
+  :root:root .plan-tile,:root:root .plan-chip,:root:root .plan-go,.a-knopf,.a-zurueck,.a-schalter,.a-schalter::before,
+  :root:root .theme-toggle,:root:root .sound-toggle,:root:root .a-rund{transition:none}
+  :root:root .plan-tile:active,:root:root .plan-go:active,.a-knopf:active,.a-zurueck:active{transform:none}
+  :root:root .plan-tile[aria-pressed="true"]::after,:root:root .plan-tile.on::after,.a-sheet,.a-abdunkeln{animation:none}
+}
