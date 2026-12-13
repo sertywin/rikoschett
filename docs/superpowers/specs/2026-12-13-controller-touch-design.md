@@ -43,7 +43,9 @@ Startseite, das in die Einstellungen führt. Es soll von Anfang an mit dem Contr
 - Gamepad-Knöpfe nach „standard mapping“: 0 A, 1 B, 2 X, 3 Y, 4 L1, 5 R1, 6 L2, 7 R2, 8 Select, 9 Start,
   10 L3, 11 R3, 12 bis 15 Steuerkreuz hoch, runter, links, rechts. Achsen 0/1 linker Stick, 2/3 rechter Stick.
 - Formklau lädt `plan.css`, `plan.js`, `profil.js` von hier: nicht umbenennen, nichts brechen. Formklau lädt auch
-  `apfel.js`, bekommt die Menübedienung also mit.
+  `apfel.js`, bekommt die Menübedienung also mit. Formklau liest selbst keine Gamepads; wer dort einen Controller
+  drückt, bewegt nur den Fokus. Das ist hinnehmbar; Formklau kann später `Apfel.controller.menue(false)` im Spiel
+  aufrufen (eigener PR dort, nicht Teil dieser Reihe).
 - Tests: `node tests/alle.mjs` (Node-Tests und Seiten-Tests in Headless-Chrome). Gamepads lassen sich dort über
   ein überschriebenes `navigator.getGamepads` vortäuschen.
 - Kein Gedankenstrich in Texten der Oberfläche.
@@ -70,7 +72,9 @@ Startseite, das in die Einstellungen führt. Es soll von Anfang an mit dem Contr
   - **Darstellung:** Segmente „Automatisch · Hell · Dunkel“ (Automatisch = Systemeinstellung, heute schon das
     Verhalten von `thema.js`, wenn nichts gespeichert ist). Schalter „Transparenz reduzieren“ (setzt `a-ohne-glas`
     auf allen Seiten, weil Safari die Systemeinstellung nicht zuverlässig meldet).
-  - **Spiele:** Schalter „Demo-Funktionen“ (dasselbe wie der heutige Demo-Knopf).
+  - **Spiele:** Schalter „Demo-Funktionen“, genau wie der heutige Demo-Knopf: nur sichtbar, wenn der Demo-Knopf
+    heute sichtbar wäre (Tab einmal mit `?demo` geöffnet), und gilt wie heute nur für diesen Tab (`sessionStorage`).
+    Ist er nicht sichtbar, entfällt die Gruppe „Spiele“ ganz. *(Entscheidung des Entwurfs: die Demo bleibt versteckt.)*
   - **Controller:** Zeile mit Status („Verbunden: <Name>“ oder „Kein Controller. Drück eine Taste am Controller.“)
     und eine Zeile „Tastenbelegung“, die ein zweites Blatt mit der Belegung für Menüs, Rikoschett und Hakenschlag zeigt.
 - Gespeichert in `localStorage`, gültig auf allen Seiten: Thema wie heute unter `spiele-theme`, Transparenz unter
@@ -90,6 +94,11 @@ Startseite, das in die Einstellungen führt. Es soll von Anfang an mit dem Contr
   Textfeldern: Fokus, die iPad-Tastatur erscheint).
 - **B** = zurück: offenes Menü oder Sheet schließen (wie Esc), sonst nichts.
 - **Start** = den Los-Knopf der Seite drücken (`.a-los` Hauptknopf), wenn einer sichtbar ist.
+- **Eine Regel überall, auch in Pause und Ende:** A klickt immer das fokussierte Element. Öffnet sich Pause oder
+  Ende, liegt der Fokus schon auf der Hauptaktion (Weiter bzw. Revanche/Nochmal), also wirkt A sofort wie gewohnt.
+  B ist immer „zurück“ (Sheet schließen, in der Pause: weiter spielen; im Ende: zum Menü). Alle anderen Ziele
+  (Alle Spiele, Neu starten, Karte wechseln, Leiste oben) erreicht man mit dem Steuerkreuz.
+  *(Entscheidung des Entwurfs, damit sich beide Controller-Spiele gleich anfühlen.)*
 - Fokusring: der vorhandene blaue Ring (`:focus-visible`). Er erscheint erst, wenn der Controller benutzt wird;
   mit Maus oder Finger bleibt alles wie heute.
 - Erster Druck ohne Fokus: Fokus auf den Los-Knopf, sonst auf das erste bedienbare Element oben links.
@@ -109,8 +118,9 @@ Startseite, das in die Einstellungen führt. Es soll von Anfang an mit dem Contr
   (Steuerung, Power-ups). Die HTML-Leiste oben (Zurück, Demo, Steuerung, Power-ups, Ton, Hell/Dunkel) ist von dort
   aus erreichbar, wenn man oben über den Rand hinaus drückt (und umgekehrt). Online-Lobby (HTML-Sheet) über die
   zentrale Menübedienung.
-- **Pause:** A weiter, B oder Y zum Menü (heute „Q“).
-- **Ende:** A Revanche, B Menü, Y Lobby (online).
+- **Pause und Ende:** nach der allgemeinen Regel aus Abschnitt 2. Die Klickflächen von Pause und Ende (Weiter,
+  Menü, Revanche, Lobby) sind per Steuerkreuz erreichbar, der Fokus liegt beim Öffnen auf Weiter bzw. Revanche,
+  B = Weiter (Pause) bzw. Menü (Ende). Start in der Pause = weiter (wie heute).
 - Angezeigte Hinweise und Tastenkappen auf dem Canvas zeigen Controller-Symbole statt Tasten, solange zuletzt der
   Controller benutzt wurde (z. B. „Ⓐ Los“ statt „Leertaste“).
 
@@ -137,6 +147,9 @@ Startseite, das in die Einstellungen führt. Es soll von Anfang an mit dem Contr
     Schießen schräg nach unten zielen. Das Feld erscheint dort, wo der Daumen aufsetzt (linke Bildhälfte).
   - Rechts unten zwei große runde Knöpfe: **Springen** (halten springt höher, Doppelsprung) und **Schießen** (halten).
   - Oben ein **Pause-Knopf** (Glas-Kreis 44), auch mit Maus sichtbar, weil es heute gar keinen gibt.
+- Die Bildschirmsteuerung steuert **den Menschen an diesem Gerät**, also auch Rot, wenn man online als Gast
+  mitspielt (die Touch-Eingabe geht dann wie die Tasten in das Senden an den Gastgeber).
+  *(Entscheidung des Entwurfs, damit man vom iPad aus online mitspielen kann.)*
 - **Meine Entscheidung (noch korrigierbar):** Touch steuert nur einen Spieler. „Zu zweit an einem Gerät“ bleibt
   bei Tastatur; auf Touch-Geräten ohne Tastatur wird bei „Mensch“ als Gegner ein Hinweis gezeigt, dass Spieler 2
   eine Tastatur braucht.
