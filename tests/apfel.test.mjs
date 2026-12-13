@@ -67,3 +67,45 @@ test('Apfel: CSS mit Glas, Rückfall ohne Glas und ohne Bewegung, ohne Rummel-Sc
   const sc = lies('schriften/schriften.css');
   assert.match(sc, /font-family:\s*'Inter'/);
 });
+
+// Weiche (apfel/weiche.js): mit Demo die Apfel-Fassung einer Seite, ohne Demo die alte Rummel-Seite
+function weiche(pfad, suche, flagge) {
+  const speicher = new Map(flagge == null ? [] : [['spiele-demo', flagge]]);
+  const ziel = [];
+  const c = {
+    location: { pathname: pfad, search: suche, hash: '#x', replace: u => ziel.push(u) },
+    sessionStorage: { getItem: k => (speicher.has(k) ? speicher.get(k) : null), setItem: (k, v) => speicher.set(k, String(v)) },
+    URLSearchParams
+  };
+  c.window = c;
+  vm.createContext(c);
+  vm.runInContext(lies('apfel/weiche.js'), c);
+  return { ziel: ziel[0] || null, flagge: speicher.get('spiele-demo') ?? null, Weiche: c.Weiche };
+}
+
+test('Weiche: ohne Demo bleibt die Rummel-Seite', () => {
+  assert.equal(weiche('/rikoschett/spiele.html', '', null).ziel, null);
+  assert.equal(weiche('/rikoschett/index.html', '?join=AB', '0').ziel, null);
+});
+test('Weiche: mit ?demo oder eingeschalteter Demo zur Apfel-Fassung, Adresse bleibt erhalten', () => {
+  const a = weiche('/rikoschett/spiele.html', '?demo&lobby=ABCDE', null);
+  assert.equal(a.ziel, 'spiele-apfel.html?demo&lobby=ABCDE#x');
+  assert.equal(a.flagge, '1', '?demo gilt danach im ganzen Tab');
+  assert.equal(weiche('/rikoschett/index.html', '?join=AB', '1').ziel, 'rikoschett-apfel.html?join=AB#x');
+  assert.equal(weiche('/rikoschett/', '', '1').ziel, 'rikoschett-apfel.html#x', 'Ordner = Rikoschett');
+  for (const s of ['groessen', 'hakenschlag', 'querschlaeger', 'rauswurf'])
+    assert.equal(weiche(`/rikoschett/${s}.html`, '', '1').ziel, `${s}-apfel.html#x`);
+});
+test('Weiche: Apfel-Fassung bleibt, außer die Demo wurde ausgeschaltet', () => {
+  const a = weiche('/rikoschett/groessen-apfel.html', '', null);
+  assert.equal(a.ziel, null); assert.equal(a.flagge, '1', 'Apfel direkt geöffnet schaltet die Demo ein');
+  assert.equal(weiche('/rikoschett/groessen-apfel.html', '', '1').ziel, null);
+  assert.equal(weiche('/rikoschett/groessen-apfel.html', '?host=AB', '0').ziel, 'groessen.html?host=AB#x');
+  assert.equal(weiche('/rikoschett/rikoschett-apfel.html', '', '0').ziel, 'index.html#x');
+  assert.equal(weiche('/rikoschett/groessen-apfel.html', '?demo', '0').ziel, null, '?demo schlägt die gemerkte Wahl');
+});
+test('Weiche: unbekannte Seiten bleiben unberührt, pruefen() entscheidet neu', () => {
+  assert.equal(weiche('/formklau/index2.html', '?demo', null).ziel, null);
+  const w = weiche('/rikoschett/spiele.html', '', null);
+  assert.equal(typeof w.Weiche.pruefen, 'function');
+});

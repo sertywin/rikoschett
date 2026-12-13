@@ -5,8 +5,28 @@ selbst einsetzt: **Der Inhalt bleibt flach** (Karten, gruppierte Listen, Spielfl
 Bedienebene**, die über dem Inhalt schwebt (Leiste oben, Los, Anzeigen im Spiel, Dialoge). Hell und Dunkel folgen
 der Systemeinstellung oder dem runden Knopf oben rechts (Mond = Dunkel einschalten, Sonne = Hell).
 
-Seit 2026-12-13 ersetzt Apfel den Rummel ([rummel.md](rummel.md)). Der Aufbau der Menüs bleibt (Schritte, alles auf
-einen Blick, Los unten rechts), nur das Aussehen ist neu. Entwurf: [superpowers/specs/2026-12-13-apfel-design.md](superpowers/specs/2026-12-13-apfel-design.md).
+Apfel ist das Aussehen **in der Demo** (seit 2026-12-13). Ohne Demo bleibt der Rummel ([rummel.md](rummel.md)). Der Aufbau
+der Menüs ist in beiden gleich (Schritte, alles auf einen Blick, Los unten rechts), nur das Aussehen unterscheidet sich.
+
+## Zwei Fassungen und die Weiche
+
+Jede Seite gibt es zweimal: die Rummel-Seite (`spiele.html`, `index.html`, `groessen.html`, `hakenschlag.html`,
+`querschlaeger.html`, `rauswurf.html`) und daneben ihre Apfel-Fassung (`spiele-apfel.html`, `rikoschett-apfel.html`,
+`groessen-apfel.html`, `hakenschlag-apfel.html`, `querschlaeger-apfel.html`, `rauswurf-apfel.html`).
+`apfel/weiche.js` ist das erste Skript jeder Seite und entscheidet:
+
+- `?demo` in der Adresse oder die im Tab gemerkte Demo (`sessionStorage 'spiele-demo' = '1'`): Rummel-Seite leitet auf
+  die Apfel-Fassung um. Adresse (Code, Lobby) und `#` bleiben erhalten, ein `?demo` gilt danach im ganzen Tab.
+- Demo im Tab ausgeschaltet (`'0'`): die Apfel-Fassung leitet zurück auf die Rummel-Seite.
+- Eine Apfel-Fassung direkt geöffnet schaltet die Demo im Tab ein.
+- Der Demo-Knopf im Startmenü fragt nach dem Umschalten `Weiche.pruefen()`, außer mitten in einer Lobby (die
+  Verbindung risse sonst ab); dann wechselt das Aussehen beim nächsten Seitenwechsel.
+
+Die Links zwischen den Seiten zeigen in beiden Fassungen auf die Rummel-Namen (`spiele.html` …); die Weiche führt
+weiter. Ein Freund, der ohne Demo einem Spiel beitritt, sieht den Rummel-Look; gespielt wird gleich.
+**Änderungen an einem Spiel gehören in beide Dateien.** Tests: `tests/run.html` (Rikoschett, Rummel) und
+`tests/run-apfel.html` (Rikoschett, Apfel) mit denselben Testdateien; die Seiten-Tests (`seite.html`) prüfen die
+Apfel-Fassungen; die Online-Tests (`*-e2e.mjs`) mit der Adresse der gewünschten Fassung aufrufen. Entwurf: [superpowers/specs/2026-12-13-apfel-design.md](superpowers/specs/2026-12-13-apfel-design.md).
 
 ## Dateien
 
@@ -15,10 +35,11 @@ einen Blick, Los unten rechts), nur das Aussehen ist neu. Entwurf: [superpowers/
 | `apfel/apfel.css` | Alle Farben (setzt die gemeinsamen Namen jeder Seite: `--sheet`, `--ink`, `--p1` …), Glas mit Rückfall, Textstile, Bausteine, und das iOS-Aussehen der Menü-Bausteine aus `plan.css` |
 | `apfel/apfel.js` | `Apfel.TOENE` (Profilfarben), `Apfel.FARBEN` (Systemfarben für Zeichenflächen), `Apfel.glas()` (Glas auf Canvas), `Apfel.symbol()` (Symbole wie SF Symbols), `Apfel.SCHRIFT`; Sonne/Mond im Hell/Dunkel-Knopf |
 | `tests/apfel-muster.html` | Musterblatt: jeder Baustein einmal, in Hell und Dunkel |
-| `tests/apfel.test.mjs` | Farben, Kontrast der Profilfarben, Pflichtteile des Stils |
+| `apfel/weiche.js` | Weiche: mit Demo die Apfel-Fassung, ohne Demo die Rummel-Seite |
+| `tests/apfel.test.mjs` | Farben, Kontrast der Profilfarben, Pflichtteile des Stils, Weiche |
 | `plan.css`, `plan.js` | Menü-Bausteine. Bleiben unverändert, weil Formklau sie von hier lädt |
 
-Jede Seite lädt `thema.js` → `schriften/schriften.css` → `plan.css` → `apfel/apfel.css` → `plan.js` → `apfel/apfel.js`.
+Jede Apfel-Fassung lädt `apfel/weiche.js` → `thema.js` → `schriften/schriften.css` → `plan.css` → `apfel/apfel.css` → `plan.js` → `apfel/apfel.js`.
 Querschläger und Rauswurf brauchen die Menü-Bausteine aus `plan.css`/`plan.js` nicht und laden nur
 `thema.js` → `schriften/schriften.css` → `apfel/apfel.css` → `apfel/apfel.js`; ihre Kacheln und Segmented Controls
 sind `.a-kachel` und `.a-segmente`.
