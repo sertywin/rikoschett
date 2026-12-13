@@ -141,7 +141,7 @@ Startseite, das in die Einstellungen führt. Es soll von Anfang an mit dem Contr
 ### 5. Rauswurf: Touch (rauswurf.html)
 
 - Nur auf Geräten mit Touch (`pointer: coarse`), sonst unsichtbar.
-- **Bildschirmsteuerung für einen Spieler** (Blau) im laufenden Spiel, halbdurchsichtiges Glas, damit das Spielfeld
+- **Bildschirmsteuerung für einen Spieler** im laufenden Spiel, halbdurchsichtiges Glas, damit das Spielfeld
   sichtbar bleibt:
   - Links unten ein Steuerfeld: Daumen nach links/rechts = laufen, nach unten = durch Plattformen fallen bzw. mit
     Schießen schräg nach unten zielen. Das Feld erscheint dort, wo der Daumen aufsetzt (linke Bildhälfte).
