@@ -239,6 +239,15 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 /* Kreis um die Wahl und Ränder von Hand (plan.js) gibt es nicht: die Wahl zeigt der blaue Ring */
 :root:root .plan-kreis,.plan-rand{display:none!important}
 
+/* Demo (plan.js, .ui-neu): kein Wackeln, Eindrücken und Aufploppen von Hand, kein umblätterndes Blatt zwischen
+   den Seiten; stattdessen kurzes Überblenden wie zwischen zwei Ansichten einer App */
+:root:root.ui-neu [data-hand]:hover:not(:disabled),:root:root.ui-neu .plan-auf,:root:root.ui-neu .plan-auf:hover{animation:none}
+:root:root.ui-neu [data-hand]:active:not(:disabled){translate:none;scale:none}
+:root:root.ui-neu .plan-tile:active:not(:disabled){transform:scale(.97)}
+::view-transition-old(root){animation:a-aus .22s var(--a-feder) both;transform-origin:50% 50%}
+::view-transition-new(root){animation:a-ein .22s var(--a-feder) both}
+@keyframes a-aus{to{opacity:0}}
+
 /* ---------- Dialoge ---------- */
 .a-abdunkeln{position:fixed;inset:0;background:var(--a-abdunkeln);animation:a-ein .3s var(--a-feder) both}
 .a-sheet{position:relative;box-sizing:border-box;padding:24px;border-radius:var(--a-r-sheet);color:var(--a-label);
@@ -254,4 +263,5 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   :root:root .theme-toggle,:root:root .sound-toggle,:root:root .a-rund,button.a-zeile,a.a-zeile,.a-feld{transition:none}
   :root:root .plan-tile:active,:root:root .plan-go:active,.a-knopf:active,.a-zurueck:active{transform:none}
   :root:root .plan-tile[aria-pressed="true"]::after,:root:root .plan-tile.on::after,.a-sheet,.a-abdunkeln{animation:none}
+  ::view-transition-old(root),::view-transition-new(root){animation:none}
 }
