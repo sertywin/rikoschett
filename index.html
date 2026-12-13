@@ -327,6 +327,7 @@ document.addEventListener('fullscreenchange', resize);
 const keys = new Set(), pressed = new Set();
 const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter']);
 addEventListener('keydown', e => {
+  if (e.isTrusted) padZuletzt = false;   // Tastatur: kein Controller-Ring mehr
   // Enter oder Leertaste auf einem Knopf der Leiste lösen den Knopf aus, nicht das Spiel
   if ((e.code === 'Enter' || e.code === 'Space') && e.target.closest && e.target.closest('.a-leiste, .theme-toggle')) return;
   if (!lobbyOpen()) firstGesture();
@@ -386,8 +387,9 @@ function readInput(defs, gp) {
   }
   return { thr, rot, fire };
 }
+// Start am Controller = Los (A drückt im Menü die markierte Fläche, siehe padMenue)
 const startPressed = () => pressed.has('Space') || pressed.has('Enter') || pressed.has('NumpadEnter') ||
-  pads.some(p => p.edge(0) || p.edge(9));
+  pads.some(p => p.edge(9));
 
 // ================== Audio ==================
 let AC = null, master = null, muted = false;
@@ -2934,6 +2936,73 @@ function drawSandbox() {
 // Hotspots tragen Aktionscodes; ein Klick legt den Code in `pressed`, handleMeta wertet ihn aus.
 let hotspots = [], hoverCode = null, menu = null; // menu: null | 'controls' | 'pups'
 function hot(x, y, w, h, code) { hotspots.push({ x, y, w, h, code }); }
+
+// ================== Controller im Menü ==================
+// Im Titel, in den Fenstern, in der Pause und im Ende markiert der Controller eine Klickfläche (Code in padFokus):
+// Steuerkreuz oder Stick wandert räumlich (Apfel.naechstes), A drückt sie wie ein Mausklick, B ist zurück, Start Los.
+// Im Spiel bleibt alles wie gehabt (readInput). Den blauen Ring gibt es nur, solange zuletzt der Controller benutzt wurde.
+let padFokus = null, padZuletzt = false, padZustand = '', padHalten = null;
+const PAD_RICHTUNG = [[12, 'hoch'], [13, 'runter'], [14, 'links'], [15, 'rechts']];
+function padZiele() {
+  const client = net && net.role === 'client';
+  if (!((state === 'title' && !client) || state === 'over' || (state === 'play' && paused))) return [];
+  // ohne Leerflächen und ohne die Fläche „Klick daneben schließt“, die den ganzen Schirm deckt
+  return hotspots.filter(h => h.code !== 'Noop' && h.code !== 'SbField' && !(h.w >= W * 0.9 && h.h >= H * 0.9));
+}
+function padStandard() {
+  if (menu) return 'Close';
+  if (state === 'title') return 'Go';
+  if (state === 'play' && paused) return 'Escape';
+  if (state === 'over') return 'Space';
+  return null;
+}
+function padRichtung() {
+  for (const [i, r] of PAD_RICHTUNG) if (pads.some(p => p.now[i])) return r;
+  for (const p of pads) {
+    const ax = p.ax[0] || 0, ay = p.ax[1] || 0;
+    if (Math.max(Math.abs(ax), Math.abs(ay)) > 0.5) return Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'rechts' : 'links') : (ay > 0 ? 'runter' : 'hoch');
+  }
+  return null;
+}
+// einmal pro Bild nach pollPads und vor handleMeta; ms für die Wiederholung beim Halten (sofort, 400 ms, dann alle 120 ms)
+function padMenue(ms) {
+  if (lobbyOpen()) { padHalten = null; return; }
+  const ziele = padZiele();
+  if (!ziele.length) { padFokus = null; padHalten = null; return; }
+  const zustand = state + '|' + paused + '|' + menu;
+  if (zustand !== padZustand) { padZustand = zustand; padFokus = padStandard(); }
+  if (!ziele.some(h => h.code === padFokus)) { const s = padStandard(); padFokus = ziele.some(h => h.code === s) ? s : ziele[0].code; }
+  const r = padRichtung();
+  if (r) {
+    const neu = !padHalten || padHalten.r !== r;
+    if (neu || ms >= padHalten.naechste) {
+      padHalten = { r, naechste: ms + (neu ? 400 : 120) };
+      padZuletzt = true;
+      const i = Apfel.naechstes(ziele.find(h => h.code === padFokus), r, ziele);
+      if (i >= 0) padFokus = ziele[i].code;
+    }
+  } else padHalten = null;
+  if (pads.some(p => p.edge(0))) { padZuletzt = true; pressed.add(padFokus); }
+  if (pads.some(p => p.edge(1))) {
+    padZuletzt = true;
+    const zurueck = menu ? 'Close' : (state === 'play' && paused) || state === 'over' ? 'Escape' : null;
+    if (zurueck) pressed.add(zurueck);
+  }
+  if (pads.some(p => p.edge(9))) padZuletzt = true;
+}
+// blauer Fokusring um die markierte Fläche (über allem, nach render); gibt das Rechteck zurück oder null
+function zeichnePadFokus() {
+  if (!padZuletzt || !padFokus || lobbyOpen()) return null;
+  const h = padZiele().find(z => z.code === padFokus);
+  if (!h) return null;
+  const r = { x: h.x - 3, y: h.y - 3, w: h.w + 6, h: h.h + 6 };
+  ctx.save();
+  ctx.setTransform(K * DPR, 0, 0, K * DPR, VX * DPR, VY * DPR);
+  kapsel(r.x, r.y, r.w, r.h, Math.min(22, r.h / 2));
+  ctx.lineWidth = 4; ctx.strokeStyle = AF.blau + '80'; ctx.stroke();
+  ctx.restore();
+  return r;
+}
 // Aufklappfenster über dem Menü; Klick daneben oder Esc schließt
 function drawMenu() {
   hotspots = [];
@@ -3558,8 +3627,8 @@ function handleMeta() {
     if (planInput()) return;
     // Tastatur nur fürs Wesentliche: Spielart wählen und starten
     const n = MENU_OPTS.length;
-    if (key('ArrowUp', 'KeyW') || pads.some(p => p.edge(12))) { selectOpt((menuSel + n - 1) % n); SFX.click(); }
-    if (key('ArrowDown', 'KeyS') || pads.some(p => p.edge(13))) { selectOpt((menuSel + 1) % n); SFX.click(); }
+    if (key('ArrowUp', 'KeyW')) { selectOpt((menuSel + n - 1) % n); SFX.click(); }
+    if (key('ArrowDown', 'KeyS')) { selectOpt((menuSel + 1) % n); SFX.click(); }
     for (let i = 0; i < n; i++) if (pressed.has('Opt' + i)) return runOpt(i);
     if (startPressed()) return runOpt(menuSel);
   } else if (state === 'play') {
@@ -3929,6 +3998,7 @@ function step(now, draw) {
   // rAF- und performance.now()-Zeitstempel können sich beim Tab-Wechsel überholen → dt nie negativ
   const dt = clamp((now - last) / 1000, 0, 0.033); last = Math.max(last, now); time += dt;
   pollPads();
+  padMenue(now);
   handleMeta();
   if (net && net.role === 'client') {
     // Client simuliert nicht selbst – er zeigt nur den Zustand des Hosts an
@@ -3939,7 +4009,7 @@ function step(now, draw) {
   else ambient(dt);
   if (notice) notice.t -= dt;
   netTick(dt, now);
-  if (draw) render();
+  if (draw) { render(); zeichnePadFokus(); }
   pressed.clear();
 }
 addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) netSend({ t: 'bye' }); });
@@ -3955,9 +4025,9 @@ function hotspotAt(e) {
   const [x, y] = canvasPos(e);
   return hotspots.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
 }
-cv.addEventListener('mousemove', e => { mouseXY = canvasPos(e); const h = hotspotAt(e), live = h && h.code !== 'Noop'; hoverCode = live ? h.code : null; cv.style.cursor = live ? 'pointer' : ''; });
+cv.addEventListener('mousemove', e => { padZuletzt = false; mouseXY = canvasPos(e); const h = hotspotAt(e), live = h && h.code !== 'Noop'; hoverCode = live ? h.code : null; cv.style.cursor = live ? 'pointer' : ''; });
 cv.addEventListener('mouseleave', () => { mouseXY = null; hoverCode = null; pressCode = null; cv.style.cursor = ''; });
-cv.addEventListener('mousedown', e => { const h = hotspotAt(e); pressCode = h ? h.code : null; });   // Demo-Menü: Kachel eindrücken
+cv.addEventListener('mousedown', e => { padZuletzt = false; const h = hotspotAt(e); pressCode = h ? h.code : null; });   // Demo-Menü: Kachel eindrücken
 addEventListener('mouseup', () => { pressCode = null; });
 cv.addEventListener('click', e => { const h = hotspotAt(e); if (h) { audioInit(); lastClick = canvasPos(e); pressed.add(h.code); } });
 // Canvas lädt Webfonts nicht von selbst nach, also explizit anfordern
