@@ -9,6 +9,8 @@
 //   Apfel.SCHRIFT                : Schriftstapel für ctx.font (SF auf Apple-Geräten, sonst Inter)
 //   Apfel.glas(c, x, y, w, h, r, o): Glas-Kapsel auf einer Zeichenfläche (ohne Unschärfe), o: { dunkel, tint }
 //   Apfel.ring(c, cx, cy, r, o)   – Ringknauf (Zurück, Los) auf einer Zeichenfläche, o: { symbol, dunkel, zeit }
+//   Apfel.figur(farbe, groesse, o) – Figur zur Profilfarbe (eigene Form je Farbe) als SVG-Zeichenkette
+//   Apfel.figurBild(farbe, groesse, dunkel) – dieselbe Figur als Bild für Zeichenflächen (null, solange sie lädt)
 //   Apfel.symbol(name, groesse)  : Symbol im Stil von SF Symbols als SVG-Zeichenkette (currentColor)
 (function () {
   var root = document.documentElement;
@@ -145,9 +147,103 @@
     return '<svg class="a-symbol" viewBox="0 0 24 24" width="' + g + '" height="' + g + '" aria-hidden="true" focusable="false">' + (S[name] || '') + '</svg>';
   }
 
+
+  // ---------- Figuren: eine pro Profilfarbe (Avatar, Farbwahl, Punkte in Lobby und Ranglisten) ----------
+  // Jede Farbe hat ihre eigene Form, damit man sich auch ohne Farbsehen erkennt (Rot/Grün, Orange/Gelb). Gezeichnet
+  // wie eine weiche Kugel: Licht oben links, dunklerer Rand, Glanzlicht, ab 28 px ein Schein in der eigenen Farbe.
+  // Alle Gesichter freundlich und schlicht (zwei Augen, ein Mund), damit sie auch winzig funktionieren.
+  //   Apfel.figur(schluessel, groesse, { dunkel }) – SVG-Zeichenkette, Ansichtsfeld 100 × 100
+  function hexMisch(hex, ziel, t) {
+    var a = [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
+    var b = ziel === 'w' ? [255, 255, 255] : [0, 0, 0];
+    return '#' + a.map(function (v, i) { return ('0' + Math.round(v + (b[i] - v) * t).toString(16)).slice(-2); }).join('');
+  }
+  function zacken(n, ra, ri, cx, cy, dreh) {   // Stern- und Sonnenform als Punktliste
+    var p = [];
+    for (var i = 0; i < n * 2; i++) {
+      var a = dreh + i * Math.PI / n, r = i % 2 ? ri : ra;
+      p.push((cx + Math.cos(a) * r).toFixed(1) + ' ' + (cy + Math.sin(a) * r).toFixed(1));
+    }
+    return 'M' + p.join('L') + 'Z';
+  }
+  function kreise(l) { return l.map(function (c) { return '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="' + c[2] + '"/>'; }).join(''); }
+  var blume = [], i;
+  for (i = 0; i < 6; i++) blume.push([+(50 + Math.cos(i * Math.PI / 3 - Math.PI / 2) * 27).toFixed(1), +(52 + Math.sin(i * Math.PI / 3 - Math.PI / 2) * 27).toFixed(1), 17]);
+  blume.push([50, 52, 26]);
+  var FORMEN = {
+    kugel: '<circle cx="50" cy="52" r="40"/>',
+    herz: '<path d="M50 90C22 70 8 54 9 36C10 21 22 12 35 13C43 14 48 19 50 24C52 19 57 14 65 13C78 12 90 21 91 36C92 54 78 70 50 90Z"/>',
+    kleeblatt: kreise([[50, 29, 22], [73, 52, 22], [50, 75, 22], [27, 52, 22], [50, 52, 22]]),
+    blume: kreise(blume),
+    sonne: '<path d="' + zacken(12, 46, 36, 50, 52, -Math.PI / 2) + '" stroke-width="7" stroke-linejoin="round"/>',
+    wolke: kreise([[27, 60, 17], [44, 44, 22], [65, 41, 21], [79, 59, 15]]) + '<rect x="10" y="56" width="82" height="28" rx="14"/>',
+    stern: '<path d="' + zacken(5, 46, 24, 50, 56, -Math.PI / 2) + '" stroke-width="12" stroke-linejoin="round"/>',
+    quadrat: '<rect x="11" y="13" width="78" height="78" rx="26"/>'
+  };
+  // Gesicht je Figur: Augen (offen, froh = Bögen, zwinkern), Mund (Lächeln, offen, klein rund), Wangen
+  var FIGUREN = {
+    blau: { form: 'kugel', name: 'Kugel', augen: 'offen', mund: 'laecheln' },
+    rot: { form: 'herz', name: 'Herz', augen: 'froh', mund: 'laecheln', y: -2 },
+    gruen: { form: 'kleeblatt', name: 'Kleeblatt', augen: 'offen', mund: 'offen' },
+    lila: { form: 'blume', name: 'Blume', augen: 'zwinkern', mund: 'laecheln' },
+    orange: { form: 'sonne', name: 'Sonne', augen: 'offen', mund: 'offen' },
+    pink: { form: 'wolke', name: 'Wolke', augen: 'offen', mund: 'laecheln', wangen: true, y: 6 },
+    gelb: { form: 'stern', name: 'Stern', augen: 'offen', mund: 'rund', y: 4 },
+    braun: { form: 'quadrat', name: 'Würfel', augen: 'froh', mund: 'offen' }
+  };
+  var figurNr = 0, TINTE = '#1C1C1E';
+  function gesicht(f, klein) {
+    var y = 50 + (f.y || 0), h = '', auge = function (x, art) {
+      if (art === 'froh') return '<path d="M' + (x - 6) + ' ' + (y + 1) + 'q6 -8 12 0" fill="none" stroke="' + TINTE + '" stroke-width="4.5" stroke-linecap="round"/>';
+      return '<ellipse cx="' + x + '" cy="' + y + '" rx="5.6" ry="7.2" fill="' + TINTE + '"/>' +
+        (klein ? '' : '<circle cx="' + (x + 1.8) + '" cy="' + (y - 2.6) + '" r="2" fill="#fff"/>');
+    };
+    h += auge(39, f.augen === 'zwinkern' ? 'froh' : f.augen) + auge(61, f.augen);
+    var m = y + 13;
+    if (f.mund === 'laecheln') h += '<path d="M41 ' + m + 'q9 9 18 0" fill="none" stroke="' + TINTE + '" stroke-width="4.5" stroke-linecap="round"/>';
+    else if (f.mund === 'offen') h += '<path d="M40 ' + (m - 1) + 'h20q0 12 -10 12t-10 -12z" fill="' + TINTE + '"/>' +
+      (klein ? '' : '<path d="M44.5 ' + (m + 8) + 'q5.5 -5 11 0q-5.5 4 -11 0z" fill="#FF6B6B"/>');
+    else if (f.mund === 'rund') h += '<ellipse cx="50" cy="' + (m + 1) + '" rx="4.2" ry="5" fill="' + TINTE + '"/>';
+    if (f.wangen && !klein) h += '<ellipse cx="30" cy="' + (y + 9) + '" rx="5" ry="3" fill="#fff" opacity=".35"/><ellipse cx="70" cy="' + (y + 9) + '" rx="5" ry="3" fill="#fff" opacity=".35"/>';
+    return h;
+  }
+  function figur(k, groesse, o) {
+    o = o || {};
+    var g = groesse || 44, th = o.dunkel === undefined ? thema() : (o.dunkel ? 'dark' : 'light');
+    var schl = FIGUREN[k] ? k : 'blau', f = FIGUREN[schl], hex = FARBEN[th][schl];
+    var id = 'a-fig-' + (++figurNr), klein = g < 24, schein = g >= 28, form = FORMEN[f.form];
+    // Farben als CSS-Variable (folgen Hell/Dunkel ohne Neuzeichnen); die Hex-Werte stehen als Rückfall daneben
+    // (o.fest: nur Hex, für Bilder auf Zeichenflächen, wo es keine CSS-Variablen gibt)
+    var v = o.fest ? null : 'var(--a-' + schl + ',' + hex + ')';
+    var stopp = function (off, hx, css) { return '<stop offset="' + off + '" stop-color="' + hx + '"' + (v ? ' style="stop-color:' + css + '"' : '') + '/>'; };
+    var mal = function (hx) { return v ? ' fill="' + hx + '" stroke="' + hx + '" style="fill:' + v + ';stroke:' + v + '"' : ' fill="' + hx + '" stroke="' + hx + '"'; };
+    return '<svg class="a-figur" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="' + g + '" height="' + g + '" role="img" aria-label="' + f.name + '" style="overflow:visible">' +
+      '<defs><radialGradient id="' + id + 'v" gradientUnits="userSpaceOnUse" cx="38" cy="32" r="72">' +
+      stopp(0, hexMisch(hex, 'w', 0.5), 'color-mix(in srgb,' + v + ' 50%,#fff)') + stopp(0.55, hex, v) +
+      stopp(1, hexMisch(hex, 's', 0.28), 'color-mix(in srgb,' + v + ' 72%,#000)') + '</radialGradient>' +
+      '<radialGradient id="' + id + 'g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
+      (schein ? '<filter id="' + id + 's" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7"/></filter>' : '') + '</defs>' +
+      (schein ? '<g' + mal(hex) + ' opacity=".45" filter="url(#' + id + 's)" transform="translate(0 6)">' + form + '</g>' : '') +
+      '<g fill="url(#' + id + 'v)" stroke="url(#' + id + 'v)">' + form + '</g>' +
+      (klein ? '' : '<ellipse cx="36" cy="27" rx="15" ry="8" fill="url(#' + id + 'g)" transform="rotate(-24 36 27)"/>') +
+      gesicht(f, klein) + '</svg>';
+  }
+  // Figur als Bild für Zeichenflächen (je Farbe, Größe und Thema einmal gebaut). Gibt das Bild zurück, sobald es
+  // geladen ist, vorher null (dann zeichnet die Seite im nächsten Bild noch ihren Farbpunkt).
+  var figurBilder = {};
+  function figurBild(k, groesse, dunkel) {
+    var key = k + ':' + groesse + ':' + (dunkel ? 1 : 0), b = figurBilder[key];
+    if (!b) {
+      b = figurBilder[key] = new Image();
+      b.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(figur(k, groesse, { dunkel: !!dunkel, fest: true }));
+    }
+    return b.complete && b.naturalWidth ? b : null;
+  }
+
+
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
-  window.Apfel = { TOENE: TOENE, REIHE: REIHE, FARBEN: FARBEN, farben: farben, SCHRIFT: SCHRIFT, glas: glas, ring: ring, symbol: symbol, SYMBOLE: S };
+  window.Apfel = { TOENE: TOENE, REIHE: REIHE, FARBEN: FARBEN, farben: farben, SCHRIFT: SCHRIFT, glas: glas, ring: ring, symbol: symbol, SYMBOLE: S, figur: figur, figurBild: figurBild, FIGUREN: FIGUREN };
 
   // Große Momente (früher Krakel- oder Leuchtschrift) sind schlichter, fetter Text; Ränder von Hand gibt es nicht
   if (window.Plan) {

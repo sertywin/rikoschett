@@ -47,6 +47,10 @@
   .score:empty{display:none}
   .score > span{display:inline-flex;align-items:center;gap:7px;min-width:0}
   .score > span::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--pc)}
+  /* mit Profilfarbe: die Figur dieser Farbe (Apfel.figur) statt des Punkts */
+  .score > span.f{gap:6px}
+  .score > span.f::before{content:none}
+  .score .fig{flex:none;display:grid}
   .score .n{overflow:hidden;text-overflow:ellipsis;color:var(--a-label2)}
   .score b{font-weight:600;font-variant-numeric:tabular-nums}
   .score .s1{--pc:var(--p1)} .score .s2{--pc:var(--p2)} .score .s3{--pc:var(--p3)} .score .s4{--pc:var(--p4)}
@@ -260,6 +264,8 @@
     .sheet:has(> #start[hidden]) .a-zurueck{width:44px;padding:0;justify-content:center;font-size:0;gap:0}
     .score{gap:12px;padding:0 14px}
     .score .n{max-width:7.5em}
+    .score > span.f{gap:4px}   /* Figur etwas kleiner, damit die Namen Platz behalten */
+    .score .fig svg{width:18px;height:18px}
     #end{padding-left:0;padding-right:0}
     #end .g-ende{padding-left:16px;padding-right:16px}
   }
@@ -746,11 +752,14 @@ function textBreite(t) {
   return messer.measureText(t).width;
 }
 
-// Punktestand oben in der Leiste (Glas): Farbpunkt, Name, Punkte
+// Punktestand oben in der Leiste (Glas): Farbpunkt oder Figur der Profilfarbe, Name, Punkte
 function renderScore() {
   const el = $('score');
   if (!$('start').hidden) { el.innerHTML = ''; return; }
-  const zeile = (p, name) => `<span class="s${p + 1}"><span class="n">${esc(name)}</span><b>${totals[mode === 1 ? 0 : p]}</b></span>`;
+  const zeile = (p, name) => {
+    const k = pfPlaetze && pfPlaetze[p] && pfPlaetze[p].farbe;   // Profilfarbe des Platzes: Figur statt Punkt
+    return `<span class="s${p + 1}${k ? ' f' : ''}">${k ? `<span class="fig">${Apfel.figur(k, 20)}</span>` : ''}<span class="n">${esc(name)}</span><b>${totals[mode === 1 ? 0 : p]}</b></span>`;
+  };
   el.innerHTML = mode === 1 ? zeile(1, 'Punkte')
     : (mode === 'online' ? onlineCols() : [0, 1]).map(p => zeile(p, who(p).name)).join('');
 }

@@ -109,3 +109,21 @@ test('Weiche: unbekannte Seiten bleiben unberührt, pruefen() entscheidet neu', 
   const w = weiche('/rikoschett/spiele.html', '', null);
   assert.equal(typeof w.Weiche.pruefen, 'function');
 });
+
+test('Figuren: eine pro Profilfarbe, in der Farbe des Themas, eigene Form, scharf in jeder Größe', () => {
+  const formen = new Set();
+  for (const k of A.REIHE) {
+    const s = A.figur(k, 44);
+    assert.match(s, /^<svg [^>]*viewBox="0 0 100 100"[^>]*width="44"[^>]*height="44"/, k + ': kein SVG in 44 px');
+    assert.ok(s.includes(A.FARBEN.light[k]), k + ': Grundfarbe (kräftige Apple-Farbe) fehlt');
+    assert.ok(/role="img"/.test(s) && /aria-label="[^"]+"/.test(s), k + ': kein Name für Vorleseprogramme');
+    formen.add(A.FIGUREN[k].form);
+  }
+  assert.equal(formen.size, 8, 'jede Farbe braucht eine eigene Form');
+  const a = A.figur('blau', 44), b = A.figur('blau', 44);
+  const ids = t => [...t.matchAll(/id="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(ids(a).length && ids(a).every(i => !ids(b).includes(i)), 'Verläufe brauchen eindeutige ids');
+  assert.ok(A.figur('rot', 60).includes('filter'), 'große Figuren leuchten');
+  assert.ok(!A.figur('rot', 16).includes('filter'), 'winzige Figuren ohne Schein');
+  assert.ok(A.figur('gibtsnicht', 30).includes(A.FARBEN.light.blau), 'unbekannte Farbe fällt auf Blau zurück');
+});

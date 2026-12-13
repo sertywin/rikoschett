@@ -71,6 +71,11 @@
   .zeile .name::before{content:'';flex:none;width:10px;height:10px;border-radius:50%;background:var(--c,var(--a-grau))}
   .zeile.dealer .name{color:var(--a-label2)}
   .zeile.dealer .name::before{background:var(--a-grau)}
+  /* mit Profilfarbe: die Figur dieser Farbe (Apfel.figur) statt des Punkts */
+  .zeile .name.f::before{content:none}
+  .zeile .name .fig{flex:none;display:grid}
+  /* der Punkt des Dealers steht dann mittig in der Spalte der Figuren */
+  .block:has(.name.f) .zeile.dealer .name::before{margin:0 6px}
   .zeile .chips{margin-top:2px;font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2);font-variant-numeric:tabular-nums}
   .zeile .delta{margin-left:6px;font:600 13px/18px var(--a-schrift)}
   .zeile .delta.plus{color:var(--a-gruen)} .zeile .delta.minus{color:var(--hot)}
@@ -497,6 +502,8 @@ function karteHtml(c, extra = '') {
   const rot = c.f === 1 || c.f === 2 ? ' rot' : '';
   return `<span class="k${rot}${extra}">${RANG[c.r] || c.r}<small>${FARBE[c.f] || ''}</small></span>`;
 }
+// Profilfarbe des Platzes als Schlüssel für die Figur (null: Platzfarbe ohne Profil, dann bleibt der Punkt)
+const figurK = i => { const f = T.plaetze[i].farbe; return f && Apfel.FIGUREN[f] ? f : null; };
 const farbVar = i => { const f = T.plaetze[i].farbe; return f && PF_TOENE[thema()][f] ? PF_TOENE[thema()][f] : `var(--p${(i % 4) + 1})`; };
 // online heißt der eigene Platz „Du“; allein sowieso
 const istDu = i => (T.modus === 'online' ? i === T.ich : T.plaetze[i].art === 'du');
@@ -548,8 +555,9 @@ function spielerZeile(s, sp, i, ich) {
     if (d) delta = `<span class="delta ${d > 0 ? 'plus' : 'minus'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>`;
   }
   const einsatz = sp.einsatz ? 'Einsatz ' + sp.einsatz + ' · ' : '';
+  const fk = figurK(i);
   return `<div class="${klassen.join(' ')}" data-platz="${i}" style="--c:${farbVar(i)}">`
-    + `<div class="wer"><div class="name">${esc(anzeigeName(i))}</div><div class="chips">${einsatz}${sp.chips}${delta}</div></div>`
+    + `<div class="wer"><div class="name${fk ? ' f' : ''}">${fk ? `<span class="fig">${Apfel.figur(fk, 22)}</span>` : ''}${esc(anzeigeName(i))}</div><div class="chips">${einsatz}${sp.chips}${delta}</div></div>`
     + `<div class="karten">${karten}</div><div class="summe">${summe}</div>`
     + `<div class="aktion">${aktion(s, sp, i, ich)}</div></div>`;
 }

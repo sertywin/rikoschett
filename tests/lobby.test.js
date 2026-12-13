@@ -49,9 +49,10 @@ test('Startmenü ohne Demo: Profil gilt, Links ohne ?demo', () => {
   eq(G(`document.body.style.getPropertyValue('--p1').trim()`), G(`ton('gruen')[0]`));
   ok(G(`!document.querySelector('a.sheet.rikoschett').href.includes('demo')`));
 });
-test('Startmenü: Avatar oben rechts mit Initiale in der Profilfarbe, Klick führt zum Namensfeld', () => {
-  eq(G(`document.getElementById('avatar').textContent.trim()`), 'R');
-  eq(G(`document.getElementById('avatar').style.getPropertyValue('--c').trim()`), G(`ton('gruen')[0]`));
+test('Startmenü: Avatar oben rechts ist die Figur der Profilfarbe, Klick führt zum Namensfeld', () => {
+  eq(G(`document.querySelector('#avatar svg.a-figur').getAttribute('aria-label')`), 'Kleeblatt', 'Grün ist das Kleeblatt');
+  eq(G(`document.getElementById('avatar').dataset.figur`), 'gruen');
+  eq(G(`document.querySelectorAll('#profil .farben button svg.a-figur').length`), 8, 'Farbwahl zeigt die acht Figuren');
   G(`document.getElementById('avatar').click()`);
   ok(G(`document.activeElement === document.querySelector('#profil .schild input')`), 'Namensfeld nicht im Fokus');
   G(`document.activeElement.blur()`);
@@ -273,17 +274,19 @@ test('Abend: Stand geht an die Freunde und steht im Lobby-Kasten', () => {
   ok(G(PARTIE('abend', 'Rikoschett', 'Max')), G(`document.getElementById('abend').textContent`));
   G(`teardownLobby(); abend = null; renderAbend()`);
 });
-test('Lobby: Farbpunkte, Stempel und Abend folgen Hell/Dunkel sofort', () => {
+test('Lobby: Figuren, Stempel und Abend folgen Hell/Dunkel sofort', () => {
   G(`(()=>{ Thema.anwenden('light'); const l = newLobby('host','THEMA',null); l.players=['host','g1']; l.connected=true; l.guests=new Map();
      l.profile={host:{id:'aaaaaaaaaaaa',name:'Robin',farbe:'rot'}, g1:{id:'bbbbbbbbbbbb',name:'Max',farbe:'gruen'}}; l.votes={g1:'rikoschett'}; lobby=l;
      abend=abendNeu('THEMA'); abend.reihenfolge=['aaaaaaaaaaaa']; abend.leute={aaaaaaaaaaaa:{name:'Robin',farbe:'rot'}}; abend.liste=[{spiel:'groessen',text:'Robin'}];
      renderSeats(); renderVotes(); })()`);
-  const farben = () => G(`[document.querySelector('#seats .chip .dot'), document.querySelector('a.sheet.rikoschett .stamp.open'), document.querySelector('#abend .rang .dot')]
-    .map(e => getComputedStyle(e).backgroundColor)`);
+  // Figuren (Lobby, Abend): Grundton aus den kräftigen Apple-Farben; Stempel: Platzfarbe
+  const farben = () => G(`[getComputedStyle(document.querySelector('#seats .chip .fig stop[offset="0.55"]')).stopColor,
+    getComputedStyle(document.querySelector('a.sheet.rikoschett .stamp.open')).backgroundColor,
+    getComputedStyle(document.querySelector('#abend .rang .fig stop[offset="0.55"]')).stopColor]`);
   const rgb = h => 'rgb(' + G(`Profil.hexRgb('${h}')`).split(',').map(Number).join(', ') + ')';
-  eq(farben(), [rgb(G(`Apfel.TOENE.light.rot`)), rgb(G(`Apfel.TOENE.light.gruen`)), rgb(G(`Apfel.TOENE.light.rot`))]);
+  eq(farben(), [rgb(G(`Apfel.FARBEN.light.rot`)), rgb(G(`Apfel.TOENE.light.gruen`)), rgb(G(`Apfel.FARBEN.light.rot`))]);
   G(`Thema.anwenden('dark')`);
-  eq(farben(), [rgb(G(`Apfel.TOENE.dark.rot`)), rgb(G(`Apfel.TOENE.dark.gruen`)), rgb(G(`Apfel.TOENE.dark.rot`))], 'nach dem Umschalten');
+  eq(farben(), [rgb(G(`Apfel.FARBEN.dark.rot`)), rgb(G(`Apfel.TOENE.dark.gruen`)), rgb(G(`Apfel.FARBEN.dark.rot`))], 'nach dem Umschalten');
   G(`lobby.connected = false; teardownLobby(); abend = null; leaveLobby(''); Thema.anwenden(Thema.bevorzugt())`);
   ok(G(`document.getElementById('abend').hidden`));
 });
