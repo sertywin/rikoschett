@@ -290,4 +290,8 @@ test('Apfel: im Spiel und am Ende keine r-Klassen und keine Leuchtschrift', () =
   ok(G(`document.getElementById('endeTitel').children.length === 0`), 'Titel ist schlichter Text');
 });
 
+test('Apfel: Einsatzphase ohne Karten behält die Spalten (Aktion bleibt breit)', () => {
+  G(`starte({ modus: 'allein', bots: 1, staerke: 'einfach', seed: 2 })`);
+  ok(G(`document.querySelector('.zeile.ich .aktion').getBoundingClientRect().width > 200`), 'Aktion in der breiten Spalte');
+});
 test('aufräumen', () => { G(`T = null`); speicherLeeren(); });

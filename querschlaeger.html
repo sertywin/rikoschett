@@ -73,10 +73,9 @@
   .block .kopf{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:16px 12px 10px}
   .block .kopf b{font:700 22px/28px var(--a-schrift);letter-spacing:.35px}
   .block .kopf span{font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2);font-variant-numeric:tabular-nums}
-  .zeile{display:grid;grid-template-columns:150px minmax(0,1fr) 64px 270px;align-items:center;gap:12px;
+  .zeile{display:grid;grid-template-columns:150px minmax(0,1fr) 64px 340px;align-items:center;gap:12px;
     min-height:84px;padding:10px 12px;position:relative;border-radius:16px}
   .zeile + .zeile::before{content:"";position:absolute;left:12px;right:12px;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
-  .zeile.ich,.zeile.ich + .zeile{--x:0}
   .zeile.ich{background:color-mix(in srgb,var(--c,var(--p1)) 10%,transparent)}
   .zeile.ich::before,.zeile.ich + .zeile::before{display:none}
   .zeile .name{font:600 17px/22px var(--a-schrift);letter-spacing:-.43px;color:var(--a-label);display:flex;align-items:center;gap:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -90,12 +89,11 @@
   .zeile .summe{font:700 28px/32px var(--a-schrift);letter-spacing:.36px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
   .zeile.dealer .summe{font-size:22px}
   .zeile.getroffen .karten,.zeile.getroffen .summe{opacity:.5}
-  .zeile.getroffen::after{content:'';position:absolute;left:162px;right:290px;top:50%;height:3px;background:var(--hot);border-radius:2px;transform:rotate(-2deg);animation:strich .4s var(--a-feder) both}
+  .zeile.getroffen::after{content:'';position:absolute;left:162px;right:360px;top:50%;height:3px;background:var(--hot);border-radius:2px;transform:rotate(-2deg);animation:strich .4s var(--a-feder) both}
   @keyframes strich{from{transform:scaleX(0) rotate(-2deg);transform-origin:left}to{transform:scaleX(1) rotate(-2deg);transform-origin:left}}
   .zeile.raus{opacity:.5}
   /* Spielkarten: weiß, Radius 10, weicher Schatten; Rot und Schwarz wie auf Spielkarten, in beiden Themen gleich */
   .karten{display:flex;align-items:center;min-height:62px;padding-left:2px}
-  .karten:empty{display:none}
   .k{display:inline-grid;grid-auto-flow:row;align-content:center;justify-items:center;gap:1px;flex:none;width:44px;height:62px;border-radius:10px;background:var(--karte);
     font:600 19px/20px var(--a-schrift);letter-spacing:-.3px;color:var(--karte-tinte);position:relative;margin-right:-6px;
     box-shadow:0 0 0 .5px rgba(0,0,0,.14),0 1px 2px rgba(0,0,0,.08),0 6px 14px rgba(0,0,0,.14)}
@@ -139,7 +137,7 @@
   .uhr{font:500 13px/18px var(--a-schrift);color:var(--hot);font-variant-numeric:tabular-nums}
 
   /* Online: zwei Karten */
-  .online{margin:0}
+  .online{margin:20px 0 0}
   .on-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   .online .a-karte{padding:18px 18px 20px}
   .online h3{margin:0 0 2px;font:600 17px/22px var(--a-schrift);letter-spacing:-.43px}
@@ -192,6 +190,8 @@
     .k{width:38px;height:54px;font-size:17px;margin-right:-6px;border-radius:9px}
     .k small{font-size:15px}
     .karten{min-height:54px}
+    .karten:empty{display:none}
+    .segmente span{font-size:13px;padding:0 4px}
     .zeile .summe{font-size:24px}
     .hide-sm{display:none}
     .stand{padding:0 13px}
