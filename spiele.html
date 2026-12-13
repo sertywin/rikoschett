@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<script src="apfel/weiche.js"></script><!-- ohne Demo Rummel, mit Demo die Apfel-Fassung (docs/apfel.md) -->
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Spieleauswahl</title>
 <meta name="description" content="Spiele für den Abend: Formklau, Rikoschett, Größen schätzen und Hakenschlag – an einem Gerät oder online mit Freunden.">
@@ -1336,6 +1337,7 @@
       history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
     }
     renderProfil(); demoSchalter.blur();
+    if (!lobby && window.Weiche) Weiche.pruefen();   // Demo an: Apfel-Fassung, aus: Rummel (nicht mitten in einer Lobby)
   });
   // Das Startmenü zeigt alle drei Richtungen zusammen: Namensschild, Spielerzahl und zuletzt gespieltes
   // Blatt obenauf (A), Abend-Zettel (B), ruhigerer Online-Kasten (C)

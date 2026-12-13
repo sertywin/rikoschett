@@ -48,6 +48,7 @@ Im Menü „Online mit einem Freund“ (Taste `O`): Spiel erstellen (Code + Einl
 - Ohne Vorhersage: Der Freund sieht sich selbst um die Verzögerung später laufen. Getestet mit zwei Tabs; über echtes Internet noch nicht.
 
 ## Look
+In der Demo (`?demo`) läuft `rauswurf-apfel.html` im Apfel-Look ([apfel.md](apfel.md)): flache Spielfläche, Glas-Anzeigen, Sheets. Ohne Demo:
 Gleiches System wie die anderen Spiele (Papier/Tinte, Tafel im Dunkelmodus, „‹ Alle Spiele“, Hell/Dunkel-Knopf).
 Eigener Charakter: liniertes Heftpapier mit rotem Rand, Plattformen als dicke Filzstiftstriche, wer rausfliegt, hinterlässt einen Tintenklecks am Blattrand.
 

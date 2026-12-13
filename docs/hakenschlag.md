@@ -1,6 +1,6 @@
 # Hakenschlag – Brief
 
-Jeder gegen jeden auf Punktrasterpapier: allein gegen 1, 3 oder 5 Computergegner, allein zum Üben oder online mit bis zu sechs Spielern. Eigene Karten, eigene Figuren (die Kreise mit Augen aus Rauswurf), eigener Papier-Look; gespielt wird wie in einem schnellen 2D-Arena-Shooter mit Enterhaken.
+Jeder gegen jeden auf Punktrasterpapier: allein gegen 1, 3 oder 5 Computergegner, allein zum Üben oder online mit bis zu sechs Spielern. Eigene Karten, eigene Figuren (die Kreise mit Augen aus Rauswurf), eigener Papier-Look (in der Demo `hakenschlag-apfel.html` im Apfel-Look, [apfel.md](apfel.md)); gespielt wird wie in einem schnellen 2D-Arena-Shooter mit Enterhaken.
 
 ## Regeln
 - Wer zuerst **10 Punkte** hat, gewinnt – oder nach **5 Minuten** die meisten.

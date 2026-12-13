@@ -5,6 +5,8 @@ Panzerduell im Browser. Kugeln prallen bis zu dreimal von den Wänden ab – pas
 **Spielen:** https://sertywin.github.io/rikoschett/ · Tests: `tests/run.html` (Teil von `node tests/alle.mjs`)
 
 ## Starten
+In der Demo (`?demo`) läuft `rikoschett-apfel.html` im Apfel-Look ([apfel.md](apfel.md)), mit dem gleichen Menü-Aufbau.
+
 Das Menü ist ein **Gefechtsplan** in drei Schritten, alles mit einem Klick wählbar; der Rotstift kreist die Wahl ein:
 
 1. **Wer spielt?**

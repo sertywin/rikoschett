@@ -1,5 +1,7 @@
 # Rummel – das Aussehen der Spielesammlung
 
+> Rummel ist das Aussehen **ohne Demo**. In der Demo (`?demo`) zeigt jede Seite ihre Fassung im Aussehen [Apfel](apfel.md) (Datei mit „-apfel“ im Namen, siehe dort unter „Zwei Fassungen und die Weiche“).
+
 Die Sammlung ist ein **Rummelplatz**. Das Startmenü ist der Platz selbst, jedes Spiel ist eine **Bude** darauf.
 Hell heißt **Rummel am Tag** (Sägemehl, Sahne-Lack, die Glühbirnen sind aus), Dunkel heißt **Rummel bei Nacht**
 (Nachtblau, die Glühbirnen leuchten). Der runde Knopf oben rechts schaltet zwischen Tag (Sonne) und Nacht (Mond).

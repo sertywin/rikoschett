@@ -1,3 +1,5 @@
+// Läuft gegen beide Fassungen: index.html (Rummel, run.html) und rikoschett-apfel.html (Apfel, run-apfel.html)
+const istApfel = () => G(`document.documentElement.classList.contains('apfel')`);
 test('2 Panzer: Klassisch – Überlebender bekommt den Punkt', () => {
   G(`modeKey='classic'; mapKind='pillars'; target=99; tankCount=2; newGame(false)`); sim(2);
   G(`hit(players[1])`); sim(3);
@@ -152,10 +154,19 @@ test('Panzer schieben sich alle gegenseitig weg (Plätze 3 und 4)', () => {
 });
 
 // ---- Task 4: KI wählt Ziele unter allen Gegnern ----
-test('KI zielt nicht nur auf Menschen: 4 KI, 90 s, Abschüsse verteilt', () => {
-  G(`modeKey='hunt'; target=999; tankCount=4; newGame(true); aiCtl=players.map((p,i)=>aiNew(i,1))`); sim(90);
-  const s = G(`players.map(p=>p.score)`), sum = s.reduce((a,b)=>a+b,0);
-  ok(sum >= 8, 'zu wenige Abschüsse: ' + s);
+// Statistische KI-Tests: fester Zufall (Mulberry32) und Spielzeit 0, Aufbau und Simulation in einem Schritt. So hängt
+// das Ergebnis weder von der Rechnerlast noch von vorherigen Tests ab (vorher gelegentlich rot auf GitHub, z. B. 8:8).
+// Mehrere Partien werden zusammengezählt, damit eine einzelne Ausreißerpartie nicht entscheidet. Liefert je Partie die Punkte.
+const partien = (setup, sekunden, saaten) => saaten.map(saat => G(`(() => {
+  const mr = Math.random; let s = ${saat} >>> 0;
+  Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  try { time = 0; ${setup}; for (let k = 0, n = Math.round(${sekunden} * 60); k < n; k++) { time += 1 / 60; update(1 / 60); } return players.map(p => p.score); }
+  finally { Math.random = mr; } })()`));
+const summe = r => r[0].map((_, i) => r.reduce((a, p) => a + p[i], 0));
+test('KI zielt nicht nur auf Menschen: 4 KI, 3 × 90 s, Abschüsse verteilt', () => {
+  const s = summe(partien(`modeKey='hunt'; target=999; tankCount=4; newGame(true); aiCtl=players.map((p,i)=>aiNew(i,1))`, 90, [1, 2, 3]));
+  const sum = s.reduce((a,b)=>a+b,0);
+  ok(sum >= 24, 'zu wenige Abschüsse: ' + s);
   ok(Math.max(...s) <= 0.6 * sum, 'ein Platz dominiert: ' + s);
 });
 test('KI-Rechenzeit mit 5 KI < 2 ms pro Frame', () => {
@@ -163,9 +174,9 @@ test('KI-Rechenzeit mit 5 KI < 2 ms pro Frame', () => {
   const t0 = performance.now(); sim(10); const ms = (performance.now() - t0) / 600;
   ok(ms < 2, ms.toFixed(2) + ' ms');
 });
-test('2 Panzer: KI-Stärke unverändert (Schwer gegen Leicht gewinnt klar)', () => {
-  G(`modeKey='hunt'; target=999; tankCount=2; newGame(true); aiCtl=[aiNew(0,2), aiNew(1,0)]`); sim(120);
-  const [a, b] = G(`players.map(p=>p.score)`); ok(a > b * 1.5, a + ':' + b);
+test('2 Panzer: KI-Stärke unverändert (Schwer gegen Leicht gewinnt klar, 3 × 120 s)', () => {
+  const r = partien(`modeKey='hunt'; target=999; tankCount=2; newGame(true); aiCtl=[aiNew(0,2), aiNew(1,0)]`, 120, [1, 2, 3]);
+  const [a, b] = summe(r); ok(a > b * 1.5, a + ':' + b + ' (je Partie ' + r.map(x => x.join(':')).join(', ') + ')');
 });
 // Offenes Feld (nur Rand), 4 Panzer ohne KI-Steuerung an festen Plätzen
 function pickSetup(pos) {
@@ -907,8 +918,11 @@ test('Hauptmenü Gefechtsplan (ohne Demo): Klicks wählen Spielart, Stufe, Modus
   try {
     G(`demo = false; state = 'title'; menu = null; menuSel = 0; modeKey = 'classic'; mapKind = 'maze'; tankCount = 2; teamMode = false; target = 5; aiLevel = 1; render()`);
     const codes = G(`hotspots.map(h => h.code)`);
-    for (const c of ['Art0', 'Art2', 'Ai:3', 'Mode:king', 'Map:rooms', 'Goal:10', 'Tank:4', 'Go', 'Demo', 'ShowPups', 'GameMenu', 'Sound'])
+    // Rummel (index.html) zeichnet Demo, Power-ups, Zurück und Ton auf die Zeichenfläche; Apfel legt sie in die Leiste (DOM)
+    const leisteImDom = ['Demo', 'ShowPups', 'GameMenu', 'Sound'];
+    for (const c of ['Art0', 'Art2', 'Ai:3', 'Mode:king', 'Map:rooms', 'Goal:10', 'Tank:4', 'Go'].concat(istApfel() ? [] : leisteImDom))
       ok(codes.includes(c), 'Klickfläche fehlt: ' + c);
+    if (istApfel()) for (const c of leisteImDom.concat('ShowControls')) ok(!codes.includes(c), 'noch auf der Zeichenfläche: ' + c);
     CLICK('Ai:3'); eq(G(`[menuSel, aiLevel]`), [1, 3]);
     CLICK('Mode:hunt'); eq(G(`[modeKey, target]`), ['hunt', 10]);
     CLICK('Map:rooms'); eq(G(`mapKind`), 'rooms');
@@ -920,6 +934,28 @@ test('Hauptmenü Gefechtsplan (ohne Demo): Klicks wählen Spielart, Stufe, Modus
     CLICK('Tank:5'); eq(G(`[tankCount, teamMode]`), [4, true]);
     CLICK('Go'); eq(G(`[state, vsAI]`), ['play', true]);
   } finally { G(`demo = false; state = 'title'; menu = null; modeKey = 'classic'; mapKind = 'maze'; tankCount = 2; teamMode = false; target = 5; aiLevel = 1; menuSel = 0; genMaze()`); }
+});
+test('Leiste oben (DOM wie auf den anderen Seiten): Zurück, Demo, Steuerung, Power-ups, Ton und Hell/Dunkel; im Spiel weg', () => {
+  if (!istApfel()) return;   // nur die Apfel-Fassung (rikoschett-apfel.html)
+  try {
+    G(`demo = false; state = 'title'; menu = null; paused = false; leisteSync()`);
+    ok(G(`!!document.querySelector('.a-leiste a.a-zurueck[href="spiele.html"]')`), 'kein „‹ Alle Spiele“ in der Leiste');
+    eq(G(`[...document.querySelectorAll('#rkMenue .a-kapsel')].map(b => b.textContent)`), ['Demo aus', 'Steuerung', 'Power-ups']);
+    eq(G(`Math.round(document.getElementById('btnSteuerung').getBoundingClientRect().height)`), 44, 'Kapsel nicht 44 hoch');
+    ok(G(`!!document.querySelector('body > .sound-toggle svg') && getComputedStyle(document.querySelector('body > .sound-toggle')).display !== 'none'`), 'Ton-Knopf fehlt ohne Demo');
+    G(`document.getElementById('btnPups').click(); handleMeta(); pressed.clear()`);
+    eq(G(`menu`), 'pups', 'Power-ups öffnet das Fenster nicht');
+    G(`menu = null; document.getElementById('btnSteuerung').click(); handleMeta(); pressed.clear()`);
+    eq(G(`menu`), 'controls', 'Steuerung öffnet das Fenster nicht');
+    G(`menu = null; document.getElementById('btnDemo').click(); handleMeta(); pressed.clear(); leisteSync()`);
+    eq(G(`[demo, document.getElementById('btnDemo').textContent, document.getElementById('btnDemo').getAttribute('aria-pressed')]`), [true, 'Demo an', 'true'], 'Demo schaltet nicht um');
+    G(`demo = false; modeKey = 'classic'; teamMode = false; tankCount = 2; newGame(false); leisteSync()`);
+    ok(G(`document.getElementById('zurueck').classList.contains('away') && document.querySelector('body > .theme-toggle').classList.contains('away')`), 'im Spiel nicht weg');
+    ok(G(`document.getElementById('rkMenue').classList.contains('away')`), 'Kapseln im Spiel sichtbar');
+    G(`paused = true; leisteSync()`);
+    ok(G(`!document.getElementById('zurueck').classList.contains('away')`), 'in der Pause kein Zurück');
+    ok(G(`document.getElementById('rkMenue').classList.contains('away')`), 'Kapseln in der Pause sichtbar');
+  } finally { G(`paused = false; state = 'title'; menu = null; demo = false; document.documentElement.classList.remove('ui-neu'); genMaze(); leisteSync()`); }
 });
 test('Hauptmenü in kleinen Fenstern: Stufen-Knöpfe bleiben in ihrer Kachel (Mindestschrift macht sie breiter)', () => {
   const drin = k => G(`(() => { const k0 = K; K = ${k}; state = 'title'; menu = null; render();
@@ -1294,4 +1330,60 @@ test('Teamspiel: 6 s bis zum Wiedereinstieg (mit und ohne Demo), ohne Team weite
     eq(treffer(), 2, 'ohne Team, ohne Demo');
     ok(G(`modeDesc()`).startsWith('Nach 2 Sekunden'), G(`modeDesc()`));
   } finally { G(`demo = false; teamMode = false; tankCount = 2; modeKey = 'classic'; state = 'title'`); }
+});
+
+// ---------- Apfel: Apple-Look (iOS-Systemfarben), Panzer behalten ihre Farben ----------
+// Panzerfarben vom 2026-12-12 (Robin hat sie ausdrücklich zurückgeholt): hell aus PDEF, dunkel aus THEMES.dark.p
+const PANZER_HELL = [['#1f6f86', '#185a6d'], ['#d0553a', '#a8402a'], ['#2e8b57', '#256f46'], ['#e0861a', '#b56a12'], ['#6a4fb0', '#563f91'], ['#d66a8c', '#b0536f']];
+const PANZER_DUNKEL = [['#4fb3cf', '#73c6dd'], ['#f07a5c', '#f59a82'], ['#5fcf8a', '#85dda6'], ['#f0a83a', '#f5c06a'], ['#9c86e8', '#b6a5f0'], ['#f08fae', '#f4aec6']];
+test('Apfel: Flächen in iOS-Systemfarben, kein Rummel-Lack mehr', () => {
+  if (!istApfel()) return;   // nur die Apfel-Fassung (rikoschett-apfel.html)
+  eq(G(`THEMES.light.sheet`), '#FFFFFF'); eq(G(`THEMES.light.paper`), '#F2F2F7');
+  eq(G(`THEMES.dark.sheet`), '#1C1C1E'); eq(G(`THEMES.dark.paper`), '#000000');
+  eq(G(`typeof THEMES.light.r`), 'undefined', 'Rummel-Lack hell'); eq(G(`typeof THEMES.dark.r`), 'undefined', 'Rummel-Lack dunkel');
+  ok(G(`typeof Apfel === 'object' && typeof Rummel === 'undefined'`), 'Apfel geladen, Rummel nicht');
+  ok(!G(`[...document.querySelectorAll('link[rel=stylesheet],script[src]')].some(e => /rummel|mali/i.test(e.getAttribute('href') || e.getAttribute('src')))`), 'Rummel-Dateien geladen');
+  ok(!G(`/Mali|Caveat|Permanent/.test(UI + MONO)`), 'alte Schrift auf der Zeichenfläche');
+  ok(G(`document.querySelector('#lobby .card').classList.contains('a-sheet')`), 'Online-Karte ist kein Sheet');
+});
+test('Apfel: Panzer behalten ihre Farben (PDEF, Ketten, Turm)', () => {
+  if (!istApfel()) return;   // nur die Apfel-Fassung (rikoschett-apfel.html)
+  try {
+    G(`applyTheme('light')`);
+    eq(G(`PDEF.map(d => [d.color, d.ink])`), PANZER_HELL, 'PDEF hell');
+    eq(G(`THEMES.light.p`), PANZER_HELL); eq(G(`THEMES.dark.p`), PANZER_DUNKEL);
+    eq(G(`[THEMES.light.kette, THEMES.light.glied, THEMES.light.turm, THEMES.dark.kette, THEMES.dark.glied, THEMES.dark.turm]`),
+      ['#2b2620', 'rgba(243,238,227,0.45)', '#fbf8f1', '#d4d0c5', 'rgba(26,29,27,0.55)', '#222624']);
+    G(`applyTheme('dark')`);
+    eq(G(`PDEF.map(d => [d.color, d.ink])`), PANZER_DUNKEL, 'PDEF dunkel');
+  } finally { G(`applyTheme('light')`); }
+});
+// Kopfzeile zu zweit: Power-ups, Punkte und Kapseln liegen nie unter der Glas-Fläche in der Mitte und nie über der oberen Feldwand
+test('Apfel: Kopfzeile zu zweit überdeckt nichts (Ziel 10 mit 4 Wirkungen, König bis 30, kleine Fenster)', () => {
+  if (!istApfel()) return;   // nur die Apfel-Fassung (rikoschett-apfel.html)
+  const lage = (k, vy, setup) => G(`(() => { const k0 = K, vy0 = VY, g0 = glas, r = [];
+    try { K = ${k}; VY = ${vy}; ${setup}; state = 'play'; freezeT = 0; goT = 0; paused = false; endT = 0; lastRoundWinner = -1;
+      glas = (x, y, w, h) => r.push([x, y, w, h]); drawHud(); } finally { K = k0; VY = vy0; glas = g0; }
+    return r; })()`);
+  const faelle = [
+    ['Ziel 10, 4 Wirkungen', 1, 0, `modeKey='classic'; tankCount=2; teamMode=false; newGame(true); target=10;`],
+    ['König bis 30', 1, 0, `modeKey='king'; tankCount=2; teamMode=false; newGame(true); target=30; players[0].score=22;`],
+    ['Querformat 844 × 390', 0.54, 0, `modeKey='classic'; tankCount=2; teamMode=false; newGame(true); target=10;`],
+    ['Hochformat 390 × 844', 0.3047, 312, `modeKey='classic'; tankCount=2; teamMode=false; newGame(true); target=5;`],
+    ['Hochformat, König bis 30', 0.3047, 312, `modeKey='king'; tankCount=2; teamMode=false; newGame(true); target=30;`],
+  ];
+  try {
+    for (const [name, k, vy, setup] of faelle) {
+      const r = lage(k, vy, setup + ` for (const p of players) { p.weapon='laser'; p.ammo=1; p.shieldT=8; p.speedT=6; p.confT=4; }`);
+      const mitte = r.find(([x, y, w]) => Math.abs(x + w / 2 - G('W') / 2) < 1);
+      ok(mitte, name + ': Mitte fehlt');
+      ok(r.length === 1 + 2 + 2 * 4, name + ': Kapseln fehlen (' + r.length + ')');
+      const wand = G('OY - T / 2');
+      const schnitt = (a, b) => a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1];
+      r.forEach((q, i) => {
+        ok(q[1] + q[3] <= wand + 0.5, name + ': reicht über die Feldwand ' + JSON.stringify(q));
+        r.forEach((o, j) => { if (j > i) ok(!schnitt(q, o), name + ': Kapseln überdecken sich ' + JSON.stringify([q, o])); });
+      });
+    }
+  } finally { G(`modeKey='classic'; target=5; state='title'; for (const p of players) { p.weapon=null; p.shieldT=0; p.speedT=0; p.confT=0; }`); }
 });

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apfel: alle Bausteine</title>
+<!-- Musterblatt für apfel/: jeder Baustein einmal, zum Ansehen in Hell und Dunkel (Knopf oben rechts). -->
+<script src="../thema.js"></script>
+<link rel="stylesheet" href="../schriften/schriften.css">
+<link rel="stylesheet" href="../plan.css">
+<link rel="stylesheet" href="../apfel/apfel.css">
+<script src="../plan.js"></script>
+<script src="../apfel/apfel.js"></script>
+<style>
+  body{margin:0;background:var(--a-bg);color:var(--a-label);font-family:var(--a-schrift)}
+  main{max-width:960px;margin:0 auto;padding:76px 20px 120px}
+  .zwei{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+  .karten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+  .szene{height:150px;background:linear-gradient(135deg,var(--a-indigo),var(--a-blau))}
+  .karte-text{padding:14px 18px 18px;display:grid;grid-template-columns:1fr auto;align-items:end;gap:4px 12px}
+  .unten{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:flex-end;gap:12px;padding:16px 20px;pointer-events:none}
+  .unten > *{pointer-events:auto}
+  .bild{position:relative;height:200px;border-radius:var(--a-r-gruppe);overflow:hidden;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='20' height='20' fill='%23ff9500'/%3E%3Crect x='20' y='20' width='20' height='20' fill='%2334c759'/%3E%3C/svg%3E")}
+  .bild .a-glas{position:absolute;left:16px;top:16px;padding:10px 16px;border-radius:999px;font:600 15px/20px var(--a-schrift)}
+  canvas{width:100%;height:120px;border-radius:var(--a-r-gruppe);display:block}
+  @media (max-width:700px){.zwei,.karten{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="a-leiste"><a class="a-zurueck" href="../spiele.html">Alle Spiele</a><span></span></div>
+<main>
+  <h1 class="a-titel">Spieleabend</h1>
+  <p class="a-sub" style="margin:4px 0 0">Alle Bausteine von Apfel auf einem Blatt.</p>
+
+  <div class="plan-step"><i>1</i>Wer spielt? <small>Modus</small></div>
+  <div class="plan-tiles" style="--n:3">
+    <button class="plan-tile" data-plan="wer" aria-pressed="true">
+      <span>{A}</span><span><span class="plan-t">Zu zweit</span><span class="plan-s">an einer Tastatur</span></span></button>
+    <button class="plan-tile" data-plan="wer" aria-pressed="false"><span><span class="plan-t">Gegen den Computer</span><span class="plan-s">Leicht bis Extrem</span></span></button>
+    <button class="plan-tile" data-plan="wer" aria-pressed="false"><span><span class="plan-t">Online</span><span class="plan-s">über einen Code</span></span></button>
+  </div>
+
+  <div class="plan-step"><i>2</i>Einstellungen</div>
+  <div class="plan-zeile">
+    <span class="plan-feld"><span class="plan-k">Bis</span><span class="plan-chips"><button class="plan-chip" aria-pressed="false">3</button><button class="plan-chip" aria-pressed="true">5</button><button class="plan-chip" aria-pressed="false">10</button></span></span>
+    <span class="plan-feld"><span class="plan-k">Stärke</span><span class="plan-chips"><button class="plan-chip" aria-pressed="false">Leicht</button><button class="plan-chip" aria-pressed="true">Mittel</button><button class="plan-chip" aria-pressed="false">Schwer</button><button class="plan-chip" disabled>Extrem</button></span></span>
+  </div>
+
+  <div class="zwei" style="margin-top:28px">
+    <div>
+      <div class="a-kopf">Profil</div>
+      <div class="a-liste">
+        <label class="a-zeile">Name<input class="a-feld" style="margin-left:auto;width:55%" placeholder="Dein Name"></label>
+        <label class="a-zeile">Ton<input type="checkbox" class="a-schalter" role="switch" checked style="margin-left:auto"></label>
+        <label class="a-zeile">Demo<input type="checkbox" class="a-schalter" role="switch" style="margin-left:auto"></label>
+        <button class="a-zeile mehr">Steuerung</button>
+        <a class="a-zeile mehr" href="#">Power-ups <span class="a-wert">14</span></a>
+      </div>
+      <p class="a-kopf-fuss">Name und Farbe gelten in allen Spielen.</p>
+    </div>
+    <div>
+      <div class="a-kopf">Heute Abend</div>
+      <ol class="a-liste">
+        <li class="a-zeile"><b style="color:var(--a-label2);width:18px">1</b><span style="width:10px;height:10px;border-radius:50%;background:var(--p1)"></span>Robin<span class="a-wert a-zahl">3</span></li>
+        <li class="a-zeile"><b style="color:var(--a-label2);width:18px">2</b><span style="width:10px;height:10px;border-radius:50%;background:var(--p2)"></span>Max<span class="a-wert a-zahl">1</span></li>
+      </ol>
+      <p style="margin:16px 0 0;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="a-knopf klein">Erstellen</button><button class="a-knopf klein zweit">Beitreten</button><button class="a-knopf laden">Spielen</button><button class="a-knopf text">Abbrechen</button>
+      </p>
+      <p class="a-fussnote">Tasten: <kbd>↑</kbd> <kbd>↓</kbd> Spielart, <kbd>Leertaste</kbd> los</p>
+    </div>
+  </div>
+
+  <div class="a-kopf" style="margin-top:28px">Karten</div>
+  <div class="karten">
+    <article class="a-karte"><div class="szene"></div><div class="karte-text"><span class="a-caption" style="text-transform:uppercase">Panzerduell</span><span></span>
+      <span class="a-titel2">Rikoschett</span><button class="a-knopf laden">Spielen</button><span class="a-sub" style="grid-column:1/-1">Kugeln prallen dreimal ab.</span></div></article>
+    <article class="a-karte"><div class="szene" style="background:linear-gradient(135deg,var(--a-orange),var(--a-pink))"></div><div class="karte-text"><span class="a-caption" style="text-transform:uppercase">Schätzspiel</span><span></span>
+      <span class="a-titel2">Größen schätzen</span><button class="a-knopf laden">Spielen</button><span class="a-sub" style="grid-column:1/-1">Zieh es auf seine wahre Größe.</span></div></article>
+  </div>
+
+  <div class="a-kopf" style="margin-top:28px">Glas über Inhalt</div>
+  <div class="zwei">
+    <div class="bild"><span class="a-glas">Runde 3 von 8</span></div>
+    <canvas id="lw" width="900" height="240"></canvas>
+  </div>
+
+  <div class="a-kopf" style="margin-top:28px">Dialog</div>
+  <div class="bild" style="height:auto;padding:40px;display:grid;place-items:center">
+    <div class="a-sheet" style="width:min(360px,100%);text-align:center">
+      <div class="a-titel2">Robin gewinnt</div>
+      <p class="a-sub">5 zu 3 nach 8 Runden</p>
+      <button class="a-knopf breit">Nochmal</button>
+      <button class="a-knopf glas breit" style="margin-top:10px">Zur Lobby</button>
+    </div>
+  </div>
+</main>
+<div class="unten"><button class="plan-go zweit">Online</button><button class="plan-go">Los <kbd>Leertaste</kbd></button></div>
+<script>
+  Thema.knopf().style.cssText = 'position:fixed;top:12px;right:16px;z-index:31';
+  document.querySelector('.plan-tile span').innerHTML = Apfel.symbol('personen', 28);
+  document.querySelectorAll('.plan-tile,.plan-chip').forEach(b => b.addEventListener('click', () => {
+    const g = b.parentNode; g.querySelectorAll('[aria-pressed]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  function zeichnen() {
+    const c = document.getElementById('lw').getContext('2d'), F = Apfel.farben();
+    c.clearRect(0, 0, 900, 240);
+    c.fillStyle = F.flaeche; c.fillRect(0, 0, 900, 240);
+    c.strokeStyle = F.label; c.lineWidth = 8; c.strokeRect(40, 40, 820, 160);
+    c.fillStyle = F.blau; c.beginPath(); c.arc(220, 120, 22, 0, 7); c.fill();
+    c.fillStyle = F.rot; c.beginPath(); c.arc(680, 120, 22, 0, 7); c.fill();
+    Apfel.glas(c, 330, 84, 240, 72, 36);
+    c.fillStyle = F.label; c.font = '600 30px ' + Apfel.SCHRIFT; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('3 : 2', 450, 121);
+  }
+  zeichnen(); new MutationObserver(zeichnen).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  document.fonts.ready.then(zeichnen);
+</script>
+</body>
+</html>

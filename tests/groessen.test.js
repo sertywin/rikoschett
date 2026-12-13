@@ -54,16 +54,42 @@ test('Größen: auch ohne Demo gilt das Profil', () => {
   } finally { G(`DEMO = true`); }
 });
 test('Größen: Farbtöne heutig, lesbar, unterscheidbar', () => {
-  // Rummel-Farben (rummel/rummel.css): Platzfarben und Flächen bei Tag und bei Nacht
-  const heute = { light: ['#1b7f8c', '#d63b2f', '#4f8a2b', '#7d3c8c'], dark: ['#3fc3c0', '#ff6a55', '#8fd35e', '#c98ae0'] };
-  const bg = { light: ['#fdf6e6', '#f4e7c9'], dark: ['#1b2147', '#151a3b'] };
+  // Apfel-Farben (apfel/apfel.js): Platzfarben und Flächen in Hell und Dunkel
+  const heute = { light: ['#007AFF', '#FF3B30', '#248A3D', '#AF52DE'], dark: ['#0A84FF', '#FF453A', '#30D158', '#BF5AF2'] };
+  const bg = { light: ['#FFFFFF', '#F2F2F7'], dark: ['#000000', '#1C1C1E'] };
   for (const th of ['light', 'dark']) {
     const t = G(`PF_TOENE.${th}`);
+    eq(t, G(`Apfel.TOENE.${th}`), th + ': PF_TOENE weicht von Apfel.TOENE ab');
     eq(G(`FARB_REIHE.slice(0,4)`).map(k => t[k]), heute[th]);
     const ks = G('Profil.FARBEN');
     for (const k of ks) for (const b of bg[th]) ok(kontrast(t[k], b) >= 2.2, th + ' ' + k + ' zu blass');
     for (const a of ks) for (const b of ks) if (a < b) ok(abstand(t[a], t[b]) >= 20, th + ' ' + a + '/' + b + ' zu ähnlich');
   }
+});
+test('Größen: Apfel-Look statt Rummel (Large Title, Ränge als Liste, So geht’s als Liste)', () => {
+  G(`toStart()`);
+  ok(G(`!window.Rummel && !!window.Apfel`), 'Rummel noch geladen oder Apfel fehlt');
+  eq(G(`[...document.querySelectorAll('link[rel=stylesheet]')].map(l => l.getAttribute('href')).filter(h => /rummel|mali/.test(h)).length`), 0, 'Rummel-CSS oder Mali geladen:');
+  eq(G(`document.querySelectorAll('.lukas, .massband, .r-lichter, .r-wegweiser').length`), 0, 'Rummel-Teile übrig:');
+  ok(G(`document.querySelector('#start h1').classList.contains('a-titel')`), 'Titel ist kein Large Title');
+  ok(G(`!!document.querySelector('.a-leiste .a-zurueck[href="spiele.html"]')`), 'kein Zurück in der Leiste');
+  eq(G(`[...document.querySelectorAll('#raenge .a-zeile .g-rang')].map(e => e.textContent)`), G(`RANKS.map(r => r[2])`));
+  ok(G(`document.querySelector('#start .how').classList.contains('a-liste')`), '„So geht’s“ ist keine Liste');
+  eq(G(`getComputedStyle(document.body).fontFamily.includes('Mali')`), false);
+});
+test('Größen: Spielfläche flach, Griff als Slider-Knopf, Ergebnis und Ende als Sheet', () => {
+  G(`document.querySelector('input[name=mode][value="1"]').checked = true; startGame()`);
+  const th = THEMA();
+  eq(G(`getComputedStyle(document.getElementById('stage')).backgroundColor`), th === 'dark' ? 'rgb(28, 28, 30)' : 'rgb(255, 255, 255)');
+  const knopf = G(`(() => { const r = document.querySelector('#svg .knob').getBoundingClientRect(); return [Math.round(r.width), getComputedStyle(document.querySelector('#svg .knob')).fill]; })()`);
+  ok(Math.abs(knopf[0] - 28) <= 1, 'Griff ist ' + knopf[0] + ' px statt 28');
+  eq(knopf[1], 'rgb(255, 255, 255)');
+  eq(G(`document.querySelectorAll('#svg .knob-ring').length`), 0, 'Birnenring am Griff übrig');
+  G(`lockIn()`);
+  ok(G(`document.getElementById('revealUi').classList.contains('a-sheet')`), 'Ergebnis ist kein Sheet');
+  G(`round = ROUNDS - 1; next()`);
+  ok(G(`!!document.querySelector('#end .a-sheet')`), 'Ende ist kein Sheet');
+  G(`toStart()`);
 });
 test('Größen online: Freund sieht Namen und Farben vom Gastgeber, sich selbst als „Du“', () => {
   G(`mode = 'online'; net = { role: 'guest', me: 1, n: 2, code: 'ABCDE', present: new Set([0, 1]) };

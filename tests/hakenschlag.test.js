@@ -78,16 +78,43 @@ test('Hakenschlag online: Freund übernimmt die Farben je Platz (geprüft)', () 
   G(`teardown(); state = 'menu'`);
 });
 test('Hakenschlag: Farbtöne heutig, lesbar, unterscheidbar', () => {
-  // Rummel-Farben (rummel/rummel.css, Höhle --hk-luft): Platzfarben und Flächen bei Tag und bei Nacht
-  const heute = { light: ['#1b7f8c', '#d63b2f', '#4f8a2b', '#b98a10', '#7d3c8c'], dark: ['#3fc3c0', '#ff6a55', '#8fd35e', '#f2c230', '#c98ae0'] };
-  const bg = { light: ['#f3e4c2', '#fdf6e6'], dark: ['#161c40', '#1b2147'] };
-  for (const th of ['light', 'dark']) {
-    const t = G(`PF_TOENE.${th}`);
-    eq(G(`FARB_REIHE.slice(0, 5)`).map(k => t[k]), heute[th]);
-    const ks = G('Profil.FARBEN');
-    for (const k of ks) for (const b of bg[th]) ok(kontrast(t[k], b) >= 2.2, th + ' ' + k + ' zu blass');
-    for (const a of ks) for (const b of ks) if (a < b) ok(abstand(t[a], t[b]) >= 20, th + ' ' + a + '/' + b + ' zu ähnlich');
-  }
+  // Apfel (apfel/apfel.js): Platzfarben aus Apfel.TOENE; Flächen sind die iOS-Hintergründe und die Höhle (--hk-luft)
+  const heute = { light: ['#007AFF', '#FF3B30', '#248A3D', '#A88300', '#AF52DE'], dark: ['#0A84FF', '#FF453A', '#30D158', '#FFD60A', '#BF5AF2'] };
+  const bg = { light: ['#FFFFFF', '#F2F2F7'], dark: ['#000000', '#1C1C1E'] };
+  const luft = { light: '#FFFFFF', dark: '#1C1C1E' };
+  const t0 = THEMA();
+  try {
+    for (const th of ['light', 'dark']) {
+      const t = G(`PF_TOENE.${th}`);
+      eq(t, G(`Apfel.TOENE.${th}`), th + ': PF_TOENE ist nicht Apfel.TOENE');
+      eq(G(`FARB_REIHE.slice(0, 5)`).map(k => t[k]), heute[th]);
+      G(`applyTheme('${th}')`);
+      eq(G(`getComputedStyle(document.documentElement).getPropertyValue('--hk-luft').trim().toUpperCase()`), luft[th], th + ': Höhlenluft');
+      eq(G(`C.luft.toUpperCase()`), luft[th], th + ': Höhlenluft auf der Zeichenfläche');
+      const ks = G('Profil.FARBEN');
+      for (const k of ks) for (const b of bg[th].concat(luft[th])) ok(kontrast(t[k], b) >= 2.2, th + ' ' + k + ' zu blass');
+      for (const a of ks) for (const b of ks) if (a < b) ok(abstand(t[a], t[b]) >= 20, th + ' ' + a + '/' + b + ' zu ähnlich');
+    }
+  } finally { G(`applyTheme('${t0}')`); }
+});
+test('Hakenschlag: Apple-Look statt Rummel (Menü, Fußleiste, Steuerung, Anzeigen)', () => {
+  try {
+    G(`net = null; state = 'menu'; showCard('menu')`);
+    ok(G(`!window.Rummel && !document.querySelector('link[href*="rummel"],script[src*="rummel"]')`), 'Rummel wird noch geladen');
+    ok(G(`!!document.querySelector('link[href*="apfel/apfel.css"]') && !!window.Apfel`), 'Apfel fehlt');
+    ok(G(`![...document.querySelectorAll('[class]')].some(e => [...e.classList].some(c => /^r-/.test(c)))`), 'Rummel-Klassen auf der Seite');
+    ok(G(`![...document.scripts].some(s => /Mali|Caveat|Permanent Marker/.test(s.textContent))`), 'Mali/Caveat in der Zeichenschrift');
+    ok(G(`!document.querySelector('#card .markise')`), 'Wimpelmarkise noch da');
+    eq(G(`document.querySelector('#card h2.a-titel') && document.querySelector('#card h2.a-titel').textContent`), 'Hakenschlag', 'Large Title');
+    eq(G(`getComputedStyle(ov).backgroundColor`), G(`getComputedStyle(document.body).backgroundColor`), 'Menü liegt auf dem grauen Grund');
+    ok(G(`document.getElementById('online').matches('.a-knopf.zweit')`), 'Online ist kein grauer Zweitknopf');
+    ok(G(`/blur/.test(getComputedStyle(document.querySelector('#card .plan-fuss')).backdropFilter)`), 'Fußleiste ist kein Glas');
+    eq(G(`getComputedStyle(document.querySelector('#card .plan-fuss')).position`), 'fixed', 'Fußleiste schwebt nicht');
+    ok(G(`document.querySelector('#card details.more > summary').matches('.a-zeile.mehr')`), 'Steuerung und Waffen ist keine Listenzeile mit Chevron');
+    G(`window.__n = 0; window.__g = Apfel.glas; Apfel.glas = function () { __n++; return __g.apply(this, arguments); };
+       setMode('dm'); startMatch(); state = 'play'; countT = -1; ov.hidden = true; draw()`);
+    ok(G(`__n`) >= 3, 'Anzeigen im Spiel nicht aus Apfel.glas: ' + G(`__n`));
+  } finally { G(`if (window.__g) Apfel.glas = __g; state = 'menu'; showCard('menu'); ov.hidden = true`); }
 });
 test('Hakenschlag: auch ohne Demo gilt das Profil', () => {
   try {
@@ -102,7 +129,7 @@ test('Fix: aus der Demo-Lobby führt „Zur Lobby“ in die Spiele-Lobby', () =>
   try { eq(G(`window.__z`), 1); ok(G(`state !== 'lobby'`), 'eigener Raum geöffnet'); }
   finally { G(`zurSpieleLobby = window.__oz; net = null; state = 'menu'; ov.hidden = true`); speicherLeeren(); }
 });
-test('Demo-Menü Gefechtsplan: Spielart und Karte als Kacheln, die Wahl kreist der Rotstift ein', () => {
+test('Demo-Menü Gefechtsplan: Spielart und Karte als Kacheln, die Wahl zeigt das blaue Häkchen', () => {
   try {
     G(`net = null; setMode('dm'); setBots(3); showCard('menu')`);
     ok(G(`card.classList.contains('plan-karte')`), 'kein breites Menüblatt');
@@ -112,7 +139,9 @@ test('Demo-Menü Gefechtsplan: Spielart und Karte als Kacheln, die Wahl kreist d
     eq(G(`modeKey`), 'ctf');
     eq(G(`document.querySelector('#card [data-mode="ctf"]').getAttribute('aria-pressed')`), 'true');
     G(`Plan.abgleichen()`);
-    ok(G(`!!document.querySelector('#card [data-mode="ctf"] > .plan-kreis')`), 'kein Rotstift um die Wahl');
+    ok(G(`!!document.querySelector('#card [data-mode="ctf"] > .plan-kreis')`), 'Wahl nicht markiert');
+    ok(G(`getComputedStyle(document.querySelector('#card [data-mode="ctf"]'), '::after').content !== 'none'`), 'kein Häkchen an der Wahl');
+    eq(G(`getComputedStyle(document.querySelector('#card [data-mode="ctf"] > .plan-kreis')).display`), 'none', 'Rotstift ist noch zu sehen');
     eq(G(`document.querySelectorAll('#card .plan-kreis').length`), 2, 'Spielart und Karte eingekreist');
     G(`document.querySelector('#card [data-bots="1"]').click()`); eq(G(`botCount`), 1);
     G(`showCard('pause')`); ok(G(`!card.classList.contains('plan-karte')`), 'Pause-Blatt ist breit');
