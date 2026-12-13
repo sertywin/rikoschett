@@ -3,12 +3,12 @@
 // (Leiste oben, Los, Anzeigen im Spiel, Dialoge). Aussehen: apfel.css. Entwurf: docs/apfel.md.
 // Nach thema.js und plan.js laden (falls die Seite sie nutzt).
 //
-//   Apfel.TOENE[th][schluessel]   – Profilfarben ('blau' … 'braun') je Thema ('light' | 'dark'), '#RRGGBB'
-//   Apfel.REIHE                   – Reihenfolge der Profilfarben; die ersten vier sind --p1…--p4
-//   Apfel.FARBEN[th] / farben()   – iOS-Systemfarben für Zeichenflächen (bg, flaeche, label, blau, glas …)
-//   Apfel.SCHRIFT                 – Schriftstapel für ctx.font (SF auf Apple-Geräten, sonst Inter)
-//   Apfel.glas(c, x, y, w, h, r, o) – Glas-Kapsel auf einer Zeichenfläche (ohne Unschärfe), o: { dunkel, tint }
-//   Apfel.symbol(name, groesse)   – Symbol im Stil von SF Symbols als SVG-Zeichenkette (currentColor)
+//   Apfel.TOENE[th][schluessel]  : Profilfarben ('blau' … 'braun') je Thema ('light' | 'dark'), '#RRGGBB'
+//   Apfel.REIHE                  : Reihenfolge der Profilfarben; die ersten vier sind --p1…--p4
+//   Apfel.FARBEN[th] / farben()  : iOS-Systemfarben für Zeichenflächen (bg, flaeche, label, blau, glas …)
+//   Apfel.SCHRIFT                : Schriftstapel für ctx.font (SF auf Apple-Geräten, sonst Inter)
+//   Apfel.glas(c, x, y, w, h, r, o): Glas-Kapsel auf einer Zeichenfläche (ohne Unschärfe), o: { dunkel, tint }
+//   Apfel.symbol(name, groesse)  : Symbol im Stil von SF Symbols als SVG-Zeichenkette (currentColor)
 (function () {
   var root = document.documentElement;
   root.classList.add('apfel');
@@ -44,7 +44,7 @@
   function thema() { return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
   function farben() { return FARBEN[thema()]; }
 
-  // Glas auf der Zeichenfläche: halbdurchsichtige Fläche, weicher Schatten, Lichtkante oben, feiner Rand.
+  // Glas auf der Zeichenfläche: etwas dichter als F.glas im CSS, weil dort die Unschärfe fehlt; halbdurchsichtige Fläche, weicher Schatten, Lichtkante oben, feiner Rand.
   // Echte Unschärfe gibt es dort nicht; die Fläche ist dafür etwas dichter als im CSS.
   function kapsel(c, x, y, w, h, r) {
     r = Math.max(0, Math.min(r, w / 2, h / 2));

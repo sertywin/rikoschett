@@ -16,7 +16,7 @@
   --a-grau:#8E8E93; --a-grau2:#AEAEB2; --a-grau3:#C7C7CC; --a-grau4:#D1D1D6; --a-grau5:#E5E5EA; --a-grau6:#F2F2F7;
   --a-segment:#FFFFFF;                               /* gewähltes Segment im Segmented Control */
   --a-hover:color-mix(in srgb,var(--a-flaeche),#000 3%);
-  --a-fokus:color-mix(in srgb,var(--a-blau) 55%,transparent);
+  --a-fokus:color-mix(in srgb,var(--a-blau) 50%,transparent);
   --a-abdunkeln:rgba(0,0,0,.2);                      /* hinter Dialogen */
   /* Glas */
   --a-glas:rgba(255,255,255,.62); --a-glas-dicht:rgba(250,250,252,.82);
@@ -70,20 +70,20 @@
 /* Ohne Glas: Browser ohne backdrop-filter, „Transparenz reduzieren“, oder die Testklasse a-ohne-glas */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   :root:root{--a-glas:#F9F9F9;--a-glas-dicht:#F9F9F9;--a-glas-glanz:none}
-  :root:root[data-theme="dark"]{--a-glas:#2C2C2E;--a-glas-dicht:#2C2C2E}
+  :root:root[data-theme="dark"]{--a-glas:#2C2C2E;--a-glas-dicht:#2C2C2E;--a-glas-glanz:none}
 }
 @media (prefers-reduced-transparency:reduce){
   :root:root{--a-glas:#F9F9F9;--a-glas-dicht:#F9F9F9;--a-glas-glanz:none;--a-glas-blur:none}
-  :root:root[data-theme="dark"]{--a-glas:#2C2C2E;--a-glas-dicht:#2C2C2E}
+  :root:root[data-theme="dark"]{--a-glas:#2C2C2E;--a-glas-dicht:#2C2C2E;--a-glas-glanz:none}
 }
 :root:root.a-ohne-glas{--a-glas:#F9F9F9;--a-glas-dicht:#F9F9F9;--a-glas-glanz:none;--a-glas-blur:none}
-:root:root.a-ohne-glas[data-theme="dark"]{--a-glas:#2C2C2E;--a-glas-dicht:#2C2C2E}
+:root:root.a-ohne-glas[data-theme="dark"]{--a-glas:#2C2C2E;--a-glas-dicht:#2C2C2E;--a-glas-glanz:none}
 
 /* ---------- Grundlage ---------- */
 html.apfel{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;
   -webkit-tap-highlight-color:transparent}
 html.apfel ::selection{background:color-mix(in srgb,var(--a-blau) 28%,transparent)}
-html.apfel :focus-visible{outline:3px solid var(--a-fokus);outline-offset:2px}
+html.apfel :focus-visible{outline:4px solid var(--a-fokus);outline-offset:2px}
 .a-symbol{display:block;flex:none}
 
 /* Textstile wie iOS (Größe/Zeile, Laufweite der SF-Tabelle) */
@@ -162,10 +162,10 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   color:var(--a-label);transition:transform .4s var(--a-druck),background-color .2s,box-shadow .2s}
 :root:root .plan-tile:hover{background:var(--a-hover);border-color:transparent;box-shadow:none;translate:none}
 :root:root .plan-tile:active{transform:scale(.97)}
-:root:root .plan-tile:focus-visible{outline:3px solid var(--a-fokus);outline-offset:2px}
+:root:root .plan-tile:focus-visible{outline:4px solid var(--a-fokus);outline-offset:2px}
 :root:root .plan-tile[aria-pressed="true"],:root:root .plan-tile.on,:root:root .plan-tile:has(input:checked){border-color:transparent;outline:0;
   box-shadow:inset 0 0 0 2.5px var(--a-blau)}
-:root:root .plan-tile[aria-pressed="true"]:focus-visible,:root:root .plan-tile.on:focus-visible{outline:3px solid var(--a-fokus);outline-offset:2px}
+:root:root .plan-tile[aria-pressed="true"]:focus-visible,:root:root .plan-tile.on:focus-visible{outline:4px solid var(--a-fokus);outline-offset:2px}
 :root:root .plan-tile[aria-pressed="true"]::after,:root:root .plan-tile.on::after,:root:root .plan-tile:has(input:checked)::after{content:"";position:absolute;top:10px;right:10px;
   width:22px;height:22px;border-radius:50%;background:var(--a-blau) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5 10.3 16.2 17.5 8.2' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat;
   animation:a-haken .4s var(--a-druck) both;pointer-events:none}
@@ -183,7 +183,7 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 :root:root .plan-chip:hover:not([aria-pressed="true"]):not(:disabled){background:var(--a-fuell3)}
 :root:root .plan-chip[aria-pressed="true"]{background:var(--a-segment);color:var(--a-label);font-weight:600;border-color:transparent;
   box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04),0 0 0 .5px rgba(0,0,0,.04)}
-:root:root .plan-chip:focus-visible{outline:3px solid var(--a-fokus);outline-offset:1px}
+:root:root .plan-chip:focus-visible{outline:4px solid var(--a-fokus);outline-offset:1px}
 :root:root .plan-chip.klein{height:22px;min-width:30px;padding:0 9px;font-size:11px;line-height:13px;letter-spacing:.07px}
 :root:root .plan-chip:disabled{opacity:.35;background:transparent;color:var(--a-label)}
 :root:root .plan-zeile .plan-k{font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
@@ -196,14 +196,14 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 :root:root .plan-go{min-width:200px}
 :root:root .plan-go:hover,.a-knopf:hover{background:var(--a-blau);opacity:1;filter:brightness(1.06)}
 :root:root .plan-go:active,.a-knopf:active{transform:scale(.96);translate:none}
-:root:root .plan-go:focus-visible,.a-knopf:focus-visible{outline:3px solid var(--a-fokus);outline-offset:3px}
+:root:root .plan-go:focus-visible,.a-knopf:focus-visible{outline:4px solid var(--a-fokus);outline-offset:3px}
 :root:root .plan-go:disabled,.a-knopf:disabled{opacity:.4;cursor:default;filter:none;transform:none}
-:root:root .plan-go kbd,.a-knopf kbd{background:rgba(255,255,255,.22);color:#fff;box-shadow:none}
+:root:root .plan-go kbd,:root:root .a-knopf kbd{background:rgba(255,255,255,.22);color:#fff;box-shadow:none}
 :root:root .plan-go.zweit,.a-knopf.glas{background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
   color:var(--a-label);box-shadow:var(--a-glas-schatten);border:0;min-width:0}
 :root:root .plan-go.zweit:hover,.a-knopf.glas:hover{background:var(--a-glas-glanz),var(--a-glas);filter:none}
 :root:root .plan-go.zweit:active{box-shadow:var(--a-glas-schatten)}
-:root:root .plan-go.zweit kbd,.a-knopf.glas kbd{background:var(--a-fuell3);color:var(--a-label)}
+:root:root .plan-go.zweit kbd,:root:root .a-knopf.glas kbd{background:var(--a-fuell3);color:var(--a-label)}
 /* grau getönt (im Inhalt, wie „Bearbeiten“-Knöpfe), klein, App-Store-„Laden“, Text-Knopf, zerstörend */
 .a-knopf.zweit{background:var(--a-fuell3);color:var(--a-blau);box-shadow:none}
 .a-knopf.zweit:hover{background:var(--a-fuell2);filter:none}
@@ -222,7 +222,7 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   box-shadow:0 3px 8px rgba(0,0,0,.15),0 3px 1px rgba(0,0,0,.06),0 0 0 .5px rgba(0,0,0,.04);transition:transform .3s var(--a-feder)}
 .a-schalter:checked{background:var(--a-gruen)}
 .a-schalter:checked::before{transform:translateX(20px)}
-.a-schalter:focus-visible{outline:3px solid var(--a-fokus);outline-offset:2px}
+.a-schalter:focus-visible{outline:4px solid var(--a-fokus);outline-offset:2px}
 
 /* Textfeld */
 .a-feld{height:44px;box-sizing:border-box;padding:0 14px;border:0;border-radius:12px;background:var(--a-fuell3);color:var(--a-label);
@@ -250,7 +250,7 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 
 @media (prefers-reduced-motion:reduce){
   :root:root .plan-tile,:root:root .plan-chip,:root:root .plan-go,.a-knopf,.a-zurueck,.a-schalter,.a-schalter::before,
-  :root:root .theme-toggle,:root:root .sound-toggle,:root:root .a-rund{transition:none}
+  :root:root .theme-toggle,:root:root .sound-toggle,:root:root .a-rund,button.a-zeile,a.a-zeile,.a-feld{transition:none}
   :root:root .plan-tile:active,:root:root .plan-go:active,.a-knopf:active,.a-zurueck:active{transform:none}
   :root:root .plan-tile[aria-pressed="true"]::after,:root:root .plan-tile.on::after,.a-sheet,.a-abdunkeln{animation:none}
 }
