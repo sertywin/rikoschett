@@ -165,7 +165,8 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 :root:root .plan-tile:focus-visible{outline:4px solid var(--a-fokus);outline-offset:2px}
 :root:root .plan-tile[aria-pressed="true"],:root:root .plan-tile.on,:root:root .plan-tile:has(input:checked){border-color:transparent;outline:0;
   box-shadow:inset 0 0 0 2.5px var(--a-blau)}
-:root:root .plan-tile[aria-pressed="true"]:focus-visible,:root:root .plan-tile.on:focus-visible{outline:4px solid var(--a-fokus);outline-offset:2px}
+:root:root .plan-tile[aria-pressed="true"]:focus-visible,:root:root .plan-tile.on:focus-visible,
+:root:root .plan-tile:has(input:focus-visible){outline:4px solid var(--a-fokus);outline-offset:2px}
 :root:root .plan-tile[aria-pressed="true"]::after,:root:root .plan-tile.on::after,:root:root .plan-tile:has(input:checked)::after{content:"";position:absolute;top:10px;right:10px;
   width:22px;height:22px;border-radius:50%;background:var(--a-blau) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5 10.3 16.2 17.5 8.2' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat;
   animation:a-haken .4s var(--a-druck) both;pointer-events:none}
@@ -231,7 +232,7 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 .a-feld:focus{box-shadow:0 0 0 3px var(--a-fokus)}
 
 /* Tasten: kleine macOS-Tastenkappe */
-:root:root kbd{display:inline-block;min-width:12px;padding:3px 6px;border:0;border-radius:5px;background:var(--a-flaeche);color:var(--a-label);
+:root:root kbd{min-width:12px;padding:3px 6px;border:0;border-radius:5px;background:var(--a-flaeche);color:var(--a-label);
   font:500 12px/14px var(--a-schrift);letter-spacing:0;text-align:center;box-shadow:0 0 0 .5px var(--a-trenner),0 1px 0 .5px rgba(0,0,0,.14)}
 :root:root[data-theme="dark"] kbd{background:var(--a-grau4);box-shadow:0 0 0 .5px rgba(0,0,0,.6),0 1px 0 .5px rgba(0,0,0,.5)}
 
