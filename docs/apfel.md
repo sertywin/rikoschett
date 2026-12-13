@@ -29,8 +29,8 @@ Die iOS-Systemfarben, genau:
 
 | | Hell | Dunkel |
 |---|---|---|
-| Hintergrund `--a-bg` | `#F2F2F7` | `#000000` |
-| Fläche `--a-flaeche` | `#FFFFFF` | `#1C1C1E` |
+| Hintergrund `--a-bg` | `#F2F2F7` | `#1C1C1E` (anthrazit) |
+| Fläche `--a-flaeche` | `#FFFFFF` | `#2C2C2E` |
 | Schrift `--a-label` / `--a-label2` | `#000000` / `rgba(60,60,67,.6)` | `#FFFFFF` / `rgba(235,235,245,.6)` |
 | Trennlinie `--a-trenner` | `rgba(60,60,67,.29)` | `rgba(84,84,88,.65)` |
 | Akzent `--a-blau` | `#007AFF` | `#0A84FF` |
@@ -40,6 +40,10 @@ Die iOS-Systemfarben, genau:
 Orange `#E07800`, Lila `#AF52DE`, Pink `#FF2D55`, Gelb `#A88300`, Braun `#A2845E`; dunkel die Apple-Werte. Hell sind
 Grün, Orange und Gelb dunkler als bei Apple, weil Apples Töne auf Weiß zu blass sind. Spieler 1 bis 4 (`--p1…--p4`)
 sind Blau, Rot, Grün, Lila. **Ausnahme:** Die Panzer in Rikoschett behalten ihre eigenen Farben und Bilder.
+
+**Kontrast erhöhen** (`prefers-contrast: more`, Testklasse `a-mehr-kontrast`): die kräftigeren Apple-Varianten
+(Blau hell `#0040DD`, dunkel `#409CFF` usw.), deckendere Zweittexte und Trenner, Glas fast deckend mit sichtbarem
+Rand. `Apfel.farben()` liefert dann dieselben Werte für Zeichenflächen, `Apfel.mehrKontrast()` sagt, ob es an ist.
 
 ## Schrift
 
@@ -52,7 +56,20 @@ Fußnote 13 px, mit der Laufweite von SF. Codes und Punktestände in `ui-monospa
 Halbdurchsichtig mit Unschärfe (`backdrop-filter: blur(24px) saturate(180%)`), Lichtkante innen oben, feiner Rand,
 weicher Schatten. Wer „Transparenz reduzieren“ eingestellt hat oder einen Browser ohne `backdrop-filter` nutzt,
 bekommt eine feste Fläche. Auf Zeichenflächen zeichnet `Apfel.glas()` dasselbe ohne Unschärfe, etwas dichter, und
-bei „Transparenz reduzieren“ ebenfalls fest.
+bei „Transparenz reduzieren“ ebenfalls fest. Dann verschwinden auch Tönung, Schein und Leuchtrand von Los und Zurück.
+
+**Kein Glas auf Glas:** Was auf Glas liegt, ist flach. Ein Glasknopf (`.a-knopf.glas`, `.plan-go.zweit`) im Sheet wird
+grau gefüllt; der Los-Bereich hat selbst kein Glas, Los und Zweitknöpfe sind je eigenes Glas nebeneinander.
+
+**Lichtbrechung** (nur Chromium): Kleine Glasknöpfe der Bedienebene (Zurück, Kapseln, Hell/Dunkel, Ton, Los) brechen
+das Licht am Rand wie eine gewölbte Glaskante. `apfel.js` baut dafür je Form und Größe eine Verschiebungskarte als
+SVG-Filter und setzt ihn vor die Unschärfe in `backdrop-filter`. Nicht in Sheets, nicht bei „Transparenz reduzieren“
+oder „Kontrast erhöhen“. Safari und Firefox behalten die normale Unschärfe (sie können keinen SVG-Filter im
+`backdrop-filter`).
+
+**Scroll-Rand:** Läuft Inhalt unter die Leiste oder unter Los, wird er dort weich unscharf und blendet aus.
+`apfel.js` legt dafür zwei Bänder (`.a-rand`) an und zeigt sie nur, wenn wirklich Inhalt darunter liegt; über einem
+Spiel, das nicht scrollt, also nie.
 
 ## Bausteine
 
@@ -70,12 +87,13 @@ bei „Transparenz reduzieren“ ebenfalls fest.
 - **Kachel** (`.plan-tile`, ohne `plan.js` `.a-kachel` mit `aria-pressed`): Fläche ohne Rand, Radius 22. Gewählt: blauer
   Ring innen und blaues Häkchen oben rechts. Beide Klassen teilen sich dieselben Regeln.
 - **Segmented Control** (`.plan-chips` mit `.plan-chip`): Kapsel, die Wahl als weißes bzw. graues Segment mit Schatten.
+  Segmente und kleine Knöpfe sind kleiner gezeichnet, ihre Trefffläche ist aber unsichtbar 44 px hoch.
   Ohne `plan.js` dasselbe mit Radios: `<div class="a-segmente" role="radiogroup"><label><input type="radio"><span>…</span></label>…</div>`,
   mit `.breit` über die ganze Zeile (die Segmente teilen sie gleich auf).
 - **Los** (`.plan-go`, `.a-knopf`): blaue Kapsel 50 px hoch. Abwandlungen: `.glas`, `.zweit` (grau getönt, blaue
   Schrift), `.klein`, `.laden` (wie der „Laden“-Knopf im App Store), `.text`, `.rot`, `.breit`.
-- **Los-Bereich** (`.a-los`): schwebt unten rechts als Glas-Kapsel mit 8 px Rand, darin Los und Zweitknöpfe wie
-  „Online“ (Los ganz rechts). Auf dem Handy (bis 600 px) über die ganze Breite, 12 px vom Rand, ohne Tastenkappen.
+- **Los-Bereich** (`.a-los`): schwebt unten rechts, nur Anordnung: Los und Zweitknöpfe wie „Online“ sind je eigenes
+  Glas, 56 hoch, 8 px Abstand (Los ganz rechts). Auf dem Handy (bis 600 px) über die ganze Breite, 12 px vom Rand, ohne Tastenkappen.
 - **Karte** (`.a-karte`): wie im App Store, große Radien, weicher Schatten.
 - **Schalter** (`.a-schalter`), **Textfeld** (`.a-feld`), **Tasten** (`kbd`, kleine macOS-Tastenkappe).
 - **Sheet** (`.a-sheet`): Dialog aus dichtem Glas, Radius 34, gleitet mit Feder herein. Dahinter dunkelt
@@ -84,5 +102,15 @@ bei „Transparenz reduzieren“ ebenfalls fest.
 
 ## Bewegung
 
-Federn wie in iOS (`--a-feder` für Sheets, `--a-druck` für Knöpfe), höchstens 0,4 s: Knöpfe und Kacheln geben beim
-Drücken nach, das Häkchen springt auf, Sheets gleiten herein. Wer weniger Bewegung eingestellt hat, bekommt keine.
+Federn wie in iOS: `--a-sprung` federt sichtbar nach (Glasknöpfe), `--a-morph` kaum (Sheets). Beide sind echte
+gedämpfte Schwingungen, als CSS `linear()` abgetastet; ältere Browser nehmen die Bézier-Kurven `--a-druck` und
+`--a-feder`. Glas wird beim Drücken etwas größer (wie in iOS 26), Kacheln und volle Knöpfe geben nach, das Häkchen
+springt auf.
+
+**Morphing:** Ein Sheet wächst aus dem Knopf, der es geöffnet hat. `apfel.js` merkt sich den zuletzt gedrückten
+Knopf; startet kurz danach die Einblende-Animation eines `.a-sheet`, gleitet es stattdessen mit `--a-morph` von Ort
+und Größe des Knopfs auf seine eigene, der Inhalt blendet danach ein. Ohne Knopf (Spielende, Esc) gleitet es wie
+bisher von unten herein. Die Seiten müssen dafür nichts tun.
+
+Wer weniger Bewegung eingestellt hat, bekommt keine: kein Federn, kein Morphing, kein Wackeln
+(`Apfel.ruhig()` für Zeichenflächen).

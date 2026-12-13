@@ -68,6 +68,32 @@ test('Apfel: CSS mit Glas, Rückfall ohne Glas und ohne Bewegung, ohne Rummel-Sc
   assert.match(sc, /font-family:\s*'Inter'/);
 });
 
+test('Apfel: Kontrast erhöhen, Bewegung reduzieren, kein Glas auf Glas', () => {
+  const css = lies('apfel/apfel.css');
+  // Kontrast erhöhen: Apple-Werte für den kräftigeren Akzent, in der Medienabfrage und als Testklasse
+  assert.match(css, /@media \(prefers-contrast:more\)\{[^]*--a-blau:#0040DD[^]*--a-blau:#409CFF/);
+  assert.ok(css.includes(':root:root.a-mehr-kontrast{--a-blau:#0040DD'));
+  root.classList.add('a-mehr-kontrast');
+  try {
+    assert.equal(A.mehrKontrast(), true);
+    assert.equal(A.farben().blau, '#0040DD');
+    assert.equal(A.farben('dark').blau, '#409CFF');
+    assert.equal(A.FARBEN.light.blau, '#007AFF', 'Grundfarben bleiben');
+  } finally { root.classList._s.delete('a-mehr-kontrast'); }
+  assert.equal(A.mehrKontrast(), false);
+  assert.equal(typeof A.ruhig, 'function');
+  assert.equal(A.ruhig(), false);
+  // Los-Bereich ist nur Anordnung: kein eigenes Glas, Los und Zweitknöpfe sind je eigenes Glas
+  const los = css.match(/:root:root \.a-los\{[^}]*\}/)[0];
+  assert.match(los, /backdrop-filter:none/); assert.match(los, /background:none/);
+  // im Sheet ist ein Glasknopf flach
+  assert.match(css, /\.a-sheet \.a-knopf\.glas\{background:var\(--a-fuell3\);-webkit-backdrop-filter:none;backdrop-filter:none/);
+  // Transparenz reduzieren nimmt auch Schein und Leuchtrand von Los und Zurück
+  assert.match(css, /prefers-reduced-transparency:reduce\)\{\s*:root:root\{--a-glasknopf-ton/);
+  // Glas wird beim Drücken größer, nicht kleiner
+  assert.ok(css.includes('.a-zurueck:active{transform:scale(1.06)}'));
+});
+
 test('Figuren: eine pro Profilfarbe, in der Farbe des Themas, eigene Form, scharf in jeder Größe', () => {
   const formen = new Set();
   for (const k of A.REIHE) {

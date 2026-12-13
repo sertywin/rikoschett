@@ -128,7 +128,10 @@ test('Hakenschlag: Apple-Look statt Rummel (Menü, Fußleiste, Steuerung, Anzeig
     eq(G(`document.querySelector('#card h2.a-titel') && document.querySelector('#card h2.a-titel').textContent`), 'Hakenschlag', 'Large Title');
     eq(G(`getComputedStyle(ov).backgroundColor`), G(`getComputedStyle(document.body).backgroundColor`), 'Menü liegt auf dem grauen Grund');
     ok(G(`document.getElementById('online').matches('.a-knopf.zweit')`), 'Online ist kein grauer Zweitknopf');
-    ok(G(`/blur/.test(getComputedStyle(document.querySelector('#card .plan-fuss')).backdropFilter)`), 'Fußleiste ist kein Glas');
+    // kein Glas auf Glas: die Fußleiste ordnet nur an, Los und Online sind je eigenes Glas
+    eq(G(`getComputedStyle(document.querySelector('#card .plan-fuss')).backdropFilter`), 'none', 'Fußleiste hat eigenes Glas (Glas auf Glas)');
+    ok(G(`/blur/.test(getComputedStyle(document.getElementById('go')).backdropFilter)`), 'Los ist kein Glas');
+    ok(G(`/blur/.test(getComputedStyle(document.getElementById('online')).backdropFilter)`), 'Online ist kein Glas');
     eq(G(`getComputedStyle(document.querySelector('#card .plan-fuss')).position`), 'fixed', 'Fußleiste schwebt nicht');
     ok(G(`document.querySelector('#card details.more > summary').matches('.a-zeile.mehr')`), 'Steuerung und Waffen ist keine Listenzeile mit Chevron');
     G(`window.__n = 0; window.__g = Apfel.glas; Apfel.glas = function () { __n++; return __g.apply(this, arguments); };
