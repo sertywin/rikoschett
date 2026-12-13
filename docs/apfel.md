@@ -19,6 +19,9 @@ einen Blick, Los unten rechts), nur das Aussehen ist neu. Entwurf: [superpowers/
 | `plan.css`, `plan.js` | Menü-Bausteine. Bleiben unverändert, weil Formklau sie von hier lädt |
 
 Jede Seite lädt `thema.js` → `schriften/schriften.css` → `plan.css` → `apfel/apfel.css` → `plan.js` → `apfel/apfel.js`.
+Querschläger und Rauswurf brauchen die Menü-Bausteine aus `plan.css`/`plan.js` nicht und laden nur
+`thema.js` → `schriften/schriften.css` → `apfel/apfel.css` → `apfel/apfel.js`; ihre Kacheln und Segmented Controls
+sind `.a-kachel` und `.a-segmente`.
 
 ## Farben
 
@@ -48,22 +51,36 @@ Fußnote 13 px, mit der Laufweite von SF. Codes und Punktestände in `ui-monospa
 
 Halbdurchsichtig mit Unschärfe (`backdrop-filter: blur(24px) saturate(180%)`), Lichtkante innen oben, feiner Rand,
 weicher Schatten. Wer „Transparenz reduzieren“ eingestellt hat oder einen Browser ohne `backdrop-filter` nutzt,
-bekommt eine feste Fläche. Auf Zeichenflächen zeichnet `Apfel.glas()` dasselbe ohne Unschärfe, etwas dichter.
+bekommt eine feste Fläche. Auf Zeichenflächen zeichnet `Apfel.glas()` dasselbe ohne Unschärfe, etwas dichter, und
+bei „Transparenz reduzieren“ ebenfalls fest.
 
 ## Bausteine
 
-- **Leiste** (`.a-leiste`): schwebt oben; darauf **Zurück** (`.a-zurueck`, Glas-Kapsel „‹ Alle Spiele“) und runde
-  Glas-Knöpfe (`.theme-toggle`, `.sound-toggle`, `.a-rund`).
+- **Leiste** (`.a-leiste`): schwebt oben; darauf **Zurück** (`.a-zurueck`, Glas-Kapsel „‹ Alle Spiele“), Textknöpfe
+  als Glas-Kapseln 44 hoch (`.a-kapsel`, eingeschaltet mit `aria-pressed="true"` in Blau, z. B. Demo, Steuerung) und
+  Anzeigen wie der Punktestand (`.a-glas`). **Hell/Dunkel und Ton** (`.theme-toggle`, `.sound-toggle`, Glas-Kreise 44 px)
+  legt `apfel.css` fest oben rechts hin (mit Safe Area, 8 px Abstand zueinander), wenn sie direkt in `body` hängen,
+  wie `Thema.knopf()` es tut; die Leiste hält rechts so viel Platz frei, dass ihr letzter Knopf 8 px davor endet.
+  Im laufenden Spiel blendet die Seite sie mit `.away` aus (auch Knöpfe in der Leiste).
+- **Abstände**: `--a-leiste-platz` ist der Abstand oben unter der Leiste (dort beginnt der Large Title, auf allen
+  Seiten gleich hoch), `--a-los-platz` der Abstand unten, den der Inhalt über dem schwebenden Los frei hält.
 - **Abschnitt** (`.plan-step`, `.a-kopf`): kleine graue Großbuchstaben über einer Gruppe, wie in den Einstellungen.
 - **Gruppe und Liste** (`.a-gruppe`, `.a-liste` mit `.a-zeile`): eingerückte weiße Gruppen, Trennlinie ab dem Text,
   `.mehr` zeigt den Chevron, `.a-wert` den Wert rechts.
-- **Kachel** (`.plan-tile`): Fläche ohne Rand, Radius 22. Gewählt: blauer Ring innen und blaues Häkchen oben rechts.
+- **Kachel** (`.plan-tile`, ohne `plan.js` `.a-kachel` mit `aria-pressed`): Fläche ohne Rand, Radius 22. Gewählt: blauer
+  Ring innen und blaues Häkchen oben rechts. Beide Klassen teilen sich dieselben Regeln.
 - **Segmented Control** (`.plan-chips` mit `.plan-chip`): Kapsel, die Wahl als weißes bzw. graues Segment mit Schatten.
+  Ohne `plan.js` dasselbe mit Radios: `<div class="a-segmente" role="radiogroup"><label><input type="radio"><span>…</span></label>…</div>`,
+  mit `.breit` über die ganze Zeile (die Segmente teilen sie gleich auf).
 - **Los** (`.plan-go`, `.a-knopf`): blaue Kapsel 50 px hoch. Abwandlungen: `.glas`, `.zweit` (grau getönt, blaue
   Schrift), `.klein`, `.laden` (wie der „Laden“-Knopf im App Store), `.text`, `.rot`, `.breit`.
+- **Los-Bereich** (`.a-los`): schwebt unten rechts als Glas-Kapsel mit 8 px Rand, darin Los und Zweitknöpfe wie
+  „Online“ (Los ganz rechts). Auf dem Handy (bis 600 px) über die ganze Breite, 12 px vom Rand, ohne Tastenkappen.
 - **Karte** (`.a-karte`): wie im App Store, große Radien, weicher Schatten.
 - **Schalter** (`.a-schalter`), **Textfeld** (`.a-feld`), **Tasten** (`kbd`, kleine macOS-Tastenkappe).
-- **Sheet** (`.a-sheet`): Dialog aus dichtem Glas, Radius 34, gleitet mit Feder herein.
+- **Sheet** (`.a-sheet`): Dialog aus dichtem Glas, Radius 34, gleitet mit Feder herein. Dahinter dunkelt
+  `.a-abdunkeln` ab; es blendet nur rückwärts gefüllt ein, denn eine gehaltene Deckkraft-Animation machte die Ebene zur
+  Grenze für `backdrop-filter`, das Sheet darin wäre nicht mehr unscharf.
 
 ## Bewegung
 
