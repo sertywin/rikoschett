@@ -24,30 +24,19 @@
   body{color:var(--a-label);font:400 17px/22px var(--a-schrift);letter-spacing:-.43px;min-height:100vh;background:var(--a-bg)}
   [hidden]{display:none !important}
 
-  .sheet{display:flex;flex-direction:column;width:100%;min-height:100vh;min-height:100dvh;padding:76px 20px 28px}
+  .sheet{display:flex;flex-direction:column;width:100%;min-height:100vh;min-height:100dvh;padding:var(--a-leiste-platz) 20px 28px}
   #start,#tisch{width:min(900px,100%);margin:0 auto}
   #start{width:min(640px,100%)}
-  /* Leiste oben: Zurück links, Runde und Hell/Dunkel rechts, alles Glas */
-  .a-leiste .rechts{display:flex;align-items:center;gap:10px}
-  .stand{display:inline-flex;align-items:center;height:44px;padding:0 16px;border-radius:999px;background:var(--a-glas-glanz),var(--a-glas);
-    -webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);box-shadow:var(--a-glas-schatten);
+  /* Leiste oben (apfel.css): Zurück links, rechts die Runde (Glas), daneben Hell/Dunkel */
+  .a-leiste .rechts{display:flex;align-items:center;gap:8px}
+  .stand{display:inline-flex;align-items:center;height:44px;padding:0 16px;border-radius:999px;
     font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;font-variant-numeric:tabular-nums;white-space:nowrap}
   .stand:empty{display:none}
   .lead{margin:6px 0 0}
-  button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--a-fokus);outline-offset:2px}
   :root:root .a-knopf kbd{margin-left:2px}
 
   /* ---------- Start ---------- */
-  /* Modus: Segmented Control über die volle Breite */
-  .segmente{display:flex;width:100%;padding:2px;margin:0;border-radius:999px;background:var(--a-fuell3)}
-  .segmente label{position:relative;flex:1 1 0;min-width:0;cursor:pointer}
-  .segmente input{position:absolute;opacity:0;width:1px;height:1px}
-  .segmente span{display:flex;align-items:center;justify-content:center;height:36px;padding:0 8px;border-radius:999px;text-align:center;white-space:nowrap;overflow:hidden;
-    font:500 14px/18px var(--a-schrift);letter-spacing:-.15px;color:var(--a-label);
-    transition:background-color .25s var(--a-feder),box-shadow .25s var(--a-feder)}
-  .segmente input:checked+span{background:var(--a-segment);font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04),0 0 0 .5px rgba(0,0,0,.04)}
-  .segmente input:focus-visible+span{outline:3px solid var(--a-fokus);outline-offset:1px}
-  .segmente input:disabled+span{opacity:.35;cursor:default}
+  /* Modus: Segmented Control über die volle Breite (.a-segmente.breit aus apfel.css) */
   /* Einstellungen: Liste, rechts der Pop-up-Knopf (Kapsel mit Chevron) */
   .optionen{margin:0}
   .optionen .a-zeile{cursor:default}
@@ -64,9 +53,8 @@
   /* Regeln als Liste mit Nummern */
   .regeln .a-zeile{min-height:0;padding:13px 16px;align-items:flex-start;gap:14px;font:400 15px/21px var(--a-schrift);letter-spacing:-.24px}
   .regeln .nr{flex:none;display:grid;place-items:center;width:24px;height:24px;margin-top:-1px;border-radius:50%;background:var(--a-blau);color:#fff;font:600 13px/1 var(--a-schrift);letter-spacing:0}
-  /* Los: bleibt unten im Bild, der Inhalt läuft darunter durch */
-  #goWrap{position:sticky;bottom:max(16px,env(safe-area-inset-bottom));z-index:5;display:flex;justify-content:center;margin-top:28px;pointer-events:none}
-  #goWrap .a-knopf{pointer-events:auto;width:min(100%,360px)}
+  /* Los schwebt unten rechts im Glas-Bereich (.a-los aus apfel.css), der Start hält darüber Platz frei */
+  #start{padding-bottom:var(--a-los-platz)}
 
   /* ---------- Spieltisch: flache Fläche, eine Zeile je Platz ---------- */
   .block{position:relative;border-radius:var(--a-r-gruppe);background:var(--a-flaeche);box-shadow:var(--a-karte-schatten);overflow:hidden;padding:0 8px 4px}
@@ -165,8 +153,9 @@
   .uebergabe small{display:block;margin-bottom:22px;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
   .uebergabe .a-knopf{width:100%}
 
-  /* Ende: Sheet über dem Tisch, dahinter abgedunkelt */
-  body:has(#ende:not([hidden]))::after{content:"";position:fixed;inset:0;z-index:40;background:var(--a-abdunkeln);animation:a-ein .3s var(--a-feder) both}
+  /* Ende: Sheet über dem Tisch, dahinter abgedunkelt (.a-abdunkeln gleich nach dem Sheet, nur zusammen mit ihm zu sehen) */
+  .ende-dunkel{z-index:40}
+  #ende[hidden] + .ende-dunkel{display:none}
   #ende{position:fixed;z-index:41;left:50%;top:50%;translate:-50% -50%;width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto;padding:28px 20px 20px;
     animation:ende-rein .4s var(--a-feder) both}
   @keyframes ende-rein{from{transform:translateY(48px);opacity:0}}
@@ -181,7 +170,7 @@
   .actions .a-knopf{flex:1 1 auto}
 
   @media (max-width:720px){
-    .sheet{padding:68px 12px 20px}
+    .sheet{padding:var(--a-leiste-platz) 12px 20px}
     .block{padding:0 4px 4px}
     .block .kopf{padding:14px 10px 8px}
     .zeile{grid-template-columns:minmax(0,1fr) 56px;grid-template-areas:"wer summe" "karten summe" "aktion aktion";gap:4px 8px;min-height:0;padding:12px 10px}
@@ -191,15 +180,14 @@
     .k small{font-size:15px}
     .karten{min-height:54px}
     .karten:empty{display:none}
-    .segmente span{font-size:13px;padding:0 4px}
+    .a-segmente.breit span{padding:0 4px}
     .zeile .summe{font-size:24px}
     .hide-sm{display:none}
     .stand{padding:0 13px}
-    .a-zurueck{padding:0 14px 0 8px}
   }
   @media (prefers-reduced-motion:reduce){
-    .k.neu,.k.geflogen,.zeile.getroffen::after,#ende,body:has(#ende:not([hidden]))::after{animation:none}
-    .chip,.ziel,.segmente span{transition:none}
+    .k.neu,.k.geflogen,.zeile.getroffen::after,#ende{animation:none}
+    .chip,.ziel{transition:none}
     .chip:active,.ziel:active{transform:none}
   }
 </style>
@@ -212,7 +200,7 @@
 <body>
 <div class="a-leiste">
   <a class="a-zurueck" href="spiele.html">Alle Spiele</a>
-  <div class="rechts"><div class="stand" id="stand" aria-live="polite"></div></div>
+  <div class="rechts"><div class="stand a-glas" id="stand" aria-live="polite"></div></div>
 </div>
 <main class="sheet">
   <!-- Start -->
@@ -220,7 +208,7 @@
     <h1 class="a-titel">Querschläger</h1>
     <p class="a-sub lead">Blackjack mit Messer im Rücken: Alle spielen gegen den Dealer, aber nach dem Ziehen schießt jeder einem anderen seine niedrigste Karte zu. Wer über 21 kommt, verliert seinen Einsatz.</p>
     <div class="a-kopf">Wie gespielt wird</div>
-    <div class="segmente" role="radiogroup" aria-label="Wie gespielt wird">
+    <div class="a-segmente breit" role="radiogroup" aria-label="Wie gespielt wird">
       <label><input type="radio" name="modus" value="allein" checked><span>Allein gegen Bots</span></label>
       <label><input type="radio" name="modus" value="geraet"><span>An einem Gerät</span></label>
       <label><input type="radio" name="modus" value="online"><span>Online</span></label>
@@ -276,7 +264,7 @@
       <li class="a-zeile"><span class="nr">3</span><span>Dann schießt jeder verdeckt einem anderen seine niedrigste Karte zu. Kommt der über 21, bekommst du so viel, wie du gesetzt hast.</span></li>
       <li class="a-zeile"><span class="nr">4</span><span>Zum Schluss zieht der Dealer bis 17. Nach 10 Runden gewinnt, wer die meisten Chips hat.</span></li>
     </ul>
-    <div id="goWrap"><button class="a-knopf" id="los" type="button">Los geht’s<kbd class="hide-sm">Enter</kbd></button></div>
+    <div id="goWrap" class="a-los"><button class="a-knopf" id="los" type="button">Los geht’s<kbd class="hide-sm">Enter</kbd></button></div>
   </section>
 
   <!-- Tisch -->
@@ -288,6 +276,7 @@
       <p id="endeNotiz"></p>
       <div class="actions"><button class="a-knopf" id="again" type="button">Nochmal<kbd class="hide-sm">Enter</kbd></button><button class="a-knopf zweit" id="toLobby" type="button" hidden>Zur Lobby<kbd class="hide-sm">L</kbd></button></div>
     </div>
+    <div class="a-abdunkeln ende-dunkel" aria-hidden="true"></div>
   </section>
 </main>
 <div class="uebergabe" id="uebergabe" hidden>
@@ -1028,7 +1017,7 @@ addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) n
 
 // ---------- Hell/Dunkel: eine Wahl für alle Spiele (thema.js) ----------
 // Der Hell/Dunkel-Knopf sitzt als Glas-Kreis in der Leiste oben, neben der Rundenanzeige
-document.querySelector('.a-leiste .rechts').appendChild(Thema.knopf());
+Thema.knopf();   // oben rechts neben der Runde (Lage: apfel.css)
 </script>
 </body>
 </html>

@@ -272,8 +272,8 @@ test('Apfel: Start ohne Leuchtschrift, Modus als Segmented Control, Pop-up-Knöp
   G(`T = null; zeigeStart('allein')`);
   ok(G(`!document.querySelector('.r-lichter, .r-schrift, [class*="r-hell"], [class*="r-wegweiser"]')`), 'keine r-Klassen am Start');
   eq(G(`document.querySelector('#start h1').textContent.trim()`), 'Querschläger');
-  eq(G(`document.querySelectorAll('.segmente input[name=modus]').length`), 3, 'Modus als Segmented Control');
-  eq(G(`document.querySelector('.segmente').getAttribute('role')`), 'radiogroup');
+  eq(G(`document.querySelectorAll('.a-segmente input[name=modus]').length`), 3, 'Modus als Segmented Control');
+  eq(G(`document.querySelector('.a-segmente').getAttribute('role')`), 'radiogroup');
   ok(G(`!!document.querySelector('#optAllein .popup #bots')`), 'Bots als Pop-up');
   ok(G(`!!document.querySelector('#optAllein .popup #staerke')`), 'Stärke als Pop-up');
   ok(G(`!!document.querySelector('#start .regeln .a-zeile')`), 'Regeln als Liste');
