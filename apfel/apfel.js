@@ -291,15 +291,28 @@
     oben.setAttribute('aria-hidden', 'true'); unten.setAttribute('aria-hidden', 'true');
     document.body.appendChild(oben); document.body.appendChild(unten);
     var plan = 0;
+    // Was scrollt: die Seite selbst oder (Hakenschlag, Rauswurf) eine Ebene, in der Los liegt
+    var scroller = function () {
+      var los = document.querySelector('.a-los:not([hidden])');
+      for (var e = los && los.parentElement; e && e !== document.body && e !== root; e = e.parentElement) {
+        var oy = getComputedStyle(e).overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && e.scrollHeight > e.clientHeight + 1) return e;
+      }
+      return document.scrollingElement || root;
+    };
     var pruefen = function () {
       plan = 0;
-      var se = document.scrollingElement || root, y = se.scrollTop, rest = se.scrollHeight - y - innerHeight;
+      // Scrollt eine eigene Ebene (Menü in Hakenschlag, Rauswurf), liegen Zurück und Los in deren Stapel: ein Band
+      // auf Seitenebene läge über ihnen. Dann kein Band.
+      var se = scroller(), seite = se === document.scrollingElement || se === root;
+      var y = seite ? se.scrollTop : 0, rest = seite ? se.scrollHeight - y - innerHeight : 0;
       var los = document.querySelector('.a-los:not([hidden])');
       root.classList.toggle('a-unter-leiste', y > 2 && !!document.querySelector('.a-leiste'));
-      root.classList.toggle('a-unter-los', rest > 2 && !!los && los.offsetParent !== null);
+      root.classList.toggle('a-unter-los', rest > 2 && !!los && los.getClientRects().length > 0);
     };
     var bald = function () { if (!plan) plan = requestAnimationFrame(pruefen); };
-    addEventListener('scroll', bald, { passive: true }); addEventListener('resize', bald);
+    document.addEventListener('scroll', bald, { passive: true, capture: true }); addEventListener('resize', bald);
+    new MutationObserver(bald).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
     if (window.ResizeObserver) new ResizeObserver(bald).observe(document.body);
     pruefen();
   });
