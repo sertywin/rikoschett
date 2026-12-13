@@ -41,6 +41,9 @@
   .avatar[hidden]{display:none}
   .avatar:focus-visible{outline:4px solid var(--a-fokus);outline-offset:2px}
   .avatar .a-symbol{width:24px;height:24px;margin-top:6px}
+  /* mit Profil: die Figur der Profilfarbe (Apfel.figur) statt des Kreises */
+  .avatar.mit-figur{background:none;overflow:visible}
+  .a-figur{display:block}
 
   /* ---------- Karten (App Store „Heute“) ---------- */
   .desk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;list-style:none;margin:0;padding:0}
@@ -248,7 +251,7 @@
   .seats.dm > .seat{display:none}
   .seats .chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px 0 8px;border-radius:999px;background:var(--a-flaeche);
     color:var(--a-label);font:500 13px/18px var(--a-schrift);letter-spacing:-.08px;white-space:nowrap}
-  .seats .chip .dot{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+  .seats .chip .fig{flex:none;display:grid}
   .seats .chip.doppelt{box-shadow:inset 0 0 0 1.5px var(--a-rot)}
   .seats .chip .hinweis{color:var(--a-rot);font-weight:600}
 
@@ -258,7 +261,7 @@
   .rang li + li::before{content:"";position:absolute;left:52px;right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
   .rang .platz{width:24px;flex:none;text-align:center;font-weight:600;color:var(--a-label2);font-variant-numeric:tabular-nums}
   .rang li:first-child .platz{color:var(--ton-gelb)}
-  .rang .dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+  .rang .fig{flex:none;display:grid}
   .rang .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .rang .pkt{font-weight:600;font-variant-numeric:tabular-nums}
   .partien{margin:0;padding:0;list-style:none}
@@ -280,13 +283,14 @@
   .schild > .farben::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
   .farben{display:flex;flex-wrap:wrap;gap:12px;padding:14px 16px 16px}
   /* Farbkreise 30 px wie im Farbwähler von iOS, gewählt mit Ring */
-  .farben button{position:relative;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:var(--k,var(--c));cursor:pointer;
+  /* Farbwahl: die Figur jeder Farbe (eigene Form je Farbe), gewählt mit Ring in ihrer Farbe */
+  .farben button{position:relative;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;display:grid;place-items:center;
     transition:transform .3s var(--a-druck),box-shadow .2s var(--a-feder)}
   .farben button:hover{transform:scale(1.08)}
   .farben button:active{transform:scale(.92)}
-  .farben button[aria-checked="true"]{box-shadow:0 0 0 2.5px var(--a-flaeche),0 0 0 5px var(--k,var(--c))}
+  .farben button[aria-checked="true"]{box-shadow:0 0 0 3px var(--a-flaeche),0 0 0 5.5px var(--k,var(--c))}
   .farben button:focus-visible{outline:4px solid var(--a-fokus);outline-offset:4px}
-  .farben button.belegt::after{content:"";position:absolute;left:-3px;right:-3px;top:50%;height:2px;margin-top:-1px;background:var(--a-label);transform:rotate(-40deg);border-radius:2px}
+  .farben button.belegt::after{z-index:1;content:"";position:absolute;left:-3px;right:-3px;top:50%;height:2px;margin-top:-1px;background:var(--a-label);transform:rotate(-40deg);border-radius:2px}
   /* Editor (Lobby und Fallback): Feld, Farben, Fehler, Knöpfe */
   .pf-edit{display:flex;flex-direction:column;gap:10px;margin:0}
   .pf-edit label{font:600 15px/20px var(--a-schrift);letter-spacing:-.24px}
@@ -938,7 +942,7 @@
     const leute = leuteJetzt().filter(x => l.connected || x.lid === l.me);
     const els = leute.map(x => {
       const c = document.createElement('span'); c.className = 'chip' + (x.doppelt ? ' doppelt' : '');
-      const d = document.createElement('span'); d.className = 'dot'; d.style.setProperty('--c', tonVar(x.farbe));
+      const d = document.createElement('span'); d.className = 'fig'; d.innerHTML = Apfel.figur(x.farbe, 18);
       const n = document.createElement('span'); n.className = 'nm'; n.textContent = x.name + (x.lid === l.me ? ' (du)' : '');
       c.append(d, n);
       if (x.doppelt) { const h = document.createElement('span'); h.className = 'hinweis'; h.textContent = 'Farbe doppelt'; c.append(h); }
@@ -1047,13 +1051,13 @@
       liste: x.liste.slice(0, 20).filter(z => z && GAMES[z.spiel]).map(z => ({ spiel: z.spiel, text: Profil.text(z.text) || '–' }))
     };
   }
-  // Rangliste wie im Game Center (Platz, Farbpunkt, Name, Siege rechts), darunter die letzten Partien (Spiel, Sieger).
+  // Rangliste wie im Game Center (Platz, Figur der Farbe, Name, Siege rechts), darunter die letzten Partien (Spiel, Sieger).
   // Zwischen Name und Zahl bzw. Spiel und Sieger steht unsichtbarer Text für Vorleseprogramme (Leerzeichen bzw. Komma).
   function abendListen(stand, liste) {
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const rang = el('ol', 'rang');
     stand.forEach((z, i) => {
-      const li = el('li'), d = el('span', 'dot'); d.style.setProperty('--c', tonVar(z.farbe));
+      const li = el('li'), d = el('span', 'fig'); d.innerHTML = Apfel.figur(z.farbe, 24);
       li.append(el('span', 'platz', String(i + 1)), d, el('span', 'nm', z.name), ' ', el('span', 'pkt', String(z.punkte)));
       rang.append(li);
     });
@@ -1297,14 +1301,14 @@
 
   let editorOffen = false;
   let schildFarbe = null;   // gewählte Farbe, solange noch kein Name gespeichert ist
-  // Avatar: Initiale in der Profilfarbe, ohne Namen eine Person (wie die Apple-Account-Taste)
-  const initiale = n => (Array.from(String(n || '').trim())[0] || '').toUpperCase();
-  function avatarFuellen(el, name, farbe, groesse) {
+  // Mit Farbe: die Figur dieser Profilfarbe (Apfel.figur), ohne: graue Person wie die Apple-Account-Taste
+  function avatarFuellen(el, name, farbe, groesse, figurG) {
     el.style.setProperty('--c', farbe ? ton(farbe)[0] : 'var(--a-grau)');
-    const z = initiale(name);
-    if (z) el.textContent = z; else el.innerHTML = Apfel.symbol('person', groesse);
+    el.classList.toggle('mit-figur', !!farbe);
+    if (farbe) { el.dataset.figur = farbe; el.innerHTML = Apfel.figur(farbe, figurG); }
+    else { delete el.dataset.figur; el.innerHTML = Apfel.symbol('person', groesse); }
   }
-  const avatarZeigen = (name, farbe) => avatarFuellen($('avatar'), name, farbe, 24);
+  const avatarZeigen = (name, farbe) => avatarFuellen($('avatar'), name, farbe, 24, 44);
   // Avatar oben rechts führt zum Namensfeld in der Profilgruppe
   $('avatar').addEventListener('click', () => {
     const i = $('profil').querySelector('input[type=text]');
@@ -1338,11 +1342,12 @@
       else if (e.key === 'Escape') { const q = Profil.laden(); inp.value = q ? q.name : ''; inp.blur(); }
     });
     inp.addEventListener('change', speichern);
-    inp.addEventListener('input', () => avatarFuellen(av, inp.value, schildFarbe || (Profil.laden() || {}).farbe || farbe, 26));
+    inp.addEventListener('input', () => avatarFuellen(av, inp.value, schildFarbe || (Profil.laden() || {}).farbe || farbe, 26, 48));
     const fb = document.createElement('div'); fb.className = 'farben'; fb.setAttribute('role', 'radiogroup'); fb.setAttribute('aria-label', 'Deine Farbe');
     Profil.FARBEN.forEach(k => {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.farbe = k; b.setAttribute('role', 'radio');
       b.setAttribute('aria-label', Profil.FARB_NAMEN[k]); b.title = Profil.FARB_NAMEN[k];
+      b.innerHTML = Apfel.figur(k, 30);
       b.onclick = () => {
         const q = Profil.laden();
         if (!q) { schildFarbe = k; schildFarben(sch, k); inp.focus(); return; }
@@ -1359,7 +1364,7 @@
   function schildFarben(sch, farbe) {
     sch.style.setProperty('--c', ton(farbe)[0]);
     const av = sch.querySelector('.avatar'), inp = sch.querySelector('input');
-    if (av) avatarFuellen(av, inp ? inp.value : '', farbe, 26);
+    if (av) avatarFuellen(av, inp ? inp.value : '', farbe, 26, 48);
     sch.querySelectorAll('[data-farbe]').forEach(b => {
       b.style.setProperty('--k', ton(b.dataset.farbe)[0]);
       b.setAttribute('aria-checked', String(b.dataset.farbe === farbe));
@@ -1379,7 +1384,7 @@
     const fb = document.createElement('div'); fb.className = 'farben'; fb.setAttribute('role', 'radiogroup'); fb.setAttribute('aria-label', 'Deine Farbe');
     const knoepfe = Profil.FARBEN.map(k => {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.farbe = k; b.setAttribute('role', 'radio');
-      b.style.setProperty('--c', ton(k)[0]);
+      b.style.setProperty('--c', ton(k)[0]); b.innerHTML = Apfel.figur(k, 30);
       const weg = belegt.includes(k);
       b.classList.toggle('belegt', weg);
       b.setAttribute('aria-label', Profil.FARB_NAMEN[k] + (weg ? ' (hat schon jemand)' : ''));

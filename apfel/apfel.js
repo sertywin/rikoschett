@@ -10,6 +10,7 @@
 //   Apfel.glas(c, x, y, w, h, r, o): Glas-Kapsel auf einer Zeichenfläche (ohne Unschärfe), o: { dunkel, tint }
 //   Apfel.ring(c, cx, cy, r, o)   – Ringknauf (Zurück, Los) auf einer Zeichenfläche, o: { symbol, dunkel, zeit }
 //   Apfel.figur(farbe, groesse, o) – Figur zur Profilfarbe (eigene Form je Farbe) als SVG-Zeichenkette
+//   Apfel.figurBild(farbe, groesse, dunkel) – dieselbe Figur als Bild für Zeichenflächen (null, solange sie lädt)
 //   Apfel.symbol(name, groesse)  : Symbol im Stil von SF Symbols als SVG-Zeichenkette (currentColor)
 (function () {
   var root = document.documentElement;
@@ -209,24 +210,40 @@
   function figur(k, groesse, o) {
     o = o || {};
     var g = groesse || 44, th = o.dunkel === undefined ? thema() : (o.dunkel ? 'dark' : 'light');
-    // kräftige Apple-Farben (auch hell): Gesicht und Form tragen den Kontrast, die abgedunkelten Töne wirkten matt
-    var f = FIGUREN[k] ? FIGUREN[k] : FIGUREN.blau, farbe = FARBEN[th][FIGUREN[k] ? k : 'blau'];
-    var id = 'a-fig-' + (++figurNr), klein = g < 24, schein = g >= 28;
-    var licht = hexMisch(farbe, 'w', 0.5), rand = hexMisch(farbe, 's', 0.28), form = FORMEN[f.form];
-    return '<svg class="a-figur" viewBox="0 0 100 100" width="' + g + '" height="' + g + '" role="img" aria-label="' + f.name + '" style="overflow:visible">' +
+    var schl = FIGUREN[k] ? k : 'blau', f = FIGUREN[schl], hex = FARBEN[th][schl];
+    var id = 'a-fig-' + (++figurNr), klein = g < 24, schein = g >= 28, form = FORMEN[f.form];
+    // Farben als CSS-Variable (folgen Hell/Dunkel ohne Neuzeichnen); die Hex-Werte stehen als Rückfall daneben
+    // (o.fest: nur Hex, für Bilder auf Zeichenflächen, wo es keine CSS-Variablen gibt)
+    var v = o.fest ? null : 'var(--a-' + schl + ',' + hex + ')';
+    var stopp = function (off, hx, css) { return '<stop offset="' + off + '" stop-color="' + hx + '"' + (v ? ' style="stop-color:' + css + '"' : '') + '/>'; };
+    var mal = function (hx) { return v ? ' fill="' + hx + '" stroke="' + hx + '" style="fill:' + v + ';stroke:' + v + '"' : ' fill="' + hx + '" stroke="' + hx + '"'; };
+    return '<svg class="a-figur" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="' + g + '" height="' + g + '" role="img" aria-label="' + f.name + '" style="overflow:visible">' +
       '<defs><radialGradient id="' + id + 'v" gradientUnits="userSpaceOnUse" cx="38" cy="32" r="72">' +
-      '<stop offset="0" stop-color="' + licht + '"/><stop offset=".55" stop-color="' + farbe + '"/><stop offset="1" stop-color="' + rand + '"/></radialGradient>' +
+      stopp(0, hexMisch(hex, 'w', 0.5), 'color-mix(in srgb,' + v + ' 50%,#fff)') + stopp(0.55, hex, v) +
+      stopp(1, hexMisch(hex, 's', 0.28), 'color-mix(in srgb,' + v + ' 72%,#000)') + '</radialGradient>' +
       '<radialGradient id="' + id + 'g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
       (schein ? '<filter id="' + id + 's" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7"/></filter>' : '') + '</defs>' +
-      (schein ? '<g fill="' + farbe + '" stroke="' + farbe + '" opacity=".45" filter="url(#' + id + 's)" transform="translate(0 6)">' + form + '</g>' : '') +
+      (schein ? '<g' + mal(hex) + ' opacity=".45" filter="url(#' + id + 's)" transform="translate(0 6)">' + form + '</g>' : '') +
       '<g fill="url(#' + id + 'v)" stroke="url(#' + id + 'v)">' + form + '</g>' +
       (klein ? '' : '<ellipse cx="36" cy="27" rx="15" ry="8" fill="url(#' + id + 'g)" transform="rotate(-24 36 27)"/>') +
       gesicht(f, klein) + '</svg>';
   }
+  // Figur als Bild für Zeichenflächen (je Farbe, Größe und Thema einmal gebaut). Gibt das Bild zurück, sobald es
+  // geladen ist, vorher null (dann zeichnet die Seite im nächsten Bild noch ihren Farbpunkt).
+  var figurBilder = {};
+  function figurBild(k, groesse, dunkel) {
+    var key = k + ':' + groesse + ':' + (dunkel ? 1 : 0), b = figurBilder[key];
+    if (!b) {
+      b = figurBilder[key] = new Image();
+      b.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(figur(k, groesse, { dunkel: !!dunkel, fest: true }));
+    }
+    return b.complete && b.naturalWidth ? b : null;
+  }
+
 
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
-  window.Apfel = { TOENE: TOENE, REIHE: REIHE, FARBEN: FARBEN, farben: farben, SCHRIFT: SCHRIFT, glas: glas, ring: ring, symbol: symbol, SYMBOLE: S, figur: figur, FIGUREN: FIGUREN };
+  window.Apfel = { TOENE: TOENE, REIHE: REIHE, FARBEN: FARBEN, farben: farben, SCHRIFT: SCHRIFT, glas: glas, ring: ring, symbol: symbol, SYMBOLE: S, figur: figur, figurBild: figurBild, FIGUREN: FIGUREN };
 
   // Große Momente (früher Krakel- oder Leuchtschrift) sind schlichter, fetter Text; Ränder von Hand gibt es nicht
   if (window.Plan) {
