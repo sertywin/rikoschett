@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apfel: Figuren der Profilfarben</title>
+<!-- Musterblatt der acht Figuren (Apfel.figur): groß, in den Größen der Seiten und so, wie sie dort vorkommen. -->
+<script src="../thema.js"></script>
+<link rel="stylesheet" href="../schriften/schriften.css">
+<link rel="stylesheet" href="../apfel/apfel.css">
+<script src="../apfel/apfel.js"></script>
+<style>
+  body{margin:0;background:var(--a-bg);color:var(--a-label);font-family:var(--a-schrift)}
+  main{max-width:1100px;margin:0 auto;padding:40px 24px 60px}
+  .reihe{display:grid;grid-template-columns:repeat(8,1fr);gap:12px;text-align:center}
+  .reihe figure{margin:0;display:grid;justify-items:center;gap:8px}
+  .groessen{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .wahl{display:flex;gap:12px;padding:14px 16px}
+  .wahl button{border:0;background:none;padding:3px;border-radius:50%;cursor:pointer;display:grid}
+  .wahl button[aria-pressed="true"]{box-shadow:0 0 0 2.5px var(--a-blau)}
+  .avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+  .zwei{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+</style>
+</head>
+<body>
+<main>
+  <h1 class="a-titel">Figuren</h1>
+  <p class="a-sub" style="margin:4px 0 0">Eine pro Profilfarbe, jede mit eigener Form.</p>
+
+  <div class="a-kopf" style="margin-top:28px">Groß</div>
+  <div class="a-gruppe" style="padding:24px 16px"><div class="reihe" id="gross"></div></div>
+
+  <div class="a-kopf" style="margin-top:28px">Größen: 60, 44, 30, 20, 16 px</div>
+  <div class="a-gruppe" style="padding:16px"><div class="groessen" id="groessen"></div></div>
+
+  <div class="zwei" style="margin-top:28px">
+    <div>
+      <div class="a-kopf">Profil: Farbe wählen</div>
+      <div class="a-liste">
+        <div class="a-zeile"><span class="avatar" id="avatar"></span><input class="a-feld" style="flex:1" value="Robin"></div>
+        <div class="wahl" id="wahl"></div>
+      </div>
+    </div>
+    <div>
+      <div class="a-kopf">Heute Abend</div>
+      <ol class="a-liste" id="liste"></ol>
+    </div>
+  </div>
+</main>
+<script>
+  Thema.knopf().style.cssText = 'position:fixed;top:12px;right:16px;z-index:31';
+  const N = { blau: 'Blau', rot: 'Rot', gruen: 'Grün', lila: 'Lila', orange: 'Orange', pink: 'Pink', gelb: 'Gelb', braun: 'Braun' };
+  let gewaehlt = 'blau';
+  function zeichnen() {
+    document.getElementById('gross').innerHTML = Apfel.REIHE.map(k =>
+      `<figure>${Apfel.figur(k, 96)}<figcaption class="a-fussnote">${N[k]} · ${Apfel.FIGUREN[k].name}</figcaption></figure>`).join('');
+    document.getElementById('groessen').innerHTML = [60, 44, 30, 20, 16].map(g =>
+      `<span style="display:flex;gap:6px;align-items:center">${Apfel.REIHE.map(k => Apfel.figur(k, g)).join('')}</span>`).join('');
+    document.getElementById('wahl').innerHTML = Apfel.REIHE.map(k =>
+      `<button aria-pressed="${k === gewaehlt}" data-k="${k}" aria-label="${N[k]}">${Apfel.figur(k, 30)}</button>`).join('');
+    document.getElementById('avatar').innerHTML = Apfel.figur(gewaehlt, 44);
+    document.getElementById('liste').innerHTML = [['rot', 'Max', 3], ['blau', 'Robin', 2], ['gruen', 'Lea', 1], ['gelb', 'Tom', 0]].map(([k, n, p], i) =>
+      `<li class="a-zeile"><b style="color:var(--a-label2);width:16px">${i + 1}</b>${Apfel.figur(k, 24)}${n}<span class="a-wert a-zahl">${p}</span></li>`).join('');
+  }
+  document.getElementById('wahl').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { gewaehlt = b.dataset.k; zeichnen(); } });
+  zeichnen();
+  new MutationObserver(zeichnen).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+</script>
+</body>
+</html>
