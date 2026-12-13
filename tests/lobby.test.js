@@ -38,10 +38,17 @@ test('Profil: Sitz nur für den eigenen Code, Ergebnis nur mit Sitz', () => {
 // ---------- Task 2: Startmenü ----------
 test('Startmenü ohne Demo: Profil gilt, Links ohne ?demo', () => {
   G(`Profil.setzeDemo(false); history.replaceState(null,'',location.pathname); Profil.speichern({name:'Robin',farbe:'gruen'}); renderProfil()`);
-  eq(G(`document.querySelector('h1').textContent`), 'Hallo Robin – was spielt ihr?');
+  eq(G(`document.getElementById('gruss').textContent`), 'Hallo Robin, was spielt ihr?');
   ok(G(`!document.querySelector('.profil').hidden`));
   eq(G(`document.body.style.getPropertyValue('--p1').trim()`), G(`ton('gruen')[0]`));
   ok(G(`!document.querySelector('a.sheet.rikoschett').href.includes('demo')`));
+});
+test('Startmenü: Avatar oben rechts mit Initiale in der Profilfarbe, Klick führt zum Namensfeld', () => {
+  eq(G(`document.getElementById('avatar').textContent.trim()`), 'R');
+  eq(G(`document.getElementById('avatar').style.getPropertyValue('--c').trim()`), G(`ton('gruen')[0]`));
+  G(`document.getElementById('avatar').click()`);
+  ok(G(`document.activeElement === document.querySelector('#profil .schild input')`), 'Namensfeld nicht im Fokus');
+  G(`document.activeElement.blur()`);
 });
 test('Startmenü: Demo-Schalter nur, wenn Demo im Tab schon einmal an war', () => {
   G(`sessionStorage.removeItem('spiele-demo'); renderProfil()`);
@@ -52,7 +59,7 @@ test('Startmenü: Demo-Schalter nur, wenn Demo im Tab schon einmal an war', () =
 });
 test('Startmenü mit Demo: Begrüßung, eigene Farbe, Links mit ?demo', () => {
   G(`Profil.setzeDemo(true); renderProfil()`);
-  eq(G(`document.querySelector('h1').textContent`), 'Hallo Robin – was spielt ihr?');
+  eq(G(`document.getElementById('gruss').textContent`), 'Hallo Robin, was spielt ihr?');
   eq(G(`document.body.style.getPropertyValue('--p1').trim()`), G(`ton('gruen')[0]`));
   ok(G(`new URL(document.querySelector('a.sheet.rikoschett').href).searchParams.has('demo')`));
   ok(G(`!document.querySelector('.demo-toggle').hidden`), 'Demo-Schalter sichtbar');
@@ -91,7 +98,7 @@ test('Startmenü: Zuletzt gespielt', () => {
 });
 test('Startmenü: Demo-Schalter aus – Profil bleibt, nur ?demo fällt weg', () => {
   G(`document.querySelector('.demo-toggle').click()`);
-  eq(G(`document.querySelector('h1').textContent`), 'Hallo <i>Max</i> – was spielt ihr?');
+  eq(G(`document.getElementById('gruss').textContent`), 'Hallo <i>Max</i>, was spielt ihr?');
   ok(G(`!document.querySelector('.profil').hidden`));
   ok(G(`!!document.querySelector('a.sheet.groessen .zuletzt:not([hidden])')`));
   ok(G(`!new URL(document.querySelector('a.sheet.rikoschett').href).searchParams.has('demo')`));
@@ -99,15 +106,30 @@ test('Startmenü: Demo-Schalter aus – Profil bleibt, nur ?demo fällt weg', ()
   G(`document.querySelector('.demo-toggle').click()`);
   ok(G(`new URL(document.querySelector('a.sheet.rikoschett').href).searchParams.has('demo')`));
 });
-test('Lobby-Farben: heutige Töne, lesbar, unterscheidbar', () => {
+test('Lobby-Farben: Apple-Töne aus Apfel.TOENE, lesbar, unterscheidbar', () => {
   for (const th of ['light','dark']) {
-    const t = G(`LOBBY_TOENE.${th}`), bg = th === 'light' ? '#fdf6e6' : '#1b2147';   // Rummel-Flächen
+    const t = G(`LOBBY_TOENE.${th}`), bg = th === 'light' ? '#F2F2F7' : '#000000';   // iOS-Hintergrund (systemGroupedBackground)
     const keys = G(`Profil.FARBEN`);
     for (const k of keys) ok(kontrast(t[k][0], bg) >= 2.2, th + ' ' + k + ' zu blass');
     for (const a of keys) for (const b of keys) if (a < b) ok(abstand(t[a][0], t[b][0]) >= 20, th + ' ' + a + '/' + b + ' zu ähnlich');
+    for (const k of keys) eq(t[k][0], G(`Apfel.TOENE.${th}.${k}`), th + ' ' + k + ' nicht aus Apfel.TOENE');
   }
-  eq(G(`LOBBY_TOENE.light.blau[0]`), '#1b7f8c'); eq(G(`LOBBY_TOENE.dark.rot[0]`), '#ff6a55');
+  ok(G(`LOBBY_TOENE.light.blau[0] === '#007AFF'`)); eq(G(`LOBBY_TOENE.dark.rot[0]`), '#FF453A');
   eq(G(`LOBBY_REIHE`), ['blau','rot','gruen','lila','orange','pink','gelb','braun']);
+});
+test('Apfel statt Rummel: Systemfarben, kein Rummel geladen, kein Himmel', () => {
+  G(`Thema.anwenden('light')`);
+  eq(G(`getComputedStyle(document.documentElement).getPropertyValue('--a-blau').trim()`), '#007AFF');
+  eq(G(`getComputedStyle(document.body).backgroundColor`), 'rgb(242, 242, 247)');
+  eq(G(`document.querySelector('link[href*="rummel"]')`), null);
+  eq(G(`document.querySelector('script[src*="rummel"]')`), null);
+  eq(G(`document.querySelector('.r-himmel, .r-lichter')`), null);
+  eq(G(`typeof Rummel`), 'undefined');
+  eq(G(`document.querySelector('h1').textContent`), 'Spieleabend');
+  eq(G(`document.querySelectorAll('a.sheet.a-karte').length`), 4, 'Spiele als App-Store-Karten');
+  G(`Thema.anwenden('dark')`);
+  eq(G(`getComputedStyle(document.body).backgroundColor`), 'rgb(0, 0, 0)');
+  G(`Thema.anwenden(Thema.bevorzugt())`);
 });
 
 // ---------- Task 3: Lobby mit Namen und Farben ----------
@@ -278,7 +300,7 @@ test('Schild: ohne Profil leeres Namensfeld, Farbe wählen, Name speichert', () 
   eq(G(`Profil.laden()`), null, 'ohne Name noch nichts gespeichert');
   G(`const i = document.querySelector('#profil .schild input'); i.value = 'Robin'; i.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', bubbles:true}))`);
   eq(G(`Profil.laden().name`), 'Robin'); eq(G(`Profil.laden().farbe`), 'orange');
-  eq(G(`document.querySelector('h1').textContent`), 'Hallo Robin – was spielt ihr?');
+  eq(G(`document.getElementById('gruss').textContent`), 'Hallo Robin, was spielt ihr?');
 });
 test('Schild: Farbklecks speichert sofort und färbt das Menü', () => {
   G(`document.querySelector('#profil .schild [data-farbe=lila]').click()`);
@@ -307,7 +329,7 @@ test('Blatt: zuletzt gespielt liegt obenauf, Marken mit Spielerzahl', () => {
 });
 test('Online-Kasten im Demo dicht: Erklärtexte weg', () => {
   ok(G(`document.body.classList.contains('demo')`));
-  eq(G(`getComputedStyle(document.querySelector('.inv-host p')).display`), 'none');
+  eq(G(`[...document.querySelectorAll('.inv-host p, .inv-join p')].filter(p => getComputedStyle(p).display !== 'none').length`), 0);
 });
 test('Zettel: Gastgeber-Abend liegt im Startmenü, Lobby wieder öffnen, Abend beenden', () => {
   G(`(()=>{ const id = Profil.laden().id; const a = abendNeu('ZETTL'); a.reihenfolge=[id,'bbbbbbbbbbbb'];
@@ -342,7 +364,7 @@ test('Zettel: Freund merkt sich den Stand und kann wieder beitreten', () => {
   ok(G(`document.getElementById('zettel').textContent.includes('Robin 1')`));
   G(`window.__oj = joinLobby; window.__jc = null; joinLobby = (c, p) => { window.__jc = [c, p]; }; ${ZETTEL_KNOPF('Wieder in die Lobby')}.click(); joinLobby = window.__oj`);
   eq(G(`window.__jc`), ['GASTX', true]);
-  G(`${ZETTEL_KNOPF('Zettel weg')}.click()`);
+  G(`${ZETTEL_KNOPF('Ausblenden')}.click()`);
   ok(G(`document.getElementById('zettel').hidden`)); eq(G(`sessionStorage.getItem('spiele-abend-gast')`), null);
 });
 test('Ohne Demo: Schild, Zettel, Marken, obenauf und ruhiger Online-Kasten', () => {
@@ -355,7 +377,7 @@ test('Ohne Demo: Schild, Zettel, Marken, obenauf und ruhiger Online-Kasten', () 
   ok(G(`!document.body.classList.contains('demo')`));
   ok(G(`getComputedStyle(document.querySelector('a.sheet.formklau .marken')).display !== 'none'`), 'keine Marken');
   ok(G(`!!document.querySelector('a.sheet.groessen.oben')`), 'nichts obenauf');
-  eq(G(`getComputedStyle(document.querySelector('.inv-host p')).display`), 'none', 'Online-Kasten nicht ruhig');
+  eq(G(`[...document.querySelectorAll('.inv-host p, .inv-join p')].filter(p => getComputedStyle(p).display !== 'none').length`), 0, 'Online-Kasten nicht ruhig');
   G(`sessionStorage.removeItem('spiele-abend'); Profil.setzeDemo(true); renderProfil()`);
 });
 
