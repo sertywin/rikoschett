@@ -14,6 +14,12 @@
   var Thema = window.Thema = {
     gespeichert: gespeichert, bevorzugt: bevorzugt, aktuell: aktuell,
     anwenden: function (t) { root.setAttribute('data-theme', t); },
+    // Wahl aus den Einstellungen: 'light' | 'dark' speichern, null = Automatisch (Systemeinstellung, nichts gespeichert)
+    setzen: function (t) {
+      try { if (t === 'light' || t === 'dark') localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch (e) {}
+      var z = bevorzugt();
+      if (z !== aktuell()) Thema.anwenden(z);
+    },
     umschalten: function () {
       var t = aktuell() === 'dark' ? 'light' : 'dark';
       try { localStorage.setItem(KEY, t); } catch (e) {}

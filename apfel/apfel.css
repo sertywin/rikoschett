@@ -453,6 +453,41 @@ html.a-unter-leiste .a-rand.oben,html.a-unter-los .a-rand.unten{opacity:1}
 /* Tastenkappen auf Knöpfen nur mit Tastatur (auf Touch-Geräten weg; Tastentabellen bleiben) */
 @media (hover:none) and (pointer:coarse){:root:root button kbd,:root:root a kbd{display:none}}
 
+/* ---------- Menü ----------
+   Aufklappmenü wie in iOS (UIMenu): schwebt unter seinem Knopf (Eltern position:relative), Glas, Radius 22, 250 breit.
+   Oben ein Kopf (.a-menue-kopf, z. B. Figur und Name), darunter Zeilen (.a-zeile mit role=menuitem), Symbol rechts. */
+.a-menue{position:absolute;z-index:40;top:calc(100% + 8px);right:0;width:250px;box-sizing:border-box;padding:4px 0;border-radius:22px;
+  overflow:hidden;text-align:left;color:var(--a-label);
+  background:var(--a-glas-glanz),var(--a-glas-dicht);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
+  box-shadow:var(--a-glas-schatten),0 16px 48px rgba(0,0,0,.16);transform-origin:top right;animation:a-menue .4s var(--a-morph) backwards}
+.a-menue[hidden]{display:none}
+@keyframes a-menue{from{opacity:0;transform:scale(.5)}}
+.a-menue-kopf{position:relative;display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 16px;box-sizing:border-box}
+.a-menue-kopf::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 100%}
+.a-menue-figur{flex:none;display:grid;place-items:center;width:36px;height:36px;color:var(--a-grau)}
+.a-menue-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 17px/22px var(--a-schrift);letter-spacing:-.43px}
+.a-menue .a-zeile{min-height:44px;padding:11px 16px}
+.a-menue .a-zeile .a-symbol{margin-left:auto;color:var(--a-label)}
+@media (prefers-reduced-motion:reduce){.a-menue{animation:none}}
+
+/* ---------- Controller ----------
+   apfel.js setzt a-controller-fokus auf <html>, solange der Controller zuletzt benutzt wurde: dann zeigt der Fokus
+   immer den blauen Ring (auch nach Maus oder Finger, wo :focus-visible ihn sonst weglässt). Segmente zeigen ihn am
+   sichtbaren Segment, nicht am unsichtbaren Radio. */
+html.a-controller-fokus :focus{outline:4px solid var(--a-fokus);outline-offset:2px}
+/* Zeilen liegen in Listen und Menüs mit overflow:hidden: Ring innen, sonst wäre er abgeschnitten */
+html.a-controller-fokus .a-zeile:focus{outline-offset:-4px}
+html.a-controller-fokus .a-segmente input:focus{outline:0}
+html.a-controller-fokus .a-segmente input:focus + span{outline:4px solid var(--a-fokus);outline-offset:1px}
+/* kurze Meldung unten in der Mitte („Controller verbunden“) */
+.a-meldung{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));z-index:60;transform:translateX(-50%);
+  padding:12px 20px;border-radius:999px;white-space:nowrap;color:var(--a-label);font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;
+  background:var(--a-glas-glanz),var(--a-glas-dicht);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
+  box-shadow:var(--a-glas-schatten);pointer-events:none;animation:a-meldung .5s var(--a-morph) backwards;transition:opacity .3s}
+.a-meldung.weg{opacity:0}
+@keyframes a-meldung{from{opacity:0;translate:0 16px;scale:.9}}
+@media (prefers-reduced-motion:reduce){.a-meldung{animation:none;transition:none}}
+
 /* ---------- Dialoge ---------- */
 .a-abdunkeln{position:fixed;inset:0;background:var(--a-abdunkeln);animation:a-ein .3s var(--a-feder) backwards}
 /* backwards statt both: eine gehaltene Deckkraft-Animation macht das Element zur Grenze für backdrop-filter, Sheets darin wären nicht mehr unscharf */

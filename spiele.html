@@ -35,6 +35,17 @@
   .konto-name{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);max-width:120px;overflow:hidden;text-overflow:ellipsis;
     white-space:nowrap;font:500 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2);pointer-events:none}
   .konto-name:empty,.konto:has(> .avatar[hidden]) .konto-name{display:none}
+  .konto:has(> .a-menue:not([hidden])) .konto-name{visibility:hidden}
+  /* Einstellungen: Sheet mittig über abgedunkeltem Grund */
+  .einst{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;box-sizing:border-box}
+  .einst[hidden]{display:none}
+  .einst .a-sheet{width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:20px 20px 24px}
+  .einst-kopf{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:0 0 16px}
+  .einst-kopf .a-titel{margin:0}
+  .einst-titel{margin:0 0 16px}
+  .einst .a-zeile .a-schalter{margin-left:auto}
+  .einst .a-zeile .a-segmente{width:100%}
+  .einst-zurueck{padding-left:0;gap:2px}   /* der Kopf des Menüs zeigt den Namen */
   @media (max-width:600px){header:has(.konto-name:not(:empty)) > .a-sub{padding-right:96px}}
   .datum{margin:0 0 2px;font:600 13px/18px var(--a-schrift);letter-spacing:-.08px;text-transform:uppercase;color:var(--a-label2)}
   header .a-sub{margin:6px 0 0;max-width:70ch}
@@ -345,7 +356,11 @@
     <p class="datum" id="datum"></p>
     <div class="titelzeile">
       <h1 class="a-titel">Spieleabend</h1>
-      <div class="konto"><button class="avatar" id="avatar" type="button" aria-label="Profil: Name und Farbe"></button><span class="konto-name" id="kontoName"></span></div>
+      <div class="konto"><button class="avatar" id="avatar" type="button" aria-label="Konto und Einstellungen" aria-haspopup="menu" aria-expanded="false" aria-controls="kontoMenue"></button><span class="konto-name" id="kontoName"></span>
+        <div class="a-menue" id="kontoMenue" role="menu" aria-label="Konto" hidden>
+          <div class="a-menue-kopf"><span class="a-menue-figur"></span><span class="a-menue-name"></span></div>
+          <button type="button" class="a-zeile" role="menuitem" id="zuEinstellungen"><span>Einstellungen</span></button>
+        </div></div>
     </div>
     <p class="a-sub"><span id="gruss">Was spielt ihr?</span> Allein, zu zweit an einem Gerät oder online mit Freunden.</p>
   </header>
@@ -547,6 +562,51 @@
     </div>
   </div>
 </main>
+<div id="einstellungen" class="a-abdunkeln einst" hidden>
+  <div class="a-sheet" role="dialog" aria-modal="true" aria-labelledby="einstTitel">
+    <div class="einst-seite" id="einstHaupt">
+      <div class="einst-kopf"><h2 class="a-titel a-titel2" id="einstTitel">Einstellungen</h2><button type="button" class="a-knopf text" id="einstFertig">Fertig</button></div>
+      <h3 class="a-kopf">Darstellung</h3>
+      <div class="a-liste">
+        <div class="a-zeile"><div class="a-segmente breit" role="radiogroup" aria-label="Erscheinungsbild">
+          <label><input type="radio" name="einstThema" value="auto"><span>Automatisch</span></label>
+          <label><input type="radio" name="einstThema" value="light"><span>Hell</span></label>
+          <label><input type="radio" name="einstThema" value="dark"><span>Dunkel</span></label>
+        </div></div>
+        <label class="a-zeile"><span>Transparenz reduzieren</span><input type="checkbox" class="a-schalter" role="switch" id="einstGlas"></label>
+      </div>
+      <p class="a-kopf-fuss">Leisten und Knöpfe werden fest statt durchsichtig, in allen Spielen.</p>
+      <div id="einstSpiele">
+        <h3 class="a-kopf">Spiele</h3>
+        <div class="a-liste"><label class="a-zeile"><span>Demo-Funktionen</span><input type="checkbox" class="a-schalter" role="switch" id="einstDemo"></label></div>
+        <p class="a-kopf-fuss">Neue Funktionen zum Ausprobieren, nur in diesem Tab.</p>
+      </div>
+      <h3 class="a-kopf">Controller</h3>
+      <div class="a-liste">
+        <div class="a-zeile" id="einstController">Kein Controller verbunden</div>
+        <button type="button" class="a-zeile mehr" id="einstBelegung">Tastenbelegung</button>
+      </div>
+      <p class="a-kopf-fuss">Drück eine Taste am Controller, damit das iPad ihn erkennt.</p>
+    </div>
+    <div class="einst-seite" id="einstBelegungSeite" hidden>
+      <div class="einst-kopf"><button type="button" class="a-knopf text einst-zurueck" id="einstZurueck">Einstellungen</button></div>
+      <h2 class="a-titel a-titel2 einst-titel">Tastenbelegung</h2>
+      <h3 class="a-kopf">Menüs</h3>
+      <div class="a-liste">
+        <div class="a-zeile"><span>Steuerkreuz oder linker Stick</span><span class="a-wert">auswählen</span></div>
+        <div class="a-zeile"><span>A</span><span class="a-wert">drücken</span></div>
+        <div class="a-zeile"><span>B</span><span class="a-wert">zurück</span></div>
+        <div class="a-zeile"><span>Start</span><span class="a-wert">Los</span></div>
+      </div>
+      <h3 class="a-kopf">Rikoschett</h3>
+      <div class="a-liste">
+        <div class="a-zeile"><span>Linker Stick</span><span class="a-wert">fahren und drehen</span></div>
+        <div class="a-zeile"><span>A, R1 oder R2</span><span class="a-wert">schießen</span></div>
+        <div class="a-zeile"><span>Start</span><span class="a-wert">Pause</span></div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <script>
   // Demo: einmal mit ?demo geöffnet, gilt es im ganzen Tab (auch wenn die Lobby-Rückkehr die Adresse aufräumt)
@@ -1314,13 +1374,77 @@
     else { delete el.dataset.figur; el.innerHTML = Apfel.symbol('person', groesse); }
   }
   const avatarZeigen = (name, farbe) => avatarFuellen($('avatar'), name, farbe, 24, 44);
-  // Avatar oben rechts führt zum Namensfeld in der Profilgruppe
-  $('avatar').addEventListener('click', () => {
-    const i = $('profil').querySelector('input[type=text]');
-    if (!i) return;
-    i.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'center' });
-    i.focus({ preventScroll: true });
+  // Avatar oben rechts öffnet ein Menü wie in iOS: Kopf mit Figur und Name, darunter Einstellungen
+  const kontoMenue = $('kontoMenue');
+  $('zuEinstellungen').insertAdjacentHTML('beforeend', Apfel.symbol('zahnrad', 20));
+  function kontoMenueAuf() {
+    const p = Profil.laden();
+    kontoMenue.querySelector('.a-menue-figur').innerHTML = p ? Apfel.figur(p.farbe, 36) : Apfel.symbol('person', 26);
+    kontoMenue.querySelector('.a-menue-name').textContent = p ? p.name : 'Kein Profil';
+    kontoMenue.hidden = false;
+    $('avatar').setAttribute('aria-expanded', 'true');
+  }
+  function kontoMenueZu(fokusZurueck) {
+    if (kontoMenue.hidden) return;
+    kontoMenue.hidden = true;
+    $('avatar').setAttribute('aria-expanded', 'false');
+    if (fokusZurueck) $('avatar').focus();
+  }
+  $('avatar').addEventListener('click', () => { if (kontoMenue.hidden) kontoMenueAuf(); else kontoMenueZu(false); });
+  document.addEventListener('pointerdown', e => { if (!kontoMenue.hidden && !e.target.closest('.konto')) kontoMenueZu(false); }, true);
+  // Escape (und B am Controller) schließt, auch wenn der Fokus nicht im Menü liegt (nach einem Tipp auf dem iPad)
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !kontoMenue.hidden) { e.preventDefault(); e.stopPropagation(); kontoMenueZu(true); }
+  }, true);
+
+  // Einstellungen (Sheet): Darstellung, Demo, Controller; zweite Ansicht Tastenbelegung
+  const einst = $('einstellungen');
+  $('einstZurueck').insertAdjacentHTML('afterbegin', Apfel.symbol('chevronLinks', 20));
+  const einstController = () => {
+    const n = Apfel.controller.verbunden();
+    $('einstController').textContent = n ? 'Verbunden: ' + n : 'Kein Controller verbunden';
+  };
+  function einstSeite(belegung) {
+    $('einstHaupt').hidden = belegung; $('einstBelegungSeite').hidden = !belegung;
+    $(belegung ? 'einstZurueck' : 'einstBelegung').focus();
+  }
+  function einstAuf() {
+    kontoMenueZu(false);
+    const t = Thema.gespeichert() || 'auto';
+    einst.querySelectorAll('input[name=einstThema]').forEach(r => { r.checked = r.value === t; });
+    $('einstGlas').checked = Apfel.ohneGlas();
+    $('einstSpiele').hidden = demoSchalter.hidden;
+    $('einstDemo').checked = Profil.demo();
+    einstController();
+    $('einstHaupt').hidden = false; $('einstBelegungSeite').hidden = true;
+    einst.hidden = false;
+    einst.querySelector('input[name=einstThema]:checked').focus();
+  }
+  function einstZu() {
+    if (einst.hidden) return;
+    einst.hidden = true;
+    $('avatar').focus();
+  }
+  $('zuEinstellungen').addEventListener('click', einstAuf);
+  $('einstFertig').addEventListener('click', einstZu);
+  $('einstBelegung').addEventListener('click', () => einstSeite(true));
+  $('einstZurueck').addEventListener('click', () => einstSeite(false));
+  einst.addEventListener('click', e => { if (e.target === einst) einstZu(); });
+  einst.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault(); e.stopPropagation();
+    if (!$('einstBelegungSeite').hidden) einstSeite(false); else einstZu();
   });
+  einst.querySelectorAll('input[name=einstThema]').forEach(r => r.addEventListener('change', () => {
+    if (r.checked) Thema.setzen(r.value === 'auto' ? null : r.value);
+  }));
+  $('einstGlas').addEventListener('change', () => Apfel.ohneGlas($('einstGlas').checked));
+  // Demo: derselbe Weg wie der Demo-Knopf oben, damit beide gleich bleiben
+  $('einstDemo').addEventListener('change', () => {
+    if ($('einstDemo').checked !== Profil.demo()) demoSchalter.click();
+    $('einstDemo').checked = Profil.demo();
+  });
+  addEventListener('apfel-controller', einstController);
   // Profilgruppe: Avatar und Name direkt tippen (speichert bei Enter oder beim Verlassen), darunter die Farben (speichern sofort)
   function profilKopf() {
     const box = $('profil'), p = Profil.laden();

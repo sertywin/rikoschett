@@ -95,6 +95,10 @@ Spiel, das nicht scrollt, also nie.
 - **Los-Bereich** (`.a-los`): schwebt unten rechts, nur Anordnung: Los und Zweitknöpfe wie „Online“ sind je eigenes
   Glas, 56 hoch, 8 px Abstand (Los ganz rechts). Auf dem Handy (bis 600 px) über die ganze Breite, 12 px vom Rand, ohne Tastenkappen.
 - **Karte** (`.a-karte`): wie im App Store, große Radien, weicher Schatten.
+- **Menü** (`.a-menue`, `role="menu"`): Aufklappmenü wie in iOS, schwebt rechtsbündig unter seinem Knopf (Eltern
+  `position:relative`), Glas, Radius 22, 250 breit, wächst aus der Ecke am Knopf. Oben ein Kopf `.a-menue-kopf`
+  (z. B. Figur und Name in `.a-menue-name`), darunter Zeilen `.a-zeile` mit `role="menuitem"`, Symbol rechts.
+  Auf der Startseite öffnet der Avatar so das Konto-Menü mit „Einstellungen“.
 - **Schalter** (`.a-schalter`), **Textfeld** (`.a-feld`), **Tasten** (`kbd`, kleine macOS-Tastenkappe).
 - **Sheet** (`.a-sheet`): Dialog aus dichtem Glas, Radius 34, gleitet mit Feder herein. Dahinter dunkelt
   `.a-abdunkeln` ab; es blendet nur rückwärts gefüllt ein, denn eine gehaltene Deckkraft-Animation machte die Ebene zur
@@ -114,3 +118,38 @@ bisher von unten herein. Die Seiten müssen dafür nichts tun.
 
 Wer weniger Bewegung eingestellt hat, bekommt keine: kein Federn, kein Morphing, kein Wackeln
 (`Apfel.ruhig()` für Zeichenflächen).
+
+## Controller
+
+Jede Seite mit `apfel.js` lässt sich mit einem Controller (Xbox, PlayStation, MFi) bedienen, sobald einer verbunden
+ist. Safari auf dem iPad meldet ihn erst nach dem ersten Tastendruck darauf; dann erscheint kurz die Meldung
+„Controller verbunden“ (`.a-meldung`).
+
+| Knopf | im Menü |
+|---|---|
+| Steuerkreuz oder linker Stick | zum nächsten Knopf in der Richtung (halten wiederholt nach 400 ms alle 120 ms) |
+| A | drücken |
+| B | zurück (wie Esc: Menü oder Sheet schließen) |
+| Start | Los |
+
+Ist ein Menü oder Sheet offen (`[role=dialog]`, `[role=menu]`, `.a-sheet`), bleibt der Fokus darin. Unsichtbares
+(`hidden`, `.away`, `visibility:hidden`) wird übersprungen. Solange der Controller zuletzt benutzt wurde, trägt
+`<html>` die Klasse `a-controller-fokus` und der Fokus zeigt immer den blauen Ring; Maus oder Finger nehmen sie weg.
+
+- `Apfel.controller.menue(false)` im laufenden Spiel, `menue(true)` in Menü, Pause und Ende. Was beim Einschalten
+  gehalten wird, zählt erst nach dem Loslassen, damit „Los“ mit A nicht gleich als Schuss ankommt.
+- `Apfel.controller.verbunden()` gibt den Namen des Controllers (oder `null`), das Ereignis `apfel-controller`
+  meldet Verbinden und Trennen, `Apfel.controller.zuletzt()` sagt, ob zuletzt der Controller benutzt wurde.
+- `Apfel.naechstes(von, richtung, rechtecke)` ist die räumliche Suche dahinter, auch für Zeichenflächen nutzbar.
+
+## Einstellungen
+
+Auf der Startseite öffnet der Avatar das Konto-Menü, darin „Einstellungen“ (Sheet). Die Werte gelten auf allen Seiten:
+
+- **Darstellung:** Automatisch, Hell, Dunkel. `Thema.setzen('light' | 'dark' | null)` in `thema.js` speichert unter
+  `spiele-theme`; `null` heißt Automatisch (nichts gespeichert, es gilt die Systemeinstellung).
+- **Transparenz reduzieren:** `Apfel.ohneGlas(an)` speichert unter `spiele-ohne-glas` und setzt `a-ohne-glas` auf
+  `<html>`. `apfel.js` liest den Wert beim Laden jeder Seite (auch Änderungen aus anderen Tabs). Gedacht für Safari,
+  das die Systemeinstellung nicht zuverlässig meldet.
+- **Demo-Funktionen:** derselbe Schalter wie oben in der Leiste, nur sichtbar, wenn er dort sichtbar ist, gilt nur im Tab.
+- **Controller:** Status (`Apfel.controller.verbunden()`) und die Tastenbelegung als zweite Ansicht im Sheet.

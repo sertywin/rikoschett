@@ -14,6 +14,9 @@
 //   Apfel.symbol(name, groesse)  : Symbol im Stil von SF Symbols als SVG-Zeichenkette (currentColor)
 //   Apfel.ruhig()                : true bei „Bewegung reduzieren“ (dann kein Wackeln, Zoomen, Pulsieren)
 //   Apfel.mehrKontrast()         : true bei „Kontrast erhöhen“; farben() liefert dann die kräftigeren Werte
+//   Apfel.naechstes(von, richtung, rechtecke): Index des nächsten Rechtecks in der Richtung (Controller), sonst -1
+//   Apfel.ohneGlas(an)           : „Transparenz reduzieren“ aus den Einstellungen lesen oder setzen (spiele-ohne-glas)
+//   Apfel.controller             : Controller bedient Menüs (schritt, menue(an), verbunden(), zuletzt()), siehe unten
 //   Von selbst: Sheets (.a-sheet) wachsen aus dem Knopf, der sie geöffnet hat; Scroll-Rand unter Leiste und Los;
 //   in Chromium brechen kleine Glasknöpfe das Licht am Rand (Safari behält die Unschärfe).
 (function () {
@@ -118,6 +121,7 @@
     spielen: '<path d="M7 4.6v14.8c0 .8.9 1.3 1.6.9l12-7.4c.6-.4.6-1.3 0-1.7l-12-7.4C7.9 3.3 7 3.8 7 4.6z" fill="currentColor"/>',
     info: '<circle cx="12" cy="12" r="9.5" fill="currentColor"/><path d="M12 10.8v6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.4" r="1.4" fill="#fff"/>',
     haus: '<path d="M12 2.6 1.6 12.2h3.2v9.2h5.4v-6.3h3.6v6.3h5.4v-9.2h3.2z" fill="currentColor"/>',
+    zahnrad: '<path d="M19.56 9.71 L22.02 10.07 L22.02 13.93 L19.56 14.29 L18.96 15.73 L20.45 17.72 L17.72 20.45 L15.73 18.96 L14.29 19.56 L13.93 22.02 L10.07 22.02 L9.71 19.56 L8.27 18.96 L6.28 20.45 L3.55 17.72 L5.04 15.73 L4.44 14.29 L1.98 13.93 L1.98 10.07 L4.44 9.71 L5.04 8.27 L3.55 6.28 L6.28 3.55 L8.27 5.04 L9.71 4.44 L10.07 1.98 L13.93 1.98 L14.29 4.44 L15.73 5.04 L17.72 3.55 L20.45 6.28 L18.96 8.27Z M12 8.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8z" fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>',
     pokal: '<path d="M7 3.5h10v5.2a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M7 5.5H3.8c0 3 1.4 4.6 3.6 4.9M17 5.5h3.2c0 3-1.4 4.6-3.6 4.9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.6 13.4h2.8l.5 4H10.1zM7.5 18.4h9v2.1h-9z" fill="currentColor"/>'
   };
 
@@ -257,10 +261,44 @@
   }
 
 
+  // Transparenz reduzieren aus den Einstellungen (Safari meldet die Systemeinstellung nicht zuverlässig): gespeichert
+  // unter 'spiele-ohne-glas', gilt auf allen Seiten über die Klasse a-ohne-glas. Ohne Argument nur lesen.
+  var OHNE_GLAS = 'spiele-ohne-glas';
+  try { if (localStorage.getItem(OHNE_GLAS) === '1') root.classList.add('a-ohne-glas'); } catch (e) {}
+  function ohneGlas(an) {
+    if (an !== undefined) {
+      try { if (an) localStorage.setItem(OHNE_GLAS, '1'); else localStorage.removeItem(OHNE_GLAS); } catch (e) {}
+      root.classList.toggle('a-ohne-glas', !!an);
+    }
+    return root.classList.contains('a-ohne-glas');
+  }
+
+  // Räumliche Navigation (Controller): von einem Rechteck {x,y,w,h} aus das nächste in der Richtung
+  // ('hoch' | 'runter' | 'links' | 'rechts'). Gibt den Index in rechtecke zurück, -1 wenn dort nichts liegt.
+  // Wertung: Abstand Kante zu Kante in Richtung plus dreimal der Versatz quer dazu (0, wenn sie sich überlappen),
+  // so gewinnt, was in derselben Zeile oder Spalte liegt; bei Gleichstand der kleinere Mittenabstand.
+  function naechstes(von, richtung, rechtecke) {
+    var waag = richtung === 'links' || richtung === 'rechts', vor = richtung === 'rechts' || richtung === 'runter' ? 1 : -1;
+    var mx = function (r) { return r.x + r.w / 2; }, my = function (r) { return r.y + r.h / 2; };
+    var lueke = function (a1, a2, b1, b2) { return Math.max(0, b1 - a2, a1 - b2); };
+    var best = -1, bWert = Infinity, bAbst = Infinity;
+    for (var i = 0; i < rechtecke.length; i++) {
+      var k = rechtecke[i];
+      if (k.x === von.x && k.y === von.y && k.w === von.w && k.h === von.h) continue;
+      var d = waag ? (mx(k) - mx(von)) * vor : (my(k) - my(von)) * vor;
+      if (d <= 0) continue;
+      var haupt = waag ? lueke(von.x, von.x + von.w, k.x, k.x + k.w) : lueke(von.y, von.y + von.h, k.y, k.y + k.h);
+      var quer = waag ? lueke(von.y, von.y + von.h, k.y, k.y + k.h) : lueke(von.x, von.x + von.w, k.x, k.x + k.w);
+      var wert = haupt + 3 * quer, abst = Math.hypot(mx(k) - mx(von), my(k) - my(von));
+      if (wert < bWert || (wert === bWert && abst < bAbst)) { best = i; bWert = wert; bAbst = abst; }
+    }
+    return best;
+  }
+
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
   window.Apfel = { TOENE: TOENE, REIHE: REIHE, FARBEN: FARBEN, farben: farben, SCHRIFT: SCHRIFT, glas: glas, ring: ring, symbol: symbol, SYMBOLE: S, figur: figur, figurBild: figurBild, FIGUREN: FIGUREN,
-    ruhig: function () { return !!(ruhig && ruhig.matches); }, mehrKontrast: mehrKontrast };
+    ruhig: function () { return !!(ruhig && ruhig.matches); }, mehrKontrast: mehrKontrast, naechstes: naechstes, ohneGlas: ohneGlas };
 
   // Große Momente (früher Krakel- oder Leuchtschrift) sind schlichter, fetter Text; Ränder von Hand gibt es nicht
   if (window.Plan) {
@@ -281,6 +319,7 @@
   // ---------- Bewegung und Glas zum Anfassen ----------
   // (nur in einem echten Browser; der Mini-Browser der Node-Tests hat kein DOM)
   if (typeof document.createElement !== 'function' || typeof document.addEventListener !== 'function') return;
+  addEventListener('storage', function (e) { if (e.key === OHNE_GLAS) root.classList.toggle('a-ohne-glas', e.newValue === '1'); });
   var bereit = function (f) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', f); else f(); };
 
   // Scroll-Rand: zwei feste Bänder (apfel.css .a-rand), sichtbar nur, wenn Inhalt unter der Leiste oben bzw. unter
@@ -415,4 +454,143 @@
     [wenigerGlas, mehrKontrastMq].forEach(function (mq) { if (mq && mq.addEventListener) mq.addEventListener('change', neu); });
     new MutationObserver(neu).observe(root, { attributes: true, attributeFilter: ['class'] });
   });
+  // ---------- Controller in Menüs ----------
+  // Steuerkreuz oder linker Stick wählt den nächsten Knopf in der Richtung (Apfel.naechstes), A drückt, B ist Esc,
+  // Start drückt Los. Gilt für jede Seite; im laufenden Spiel schaltet die Seite es mit Apfel.controller.menue(false) ab.
+  // Die Schleife läuft nur, solange ein Controller verbunden ist. Mit Maus, Finger oder Tastatur ändert sich nichts.
+  window.Apfel.controller = (function () {
+    var SEL = 'button, a[href], input:not([type=hidden]), select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+    var FENSTER = '[role=dialog], [role=menu], .a-sheet';
+    var LOS = '.a-los .plan-go:not(.zweit), .a-los .a-knopf:not(.zweit):not(.glas)';
+    var menueAn = true, frisch = false, zuletzt = 'andere', vorher = {}, halten = null, schleife = 0;
+    function pads() {
+      try { return [].slice.call(navigator.getGamepads ? navigator.getGamepads() : []).filter(function (p) { return p && p.connected !== false; }); }
+      catch (e) { return []; }
+    }
+    function gedrueckt(ps, i) { return ps.some(function (p) { var b = p.buttons && p.buttons[i]; return !!b && (b.pressed || b.value > 0.5); }); }
+    function richtung(ps) {
+      if (gedrueckt(ps, 12)) return 'hoch'; if (gedrueckt(ps, 13)) return 'runter';
+      if (gedrueckt(ps, 14)) return 'links'; if (gedrueckt(ps, 15)) return 'rechts';
+      for (var i = 0; i < ps.length; i++) {
+        var ax = ps[i].axes[0] || 0, ay = ps[i].axes[1] || 0;
+        if (Math.max(Math.abs(ax), Math.abs(ay)) > 0.5) return Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'rechts' : 'links') : (ay > 0 ? 'runter' : 'hoch');
+      }
+      return null;
+    }
+    function sichtbar(el) {
+      if (!el.isConnected || !el.getClientRects().length || el.disabled) return false;
+      if (el.closest('[hidden], [inert], .away')) return false;
+      return getComputedStyle(el).visibility !== 'hidden';
+    }
+    // Was man sieht, wenn el den Fokus hat: unsichtbare Radios im Segmented Control zählen mit ihrem Segment,
+    // Schalter in einer Listenzeile mit der ganzen Zeile (sonst läge der Schalter rechts außen und würde übersprungen)
+    function flaeche(el) {
+      if (el.matches('.a-segmente input')) return el.closest('label') || el;
+      if (el.matches('input, select, textarea')) return el.closest('label.a-zeile') || el;
+      return el;
+    }
+    function rechteck(el) { var r = flaeche(el).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
+    // Schwebendes (Leiste oben, Los unten) darf den Fokus nicht verdecken: um den Rest weiterscrollen
+    function scroller(el) {
+      for (var e = el.parentElement; e && e !== document.body && e !== root; e = e.parentElement) {
+        var oy = getComputedStyle(e).overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && e.scrollHeight > e.clientHeight + 1) return e;
+      }
+      return null;
+    }
+    function freilegen(z) {
+      if (z.closest('.a-los, .a-leiste')) return;
+      var r = z.getBoundingClientRect(), oben = 0, unten = innerHeight;
+      [].slice.call(document.querySelectorAll('.a-los')).filter(sichtbar).forEach(function (l) {
+        [].slice.call(l.children).forEach(function (k) { var kr = k.getBoundingClientRect(); if (kr.height) unten = Math.min(unten, kr.top); });
+      });
+      [].slice.call(document.querySelectorAll('.a-leiste > *, body > .theme-toggle')).filter(sichtbar).forEach(function (k) {
+        var kr = k.getBoundingClientRect(); if (kr.height && kr.left < r.right && kr.right > r.left) oben = Math.max(oben, kr.bottom);
+      });
+      var d = r.bottom + 12 > unten ? r.bottom + 12 - unten : r.top - 12 < oben ? r.top - 12 - oben : 0;
+      if (!d) return;
+      var sc = scroller(z);
+      if (sc) sc.scrollTop += d; else scrollBy(0, d);
+    }
+    function fenster() {
+      var f = [].slice.call(document.querySelectorAll(FENSTER)).filter(sichtbar);
+      return f.length ? f[f.length - 1] : document;
+    }
+    function kandidaten() { return [].slice.call(fenster().querySelectorAll(SEL)).filter(sichtbar); }
+    function fokussiere(el) {
+      el.focus({ preventScroll: true });
+      var z = flaeche(el);
+      if (z.scrollIntoView) z.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      freilegen(z);
+    }
+    function anfang(ks) {
+      var los = [].slice.call(document.querySelectorAll(LOS)).filter(function (el) { return ks.indexOf(el) >= 0; })[0];
+      if (los) return los;
+      return ks.slice().sort(function (a, b) { var ra = rechteck(a), rb = rechteck(b); return (ra.y - rb.y) || (ra.x - rb.x); })[0];
+    }
+    function bewegen(r) {
+      var ks = kandidaten(), akt = document.activeElement;
+      if (!ks.length) return;
+      if (ks.indexOf(akt) < 0) { fokussiere(anfang(ks)); return; }
+      var i = naechstes(rechteck(akt), r, ks.map(rechteck));
+      if (i >= 0) fokussiere(ks[i]);
+    }
+    // Klasse nur schreiben, wenn sie sich ändert: jede Änderung an <html class> lässt die Lichtbrechung neu messen
+    function benutzt() { zuletzt = 'controller'; if (!root.classList.contains('a-controller-fokus')) root.classList.add('a-controller-fokus'); }
+    function andere() { zuletzt = 'andere'; if (root.classList.contains('a-controller-fokus')) root.classList.remove('a-controller-fokus'); }
+    function schritt(zeit) {
+      var ps = pads();
+      if (!ps.length) { halten = null; vorher = {}; return; }
+      var jetzt = { a: gedrueckt(ps, 0), b: gedrueckt(ps, 1), start: gedrueckt(ps, 9) }, r = richtung(ps);
+      if (!menueAn || frisch) {
+        // abgeschaltet, oder gerade wieder eingeschaltet: was jetzt gehalten wird, zählt erst nach dem Loslassen
+        vorher = jetzt; halten = r ? { richtung: r, naechste: Infinity } : null; frisch = false;
+        return;
+      }
+      var alt = vorher, neu = function (k) { return jetzt[k] && !alt[k]; };
+      vorher = jetzt;
+      if (r) {
+        if (!halten || halten.richtung !== r) { halten = { richtung: r, naechste: zeit + 400 }; benutzt(); bewegen(r); }
+        else if (zeit >= halten.naechste) { halten.naechste = zeit + 120; benutzt(); bewegen(r); }
+      } else halten = null;
+      if (neu('a')) {
+        benutzt();
+        var el = document.activeElement;
+        if (el && kandidaten().indexOf(el) >= 0) el.click(); else bewegen('runter');
+      }
+      // B nur, wenn ein Menü oder Sheet offen ist (sonst nichts: im Spiel wäre Escape sonst Pause oder Verlassen)
+      if (neu('b') && fenster() !== document) {
+        benutzt();
+        (document.activeElement || document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+      }
+      if (neu('start')) {
+        benutzt();
+        var los = [].slice.call(document.querySelectorAll(LOS)).filter(sichtbar)[0];
+        if (los) los.click();
+      }
+    }
+    function verbunden() { var p = pads()[0]; return p ? String(p.id).split(' (')[0] : null; }
+    function laufen() {
+      if (schleife) return;
+      var bild = function (t) { schleife = 0; if (!pads().length) return; schritt(t); schleife = requestAnimationFrame(bild); };
+      schleife = requestAnimationFrame(bild);
+    }
+    function melden(text) {
+      var m = document.createElement('div');
+      m.className = 'a-meldung'; m.setAttribute('role', 'status'); m.textContent = text;
+      document.body.appendChild(m);
+      setTimeout(function () { m.classList.add('weg'); setTimeout(function () { m.remove(); }, 300); }, 2000);
+    }
+    var mitteilen = function () { dispatchEvent(new CustomEvent('apfel-controller', { detail: { verbunden: verbunden() } })); };
+    addEventListener('gamepadconnected', function () { melden('Controller verbunden'); mitteilen(); laufen(); });
+    addEventListener('gamepaddisconnected', mitteilen);
+    document.addEventListener('pointerdown', andere, true);
+    document.addEventListener('keydown', function (e) { if (e.isTrusted) andere(); }, true);
+    bereit(function () { if (pads().length) laufen(); });
+    return {
+      schritt: schritt, verbunden: verbunden,
+      menue: function (an) { if (an && !menueAn) frisch = true; menueAn = !!an; if (!an) halten = null; },
+      zuletzt: function () { return zuletzt; }
+    };
+  })();
 })();

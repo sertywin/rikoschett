@@ -49,15 +49,139 @@ test('Startmenü ohne Demo: Profil gilt, Links ohne ?demo', () => {
   eq(G(`document.body.style.getPropertyValue('--p1').trim()`), G(`ton('gruen')[0]`));
   ok(G(`!document.querySelector('a.sheet.rikoschett').href.includes('demo')`));
 });
-test('Startmenü: Avatar oben rechts ist die Figur der Profilfarbe, Klick führt zum Namensfeld', () => {
+test('Startmenü: Avatar oben rechts ist die Figur der Profilfarbe', () => {
   eq(G(`document.querySelector('#avatar svg.a-figur').getAttribute('aria-label')`), 'Kleeblatt', 'Grün ist das Kleeblatt');
   eq(G(`document.getElementById('avatar').dataset.figur`), 'gruen');
   eq(G(`document.getElementById('kontoName').textContent`), 'Robin', 'Name unter dem Avatar');
   ok(G(`getComputedStyle(document.getElementById('kontoName')).display !== 'none'`), 'Name unter dem Avatar unsichtbar');
   eq(G(`document.querySelectorAll('#profil .farben button svg.a-figur').length`), 8, 'Farbwahl zeigt die acht Figuren');
+});
+test('Startmenü: Avatar öffnet das Menü mit Figur, Name und Einstellungen', () => {
   G(`document.getElementById('avatar').click()`);
-  ok(G(`document.activeElement === document.querySelector('#profil .schild input')`), 'Namensfeld nicht im Fokus');
+  ok(G(`!document.getElementById('kontoMenue').hidden`), 'Menü nicht offen');
+  eq(G(`document.getElementById('avatar').getAttribute('aria-expanded')`), 'true');
+  eq(G(`document.getElementById('avatar').getAttribute('aria-haspopup')`), 'menu');
+  eq(G(`document.querySelector('#kontoMenue .a-menue-name').textContent`), 'Robin');
+  ok(G(`!!document.querySelector('#kontoMenue .a-menue-kopf svg.a-figur')`), 'Figur fehlt im Kopf');
+  eq(G(`[...document.querySelectorAll('#kontoMenue [role=menuitem]')].map(e => e.textContent.trim())`), ['Einstellungen']);
+  ok(G(`!/Profil bearbeiten/.test(document.getElementById('kontoMenue').textContent)`), '„Profil bearbeiten“ steht im Menü');
+  ok(G(`getComputedStyle(document.getElementById('kontoMenue')).display !== 'none'`), 'Menü unsichtbar');
+});
+test('Startmenü: Avatar-Menü schließt bei Klick daneben und Escape', () => {
+  G(`document.querySelector('main').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); document.querySelector('main').click()`);
+  ok(G(`document.getElementById('kontoMenue').hidden`), 'Klick daneben schließt nicht');
+  eq(G(`document.getElementById('avatar').getAttribute('aria-expanded')`), 'false');
+  G(`document.getElementById('avatar').click()`);
+  ok(G(`!document.getElementById('kontoMenue').hidden`));
+  G(`document.querySelector('#kontoMenue [role=menuitem]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }))`);
+  ok(G(`document.getElementById('kontoMenue').hidden`), 'Escape schließt nicht');
+  ok(G(`document.activeElement === document.getElementById('avatar')`), 'Fokus nicht zurück auf dem Avatar');
   G(`document.activeElement.blur()`);
+});
+test('Startmenü: Escape schließt das Avatar-Menü auch ohne Fokus darin (iPad-Tipp)', () => {
+  G(`document.getElementById('avatar').click(); document.activeElement && document.activeElement.blur()`);
+  try {
+    G(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }))`);
+    ok(G(`document.getElementById('kontoMenue').hidden`), 'Menü bleibt offen');
+  } finally { G(`if (!document.getElementById('kontoMenue').hidden) document.getElementById('avatar').click()`); }
+});
+test('Startmenü: Avatar-Menü ohne Profil und Name nur als Text', () => {
+  G(`Profil.speichern({name:'<b>x</b>', farbe:'gruen'}); renderProfil(); document.getElementById('avatar').click()`);
+  eq(G(`document.querySelector('#kontoMenue .a-menue-name').textContent`), '<b>x</b>');
+  ok(G(`!document.querySelector('#kontoMenue .a-menue-name b')`), 'Name als HTML');
+  G(`document.getElementById('avatar').click()`);
+  G(`localStorage.removeItem('spiele-profil'); renderProfil(); document.getElementById('avatar').click()`);
+  eq(G(`document.querySelector('#kontoMenue .a-menue-name').textContent`), 'Kein Profil');
+  G(`document.getElementById('avatar').click()`);
+  ok(G(`document.getElementById('kontoMenue').hidden`), 'zweiter Klick auf den Avatar schließt nicht');
+  G(`Profil.speichern({name:'Robin', farbe:'gruen'}); renderProfil()`);
+});
+const einstAuf = () => G(`document.getElementById('avatar').click(); document.getElementById('zuEinstellungen').click()`);
+const einstOffen = () => G(`!document.getElementById('einstellungen').hidden && getComputedStyle(document.getElementById('einstellungen')).display !== 'none'`);
+test('Einstellungen: öffnen aus dem Avatar-Menü, schließen mit Fertig, Escape', () => {
+  einstAuf();
+  ok(einstOffen(), 'Einstellungen nicht offen');
+  ok(G(`document.getElementById('kontoMenue').hidden`), 'Menü bleibt offen');
+  eq(G(`document.getElementById('einstTitel').textContent`), 'Einstellungen');
+  ok(G(`!!document.querySelector('#einstellungen .a-sheet[role=dialog][aria-modal=true]')`), 'kein Dialog');
+  ok(G(`document.getElementById('einstellungen').contains(document.activeElement)`), 'Fokus nicht in den Einstellungen');
+  G(`document.getElementById('einstFertig').click()`);
+  ok(!einstOffen(), 'Fertig schließt nicht');
+  ok(G(`document.activeElement === document.getElementById('avatar')`), 'Fokus nicht zurück auf dem Avatar');
+  einstAuf();
+  G(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }))`);
+  ok(!einstOffen(), 'Escape schließt nicht');
+});
+test('Einstellungen: Thema Automatisch, Hell, Dunkel', () => {
+  const alt = G(`localStorage.getItem('spiele-theme')`);
+  einstAuf();
+  const waehle = w => G(`document.querySelector('#einstellungen input[name=einstThema][value=${w}]').closest('label').click()`);
+  waehle('dark');
+  eq(G(`document.documentElement.getAttribute('data-theme')`), 'dark');
+  eq(G(`localStorage.getItem('spiele-theme')`), 'dark');
+  waehle('light');
+  eq(G(`document.documentElement.getAttribute('data-theme')`), 'light');
+  eq(G(`localStorage.getItem('spiele-theme')`), 'light');
+  waehle('auto');
+  eq(G(`localStorage.getItem('spiele-theme')`), null);
+  G(`document.getElementById('einstFertig').click(); Thema.setzen('dark')`);
+  einstAuf();
+  ok(G(`document.querySelector('#einstellungen input[name=einstThema][value=dark]').checked`), 'Segment folgt nicht dem gespeicherten Thema');
+  G(`document.getElementById('einstFertig').click(); Thema.setzen(${JSON.stringify(alt)})`);
+});
+test('Einstellungen: Transparenz reduzieren gilt überall und bleibt gespeichert', () => {
+  einstAuf();
+  G(`document.getElementById('einstGlas').click()`);
+  ok(G(`document.documentElement.classList.contains('a-ohne-glas')`), 'Klasse fehlt');
+  eq(G(`localStorage.getItem('spiele-ohne-glas')`), '1');
+  eq(G(`Apfel.ohneGlas()`), true);
+  G(`document.getElementById('einstGlas').click()`);
+  ok(!G(`document.documentElement.classList.contains('a-ohne-glas')`), 'Klasse bleibt');
+  eq(G(`localStorage.getItem('spiele-ohne-glas')`), null);
+  eq(G(`Apfel.ohneGlas()`), false);
+  G(`document.getElementById('einstFertig').click()`);
+});
+test('Einstellungen: Demo nur, wenn der Demo-Schalter sichtbar ist, und synchron', () => {
+  const alt = G(`[location.search, sessionStorage.getItem('spiele-demo')]`);
+  G(`history.replaceState(null, '', location.pathname); sessionStorage.removeItem('spiele-demo'); renderProfil()`);
+  einstAuf();
+  ok(G(`document.getElementById('einstSpiele').hidden`), 'Demo-Gruppe sichtbar, obwohl der Demo-Schalter versteckt ist');
+  G(`document.getElementById('einstFertig').click(); Profil.setzeDemo(false); renderProfil()`);
+  einstAuf();
+  ok(!G(`document.getElementById('einstSpiele').hidden`), 'Demo-Gruppe fehlt');
+  eq(G(`document.getElementById('einstDemo').checked`), false);
+  G(`document.getElementById('einstDemo').click()`);
+  eq(G(`Profil.demo()`), true);
+  eq(G(`document.querySelector('.demo-toggle').getAttribute('aria-pressed')`), 'true', 'Demo-Knopf oben folgt nicht');
+  G(`document.getElementById('einstFertig').click()`);
+  G(`history.replaceState(null, '', location.pathname + ${JSON.stringify(alt[0])});
+    ${alt[1] === null ? "sessionStorage.removeItem('spiele-demo')" : `sessionStorage.setItem('spiele-demo', ${JSON.stringify(alt[1])})`}; renderProfil()`);
+});
+test('Einstellungen: Controller-Status und Tastenbelegung', () => {
+  G(`window.__gpAlt = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [] })`);
+  einstAuf();
+  eq(G(`document.getElementById('einstController').textContent.trim()`), 'Kein Controller verbunden');
+  G(`Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{ id: 'Xbox Wireless Controller (STANDARD GAMEPAD)', connected: true,
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }] });
+    dispatchEvent(new Event('gamepadconnected'))`);
+  eq(G(`document.getElementById('einstController').textContent.trim()`), 'Verbunden: Xbox Wireless Controller');
+  G(`document.getElementById('einstBelegung').click()`);
+  ok(G(`!document.getElementById('einstBelegungSeite').hidden`), 'Tastenbelegung nicht offen');
+  const k = G(`[...document.querySelectorAll('#einstBelegungSeite .a-kopf')].map(e => e.textContent.trim())`);
+  ok(k.includes('Menüs') && k.includes('Rikoschett'), 'Überschriften: ' + k);
+  G(`document.getElementById('einstZurueck').click()`);
+  ok(G(`document.getElementById('einstBelegungSeite').hidden`), 'Zurück schließt die Tastenbelegung nicht');
+  G(`document.getElementById('einstFertig').click();
+    if (__gpAlt) Object.defineProperty(navigator, 'getGamepads', __gpAlt); else delete navigator.getGamepads`);
+});
+test('Thema.setzen: null nimmt die Systemeinstellung', () => {
+  const alt = G(`localStorage.getItem('spiele-theme')`);
+  G(`Thema.setzen('dark')`);
+  eq(G(`Thema.gespeichert()`), 'dark');
+  G(`Thema.setzen(null)`);
+  eq(G(`Thema.gespeichert()`), null);
+  G(`Thema.setzen(${JSON.stringify(alt)})`);
 });
 test('Startmenü: Demo-Schalter nur, wenn Demo im Tab schon einmal an war', () => {
   G(`sessionStorage.removeItem('spiele-demo'); renderProfil()`);

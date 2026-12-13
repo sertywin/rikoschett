@@ -1396,3 +1396,15 @@ test('Bewegung reduzieren: kein Bildschirmwackeln, „Los“ ohne Zoom', () => {
     ok(losStill && losWackel && losStill !== losWackel, 'Größe von „Los“ hängt nicht an „Bewegung reduzieren“: ' + losStill + ' / ' + losWackel);
   } finally { G(`state='title'`); }
 });
+test('Controller: im Rikoschett-Menü bedient der Controller nur das Spiel, nicht die Leiste', () => {
+  G(`state='title'; paused=false; menu=null; window.__pads=[{id:'Pad',connected:true,buttons:Array.from({length:17},()=>({pressed:false,value:0})),axes:[0,0,0,0]}];
+     Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>window.__pads});
+     document.activeElement && document.activeElement.blur(); pressed.clear(); leisteSync()`);
+  let t = 5000;
+  const tipp = i => { G(`__pads[0].buttons[${i}].pressed=true; Apfel.controller.schritt(${t += 16})`); G(`__pads[0].buttons[${i}].pressed=false; Apfel.controller.schritt(${t += 16})`); };
+  try {
+    tipp(13); tipp(0); tipp(1);
+    ok(!G(`pressed.has('GameMenu')`), 'A hat „Alle Spiele“ gedrückt');
+    ok(G(`document.activeElement !== document.getElementById('zurueck')`), 'Fokus auf „Alle Spiele“');
+  } finally { G(`pressed.clear(); __pads = []; Apfel.controller.schritt(${t += 16}); menuSel = 0`); }
+});
