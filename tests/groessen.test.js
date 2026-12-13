@@ -28,6 +28,17 @@ test('Größen: Rot als Profilfarbe – der Zweite wird blau', () => {
   eq(CSSV('--p1'), G(`PF_TOENE[document.documentElement.dataset.theme].rot`));
   eq(CSSV('--p2'), G(`PF_TOENE[document.documentElement.dataset.theme].blau`));
 });
+test('Größen: Punktestand zeigt die Figuren der Profilfarben statt der Punkte', () => {
+  // Robin rot, der Zweite blau: Herz und Kugel; ohne Profil die Punkte wie heute
+  renderScore();
+  eq(G(`[...document.querySelectorAll('#score svg.a-figur')].map(s => s.getAttribute('aria-label'))`), ['Herz', 'Kugel']);
+  eq(G(`getComputedStyle(document.querySelector('#score > span'), '::before').content`), 'none');
+  try {
+    G(`localStorage.removeItem('spiele-profil'); startGame(); renderScore()`);
+    eq(G(`document.querySelectorAll('#score svg.a-figur').length`), 0);
+    ok(G(`getComputedStyle(document.querySelector('#score > span'), '::before').content !== 'none'`), 'ohne Profil kein Punkt');
+  } finally { G(`localStorage.setItem('spiele-profil', JSON.stringify({id:'aaaaaaaaaaaa',name:'Robin',farbe:'rot'})); startGame()`); }
+});
 test('Größen: allein heißt man weiter „Du“, in der Profilfarbe', () => {
   G(`document.querySelector('input[name=mode][value="1"]').checked = true; startGame()`);
   eq(G(`who(0).name`), 'Du');

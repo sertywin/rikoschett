@@ -79,6 +79,9 @@
   .roster{list-style:none;margin:0 0 4px;padding:6px 16px;border-radius:var(--a-r-klein);background:var(--a-flaeche);columns:2;column-gap:16px;
     font:400 17px/40px var(--a-schrift);letter-spacing:-.43px}
   .board .dot,.roster .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--pc);margin-right:10px;vertical-align:1px}
+  /* mit Profilfarbe: die Figur dieser Farbe (Apfel.figur) statt des Punkts */
+  .board .fig{display:inline-block;vertical-align:-5px;margin-right:8px}
+  .board .fig svg{display:block}
   .hint{margin:12px 0 0;font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2);text-align:center}
   /* Weitere Wege als Liste (Neu starten, Zur Lobby, Spiel verlassen): blaue Zeilen wie in einem iOS-Sheet */
   .wege{margin:12px 0 0}
@@ -1532,6 +1535,15 @@ const pcol = i => ctf() ? C.pc[i % 2] || C.ink
   : players[i] && players[i].farbe && PF_TOENE[C.dark ? 'dark' : 'light'][players[i].farbe] || C.pc[i] || C.ink;
 // Farbe für HTML (Punkte auf den Karten): Profilfarbe als Wert, sonst die Platzfarbe aus dem CSS
 const pcss = i => !ctf() && players[i] && players[i].farbe ? pcol(i) : 'var(--p' + colNo(i) + ')';
+// Profilfarbe für die Figur vor dem Namen (Apfel.figur); null ohne Profilfarbe und im Teamspiel, dort zählt die Teamfarbe
+const figK = i => !ctf() && players[i] && players[i].farbe && Apfel.FIGUREN[players[i].farbe] ? players[i].farbe : null;
+// Vor einem Namen auf der Zeichenfläche: die Figur der Profilfarbe (Mitte x|y, Kante gr), sonst der Farbpunkt mit Radius r.
+// Solange das Bild der Figur noch lädt, steht dort im ersten Bild ebenfalls der Punkt.
+function namensPunkt(i, x, y, r, gr) {
+  const k = figK(i), b = k && Apfel.figurBild(k, gr, C.dark);
+  if (b) g.drawImage(b, x - gr / 2, y - gr / 2, gr, gr);
+  else { g.fillStyle = pcol(i); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+}
 const FX = {
   muzzle: (x, y, dx, dy, n) => { for (let k = 0; k < 3 + Math.min(n, 6); k++) puff(x, y, dx * (120 + R() * 200) + (R() - 0.5) * 90, dy * (120 + R() * 200) + (R() - 0.5) * 90, 0.14, 2.5, C.ink, 0); },
   spark: (x, y) => { for (let k = 0; k < 5; k++) puff(x, y, (R() - 0.5) * 260, (R() - 0.5) * 260, 0.18, 2, C.ink, 300); },
@@ -2004,10 +2016,10 @@ function drawHud() {
       if (k === 3) { g.fillStyle = C.line; g.fillRect(px + 40, y - rh / 2, pw - 40, 0.5); }
       g.font = '500 13px ' + SF; g.textAlign = 'left'; g.fillStyle = C.text2;
       g.fillText(rank, px + 16, y);
-      g.fillStyle = pcol(p.i); g.globalAlpha = p.dead ? 0.4 : 1;
-      g.beginPath(); g.arc(px + 40, y, 5, 0, 7); g.fill(); g.globalAlpha = 1;
+      g.globalAlpha = p.dead ? 0.4 : 1;
+      namensPunkt(p.i, px + 41, y, 5, 18); g.globalAlpha = 1;
       g.font = (isMe ? '600' : '400') + ' 14px ' + SF; g.fillStyle = C.ink;
-      g.fillText(nameOf(p), px + 54, y);
+      g.fillText(nameOf(p), px + 57, y);
       g.font = '600 14px ' + SF; g.textAlign = 'right';
       g.fillText(p.score, px + pw - 16, y);
     });
@@ -2034,10 +2046,10 @@ function drawBoard() {
   g.fillText('ERWISCHT', x + w - 96, y + 36); g.fillText('PUNKTE', x + w - 24, y + 36);
   rows.forEach((p, k) => {
     const ry = y + 84 + k * 40;
-    g.fillStyle = C.line; g.fillRect(x + 50, ry - 20, w - 50, 0.5);
-    g.fillStyle = pcol(p.i); g.beginPath(); g.arc(x + 32, ry, 6, 0, 7); g.fill();
+    g.fillStyle = C.line; g.fillRect(x + 52, ry - 20, w - 52, 0.5);
+    namensPunkt(p.i, x + 32, ry, 6, 22);
     g.textAlign = 'left'; g.font = (p === players[myIdx] ? '600' : '400') + ' 16px ' + SF; g.fillStyle = C.ink;
-    g.fillText(nameOf(p), x + 50, ry);
+    g.fillText(nameOf(p), x + 52, ry);
     g.textAlign = 'right'; g.font = '400 15px ' + SF; g.fillStyle = C.text2;
     g.fillText(p.kills, x + w - 96, ry);
     g.font = '600 16px ' + SF; g.fillStyle = C.ink; g.fillText(p.score, x + w - 24, ry);
@@ -2753,7 +2765,7 @@ function showCard(kind) {
     <h2>${title}</h2>
     <p>${ctf() ? 'Blau ' + caps[0] + ' : ' + caps[1] + ' Rot' + (matchT <= 0 ? '. Die Zeit ist um.' : '') : matchT <= 0 ? 'Die Zeit ist um.' : (top[0] === me ? 'Du hast' : esc(top[0].name) + ' hat') + ' als Erstes ' + T.frags + ' Punkte.'}</p>
     <table class="board"><tbody>
-      ${rows.map(p => `<tr class="${p === me ? 'me' : ''}"><td><span class="dot" style="--pc:${pcss(p.i)}"></span>${esc(nameOf(p))}</td>
+      ${rows.map(p => `<tr class="${p === me ? 'me' : ''}"><td>${figK(p.i) ? `<span class="fig">${Apfel.figur(figK(p.i), 20)}</span>` : `<span class="dot" style="--pc:${pcss(p.i)}"></span>`}${esc(nameOf(p))}</td>
         <td class="n"><span>${p.kills} erwischt</span><span class="trenn"> · </span><span>${p.deaths} mal raus</span></td><td class="n"><b>${p.score}</b></td></tr>`).join('')}
     </tbody></table>
     ${client ? '<p class="status">Der Gastgeber startet die nächste Runde.</p>' : `<button id="go" class="a-knopf breit">${go}</button>`}

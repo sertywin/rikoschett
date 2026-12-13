@@ -138,12 +138,18 @@ test('Namen: Profil auf Platz 1, dann Spieler 2; allein Du in Profilfarbe', () =
   eq(G(`T.plaetze.map(p => p.name)`), ['Robin', 'Spieler 2']);
   const th = G(`document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'`);
   eq(G(`getComputedStyle(document.querySelector('.zeile[data-platz="0"]')).getPropertyValue('--c').trim()`), G(`PF_TOENE['${th}'].orange`));
+  // mit Profilfarbe die Figur vor dem Namen statt des Punkts (Orange: Sonne), der Dealer behält seinen Punkt
+  eq(G(`document.querySelector('.zeile[data-platz="0"] .name svg.a-figur').getAttribute('aria-label')`), 'Sonne');
+  eq(G(`getComputedStyle(document.querySelector('.zeile[data-platz="0"] .name'), '::before').content`), 'none');
+  eq(G(`document.querySelectorAll('.zeile.dealer svg.a-figur').length`), 0);
+  ok(G(`getComputedStyle(document.querySelector('.zeile.dealer .name'), '::before').content !== 'none'`), 'Dealer ohne Punkt');
   G(`starte({ modus: 'allein', bots: 1, seed: 9 })`);
   eq(G(`T.plaetze[0].name`), 'Du');
   eq(G(`getComputedStyle(document.querySelector('.zeile.ich')).getPropertyValue('--c').trim()`), G(`PF_TOENE['${th}'].orange`));
   G(`localStorage.removeItem('spiele-profil')`);
   G(`starte({ modus: 'geraet', menschen: 2, bots: 0, seed: 9 })`);
   eq(G(`T.plaetze.map(p => p.name)`), ['Spieler 1', 'Spieler 2']);
+  eq(G(`document.querySelectorAll('#block svg.a-figur').length`), 0, 'ohne Profil bleiben die Punkte');
 });
 
 test('Partie endet, wenn kein Mensch mehr Chips hat', () => {

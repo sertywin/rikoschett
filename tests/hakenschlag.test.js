@@ -20,12 +20,32 @@ test('Hakenschlag: Hell/Dunkel nimmt den passenden Ton', () => {
   try { G(`applyTheme('${t1}')`); eq(G(`pcol(0)`), G(`PF_TOENE['${t1}'].rot`)); }
   finally { G(`applyTheme('${t0}')`); }
 });
-test('Hakenschlag: Ende-Karte färbt Punkte in der Profilfarbe, Namen nur als Text', () => {
+test('Hakenschlag: Ende-Karte zeigt die Figuren der Profilfarben, Namen nur als Text', () => {
   G(`players[1].name = '<i>x</i>'; winner = [players[1]]; showCard('over')`);
   eq(G(`document.querySelectorAll('#card i').length`), 0);
-  ok(G(`[...document.querySelectorAll('#card .dot')].some(d => d.style.getPropertyValue('--pc') === PF_TOENE['${THEMA()}'].rot)`),
-    G(`[...document.querySelectorAll('#card .dot')].map(d => d.style.getPropertyValue('--pc')).join()`));
+  eq(G(`document.querySelectorAll('#card .board .dot').length`), 0, 'mit Profilfarben keine Punkte mehr');
+  eq(G(`document.querySelectorAll('#card .board svg.a-figur').length`), G(`players.length`));
+  eq(G(`document.querySelector('#card .board tr.me svg.a-figur').getAttribute('aria-label')`), 'Herz');
   G(`winner = null; ov.hidden = true`);
+});
+test('Hakenschlag: Figuren auf der Zeichenfläche (Rangliste), im Teamspiel und ohne Profil Punkte', () => {
+  eq(G(`figK(0)`), 'rot');
+  // Apfel.figurBild lädt asynchron: hier ein fertiges Ersatzbild, gezählt wird, was namensPunkt zeichnet
+  G(`window._fb = Apfel.figurBild; window._aufrufe = []; window._bilder = 0; const d = g.drawImage;
+     Apfel.figurBild = (k, gr, dk) => { _aufrufe.push([k, gr, dk]); return document.createElement('canvas'); };
+     g.drawImage = function () { _bilder++; return d.apply(this, arguments); };
+     try { namensPunkt(0, 50, 50, 5, 18); namensPunkt(0, 50, 50, 6, 22); Apfel.figurBild = () => null; namensPunkt(0, 50, 50, 5, 18); }
+     finally { g.drawImage = d; Apfel.figurBild = _fb; }`);
+  eq(G(`_aufrufe`), [['rot', 18, G(`C.dark`)], ['rot', 22, G(`C.dark`)]]);
+  eq(G(`_bilder`), 2, 'Figur als Bild gezeichnet, solange sie lädt der Punkt');
+  try { G(`setMode('ctf'); startMatch()`); eq(G(`figK(0)`), null, 'im Teamspiel die Teamfarbe'); }
+  finally { G(`setMode('dm'); localStorage.removeItem('spiele-profil'); startMatch()`); }
+  eq(G(`figK(0)`), null, 'ohne Profil der Punkt');
+  G(`winner = [players[0]]; showCard('over')`);
+  eq(G(`document.querySelectorAll('#card .board svg.a-figur').length`), 0);
+  eq(G(`document.querySelectorAll('#card .board .dot').length`), G(`players.length`));
+  G(`winner = null; ov.hidden = true`);
+  ROBIN('rot'); G(`startMatch()`);
 });
 test('Hakenschlag: Namensfeld mit Profilnamen vorausgefüllt, eigener Name bleibt gespeichert', () => {
   G(`localStorage.setItem('hakenschlag-name', 'Alt'); myName = 'Alt'; showCard('online')`);
