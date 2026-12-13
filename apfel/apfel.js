@@ -15,6 +15,7 @@
 //   Apfel.ruhig()                : true bei „Bewegung reduzieren“ (dann kein Wackeln, Zoomen, Pulsieren)
 //   Apfel.mehrKontrast()         : true bei „Kontrast erhöhen“; farben() liefert dann die kräftigeren Werte
 //   Apfel.naechstes(von, richtung, rechtecke): Index des nächsten Rechtecks in der Richtung (Controller), sonst -1
+//   Apfel.controller             : Controller bedient Menüs (schritt, menue(an), verbunden(), zuletzt()), siehe unten
 //   Von selbst: Sheets (.a-sheet) wachsen aus dem Knopf, der sie geöffnet hat; Scroll-Rand unter Leiste und Los;
 //   in Chromium brechen kleine Glasknöpfe das Licht am Rand (Safari behält die Unschärfe).
 (function () {
@@ -438,4 +439,114 @@
     [wenigerGlas, mehrKontrastMq].forEach(function (mq) { if (mq && mq.addEventListener) mq.addEventListener('change', neu); });
     new MutationObserver(neu).observe(root, { attributes: true, attributeFilter: ['class'] });
   });
+  // ---------- Controller in Menüs ----------
+  // Steuerkreuz oder linker Stick wählt den nächsten Knopf in der Richtung (Apfel.naechstes), A drückt, B ist Esc,
+  // Start drückt Los. Gilt für jede Seite; im laufenden Spiel schaltet die Seite es mit Apfel.controller.menue(false) ab.
+  // Die Schleife läuft nur, solange ein Controller verbunden ist. Mit Maus, Finger oder Tastatur ändert sich nichts.
+  window.Apfel.controller = (function () {
+    var SEL = 'button, a[href], input:not([type=hidden]), select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+    var FENSTER = '[role=dialog], [role=menu], .a-sheet';
+    var LOS = '.a-los .plan-go:not(.zweit), .a-los .a-knopf:not(.zweit):not(.glas)';
+    var menueAn = true, frisch = false, zuletzt = 'andere', vorher = {}, halten = null, schleife = 0;
+    function pads() {
+      try { return [].slice.call(navigator.getGamepads ? navigator.getGamepads() : []).filter(function (p) { return p && p.connected !== false; }); }
+      catch (e) { return []; }
+    }
+    function gedrueckt(ps, i) { return ps.some(function (p) { var b = p.buttons && p.buttons[i]; return !!b && (b.pressed || b.value > 0.5); }); }
+    function richtung(ps) {
+      if (gedrueckt(ps, 12)) return 'hoch'; if (gedrueckt(ps, 13)) return 'runter';
+      if (gedrueckt(ps, 14)) return 'links'; if (gedrueckt(ps, 15)) return 'rechts';
+      for (var i = 0; i < ps.length; i++) {
+        var ax = ps[i].axes[0] || 0, ay = ps[i].axes[1] || 0;
+        if (Math.max(Math.abs(ax), Math.abs(ay)) > 0.5) return Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'rechts' : 'links') : (ay > 0 ? 'runter' : 'hoch');
+      }
+      return null;
+    }
+    function sichtbar(el) {
+      if (!el.isConnected || !el.getClientRects().length || el.disabled) return false;
+      if (el.closest('[hidden], [inert], .away')) return false;
+      return getComputedStyle(el).visibility !== 'hidden';
+    }
+    // Rechteck fürs Navigieren: unsichtbare Radios im Segmented Control zählen mit ihrem Segment
+    function rechteck(el) {
+      var z = el.matches('.a-segmente input') && el.closest('label') || el, r = z.getBoundingClientRect();
+      return { x: r.left, y: r.top, w: r.width, h: r.height };
+    }
+    function fenster() {
+      var f = [].slice.call(document.querySelectorAll(FENSTER)).filter(sichtbar);
+      return f.length ? f[f.length - 1] : document;
+    }
+    function kandidaten() { return [].slice.call(fenster().querySelectorAll(SEL)).filter(sichtbar); }
+    function fokussiere(el) {
+      el.focus({ preventScroll: true });
+      var z = el.matches('.a-segmente input') && el.closest('label') || el;
+      if (z.scrollIntoView) z.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    function anfang(ks) {
+      var los = [].slice.call(document.querySelectorAll(LOS)).filter(function (el) { return ks.indexOf(el) >= 0; })[0];
+      if (los) return los;
+      return ks.slice().sort(function (a, b) { var ra = rechteck(a), rb = rechteck(b); return (ra.y - rb.y) || (ra.x - rb.x); })[0];
+    }
+    function bewegen(r) {
+      var ks = kandidaten(), akt = document.activeElement;
+      if (!ks.length) return;
+      if (ks.indexOf(akt) < 0) { fokussiere(anfang(ks)); return; }
+      var i = naechstes(rechteck(akt), r, ks.map(rechteck));
+      if (i >= 0) fokussiere(ks[i]);
+    }
+    function benutzt() { zuletzt = 'controller'; root.classList.add('a-controller-fokus'); }
+    function schritt(zeit) {
+      var ps = pads();
+      if (!ps.length) { halten = null; vorher = {}; return; }
+      var jetzt = { a: gedrueckt(ps, 0), b: gedrueckt(ps, 1), start: gedrueckt(ps, 9) }, r = richtung(ps);
+      if (!menueAn || frisch) {
+        // abgeschaltet, oder gerade wieder eingeschaltet: was jetzt gehalten wird, zählt erst nach dem Loslassen
+        vorher = jetzt; halten = r ? { richtung: r, naechste: Infinity } : null; frisch = false;
+        return;
+      }
+      var alt = vorher, neu = function (k) { return jetzt[k] && !alt[k]; };
+      vorher = jetzt;
+      if (r) {
+        if (!halten || halten.richtung !== r) { halten = { richtung: r, naechste: zeit + 400 }; benutzt(); bewegen(r); }
+        else if (zeit >= halten.naechste) { halten.naechste = zeit + 120; benutzt(); bewegen(r); }
+      } else halten = null;
+      if (neu('a')) {
+        benutzt();
+        var el = document.activeElement;
+        if (el && kandidaten().indexOf(el) >= 0) el.click(); else bewegen('runter');
+      }
+      if (neu('b')) {
+        benutzt();
+        (document.activeElement || document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+      }
+      if (neu('start')) {
+        benutzt();
+        var los = [].slice.call(document.querySelectorAll(LOS)).filter(sichtbar)[0];
+        if (los) los.click();
+      }
+    }
+    function verbunden() { var p = pads()[0]; return p ? String(p.id).split(' (')[0] : null; }
+    function laufen() {
+      if (schleife) return;
+      var bild = function (t) { schleife = 0; if (!pads().length) return; schritt(t); schleife = requestAnimationFrame(bild); };
+      schleife = requestAnimationFrame(bild);
+    }
+    function melden(text) {
+      var m = document.createElement('div');
+      m.className = 'a-meldung'; m.setAttribute('role', 'status'); m.textContent = text;
+      document.body.appendChild(m);
+      setTimeout(function () { m.classList.add('weg'); setTimeout(function () { m.remove(); }, 300); }, 2000);
+    }
+    var mitteilen = function () { dispatchEvent(new CustomEvent('apfel-controller', { detail: { verbunden: verbunden() } })); };
+    addEventListener('gamepadconnected', function () { melden('Controller verbunden'); mitteilen(); laufen(); });
+    addEventListener('gamepaddisconnected', mitteilen);
+    document.addEventListener('pointerdown', function () { zuletzt = 'andere'; root.classList.remove('a-controller-fokus'); }, true);
+    document.addEventListener('keydown', function (e) { if (e.isTrusted) { zuletzt = 'andere'; root.classList.remove('a-controller-fokus'); } }, true);
+    bereit(function () { if (pads().length) laufen(); });
+    return {
+      schritt: schritt, verbunden: verbunden,
+      menue: function (an) { if (an && !menueAn) frisch = true; menueAn = !!an; if (!an) halten = null; },
+      zuletzt: function () { return zuletzt; }
+    };
+  })();
 })();

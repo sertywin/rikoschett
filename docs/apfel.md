@@ -114,3 +114,26 @@ bisher von unten herein. Die Seiten müssen dafür nichts tun.
 
 Wer weniger Bewegung eingestellt hat, bekommt keine: kein Federn, kein Morphing, kein Wackeln
 (`Apfel.ruhig()` für Zeichenflächen).
+
+## Controller
+
+Jede Seite mit `apfel.js` lässt sich mit einem Controller (Xbox, PlayStation, MFi) bedienen, sobald einer verbunden
+ist. Safari auf dem iPad meldet ihn erst nach dem ersten Tastendruck darauf; dann erscheint kurz die Meldung
+„Controller verbunden“ (`.a-meldung`).
+
+| Knopf | im Menü |
+|---|---|
+| Steuerkreuz oder linker Stick | zum nächsten Knopf in der Richtung (halten wiederholt nach 400 ms alle 120 ms) |
+| A | drücken |
+| B | zurück (wie Esc: Menü oder Sheet schließen) |
+| Start | Los |
+
+Ist ein Menü oder Sheet offen (`[role=dialog]`, `[role=menu]`, `.a-sheet`), bleibt der Fokus darin. Unsichtbares
+(`hidden`, `.away`, `visibility:hidden`) wird übersprungen. Solange der Controller zuletzt benutzt wurde, trägt
+`<html>` die Klasse `a-controller-fokus` und der Fokus zeigt immer den blauen Ring; Maus oder Finger nehmen sie weg.
+
+- `Apfel.controller.menue(false)` im laufenden Spiel, `menue(true)` in Menü, Pause und Ende. Was beim Einschalten
+  gehalten wird, zählt erst nach dem Loslassen, damit „Los“ mit A nicht gleich als Schuss ankommt.
+- `Apfel.controller.verbunden()` gibt den Namen des Controllers (oder `null`), das Ereignis `apfel-controller`
+  meldet Verbinden und Trennen, `Apfel.controller.zuletzt()` sagt, ob zuletzt der Controller benutzt wurde.
+- `Apfel.naechstes(von, richtung, rechtecke)` ist die räumliche Suche dahinter, auch für Zeichenflächen nutzbar.
