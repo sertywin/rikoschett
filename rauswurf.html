@@ -4,124 +4,118 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rauswurf</title>
-<link rel="stylesheet" href="schriften/schriften.css">
 <script src="thema.js"></script>
+<link rel="stylesheet" href="schriften/schriften.css">
+<link rel="stylesheet" href="apfel/apfel.css">
+<script src="apfel/apfel.js"></script>
 <script>
   // Demo: einheitliche Oberfläche aller Spiele (nur mit ?demo im Link)
   if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
 </script>
 <style>
-  /* Rummel: gemeinsame Farben (--paper, --ink, --p1 …) kommen aus rummel/rummel.css, hier nur, was nur Rauswurf hat.
-     Die Zeichenfläche liest dieselben Farben (readColors), das Blatt liegt vor dem Rummel-Himmel. */
-  :root{
-    --ink-2:#3a2a48; --fold:rgba(36,24,47,.12);
-    --scrim:rgba(253,246,230,.62); --hover:rgba(36,24,47,.05);
-    --ui:'Mali',system-ui,sans-serif; --hand:'Caveat Brush','Mali',cursive; --marker:'Permanent Marker','Mali',cursive; --mono:'JetBrains Mono',ui-monospace,monospace;
-    --ease:cubic-bezier(.22,1,.36,1);
-  }
-  :root[data-theme="dark"]{
-    --ink-2:#ffffff; --fold:rgba(0,0,10,.4);
-    --scrim:rgba(8,10,30,.62); --hover:rgba(251,239,214,.06);
-  }
+  /* Apfel: gemeinsame Farben (--sheet, --ink, --p1 …) kommen aus apfel/apfel.css, hier nur, was nur Rauswurf hat.
+     Die Zeichenfläche liest dieselben Farben (readColors, Apfel.farben); Hell/Dunkel färbt sie sofort um. */
   html,body{margin:0;height:100%;overflow:hidden}
-  html{background:var(--r-himmel-oben)}   /* nur html: sonst deckt der Hintergrund von body den Himmel zu */
-  canvas{position:absolute;inset:0;margin:auto;display:block;box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2)}
+  html{background:var(--a-bg)}
+  canvas{position:absolute;inset:0;margin:auto;display:block;border-radius:var(--a-r-klein);box-shadow:var(--a-karte-schatten)}
+  :root:root .theme-toggle{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:31}
+  .theme-toggle.away{opacity:0;pointer-events:none}
 
-  #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--scrim);
-    font-family:var(--ui);color:var(--ink);z-index:5;padding:16px;box-sizing:border-box;overflow:auto}
+  /* Menü: flache Seite wie die Einstellungen-App; Pause, Ende und Online: Glas-Dialog über abgedunkeltem Spiel */
+  #ov{position:fixed;inset:0;display:flex;justify-content:center;font-family:var(--a-schrift);color:var(--a-label);z-index:5;
+    padding:16px;box-sizing:border-box;overflow:auto;-webkit-overflow-scrolling:touch}
   #ov[hidden]{display:none}
-  .card{width:min(480px,100%);background:var(--sheet);border-radius:14px;padding:32px;margin:auto;
-    box-shadow:inset 0 0 0 2px var(--r-gold),0 3px 0 var(--r-holz-2),0 24px 44px -18px var(--shadow-3);box-sizing:border-box;animation:enter .32s var(--ease) both}
-  @keyframes enter{from{opacity:0;transform:translateY(8px)}}
-  .card h2{margin:0 0 8px;font:400 44px/52px var(--hand);color:var(--ink);letter-spacing:.01em}
-  /* Titel: Leuchtschild (rummel.js) */
-  .card h2.titel{margin:0 0 16px;padding:14px 16px;background:var(--r-schild);border-radius:12px;
-    box-shadow:inset 0 0 0 3px var(--r-schild-rand),inset 0 0 0 5px var(--r-schild),inset 0 0 0 7px var(--r-gold)}
-  .card h2.titel .r-schrift{max-height:64px;width:auto;max-width:100%;margin:0 auto}
-  .card h2.ruhig .r-an .b{animation:none}
+  #ov.menue{background:var(--a-bg);padding:calc(max(12px,env(safe-area-inset-top)) + 56px) 16px 0}
+  #ov.dialog{background:var(--a-abdunkeln);align-items:center;animation:a-ein .3s var(--a-feder) both}
+  .card{width:min(560px,100%);margin:0 auto;box-sizing:border-box}
+  .card.menue{padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 8px)}
+  .card.a-sheet{width:min(420px,100%);margin:auto}
+  .card h1.a-titel{margin:0 0 6px 16px}
+  .card .a-sub{margin:0 16px 4px}
+  .card h2.a-titel2{margin:0 0 8px;text-align:center}
   .card h2 .p1{color:var(--p1)} .card h2 .p2{color:var(--p2)}
-  .card p{margin:0 0 24px;color:var(--text-2);font-size:16px;line-height:24px}
-  .card a.home{display:inline-flex;margin:-12px 0 8px -4px;padding:2px 4px;border-radius:6px;font:500 15px/24px var(--ui);
-    color:var(--text-2);text-decoration:none;transition:color .15s var(--ease)}
-  .card a.home:hover{color:var(--ink)}
-  .card a.home.r-wegweiser{margin:-12px 0 14px;padding:4px 14px 4px 10px;border-radius:4px 14px 14px 4px;color:var(--r-birne);font:700 14px/20px var(--ui)}
-  .card a.home.r-wegweiser:hover{color:var(--r-birne-an)}
-  .card a:focus-visible,.card button:focus-visible{outline:3px solid var(--r-ring);outline-offset:2px}
-  .card button{font:700 15px/20px var(--ui);color:var(--r-sahne);background:var(--r-rot);border:0;box-shadow:inset 0 0 0 2px var(--r-gold),0 4px 0 var(--r-rot-tief);
-    border-radius:999px;height:44px;padding:0 20px;cursor:pointer;width:100%;display:flex;align-items:center;justify-content:center;gap:10px;
-    transition:background-color .15s var(--ease),translate .1s var(--ease),box-shadow .1s var(--ease),filter .15s}
-  .card button:hover{filter:brightness(1.07)}
-  .card button:active{translate:0 3px;box-shadow:inset 0 0 0 2px var(--r-gold),0 1px 0 var(--r-rot-tief)}
-  :root:root .card button kbd{background:var(--r-sahne);color:var(--r-rot-tief);border-bottom-color:rgba(0,0,0,.25)}
-  .label{font-size:14px;font-weight:600;color:var(--ink);margin:0 0 8px}
-  /* Arena-Wahl: zwei Blätter nebeneinander, das gewählte mit dickem Rand */
-  .maps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 24px}
+  .card p{margin:0 0 16px;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
+  .card.a-sheet p{text-align:center}
+  .card .a-kopf{margin-top:24px}
+  .label{font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2);margin:0 0 8px}
+  .label small{font-weight:400;color:var(--a-label2)}
+  .rw-zur{display:inline-flex;align-items:center;gap:2px;height:44px;margin:-12px 0 0 -12px;padding:0 12px;border-radius:999px;color:var(--a-blau);
+    font:400 17px/22px var(--a-schrift);letter-spacing:-.43px;text-decoration:none;transition:opacity .2s}
+  .rw-zur:hover{opacity:.7}
+  .card .a-leiste{position:fixed}
+
+  /* Arena und Gegner: Kacheln wie in der Einstellungen-App, die gewählte mit blauem Ring und Häkchen */
+  .maps{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}
   .maps.opps{grid-template-columns:repeat(4,1fr)}
+  .card button.opt{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:76px;padding:14px 16px;box-sizing:border-box;
+    text-align:left;border:0;border-radius:var(--a-r-kachel);background:var(--a-flaeche);color:var(--a-label);font:inherit;cursor:pointer;
+    transition:transform .4s var(--a-druck),background-color .2s,box-shadow .2s}
+  .card button.opt:hover{background:var(--a-hover)}
+  .card button.opt:active{transform:scale(.97)}
+  .card button.opt[aria-pressed="true"]{box-shadow:inset 0 0 0 2.5px var(--a-blau)}
+  .card button.opt[aria-pressed="true"]::after{content:"";position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;pointer-events:none;
+    background:var(--a-blau) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5 10.3 16.2 17.5 8.2' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat;
+    animation:a-haken .4s var(--a-druck) both}
+  .opt .top{display:flex;width:100%;gap:8px;align-items:center;font:600 17px/22px var(--a-schrift);letter-spacing:-.43px}
+  .opt small{font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2)}
+  .maps.opps .opt{min-height:68px;padding:12px 14px}
+  .maps.opps .opt .top{font-size:15px;line-height:20px;letter-spacing:-.24px}
+
+  /* Steuerung: gruppierte Fläche */
+  .rw-steuerung{background:var(--a-flaeche);border-radius:var(--a-r-gruppe);padding:16px}
+  .keys{display:grid;grid-template-columns:auto 1fr 1fr;gap:10px 16px;align-items:center;margin:0;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
+  .keys .h{font-weight:600;color:var(--a-label)} .keys .h.p1{color:var(--p1)} .keys .h.p2{color:var(--p2)}
+  .keys kbd{white-space:nowrap}
+  .weapons{margin:14px 0 0;padding:14px 0 0;border-top:1px solid var(--a-trenner);font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2)}
+  .weapons b{color:var(--a-label);font-weight:600}
   .label kbd{margin-left:6px}
-  /* Wahlknöpfe: Eintrittskarten, die gewählte mit rotem Abriss-Rand */
-  .card button.opt{height:auto;padding:10px 12px;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border-radius:10px;
-    color:var(--ink);background:var(--paper);border:1.5px solid var(--line-strong);outline:1.5px dashed var(--line);outline-offset:-6px;box-shadow:0 3px 0 var(--line)}
-  .card button.opt:hover{border-color:var(--ink);filter:none}
-  .card button.opt:active{translate:0 2px;box-shadow:0 1px 0 var(--line)}
-  .card button.opt[aria-pressed="true"]{border-color:var(--ink);outline:2px dashed var(--r-ring);outline-offset:-6px}
-  .card button.opt:focus-visible{outline:3px solid var(--r-ring);outline-offset:2px}
-  .opt .top{display:flex;width:100%;justify-content:space-between;align-items:center;font-weight:600}
-  .opt small{font:400 13px/18px var(--ui);color:var(--text-2)}
-  :root:root .card button.opt kbd,:root:root .card button.secondary kbd{background:linear-gradient(180deg,#ffd970,var(--r-gold));color:var(--r-schild)}
-  .keys{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px 16px;align-items:center;margin:0 0 20px;font-size:15px;color:var(--text-2)}
-  .keys .h{font-weight:600;color:var(--ink)} .keys .h.p1{color:var(--p1)} .keys .h.p2{color:var(--p2)}
-  .weapons{margin:0 0 24px;padding:12px 0 0;border-top:1px solid var(--line);font-size:14px;line-height:22px;color:var(--text-2)}
-  .weapons b{color:var(--ink);font-weight:600}
-  kbd{font:700 12px/1 var(--ui);padding:3px 6px}
-  .hint{font-size:14px;color:var(--muted);line-height:22px;margin:16px 0 0;text-align:center}
-  .hint a{color:inherit}
-  /* Online-Karten: Spiel erstellen, Code eingeben, warten (wie in Rikoschett) */
+  .card .hint{font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2);margin:16px 0 0;text-align:center}
+  .hint a{color:var(--a-blau);text-decoration:none}
+
+  /* Los: schwebende Glas-Fläche am unteren Rand */
+  .rw-los{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));z-index:3;margin:24px 0 0;padding:8px;border-radius:999px;display:flex;gap:8px}
+  .rw-los .a-knopf{flex:1;min-width:0;height:50px;padding:0 16px}
+  .rw-los .a-knopf.zweit{flex:.55;background:var(--a-fuell3);color:var(--a-blau);box-shadow:none}
+  .rw-los .a-knopf kbd{margin-left:2px}
+
+  /* Dialoge */
   .stack{display:flex;flex-direction:column;gap:8px}
   .card .row{display:flex;gap:8px}
-  .card .row button{width:auto}
-  .card button.secondary{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-strong)}
-  .card button.secondary:hover{background:var(--hover);filter:none}
-  .card button.secondary:active{box-shadow:inset 0 0 0 1.5px var(--line-strong)}
-  .card input{flex:1;min-width:0;height:44px;box-sizing:border-box;font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;
-    text-align:center;text-transform:uppercase;color:var(--ink);background:var(--paper);border:1px solid var(--line-strong);
-    border-radius:8px;padding:0 12px;outline:none;transition:border-color .15s var(--ease)}
-  .card input::placeholder{color:var(--muted);letter-spacing:.3em}
-  .card input:focus{border-color:var(--ink)}
-  /* Code eingeben: der Schlitz am Kassenhäuschen; der eigene Code: gelbe Eintrittskarte */
-  .card input#codeIn{background:var(--r-schild);color:var(--r-birne-an);border-color:var(--r-schild-rand)}
-  .card input#codeIn::placeholder{color:rgba(255,224,150,.45)}
-  .card input:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
-  .or{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--muted);font-size:14px}
-  .or::before,.or::after{content:'';flex:1;border-top:1.5px dashed var(--line-strong)}
-  #codeOut{font:500 44px/52px var(--mono);letter-spacing:.2em;text-indent:.2em;text-align:center;color:var(--r-schild);
-    margin:0 0 24px;padding:12px 0;background:var(--r-senf);border-radius:6px;box-shadow:inset 0 0 0 3px rgba(34,23,47,.15);
-    -webkit-mask:radial-gradient(circle 12px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 12px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat;
-    mask:radial-gradient(circle 12px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 12px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
-  .card p.status{min-height:24px;margin:16px 0 0;font-size:14px;line-height:22px;color:var(--text-2)}
+  .card .row .a-knopf{flex:none}
+  .card input.a-feld{flex:1;min-width:0;font:500 20px/24px var(--a-mono);letter-spacing:.3em;text-indent:.3em;text-align:center;text-transform:uppercase;padding:0 12px}
+  .card input.a-feld::placeholder{letter-spacing:.3em}
+  .or{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--a-label2);font:400 13px/18px var(--a-schrift)}
+  .or::before,.or::after{content:'';flex:1;border-top:1px solid var(--a-trenner)}
+  #codeOut{font:600 40px/48px var(--a-mono);letter-spacing:.2em;text-indent:.2em;text-align:center;color:var(--a-label);
+    margin:0 0 16px;padding:12px 0;background:var(--a-fuell3);border-radius:var(--a-r-klein)}
+  .card p.status{min-height:20px;margin:16px 0 0;font-size:13px;line-height:18px;color:var(--a-label2)}
   .card p.status:empty{margin:0;min-height:0}
-  .card p.notice{margin:0 0 16px;padding:8px 12px;border-radius:8px;background:var(--paper);color:var(--ink)}
-  .label small{font-weight:400;color:var(--text-2)}
+  .card p.notice{margin:12px 0 0;padding:12px 16px;border-radius:var(--a-r-klein);background:var(--a-flaeche);color:var(--a-label)}
+  .card .a-knopf.breit kbd{margin-left:2px}
 
-  .theme-toggle{position:fixed;top:8px;right:8px;z-index:20;width:36px;height:36px;padding:0;border-radius:50%;
-    display:grid;place-items:center;cursor:pointer;transition:color .15s var(--ease),transform .12s var(--ease)}
-  .theme-toggle:active{transform:scale(.94)}
-  .theme-toggle:focus-visible{outline:3px solid var(--r-ring);outline-offset:2px}
-  .theme-toggle svg{width:18px;height:18px;display:block}
-  .theme-toggle.away{opacity:0;pointer-events:none;transition:opacity .2s var(--ease)}
-  /* Demo, einheitlich: Steuerung zum Aufklappen wie in Hakenschlag */
-  .ui-neu .more{margin:4px 0 20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-  .ui-neu .more summary{cursor:pointer;padding:10px 2px;font:600 14px/22px var(--ui);color:var(--ink);list-style:none;
-    display:flex;justify-content:space-between;align-items:center;border-radius:6px}
+  /* Demo (?demo): Steuerung zum Aufklappen */
+  .ui-neu .more{margin:24px 0 0;background:var(--a-flaeche);border-radius:var(--a-r-gruppe);overflow:hidden}
+  .ui-neu .more summary{cursor:pointer;padding:14px 16px;font:400 17px/22px var(--a-schrift);letter-spacing:-.43px;list-style:none;
+    display:flex;justify-content:space-between;align-items:center}
   .ui-neu .more summary::-webkit-details-marker{display:none}
-  .ui-neu .more summary::after{content:'+';font:500 18px/1 var(--mono);color:var(--text-2)}
-  .ui-neu .more[open] summary::after{content:'–'}
-  .ui-neu .more summary:focus-visible{outline:3px solid var(--r-ring);outline-offset:2px}
-  .ui-neu .card{width:min(500px,100%)}
-  .ui-neu .stack.two{display:grid;grid-template-columns:1.25fr 1fr}
-  .ui-neu .label{font-size:14px;font-weight:600;color:var(--ink)}
+  .ui-neu .more summary::after{content:'';width:12px;height:12px;border-right:2.4px solid var(--a-label3);border-bottom:2.4px solid var(--a-label3);
+    transform:rotate(45deg) translate(-2px,-2px);transition:transform .3s var(--a-feder)}
+  .ui-neu .more[open] summary::after{transform:rotate(225deg)}
+  .ui-neu .more > :not(summary){margin-left:16px;margin-right:16px}
+  .ui-neu .more .weapons{margin-bottom:16px}
+  .ui-neu .more .keys{margin-bottom:0}
+
+  @media (max-width:520px){
+    .maps.opps{grid-template-columns:1fr 1fr}
+    /* schmal: die Bezeichnung steht über den Tasten, Blau und Rot nebeneinander */
+    .keys{grid-template-columns:1fr 1fr;gap:6px 12px}
+    .keys > span:nth-child(3n+1){grid-column:1/-1;margin-top:8px}
+    .keys > span:first-child{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .card button.opt,.card button.opt[aria-pressed="true"]::after,#ov.dialog{transition:none;animation:none}
+  }
 </style>
-<link rel="stylesheet" href="rummel/rummel.css">
-<script src="rummel/rummel.js"></script>
 <script src="lib/peerjs.min.js"></script>
 </head>
 <body>
@@ -221,7 +215,8 @@ function readColors() {
   const s = getComputedStyle(document.documentElement), v = n => s.getPropertyValue(n).trim();
   C = { paper: v('--paper'), sheet: v('--sheet'), ink: v('--ink'), text2: v('--text-2'), muted: v('--muted'), line: v('--line-strong'),
     rule: v('--rule'), margin: v('--margin'), fold: v('--fold'), hot: v('--hot'), pc: [v('--p1'), v('--p2')],
-    dark: document.documentElement.getAttribute('data-theme') === 'dark' };
+    dark: document.documentElement.getAttribute('data-theme') === 'dark', F: Apfel.farben() };
+  C.flaeche = C.F.flaeche; C.solid = C.dark ? '#636366' : '#3A3A3C';
 }
 const hexRgb = h => { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 function mix(a, b, t) { const A = hexRgb(a), B = hexRgb(b); return 'rgb(' + A.map((x, i) => Math.round(x + (B[i] - x) * t)).join(',') + ')'; }
@@ -775,15 +770,14 @@ function emit(name, ...a) {
 // ================== Zeichnen ==================
 function drawPaper() {
   const v = view();
-  g.fillStyle = C.paper; g.fillRect(v.x0 - 10, v.y0 - 10, v.x1 - v.x0 + 20, v.y1 - v.y0 + 20);
-  g.lineWidth = 1.5 / Math.max(cam.z, 0.7); g.strokeStyle = C.rule;
-  const y0 = 60 + Math.ceil((v.y0 - 60) / 32) * 32;
+  g.fillStyle = C.flaeche; g.fillRect(v.x0 - 10, v.y0 - 10, v.x1 - v.x0 + 20, v.y1 - v.y0 + 20);
+  // Flaches Raster, zart wie die Linien einer Liste
+  g.lineWidth = 1 / Math.max(cam.z, 0.7); g.strokeStyle = C.rule;
+  const y0 = 60 + Math.ceil((v.y0 - 60) / 32) * 32, x0 = Math.ceil(v.x0 / 32) * 32;
   g.beginPath();
   for (let y = y0; y < v.y1; y += 32) { g.moveTo(v.x0, y + 0.5); g.lineTo(v.x1, y + 0.5); }
+  for (let x = x0; x < v.x1; x += 32) { g.moveTo(x + 0.5, v.y0); g.lineTo(x + 0.5, v.y1); }
   g.stroke();
-  g.strokeStyle = C.margin; g.lineWidth = 2;
-  const margins = M.fold ? [96, M.w - 96] : [96];
-  g.beginPath(); for (const x of margins) { g.moveTo(x, v.y0); g.lineTo(x, v.y1); } g.stroke();
   // Doppelseite: Falz in der Mitte
   if (M.fold) {
     const fx = M.w / 2, gr = g.createLinearGradient(fx - 60, 0, fx + 60, 0);
@@ -793,25 +787,17 @@ function drawPaper() {
   }
 }
 
-// Filzstift-Strich: leicht unruhige Linie, damit es nicht nach Lineal aussieht
+// Plattform: gerade Linie mit runden Enden
 function markerLine(x1, y, x2, w) {
-  g.lineCap = 'round'; g.lineWidth = w; g.strokeStyle = C.ink;
-  g.beginPath(); g.moveTo(x1, y);
-  for (let x = x1 + 20; x < x2; x += 20) g.lineTo(x, y + Math.sin(x * 0.07) * 0.8);
-  g.lineTo(x2, y); g.stroke();
+  g.lineCap = 'round'; g.lineWidth = w; g.strokeStyle = C.solid;
+  g.beginPath(); g.moveTo(x1, y); g.lineTo(x2, y); g.stroke();
 }
 
 function drawArena() {
   for (const S of M.solids) {
     g.save();
     g.beginPath(); g.roundRect(S.x, S.y, S.w, S.h, 10);
-    g.fillStyle = C.ink; g.fill();
-    // Schraffur, wie mit dem Filzstift ausgemalt
-    g.clip();
-    g.strokeStyle = C.paper; g.globalAlpha = 0.18; g.lineWidth = 2;
-    g.beginPath();
-    for (let x = S.x - S.h; x < S.x + S.w; x += 14) { g.moveTo(x, S.y + S.h); g.lineTo(x + S.h, S.y); }
-    g.stroke();
+    g.fillStyle = C.solid; g.fill();
     g.restore();
   }
   for (const pl of M.plats) markerLine(pl.x + 4, pl.y + 4, pl.x + pl.w - 4, 8);
@@ -929,7 +915,7 @@ function drawParts() {
 }
 
 function drawTexts() {
-  g.font = '400 26px "Caveat Brush", Mali, cursive'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '700 22px ' + Apfel.SCHRIFT; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const t of texts) { g.globalAlpha = Math.min(1, (1.1 - t.t) * 3); g.fillStyle = t.c === 'm' ? C.muted : pcol(t.c); g.fillText(t.txt, t.x, t.y); }
   g.globalAlpha = 1;
 }
@@ -950,22 +936,24 @@ function drawHud() {
   players.forEach((p, i) => {
     const cx = W / 2 + (i ? 170 : -170), cy = 660;
     g.save(); g.globalAlpha = p.dead && p.stocks <= 0 ? 0.35 : 1;
-    g.fillStyle = C.pc[i]; g.strokeStyle = C.ink; g.lineWidth = 2;
-    g.beginPath(); g.arc(cx - 62, cy - 6, 14, 0, 7); g.fill(); g.stroke();
+    // Anzeige als Glas-Kapsel über dem Spiel
+    Apfel.glas(g, cx - 94, cy - 56, 204, 94, 30);
+    g.fillStyle = C.pc[i];
+    g.beginPath(); g.arc(cx - 62, cy - 6, 14, 0, 7); g.fill();
     // Prozent: wird mit steigendem Wert heißer und zittert beim Treffer
     const v = Math.round(p.shown), heat = Math.min(1, p.pct / 140);
     const jit = p.flash > 0 ? (Math.random() - 0.5) * 6 : 0;
-    g.font = '400 54px "Caveat Brush", Mali, cursive'; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    g.font = '700 44px ' + Apfel.SCHRIFT; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     g.fillStyle = mix(C.ink, C.hot, heat);
     g.fillText(v + '%', cx - 38 + jit, cy + 12 + jit);
     for (let k = 0; k < T.stocks; k++) {
       g.beginPath(); g.arc(cx - 70 + k * 16, cy + 22, 5, 0, 7);
       if (k < p.stocks) { g.fillStyle = C.pc[i]; g.fill(); }
-      g.lineWidth = 1.5; g.strokeStyle = C.ink; g.stroke();
+      g.lineWidth = 1.5; g.strokeStyle = C.pc[i]; g.stroke();
     }
     // Gegen den Computer und online: wer wer ist
     if (vsAI() || net) {
-      g.font = '500 14px Mali, system-ui, sans-serif'; g.fillStyle = C.text2;
+      g.font = '500 14px ' + Apfel.SCHRIFT; g.fillStyle = C.text2;
       g.fillText(net ? (i === myIdx() ? 'Du' : 'Dein Freund') : i ? 'Computer · ' + AI_LEVELS[opp].name : 'Du', cx - 38, cy - 38);
     }
     // Sonderwaffe: Symbol neben den Leben
@@ -974,7 +962,7 @@ function drawHud() {
   });
   // Online: Rolle und Verzögerung oben in der Mitte, leise
   if (net && net.connected) {
-    g.font = '500 13px Mali, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = C.muted;
+    g.font = '500 13px ' + Apfel.SCHRIFT; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = C.muted;
     g.fillText('Online · ' + (net.role === 'host' ? 'du bist Gastgeber' : 'Gastgeber ist dein Freund') + (net.ping ? ' · ' + Math.round(net.ping) + ' ms' : ''), W / 2, 12);
   }
 }
@@ -984,7 +972,7 @@ function drawCount() {
   const n = Math.ceil(countT / 0.8), txt = countT > 0 ? String(n) : 'Los!';
   const f = countT > 0 ? (countT % 0.8) / 0.8 : 1 + countT / 0.6;
   g.save(); g.globalAlpha = Math.min(1, f * 2.5);
-  g.font = '400 160px "Caveat Brush", Mali, cursive'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '700 150px ' + Apfel.SCHRIFT; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillStyle = C.ink; g.translate(W / 2, H / 2 - 120); g.scale(0.8 + f * 0.25, 0.8 + f * 0.25);
   g.fillText(txt, 0, 0);
   g.restore();
@@ -1196,7 +1184,10 @@ const keyTable = () => {
     <b>Puster</b> streut Schrot auf kurze Strecke, mit kräftigem Rückstoß.</div>`;
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const mapButtons = () => `<p class="label">Arena</p>
+// Rahmen der Karte: Menü = flache Seite, alles andere = Glas-Dialog
+const zeigen = menue => { ov.className = menue ? 'menue' : 'dialog'; card.className = menue ? 'card menue' : 'card a-sheet'; };
+const zurueck = (href, text) => `<a class="rw-zur" href="${href}" id="back">${Apfel.symbol('chevronLinks', 16)}${text}</a>`;
+const mapButtons = () => `<div class="a-kopf">Arena</div>
     <div class="maps" role="group" aria-label="Arena">
       ${Object.entries(MAPS).map(([k, m], i) => `<button class="opt" data-map="${k}" aria-pressed="${k === mapKey}">
         <span class="top">${m.name}${UI_NEU ? '' : `<kbd>${i + 1}</kbd>`}</span><small>${m.desc}</small></button>`).join('')}
@@ -1204,30 +1195,31 @@ const mapButtons = () => `<p class="label">Arena</p>
 // Online-Karten: Spiel erstellen oder beitreten, auf den Freund warten, verbunden
 function showOnlineCard(kind) {
   if (kind === 'online') card.innerHTML = `
-    <a class="home r-wegweiser" href="#" id="back">‹ Zurück</a>
-    <h2>Online</h2>
+    ${zurueck('#', 'Zurück')}
+    <h2 class="a-titel2">Online</h2>
     <p>Jeder spielt an seinem eigenen Gerät. Wer das Spiel erstellt, spielt Blau und wählt die Arena.</p>
-    <button id="host">Spiel erstellen</button>
+    <button id="host" class="a-knopf breit">Spiel erstellen</button>
     <div class="or">oder Code eingeben</div>
     <div class="row">
-      <input id="codeIn" maxlength="5" placeholder="Code" aria-label="Code deines Freundes" autocomplete="off" spellcheck="false">
-      <button id="join" class="secondary">Beitreten</button>
+      <input id="codeIn" class="a-feld" maxlength="5" placeholder="Code" aria-label="Code deines Freundes" autocomplete="off" spellcheck="false">
+      <button id="join" class="a-knopf zweit">Beitreten</button>
     </div>
     <p class="status" id="status" aria-live="polite"></p>`;
   else if (kind === 'wait') card.innerHTML = `
-    <a class="home r-wegweiser" href="#" id="back">‹ Abbrechen</a>
-    <h2>Warte auf deinen Freund</h2>
+    ${zurueck('#', 'Abbrechen')}
+    <h2 class="a-titel2">Warte auf deinen Freund</h2>
     <p>Schick ihm diesen Code oder den Link. Sobald er da ist, geht es los – Arena: ${MAPS[mapKey].name}.</p>
     <div id="codeOut">${esc(net ? net.code : '')}</div>
     <div class="stack">
-      ${/^https?:$/.test(location.protocol) ? '<button id="link">Einladungslink kopieren</button>' : ''}
-      <button id="copy" class="secondary">Code kopieren</button>
+      ${/^https?:$/.test(location.protocol) ? '<button id="link" class="a-knopf breit">Einladungslink kopieren</button>' : ''}
+      <button id="copy" class="a-knopf zweit breit">Code kopieren</button>
     </div>
     <p class="status" id="status" aria-live="polite"></p>`;
   else card.innerHTML = `
-    <h2>Verbunden</h2>
+    <h2 class="a-titel2">Verbunden</h2>
     <p>Dein Freund startet gleich die Runde. Du spielst Rot.</p>
     <p class="status" id="status" aria-live="polite"></p>`;
+  zeigen(false);
   ov.hidden = false;
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
   const on = (id, f) => { const b = card.querySelector('#' + id); if (b) b.addEventListener('click', e => { e.preventDefault(); f(); }); };
@@ -1242,53 +1234,47 @@ function showOnlineCard(kind) {
   on('copy', () => copyText(net.code, 'Code kopiert – warte auf deinen Freund…'));
   on('link', () => copyText(location.origin + location.pathname + '?join=' + net.code, 'Link kopiert – schick ihn deinem Freund, er landet direkt im Spiel.'));
 }
-let titelAn = false;
 function showCard(kind) {
   if (kind === 'online' || kind === 'wait' || kind === 'joined') return showOnlineCard(kind);
   if (kind === 'over') overAt = performance.now();
   const client = net && net.role === 'client';
   const go = kind === 'pause' ? 'Weiter <kbd>Esc</kbd>' : kind === 'menu' ? 'Los geht\'s <kbd>Leertaste</kbd>' : 'Noch mal <kbd>Leertaste</kbd>';
   if (kind === 'menu') card.innerHTML = `
-    <a class="home r-wegweiser" href="spiele.html">‹ Alle Spiele</a>
-    <h2 class="titel r-hell">Rauswurf</h2>
-    <p>Schieß den anderen vom Blatt. Treffer tun nicht weh – aber je öfter du getroffen wirst, desto weiter fliegst du. Drei Leben.</p>
+    <div class="a-leiste"><a class="a-zurueck" href="spiele.html">Alle Spiele</a></div>
+    <h1 class="a-titel">Rauswurf</h1>
+    <p class="a-sub">Schieß den anderen vom Blatt. Treffer tun nicht weh, aber je öfter du getroffen wirst, desto weiter fliegst du. Drei Leben.</p>
     ${notice ? `<p class="notice" role="status">${esc(notice)}</p>` : ''}
     ${mapButtons()}
-    <p class="label">Gegner${UI_NEU ? '' : ' <kbd>C</kbd>'}</p>
+    <div class="a-kopf">Gegner${UI_NEU ? '' : ' <kbd>C</kbd>'}</div>
     <div class="maps opps" role="group" aria-label="Gegner">
       ${OPPS.map(k => `<button class="opt" data-opp="${k}" aria-pressed="${k === opp}">
         <span class="top">${k === 'mensch' ? 'Mensch' : AI_LEVELS[k].name}</span><small>${k === 'mensch' ? 'zu zweit' : 'Computer'}</small></button>`).join('')}
     </div>
-    ${UI_NEU ? `<details class="more"><summary>Steuerung und Waffen</summary>${keyTable()}</details>` : keyTable()}
-    <div class="stack${UI_NEU ? ' two' : ''}">
-      <button id="go">${go}</button>
-      <button id="online" class="secondary">${UI_NEU ? 'Online' : 'Online mit einem Freund <kbd>O</kbd>'}</button>
+    ${UI_NEU ? `<details class="more"><summary>Steuerung und Waffen</summary>${keyTable()}</details>` : `<div class="a-kopf">Steuerung</div><div class="rw-steuerung">${keyTable()}</div>`}
+    <div class="rw-los a-glas">
+      <button id="go" class="a-knopf">${go}</button>
+      <button id="online" class="a-knopf zweit">${UI_NEU ? 'Online' : 'Online <kbd>O</kbd>'}</button>
     </div>`;
   else if (kind === 'pause') card.innerHTML = `
-    <a class="home r-wegweiser" href="spiele.html">‹ Alle Spiele</a>
-    <h2>Pause</h2>
+    <h2 class="a-titel2">Pause</h2>
     ${net ? '<p>Das Spiel steht für euch beide. Weiter geht es, sobald einer von euch weitermacht.</p>' : ''}
     ${keyTable()}
-    <button id="go">${go}</button>
+    <button id="go" class="a-knopf breit" style="margin-top:20px">${go}</button>
     <p class="hint">${net ? '<a href="#" id="tolobby">Zur Lobby</a> · <a href="#" id="leave">Spiel verlassen</a>'
-      : '<a href="#" id="restart">Neu starten</a> · <a href="#" id="tomenu">Arena oder Gegner wechseln</a>'}</p>`;
+      : '<a href="#" id="restart">Neu starten</a> · <a href="#" id="tomenu">Arena oder Gegner wechseln</a> · <a href="spiele.html">Alle Spiele</a>'}</p>`;
   else if (net) card.innerHTML = `
-    <a class="home r-wegweiser" href="spiele.html">‹ Alle Spiele</a>
-    <h2>${winner === myIdx() ? `<span class="p${winner + 1}">Du</span> gewinnst!` : `<span class="p${winner + 1}">Dein Freund</span> gewinnt!`}</h2>
+    <h2 class="a-titel2">${winner === myIdx() ? `<span class="p${winner + 1}">Du</span> gewinnst!` : `<span class="p${winner + 1}">Dein Freund</span> gewinnt!`}</h2>
     <p>${winner === myIdx() ? 'Dein Freund ist' : 'Du bist'} vom Blatt geflogen.</p>
     ${client ? `<p class="label">Arena: ${MAPS[Object.keys(MAPS).find(k => MAPS[k] === M)].name} <small>(wählt dein Freund)</small></p>` : mapButtons()}
-    <button id="go">${go}</button>
+    <button id="go" class="a-knopf breit">${go}</button>
     <p class="hint"><a href="#" id="tolobby">Zur Lobby <kbd>L</kbd></a> · <a href="#" id="leave">Spiel verlassen</a></p>`;
   else card.innerHTML = `
-    <a class="home r-wegweiser" href="spiele.html">‹ Alle Spiele</a>
-    <h2>${!vsAI() ? `<span class="p${winner + 1}">${NAMES[winner]}</span> gewinnt!` : winner === 0 ? '<span class="p1">Du</span> gewinnst!' : 'Der <span class="p2">Computer</span> gewinnt!'}</h2>
+    <h2 class="a-titel2">${!vsAI() ? `<span class="p${winner + 1}">${NAMES[winner]}</span> gewinnt!` : winner === 0 ? '<span class="p1">Du</span> gewinnst!' : 'Der <span class="p2">Computer</span> gewinnt!'}</h2>
     <p>${!vsAI() ? NAMES[1 - winner] + ' ist' : winner === 0 ? 'Der Computer (' + AI_LEVELS[opp].name + ') ist' : 'Du bist'} vom Blatt geflogen.</p>
-    <button id="go">${go}</button>
-    <p class="hint"><a href="#" id="tomenu">Arena oder Gegner wechseln</a></p>`;
+    <button id="go" class="a-knopf breit">${go}</button>
+    <p class="hint"><a href="#" id="tomenu">Arena oder Gegner wechseln</a> · <a href="spiele.html">Alle Spiele</a></p>`;
   if (UI_NEU) { const h = card.querySelector('h2'); if (h) h.innerHTML = h.innerHTML.replace(/!(\s*)$/, '$1'); }
-  // Titel als Leuchtschild (rummel.js); die Birnen schalten sich nur beim ersten Zeigen ein
-  const titel = card.querySelector('h2.titel');
-  if (titel && window.Rummel) { Rummel.lichter(titel); if (titelAn) titel.classList.add('ruhig'); titelAn = true; }
+  zeigen(kind === 'menu');
   ov.hidden = false;
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
   // Online beim Freund: Weiter und Noch mal gehen als Bitte an den Gastgeber, der rechnet
@@ -1339,8 +1325,6 @@ function tick(now, drawIt = true) {
 }
 let lastFrame = 0;
 function frame(now) { lastFrame = performance.now(); tick(now); requestAnimationFrame(frame); }
-// Rummel: Himmel mit Riesenrad hinter dem Blatt
-if (window.Rummel) Rummel.himmel();
 showCard('menu');
 // Einladungslink: ?join=CODE tritt automatisch bei (wartet bis zu 5 Minuten auf den Gastgeber).
 // Startmenü (spiele.html): ?host=CODE eröffnet das Spiel mit genau dem Code, den der Freund schon hat.
