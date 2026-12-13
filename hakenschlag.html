@@ -4,192 +4,229 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hakenschlag</title>
-<link rel="stylesheet" href="schriften/schriften.css">
 <script src="thema.js"></script>
+<link rel="stylesheet" href="schriften/schriften.css">
 <script>
   // Demo: einheitliche Oberfläche aller Spiele (nur mit ?demo im Link)
   if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
 </script>
+<!-- Menü-Bausteine (Schritte, Kacheln, Wahlknöpfe) und darüber das Apple-Aussehen der Sammlung -->
+<link rel="stylesheet" href="plan.css">
+<link rel="stylesheet" href="apfel/apfel.css">
 <style>
-  /* Rummel: die gemeinsamen Farben (--sheet, --ink, --p1…--p4, --hot …) kommen aus rummel/rummel.css.
-     Hier steht nur, was Hakenschlag selbst braucht: zwei Spielerfarben mehr, Klebeband, und die Höhle (--hk-…).
-     Die Bude: Wimpel-Markise in Pflaume und Sahne, Schild in Leuchtschrift, Holztresen unten.
-     Tag: Höhle aus Sägemehl, Fels in Pflaume, Birnen aus. Nacht: nachtblaue Höhle, Felskanten in Sahne, Birnen glühen. */
+  /* Apfel: die gemeinsamen Farben (--sheet, --ink, --p1…--p4, --a-…) und Bausteine kommen aus apfel/apfel.css.
+     Hier steht nur, was Hakenschlag selbst braucht: zwei Spielerfarben mehr, Klebeband, die Höhle (--hk-…),
+     das Menü im Stil der Einstellungen (Large Title, Gruppen, schwebende Glasleiste mit Online und Los)
+     und die Blätter (Pause, Ende, Online, Lobby) als Sheets aus Glas über dem Spiel.
+     Höhle: weiße (dunkel: #1C1C1E) Luft mit feinem Punktraster, Fels in den Grautönen von iOS. */
   :root{
-    --ink-2:#3a2a48; --p5:#b98a10; --p6:#2c4f9e; --tape:#b3aea8;
-    --scrim:rgba(233,217,180,.55); --hover:rgba(36,24,47,.06);
-    --hand:var(--brush,'Caveat Brush','Mali',cursive); --ease:cubic-bezier(.22,1,.36,1);
-    --wimpel:linear-gradient(#000 0 0) top/100% calc(100% - 16px) no-repeat,conic-gradient(from -45deg at 50% 100%,#000 90deg,#0000 0) bottom/28px 16px repeat-x;
-    /* Höhle (Canvas): Luft, Sägemehl-Punkte, Fels, Kante, Hanfseil, Schilder für die Anzeigen */
-    --hk-luft:#f3e4c2; --hk-span:rgba(150,104,48,.30); --hk-fels:#5e3474; --hk-kante:#2c1838;
-    --hk-seil:#c99558; --hk-seil-rand:#5a3a22; --hk-zettel:#fff8ea; --hk-zettel-rand:rgba(94,52,116,.38); --hk-skizze:var(--r-pflaume);
+    --p5:#E07800; --p6:#30B0C7; --tape:#8E8E93;
+    /* Höhle (Canvas): Luft, Punktraster, Fels am Rand, Fels tief drin, Kante, Klebeband und seine Streifen, Seil, Kiste */
+    --hk-luft:#FFFFFF; --hk-span:rgba(60,60,67,.2); --hk-fels:#D1D1D6; --hk-tief:#E5E5EA; --hk-kante:#AEAEB2;
+    --hk-band:#F2F2F7; --hk-band-streifen:#C7C7CC; --hk-seil:#8E8E93; --hk-kiste:#F2F2F7;
   }
   :root[data-theme="dark"]{
-    --ink-2:#ffffff; --p5:#f2c230; --p6:#7d9cf0; --tape:#6e6b77;
-    --scrim:rgba(6,9,26,.5); --hover:rgba(251,239,214,.07);
-    --hk-luft:#161c40; --hk-span:rgba(251,239,214,.09); --hk-fels:#3d2858; --hk-kante:#f3dcae;
-    --hk-seil:#d9ab6e; --hk-seil-rand:#3a2414; --hk-zettel:#22172f; --hk-zettel-rand:rgba(240,180,41,.55); --hk-skizze:var(--ink);
+    --p5:#FF9F0A; --p6:#40C8E0; --tape:#8E8E93;
+    --hk-luft:#1C1C1E; --hk-span:rgba(235,235,245,.14); --hk-fels:#3A3A3C; --hk-tief:#2C2C2E; --hk-kante:#636366;
+    --hk-band:#48484A; --hk-band-streifen:#2C2C2E; --hk-seil:#98989D; --hk-kiste:#2C2C2E;
   }
-  html,body{margin:0;height:100%;background:var(--desk);overflow:hidden}
-  canvas{position:absolute;inset:0;margin:auto;display:block;box-shadow:0 1px 2px var(--shadow-1),0 12px 32px var(--shadow-2)}
+  html,body{margin:0;height:100%;background:var(--a-bg);overflow:hidden;font-family:var(--a-schrift);color:var(--a-label)}
+  canvas{position:absolute;inset:0;margin:auto;display:block}
   body.playing canvas{cursor:none}
 
-  #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--scrim);
-    font-family:var(--ui);color:var(--ink);z-index:5;padding:16px;box-sizing:border-box;overflow:auto}
+  /* Ebene über dem Spiel: hinter den Sheets dunkelt sie das Spiel ab, im Menü ist sie der graue Grund */
+  #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--a-abdunkeln);
+    color:var(--a-label);z-index:5;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));box-sizing:border-box;overflow:auto;
+    animation:a-ein .3s var(--a-feder) both}
   #ov[hidden]{display:none}
-  /* Jedes Blatt ist eine Budenwand (Bretter), oben die Markise mit Wimpeln wie die Hakenschlag-Bude im Startmenü */
-  .card{position:relative;width:min(500px,100%);border:0;border-radius:6px;padding:62px 32px 28px;margin:auto;color:var(--ink);
-    background:repeating-linear-gradient(90deg,transparent 0 41px,var(--line) 41px 42px),var(--r-wand);
-    box-shadow:0 2px 0 var(--line-strong),0 28px 44px -16px var(--shadow-3);box-sizing:border-box;animation:enter .32s var(--ease) both}
-  .card::before{content:"";position:absolute;left:-10px;right:-10px;top:0;height:44px;border-radius:6px 6px 0 0;pointer-events:none;
-    background:linear-gradient(180deg,rgba(0,0,0,.22),transparent 45%,transparent 70%,rgba(60,30,70,.16)),repeating-linear-gradient(90deg,var(--r-pflaume) 0 28px,var(--r-sahne) 28px 56px);
-    -webkit-mask:var(--wimpel);mask:var(--wimpel)}
-  /* Markisenstange obendrüber */
-  .card::after{content:"";position:absolute;left:-14px;right:-14px;top:-5px;height:9px;border-radius:5px;pointer-events:none;
-    background:var(--r-schild);box-shadow:inset 0 -2px 0 var(--r-schild-rand),0 2px 4px var(--shadow-2)}
-  .card.plan-karte::after{display:none}
-  @keyframes enter{from{opacity:0;transform:translateY(8px)}}
-  .card h2{margin:0 0 8px;font:400 46px/52px var(--hand);color:var(--ink);letter-spacing:.01em}
-  .card h2 .pc{color:var(--pc)}
-  .card p{margin:0 0 24px;color:var(--text-2);font-size:16px;line-height:24px}
-  /* „‹ Alle Spiele“ und die anderen Rücksprünge: kleines Wegweiserschild (rummel.css) */
-  .card a.home{margin:0 0 14px;transition:color .15s var(--ease)}
-  .card a:focus-visible,.card button:focus-visible{outline:2px solid var(--r-ring);outline-offset:3px}
-  .card button{font:700 16px/20px var(--ui);color:var(--ink);background:transparent;border:0;
-    border-radius:999px;height:46px;padding:0 22px;cursor:pointer;width:100%;display:flex;align-items:center;justify-content:center;gap:10px;
-    transition:background-color .15s var(--ease),box-shadow .1s var(--ease),translate .1s var(--ease),filter .15s}
-  /* Hauptknopf (Weiter, Noch mal, Spiel erstellen): roter Jahrmarktsknopf mit Messingrand, drückt sich beim Klick ein */
-  .card button:where(:not(.opt,.secondary,.plan-tile,.plan-chip,.plan-go)){color:var(--r-sahne);background:var(--r-rot);
-    box-shadow:inset 0 0 0 2.5px var(--r-gold),0 4px 0 var(--r-rot-tief),0 9px 18px var(--shadow-2);margin-bottom:4px}
-  .card button:where(:not(.opt,.secondary,.plan-tile,.plan-chip,.plan-go)):hover{filter:brightness(1.07)}
-  .card button:where(:not(.opt,.secondary,.plan-tile,.plan-chip,.plan-go)):active{translate:0 3px;
-    box-shadow:inset 0 0 0 2.5px var(--r-gold),0 1px 0 var(--r-rot-tief),0 3px 8px var(--shadow-2)}
-  :root .card button:where(:not(.opt,.secondary,.plan-tile,.plan-chip,.plan-go)) kbd{background:var(--r-sahne);color:var(--r-rot-tief);border-bottom-color:rgba(0,0,0,.25)}
-  .label{font-size:14px;font-weight:600;color:var(--ink);margin:0 0 8px}
-  .label kbd{margin-left:6px}
-  .opts{display:grid;grid-template-columns:repeat(var(--n,2),1fr);gap:8px;margin:0 0 20px}
-  /* Auswahl in der Lobby: Eintrittskarten wie die Kacheln, die schlanken als Wertmarken (gewählt = Budenrot) */
-  .card button.opt{height:auto;padding:10px 12px;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border-radius:10px;
-    color:var(--ink);background:var(--sheet);border:1.5px solid var(--line-strong);outline:1.5px dashed var(--line);outline-offset:-6px}
-  .card button.opt:hover{border-color:var(--ink)}
-  .card button.opt[aria-pressed="true"]{border:2px solid var(--ink);padding:9.5px 11.5px;outline-color:var(--r-ring)}
-  .opt .top{display:flex;width:100%;justify-content:space-between;align-items:center;font-weight:600}
-  .opt small{font:400 13px/18px var(--ui);color:var(--text-2)}
-  .card button.opt kbd{color:var(--ink);border-color:var(--line-strong)}
-  /* Schlanke Auswahl: Beschriftung links, Knöpfe rechts, alles in einer Zeile und ohne Unterzeile */
-  .optrow{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:8px;margin:0 0 10px}
-  .optrow .label,.optrow .opts{margin:0}
-  .card p.menu-intro{margin-bottom:16px}
-  .card button.opt.slim{padding:8px 10px;align-items:center;border-radius:16px;outline:0;line-height:17px}
-  .card button.opt.slim[aria-pressed="true"]{padding:7.5px 9.5px;background:var(--r-rot);border-color:var(--r-rot);color:var(--r-sahne);
-    box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
-  .opt.slim .top{justify-content:center}
-  /* Steuerung und Waffen: zugeklappt, damit „Los geht's“ ohne Scrollen zu sehen ist */
-  .more{margin:4px 0 20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-  .more summary{cursor:pointer;padding:10px 2px;font:600 14px/22px var(--ui);color:var(--ink);list-style:none;
-    display:flex;justify-content:space-between;align-items:center;border-radius:6px}
-  .more summary::-webkit-details-marker{display:none}
-  .more summary::after{content:'+';font:500 18px/1 var(--mono);color:var(--text-2)}
-  .more[open] summary::after{content:'–'}
-  .more summary:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
-  .more .weapons{margin-bottom:12px}
-  .more p.tips{margin:0 0 14px;font-size:14px;line-height:22px}
-  .more p.tips a{color:inherit}
-  .keys{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;align-items:center;margin:4px 0 20px;font-size:15px;color:var(--text-2)}
-  .weapons{margin:0 0 24px;padding:12px 0 0;border-top:1px solid var(--line);font-size:14px;line-height:22px;color:var(--text-2)}
-  .weapons b{color:var(--ink);font-weight:600}
-  kbd{font:500 12px/1 var(--mono);color:var(--ink);background:var(--sheet);border:1px solid var(--line-strong);
-    border-bottom-width:2px;border-radius:4px;padding:3px 6px}
-  .stack{display:flex;flex-direction:column;gap:8px}
-  .hint{font-size:14px;color:var(--muted);line-height:22px;margin:16px 0 0;text-align:center}
-  .hint a{color:inherit}
-  .board{width:100%;border-collapse:collapse;margin:0 0 24px;font-size:15px}
-  .board td{padding:6px 4px;border-top:1px solid var(--line)}
-  .board td.n{text-align:right;font:500 14px var(--mono);color:var(--text-2)}
-  .board td.n b{color:var(--ink)}
-  .board .dot,.roster .dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--pc);border:1.5px solid var(--ink);margin-right:8px;vertical-align:-1px}
-  .board tr.me td{font-weight:600}
+  #ov.menue{padding:88px 16px 148px;background:var(--a-bg);align-items:flex-start;animation:none}
 
-  .theme-toggle{position:fixed;top:8px;right:8px;z-index:20;width:36px;height:36px;padding:0;border-radius:50%;
-    display:grid;place-items:center;cursor:pointer;color:var(--text-2);background:var(--sheet);
-    border:1px solid var(--line-strong);box-shadow:0 1px 2px var(--shadow-1);
-    transition:color .15s var(--ease),transform .12s var(--ease)}
-  .theme-toggle:hover{color:var(--ink)}
-  .theme-toggle:active{transform:scale(.94)}
-  .theme-toggle:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
-  .theme-toggle svg{width:18px;height:18px;display:block}
-  .theme-toggle.away{opacity:0;pointer-events:none;transition:opacity .2s var(--ease)}
-  .sound-toggle{right:52px}
-  /* Online-Blätter: Spiel erstellen, Code eingeben, Lobby (wie in Rauswurf und Rikoschett) */
+  /* ---------- Sheet (Pause, Ende, Online, Lobby, verbunden) ---------- */
+  .card{position:relative;width:min(460px,100%);margin:auto;padding:8px 24px 24px;box-sizing:border-box;border-radius:var(--a-r-sheet);color:var(--a-label);
+    background:var(--a-glas-glanz),var(--a-glas-dicht);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 0 .5px rgba(0,0,0,.08),0 24px 64px rgba(0,0,0,.24);
+    animation:a-sheet .4s var(--a-feder) both}
+  :root[data-theme="dark"] .card:not(.plan-karte){box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 .5px rgba(255,255,255,.08),0 24px 64px rgba(0,0,0,.6)}
+  .card h2{margin:4px 0 6px;font:700 28px/34px var(--a-schrift);letter-spacing:.36px;color:var(--a-label)}
+  .card h2 .pc{color:var(--pc)}
+  .card h2 + .keys{margin-top:14px}
+  .card:not(.plan-karte) p:where(:not(.label,.hint,.status,.notice)){margin:0 0 20px;color:var(--a-label2);font:400 15px/20px var(--a-schrift);letter-spacing:-.24px}
+  /* Rücksprung oben links: blauer Text mit Chevron wie in der Navigationsleiste */
+  .card:not(.plan-karte) a.home{display:inline-flex;align-items:center;gap:2px;height:44px;margin:0 0 0 -8px;padding:0 8px 0 2px;color:var(--a-blau);
+    font:400 17px/22px var(--a-schrift);letter-spacing:-.43px;text-decoration:none;border-radius:12px}
+  .card:not(.plan-karte) a.home::before{content:"";width:22px;height:22px;background:currentColor;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4.5 7.5 12l7.5 7.5' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4.5 7.5 12l7.5 7.5' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+  .card:not(.plan-karte) a.home:hover{opacity:.7}
+  .card a:focus-visible,.card button:focus-visible,.card summary:focus-visible{outline:3px solid var(--a-fokus);outline-offset:2px}
+  /* Hauptknopf (Weiter, Noch mal, Spiel erstellen, Runde starten): große blaue Kapsel */
+  .card :where(button:not(.plan-tile,.plan-chip,.plan-go,.a-knopf)){display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:50px;padding:0 24px;box-sizing:border-box;cursor:pointer;
+    border:0;border-radius:999px;background:var(--a-blau);color:#fff;font:600 17px/22px var(--a-schrift);letter-spacing:-.43px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.08),0 6px 20px color-mix(in srgb,var(--a-blau) 30%,transparent);
+    transition:transform .4s var(--a-druck),filter .2s,background-color .2s}
+  .card :where(button:not(.plan-tile,.plan-chip,.plan-go,.a-knopf)):hover{filter:brightness(1.06)}
+  .card :where(button:not(.plan-tile,.plan-chip,.plan-go,.a-knopf)):active{transform:scale(.96)}
+  :root:root .card :where(button:not(.plan-tile,.plan-chip,.plan-go,.a-knopf)) kbd{background:rgba(255,255,255,.22);color:#fff;box-shadow:none}
+  /* Zweitknopf (Beitreten, Code kopieren): grau getönt mit blauer Schrift */
+  .card button.secondary{background:var(--a-fuell3);color:var(--a-blau);box-shadow:none}
+  .card button.secondary:hover{background:var(--a-fuell2);filter:none}
+  .card button.secondary kbd{background:var(--a-flaeche);color:var(--a-label)}
+  .stack{display:flex;flex-direction:column;gap:8px}
   .card .row{display:flex;gap:8px;margin:0 0 12px}
   .card .row button{width:auto}
   .card .row.two button{flex:1}
-  .stack.two{display:grid;grid-template-columns:1.25fr 1fr}
-  .card button.secondary{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line-strong)}
-  .card button.secondary:hover{background:var(--hover);box-shadow:inset 0 0 0 1.5px var(--ink)}
-  .card button.secondary kbd{color:var(--ink);border-color:var(--line-strong)}
-  .card input{flex:1;min-width:0;height:44px;box-sizing:border-box;font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;
-    text-align:center;text-transform:uppercase;color:var(--ink);background:var(--paper);border:1px solid var(--line-strong);
-    border-radius:8px;padding:0 12px;outline:none;transition:border-color .15s var(--ease)}
-  .card input.name{font:500 17px var(--ui);letter-spacing:0;text-indent:0;text-align:left;text-transform:none}
-  .card input::placeholder{color:var(--muted)}
-  .card input:focus{border-color:var(--ink)}
-  .card input:focus-visible{outline:2px solid var(--p1);outline-offset:2px}
-  .or{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--muted);font-size:14px}
-  .or::before,.or::after{content:'';flex:1;border-top:1.5px dashed var(--line-strong)}
-  /* Code: gelbe Eintrittskarte mit Kerben an den Seiten */
-  #codeOut{font:600 40px/48px var(--mono);letter-spacing:.2em;text-indent:.2em;text-align:center;color:var(--r-schild);
-    margin:0 0 12px;padding:10px 0;background:var(--r-senf);border-radius:6px;outline:1.5px dashed rgba(34,23,47,.35);outline-offset:-8px;
-    -webkit-mask:radial-gradient(circle 10px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 10px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;
-    mask:radial-gradient(circle 10px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 10px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat}
-  .card p.status{min-height:22px;margin:14px 0 0;font-size:14px;line-height:22px;color:var(--text-2)}
+  /* Eingabefelder wie das iOS-Textfeld; der Code in Mono und Großbuchstaben */
+  .card input:not(.a-schalter){flex:1;min-width:0;height:50px;box-sizing:border-box;padding:0 16px;border:0;border-radius:14px;outline:0;
+    background:var(--a-fuell3);color:var(--a-label);font:500 20px/24px var(--a-mono);letter-spacing:.3em;text-indent:.3em;text-align:center;text-transform:uppercase;
+    transition:box-shadow .2s}
+  .card input.name{font:400 17px/22px var(--a-schrift);letter-spacing:-.43px;text-indent:0;text-align:left;text-transform:none}
+  .card input::placeholder{color:var(--a-label3)}
+  .card input:focus{box-shadow:0 0 0 3px var(--a-fokus)}
+  /* Überschrift über einer Gruppe im Sheet (wie .a-kopf) */
+  .label,.or{margin:20px 0 8px;padding:0 4px;font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;text-transform:uppercase;color:var(--a-label2)}
+  .label small{font:inherit;color:var(--a-label3);text-transform:none}
+  .or{text-align:center}
+  /* Code: groß in Mono auf einer weißen Fläche */
+  #codeOut{margin:4px 0 12px;padding:14px 0;border-radius:var(--a-r-klein);background:var(--a-flaeche);color:var(--a-label);
+    font:600 40px/48px var(--a-mono);letter-spacing:.24em;text-indent:.24em;text-align:center}
+  .card p.status{min-height:20px;margin:14px 0 0;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2);text-align:center}
   .card p.status:empty{margin:0;min-height:0}
-  .card p.notice{margin:0 0 16px;padding:8px 12px;border-radius:8px;background:var(--paper);color:var(--ink);font-size:15px}
-  .label small{font-weight:400;color:var(--text-2)}
-  .roster{list-style:none;margin:0 0 16px;padding:0;font-size:15px;line-height:28px;columns:2}
-  /* Menü (plan.css, Aussehen rummel.css): die Bude selbst. Oben das spitze Schild mit „Hakenschlag“ in Leuchtschrift,
-     darunter die Wimpel-Markise, die Wand mit den Schritten, unten der Holztresen mit Online und Los. */
-  .card.plan-karte{width:min(980px,100%);padding:0 36px}
-  .card.plan-karte::before{display:none}
-  .plan-karte h2{margin:0 -36px;padding:22px 0 10px;background:var(--r-schild);border-radius:6px 6px 0 0;
-    clip-path:polygon(0 18px,50% 0,100% 18px,100% 100%,0 100%);box-shadow:inset 0 -3px 0 var(--r-schild-rand)}
-  .plan-karte h2 .r-schrift{width:min(400px,60%);margin:0 auto}
-  .plan-karte h2.r-ruhig .r-an .b{animation:none}   /* beim Umschalten der Auswahl nicht jedes Mal neu einschalten */
-  .plan-karte .markise{height:38px;margin:0 -46px;pointer-events:none;
-    background:linear-gradient(180deg,rgba(0,0,0,.24),transparent 45%),repeating-linear-gradient(90deg,var(--r-pflaume) 0 28px,var(--r-sahne) 28px 56px);
-    -webkit-mask:var(--wimpel);mask:var(--wimpel)}
-  /* Wegweiser hängt hell am dunklen Schild */
-  .plan-karte a.home{position:absolute;left:18px;top:28px;margin:0;z-index:2;background:var(--r-sahne);color:var(--r-schild)}
-  .plan-karte a.home:hover{color:var(--r-rot)}
-  .plan-karte .menu-intro{margin:12px 0 0;text-align:center}
-  .plan-karte .notice{margin:14px 0 0}
-  .plan-karte .plan-step{margin-top:14px}
-  .plan-karte .plan-tile .plan-ic{color:var(--ink)}
-  .plan-karte .plan-ic.skizze{width:96px;height:44px}
-  .plan-karte .plan-ic.skizze g,.plan-karte .plan-ic.skizze path{fill:var(--hk-skizze)}
-  .plan-karte .plan-ic.skizze path[fill="none"]{fill:none;stroke:var(--hk-skizze)}
-  :root:root .plan-karte .plan-tile .plan-t{font-size:26px}   /* gegen die 30 px aus rummel.css, sonst passt „Tintenhöhle“ nicht */
-  .plan-karte .more{margin:18px 0 0}
-  /* Holztresen über die ganze Breite */
-  .plan-karte .plan-fuss{margin:16px -36px 0;padding:10px 36px;border-radius:0 0 6px 6px;
-    box-shadow:inset 0 3px 0 rgba(255,255,255,.12),inset 0 -3px 0 rgba(0,0,0,.18)}
-  .plan-karte .plan-fuss .hint{margin:0;padding:0;border:0;color:var(--r-holz-text);opacity:.85}
-  .plan-karte .plan-fuss .plan-feld{gap:12px;margin-left:auto}
-  :root:root .plan-karte .plan-fuss .plan-go.zweit{color:var(--r-holz-text);box-shadow:inset 0 0 0 1.5px rgba(255,243,220,.55)}
-  :root:root .plan-karte .plan-fuss .plan-go.zweit:hover{background:rgba(255,243,220,.12)}
-  @media (max-width:720px){
-    .plan-karte a.home{top:22px;left:14px}   /* schmal: der Wegweiser hängt über der Leuchtschrift */
-    .plan-karte h2{padding-top:60px}
-    .plan-karte h2 .r-schrift{width:84%}
+  .card p.notice,.plan-karte .notice{display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:12px 16px;border-radius:var(--a-r-klein);
+    background:var(--a-flaeche);color:var(--a-label);font:400 15px/20px var(--a-schrift);letter-spacing:-.24px}
+  .notice .a-symbol{color:var(--a-blau)}
+  /* Mitspieler: weiße Gruppe, zwei Spalten, Punkt in der Platzfarbe */
+  .roster{list-style:none;margin:0 0 4px;padding:6px 16px;border-radius:var(--a-r-klein);background:var(--a-flaeche);columns:2;column-gap:16px;
+    font:400 17px/40px var(--a-schrift);letter-spacing:-.43px}
+  .board .dot,.roster .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--pc);margin-right:10px;vertical-align:1px}
+  .hint{margin:12px 0 0;font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2);text-align:center}
+  /* Weitere Wege als Liste (Neu starten, Zur Lobby, Spiel verlassen): blaue Zeilen wie in einem iOS-Sheet */
+  .wege{margin:12px 0 0}
+  .wege .a-zeile{min-height:48px;color:var(--a-blau)}
+  .wege .a-zeile.nav{color:var(--a-label)}
+  .wege .a-zeile.rot{color:var(--a-rot)}
+  .wege .a-zeile kbd{margin-left:auto}
+  .card .wege{border-radius:var(--a-r-klein)}
+  /* Rangliste am Ende: Inset-Liste wie im Game Center */
+  .board{width:100%;margin:0 0 20px;border-collapse:separate;border-spacing:0;border-radius:var(--a-r-klein);overflow:hidden;background:var(--a-flaeche);
+    font:400 17px/22px var(--a-schrift);letter-spacing:-.43px}
+  .board td{height:48px;padding:0 0 0 16px;box-shadow:inset 0 .5px 0 var(--a-trenner)}
+  .board tr:first-child td{box-shadow:none}
+  .board td:last-child{padding-right:16px}
+  .board td.n{text-align:right;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .board td.n b{font:600 17px/22px var(--a-schrift);color:var(--a-label)}
+  .board tr.me td:first-child{font-weight:600}
+  .board td:first-child{white-space:nowrap}
+  /* Tasten: zweispaltige Liste in einer weißen Gruppe */
+  .keys{margin:0 0 20px;padding:0;border-radius:var(--a-r-klein);background:var(--a-flaeche);list-style:none}
+  .keys li{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:6px 16px;box-sizing:border-box;
+    font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label)}
+  .keys li + li::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
+  .keys li > span:last-child{color:var(--a-label2);text-align:right}
+  /* Lobby: Karte als kleine Kacheln, Spielart, Auffüllen, Stärke und Tempo als Segmented Control */
+  .opts{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:8px;margin:0}
+  .card button.opt{position:relative;height:auto;min-height:60px;padding:10px 12px;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;text-align:left;
+    border-radius:var(--a-r-klein);background:var(--a-flaeche);color:var(--a-label);box-shadow:none;filter:none}
+  .card button.opt:hover{background:var(--a-hover)}
+  .card button.opt[aria-pressed="true"]{box-shadow:inset 0 0 0 2.5px var(--a-blau)}
+  .opt .top{display:flex;width:100%;justify-content:space-between;align-items:center;font:600 15px/20px var(--a-schrift);letter-spacing:-.24px}
+  .opt small{font:400 12px/16px var(--a-schrift);color:var(--a-label2)}
+  .optrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 0}
+  .wahlgruppe{padding:0 12px 0 16px;border-radius:var(--a-r-klein);background:var(--a-flaeche)}
+  .wahlgruppe .optrow{position:relative;min-height:50px;margin:0;padding:8px 0;box-sizing:border-box}
+  .wahlgruppe .optrow + .optrow::before{content:"";position:absolute;left:0;right:-12px;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
+  .optrow .label{margin:0;padding:0;text-transform:none;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label)}
+  .opts.slim{display:inline-flex;gap:0;padding:2px;border-radius:999px;background:var(--a-fuell3)}
+  .card button.opt.slim{min-height:0;height:28px;padding:0 12px;border-radius:999px;background:transparent;align-items:center;white-space:nowrap}
+  .card button.opt.slim:hover:not([aria-pressed="true"]){background:var(--a-fuell3)}
+  .card button.opt.slim .top{font:500 13px/18px var(--a-schrift);letter-spacing:-.08px;justify-content:center}
+  .card button.opt.slim[aria-pressed="true"]{background:var(--a-segment);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+  .card button.opt.slim[aria-pressed="true"] .top{font-weight:600}
+  .card #start{margin-top:24px}
+  .card button.opt kbd{font-size:11px}
+  kbd{white-space:nowrap}
+
+  /* Hell/Dunkel und Ton: Glas-Kreise oben rechts (Aussehen aus apfel.css), im Spiel weg */
+  .theme-toggle{position:fixed;top:max(12px,env(safe-area-inset-top));right:16px;z-index:20}
+  .sound-toggle{right:72px}
+  .theme-toggle.away{opacity:0;pointer-events:none}
+
+  /* ---------- Menü: wie die Einstellungen (Large Title, Abschnitte, Gruppen auf grauem Grund) ---------- */
+  .card.plan-karte{width:min(820px,100%);margin:0 auto;padding:0;border-radius:0;background:none;box-shadow:none;
+    -webkit-backdrop-filter:none;backdrop-filter:none;animation:none}
+  .plan-karte a.home{position:fixed;top:max(12px,env(safe-area-inset-top));left:16px;z-index:20;margin:0}
+  .plan-karte h2.a-titel{margin:0 16px;font:700 34px/41px var(--a-schrift);letter-spacing:.37px}
+  .plan-karte .menu-intro{margin:4px 16px 0;color:var(--a-label2)}
+  .plan-karte p.notice{margin:20px 0 0}
+  :root:root .plan-karte .plan-step{margin-top:28px}
+  :root:root .plan-karte .plan-tiles{gap:12px}
+  :root:root .plan-karte .plan-tile{gap:14px}
+  /* Symbol der Spielart: weißes Zeichen auf farbigem Quadrat wie in den Einstellungen */
+  .plan-karte .plan-ic.feld{width:40px;height:40px;padding:8px;box-sizing:border-box;border-radius:10px;color:#fff;background:var(--f,var(--a-blau))}
+  /* Kartenskizze: kleine Übersicht, Fels in Grau auf hellem Grund */
+  .plan-karte .plan-ic.skizze{width:84px;height:46px;border-radius:8px;background:var(--a-flaeche3)}
+  .plan-karte .plan-ic.skizze g{fill:var(--a-grau2)}
+  :root[data-theme="dark"] .plan-karte .plan-ic.skizze g{fill:var(--a-grau)}
+  /* Gegner, Stärke, Tempo: Zeilen einer Gruppe, Segmented Control rechts */
+  .plan-karte .wahl .a-zeile{flex-wrap:wrap;justify-content:space-between;row-gap:8px}
+  .plan-karte .wahl .plan-chips{margin-left:auto}
+  .plan-karte .a-kopf-fuss{margin-top:8px}
+  /* Steuerung und Waffen: aufklappbare Zeile, der Chevron dreht sich nach unten */
+  .plan-karte .more{margin-top:28px}
+  .more > summary{list-style:none;cursor:pointer;font-weight:400}
+  .more > summary::-webkit-details-marker{display:none}
+  .more > summary:hover{background:var(--a-hover)}
+  .more > summary.a-zeile.mehr::after{transition:transform .3s var(--a-feder)}
+  .more[open] > summary.a-zeile.mehr::after{transform:rotate(90deg)}
+  .more > summary .a-symbol{color:#fff;background:var(--a-grau);border-radius:7px;padding:4px}
+  .more .keys{margin:0;border-radius:0;background:none}
+  .more .keys li{padding-left:16px}
+  .more .keys li::before,.more .keys li:first-child::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
+  .more .weapons{position:relative;margin:0;padding:12px 16px 14px;font:400 15px/21px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
+  .more .weapons b{color:var(--a-label);font-weight:600}
+  .more .weapons::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
+  .more .tipps{position:relative}
+  .more .tipps::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
+  .more .tipps .a-schalter{margin-left:auto}
+  /* Fußleiste: schwebender Glas-Bereich unten mit Online und Los */
+  .plan-karte .plan-fuss{position:fixed;z-index:10;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));
+    display:flex;align-items:center;gap:8px;padding:8px;border-radius:999px;flex-wrap:nowrap;
+    background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);box-shadow:var(--a-glas-schatten)}
+  .plan-karte .plan-fuss .a-knopf.zweit{padding:0 24px}
+  :root:root .plan-karte .plan-fuss .plan-go{min-width:0;padding:0 24px}
+
+  /* Auf dem Handy: Menü über die volle Breite, Fußleiste unten über die ganze Breite */
+  @media (max-width:600px){
+    #ov{padding-top:max(68px,env(safe-area-inset-top))}   /* Sheets beginnen unter den Glasknöpfen oben */
+    .card{padding:8px 18px 20px}
+    .board td.n:not(:last-child){padding-left:8px;font-size:13px;line-height:16px}
+    .board td.n span{display:block}
+    .board td.n span.trenn{display:none}
+    .opts:not(.slim){grid-template-columns:1fr}
+    .card button.opt:not(.slim){min-height:48px;flex-direction:row;align-items:center;justify-content:space-between}
+    .card button.opt:not(.slim) .top{width:auto}
+    #ov.menue{padding:80px 16px 120px}
+    .plan-karte h2.a-titel{margin:0 4px}
+    .plan-karte .menu-intro{margin:4px 4px 0}
+    .plan-karte .plan-fuss{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom))}
+    .plan-karte .plan-fuss > *{flex:1}
+    :root:root .plan-karte .plan-fuss .plan-go{flex:1.6;padding:0 16px}
+    .plan-karte .plan-fuss .plan-go kbd{display:none}
+    .plan-karte .wahl .a-zeile{padding-top:12px;padding-bottom:12px}
+    .optrow{flex-wrap:wrap}
+  }
+  /* Ränder von Hand aus plan.js (nur Demo): im Apple-Look kein Wackeln, kein Aufploppen */
+  :root.ui-neu [data-hand]:hover:not(:disabled),:root.ui-neu .plan-auf,:root.ui-neu .plan-auf:hover{animation:none}
+  :root.ui-neu [data-hand]:active:not(:disabled){translate:none;scale:none}
+  @media (prefers-reduced-motion:reduce){
+    #ov,.card{animation:none}
+    .card :where(button:not(.plan-tile,.plan-chip,.plan-go,.a-knopf)),.more > summary.a-zeile.mehr::after{transition:none}
+    .card :where(button:not(.plan-tile,.plan-chip,.plan-go,.a-knopf)):active{transform:none}
   }
 </style>
 <script src="lib/peerjs.min.js"></script>
 <script src="profil.js"></script>
-<!-- Menü-Bausteine (Schritte, Kacheln, Kreis um die Wahl) und darüber das Rummel-Aussehen der Sammlung -->
-<link rel="stylesheet" href="plan.css">
-<link rel="stylesheet" href="rummel/rummel.css">
 <script src="plan.js"></script>
-<script src="rummel/rummel.js"></script>
+<script src="apfel/apfel.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -399,11 +436,11 @@ const practice = () => players.length === 1;
 // Tipps in den ersten Runden: einer nach dem anderen unten im Bild, bis man es einmal gemacht hat (oder nach `max` Sekunden).
 // Sind alle durch, bleiben sie aus; im Menü unter „Steuerung und Waffen“ kann man sie wieder einschalten. H blendet sie aus.
 const HINTS = [
-  { txt: 'Halte die rechte Maustaste (oder E) und ziele auf einen lila Felsblock: Der Haken zieht dich hin.', max: 60,
+  { txt: 'Halte die rechte Maustaste (oder E) und ziele auf einen grauen Felsblock: Der Haken zieht dich hin.', max: 60,
     done: (me, h, dt) => { if (me.hook.st === 'grab' && !me.hook.tgt) h.acc += dt; return h.acc > 0.35; } },
   { txt: 'Lass los, solange du Schwung hast. In der Luft kannst du einmal nachspringen (Leertaste).', max: 30,
     done: me => me.airJumps === 0 && !onGround(me) },
-  { txt: 'Am grauen Klebeband rutscht der Haken ab. Rotstift ist tödlich.', max: 7, done: () => false },
+  { txt: 'Am gestreiften Klebeband rutscht der Haken ab. Rotstift ist tödlich.', max: 7, done: () => false },
   { txt: 'Waffen liegen auf der Karte: drüberlaufen, dann mit 1–6 oder dem Mausrad wechseln.', max: 30,
     done: me => me.wpn !== 'pistol' && me.wpn !== 'hammer' },
   { txt: 'Triffst du mit dem Haken einen Gegner, ziehst du ihn zu dir heran.', max: 20, needsEnemy: true,
@@ -471,17 +508,9 @@ const PF = window.Profil || null;
 let DEMO = new URLSearchParams(location.search).has('demo');
 // Demo, einheitlich: Tasten nur noch zum Starten; Auswahl per Klick, ohne Tastenkappen
 const UI_NEU = document.documentElement.classList.contains('ui-neu');
-// Ränder von Hand auf der Zeichenfläche: auf dem Rummel nicht (dort gibt es auch Plan.hand nicht mehr)
-const VON_HAND = UI_NEU && !window.Rummel;
-if (UI_NEU) {   // Demo: Karten, ihre Knöpfe und Tasten mit Rand von Hand
-  Plan.hand('.card', 'karte'); Plan.hand('.card kbd:not(button kbd)', 'karte'); Plan.hand('.card button');
-}
-// Töne je Farbschlüssel (Profilfarben). Noch die Töne von vor dem Rummel: tests/hakenschlag.test.js hält sie fest.
-// Die Platzfarben ohne Profil (--p1…--p6) kommen schon aus dem Rummel-Lack.
-const PF_TOENE = {
-  light: { blau: '#1b7f8c', rot: '#d63b2f', gruen: '#4f8a2b', gelb: '#b98a10', lila: '#7d3c8c', orange: '#e0700f', pink: '#cc4f8a', braun: '#7a4f33' },
-  dark:  { blau: '#3fc3c0', rot: '#ff6a55', gruen: '#8fd35e', gelb: '#f2c230', lila: '#c98ae0', orange: '#f5913a', pink: '#f28cba', braun: '#c4946a' }
-};
+// Töne je Farbschlüssel (Profilfarben): dieselbe Tabelle wie überall in der Sammlung (apfel/apfel.js).
+// Die Platzfarben ohne Profil (--p1…--p6) kommen aus apfel.css und dem Stil oben.
+const PF_TOENE = Apfel.TOENE;
 const FARB_REIHE = ['blau', 'rot', 'gruen', 'gelb', 'lila', 'orange', 'pink', 'braun'];
 let nameSelbst = false;   // im Namensfeld selbst etwas anderes eingetragen: dann gilt das statt des Profilnamens
 // eigenes Profil: aus der Lobby der Sitz für diesen Code, sonst das gespeicherte
@@ -520,7 +549,7 @@ function profilAbbruch() {
 // aus der Lobby des Startmenüs gekommen: „Zur Spiele-Lobby“ statt „Alle Spiele“; der Gastgeber nimmt alle mit
 const ausLobby = () => !!(PF && net && net.code && PF.ausLobby(net.code));
 const lobbyZiel = () => 'spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : '');
-const heimLink = () => ausLobby() ? `<a class="home r-wegweiser" href="${lobbyZiel()}" id="heim">‹ Zur Spiele-Lobby</a>` : '<a class="home r-wegweiser" href="spiele.html">‹ Alle Spiele</a>';
+const heimLink = () => ausLobby() ? `<a class="home" href="${lobbyZiel()}" id="heim">Zur Spiele-Lobby</a>` : '<a class="home" href="spiele.html">Alle Spiele</a>';
 function zurSpieleLobby() {
   if (!net) return;
   const host = net.role === 'host', z = lobbyZiel();
@@ -533,17 +562,17 @@ function zurSpieleLobby() {
 let C = {};
 function readColors() {
   const s = getComputedStyle(document.documentElement), v = n => s.getPropertyValue(n).trim();
-  C = { paper: v('--paper'), sheet: v('--sheet'), ink: v('--ink'), text2: v('--text-2'), muted: v('--muted'), line: v('--line-strong'),
-    tape: v('--tape'), hot: v('--hot'), pc: [1, 2, 3, 4, 5, 6].map(i => v('--p' + i)),
-    // Rummel-Höhle: Luft, Sägemehl, Fels, Kante, Hanfseil, Birnen, Schilder für die Anzeigen
-    luft: v('--hk-luft'), span: v('--hk-span'), fels: v('--hk-fels'), kante: v('--hk-kante'), sahne: v('--r-sahne'),
-    seil: v('--hk-seil'), seilRand: v('--hk-seil-rand'), birne: v('--r-birne'), birneAn: v('--r-birne-an'), kern: v('--r-birne-kern'),
-    schild: v('--r-schild'), gold: v('--r-gold'), zettel: v('--hk-zettel'), zettelRand: v('--hk-zettel-rand'),
+  const F = Apfel.farben();   // iOS-Systemfarben des aktuellen Themas
+  C = { F, paper: F.bg, sheet: F.flaeche, ink: F.label, text2: F.label2, muted: F.grau, line: F.trenner,
+    tape: v('--tape'), hot: F.rot, pc: [1, 2, 3, 4, 5, 6].map(i => v('--p' + i)),
+    // Höhle: Luft, Punktraster, Fels am Rand und tief drin, Kante, Klebeband, Seil, Waffenkiste
+    luft: v('--hk-luft'), span: v('--hk-span'), fels: v('--hk-fels'), tief: v('--hk-tief'), kante: v('--hk-kante'),
+    band: v('--hk-band'), bandStreifen: v('--hk-band-streifen'), seil: v('--hk-seil'), kiste: v('--hk-kiste'),
     dark: document.documentElement.getAttribute('data-theme') === 'dark' };
   mapCv = null;
 }
-const hexRgb = h => { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
-function mix(a, b, t) { const A = hexRgb(a), B = hexRgb(b); return 'rgb(' + A.map((x, i) => Math.round(x + (B[i] - x) * t)).join(',') + ')'; }
+// Schriften auf der Zeichenfläche: SF (auf Apple-Geräten) oder Inter, die Uhr in Mono
+const SF = Apfel.SCHRIFT, MONO = 'ui-monospace, "SF Mono", "JetBrains Mono", monospace';
 
 // ================== Hell/Dunkel: eine Wahl für alle Spiele (thema.js) ==================
 function applyTheme(t) { document.documentElement.setAttribute('data-theme', t); readColors(); }
@@ -551,14 +580,10 @@ Thema.anwenden = applyTheme;
 let mapCv = null;
 readColors();
 (() => {
-  const svg = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const b = Thema.knopf();
-  // Lautsprecher: an → leise → aus (auch mit M)
-  const SOUND = {
-    an: svg('<path d="M4 9.5h3l4.5-4v13l-4.5-4H4z"/><path d="M15 9a4 4 0 0 1 0 6M17.8 6.5a7.5 7.5 0 0 1 0 11"/>'),
-    leise: svg('<path d="M4 9.5h3l4.5-4v13l-4.5-4H4z"/><path d="M15 9a4 4 0 0 1 0 6"/>'),
-    aus: svg('<path d="M4 9.5h3l4.5-4v13l-4.5-4H4z"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>'),
-  };
+  // Lautsprecher im Stil von SF Symbols (speaker.wave.2 / .1 / .slash): an → leise → aus (auch mit M)
+  const leise = Apfel.symbol('ton', 20).replace(/<path d="M15 8\.6[^>]*>/, '<path d="M15 8.6a4.8 4.8 0 0 1 0 6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>');
+  const SOUND = { an: Apfel.symbol('ton', 20), leise, aus: Apfel.symbol('tonAus', 20) };
   const sb = document.createElement('button');
   sb.type = 'button'; sb.className = 'theme-toggle sound-toggle';
   let shown = '';
@@ -679,8 +704,10 @@ addEventListener('keydown', e => {
   audioInit();
   if (e.target.closest && e.target.closest('input')) return;   // Namens- und Code-Feld: die Tasten gehören dem Feld
   if (e.code === 'KeyM' && !e.repeat) { cycleVol(); return; }
-  if (GAME_KEYS.has(e.code) && !(e.target.closest && e.target.closest('a,button,summary'))) e.preventDefault();
-  if (e.code === 'Tab') { e.preventDefault(); showBoard = true; }
+  // Tab zeigt im Spiel den Punktestand; in Menü und Blättern wandert damit wie gewohnt der Fokus
+  const imSpiel = (state === 'play' || state === 'count') && ov.hidden;
+  if (GAME_KEYS.has(e.code) && (e.code !== 'Tab' || imSpiel) && !(e.target.closest && e.target.closest('a,button,summary'))) e.preventDefault();
+  if (e.code === 'Tab' && imSpiel) { e.preventDefault(); showBoard = true; }
   if (e.repeat) return;
   held.add(e.code);
   const startKey = e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter';
@@ -1583,37 +1610,25 @@ function renderMap() {
   const c = document.createElement('canvas');
   c.width = Math.ceil(M.w * res); c.height = Math.ceil(M.h * res);
   const m = c.getContext('2d'); m.scale(res, res);
-  // Luft: bei Tag Sägemehl, bei Nacht Nachtblau; das Punktraster bleibt (man sieht daran, wie schnell man fliegt)
+  // Luft: weiß (dunkel: #1C1C1E); das Punktraster bleibt (man sieht daran, wie schnell man fliegt)
   m.fillStyle = C.luft; m.fillRect(0, 0, M.w, M.h);
   m.fillStyle = C.span;
-  for (let y = TS; y < M.h; y += TS) for (let x = TS; x < M.w; x += TS) { m.beginPath(); m.arc(x, y, 1.6, 0, 7); m.fill(); }
-  let z = 11;   // feste Körnung, damit die Karte bei jedem Neuzeichnen gleich aussieht
-  const zuf = () => { z = (z * 16807) % 2147483647; return z / 2147483647; };
-  m.globalAlpha = C.dark ? 0.5 : 0.45;
-  for (let k = M.w * M.h / 900; k > 0; k--) { m.fillRect(zuf() * M.w, zuf() * M.h, 1.2 + zuf() * 1.4, 1 + zuf()); }
-  m.globalAlpha = 1;
+  for (let y = TS; y < M.h; y += TS) for (let x = TS; x < M.w; x += TS) { m.beginPath(); m.arc(x, y, 1.5, 0, 7); m.fill(); }
   const tiles = (ch, only) => { m.beginPath(); for (let y = 0; y < M.rows; y++) for (let x = 0; x < M.cols; x++) if (M.grid[y][x] === ch && (!only || only(x, y))) m.rect(x * TS - 0.3, y * TS - 0.3, TS + 0.6, TS + 0.6); };
-  // Gelände: nur der Rand zur Luft (zwei Kästchen dick) ist kräftig in Pflaume gestrichen, tief im Inneren ist der Fels
-  // gedämpfter und nur schraffiert – sonst wäre eine Höhlenkarte ein einziger Fleck
+  // Gelände in den Grautönen von iOS: der Rand zur Luft (zwei Kästchen dick) etwas kräftiger, tief im Inneren zurückgenommen,
+  // sonst wäre eine Höhlenkarte ein einziger Fleck
   const open = (x, y) => x >= 0 && y >= 0 && x < M.cols && y < M.rows && !isSolidC(M.grid[y][x]);
   const rim = (x, y) => { for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) if (open(x + ox, y + oy)) return true; return false; };
-  m.save(); tiles('#', (x, y) => !rim(x, y)); m.fillStyle = mix(C.luft, C.fels, C.dark ? 0.45 : 0.78); m.fill(); m.clip();
-  m.strokeStyle = C.dark ? C.fels : C.kante; m.globalAlpha = C.dark ? 0.7 : 0.22; m.lineWidth = 1.5; m.beginPath();
-  for (let x = -M.h; x < M.w; x += 9) { m.moveTo(x, M.h); m.lineTo(x + M.h, 0); }
+  tiles('#', (x, y) => !rim(x, y)); m.fillStyle = C.tief; m.fill();
+  // Blöcke, an denen der Haken hält: flaches Grau
+  tiles('#', rim); m.fillStyle = C.fels; m.fill();
+  // Blöcke, an denen der Haken abrutscht: Klebeband, hell mit schrägen Streifen
+  m.save(); tiles('X'); m.fillStyle = C.band; m.fill(); m.clip();
+  m.strokeStyle = C.bandStreifen; m.lineWidth = 4; m.beginPath();
+  for (let x = -M.h; x < M.w; x += 11) { m.moveTo(x, M.h); m.lineTo(x + M.h, 0); }
   m.stroke(); m.restore();
-  // Blöcke, an denen der Haken hält: Pflaume mit hellen Schrägstreifen
-  m.save(); tiles('#', rim); m.fillStyle = C.fels; m.fill(); m.clip();
-  m.strokeStyle = C.sahne; m.globalAlpha = C.dark ? 0.07 : 0.13; m.lineWidth = 2; m.beginPath();
-  for (let x = -M.h; x < M.w; x += 14) { m.moveTo(x, M.h); m.lineTo(x + M.h, 0); }
-  m.stroke(); m.restore();
-  // Blöcke, an denen der Haken abrutscht: Klebeband, grau mit Querstreifen
-  m.save(); tiles('X'); m.fillStyle = C.tape; m.fill(); m.clip();
-  m.strokeStyle = C.sahne; m.globalAlpha = C.dark ? 0.18 : 0.4; m.lineWidth = 3; m.beginPath();
-  for (let y = 4; y < M.h; y += 9) { m.moveTo(0, y); m.lineTo(M.w, y); }
-  m.stroke(); m.restore();
-  // Kanten nachziehen, wo ein Block an Luft grenzt: bei Tag dunkle Pflaume, bei Nacht Sahne mit leichtem Schein
-  m.save(); m.strokeStyle = C.kante; m.lineWidth = C.dark ? 2 : 2.4; m.lineCap = 'round';
-  if (C.dark) { m.shadowColor = 'rgba(243,220,174,.5)'; m.shadowBlur = 6; }
+  // Kanten nachziehen, wo ein Block an Luft grenzt: feine Linie, eine Stufe dunkler als der Fels
+  m.save(); m.strokeStyle = C.kante; m.lineWidth = 1.5; m.lineCap = 'round';
   m.beginPath();
   const solid = (x, y) => x < 0 || y < 0 || x >= M.cols || y >= M.rows || isSolidC(M.grid[y][x]);
   for (let y = 0; y < M.rows; y++) for (let x = 0; x < M.cols; x++) {
@@ -1625,23 +1640,7 @@ function renderMap() {
     if (!solid(x + 1, y)) { m.moveTo(X + TS, Y); m.lineTo(X + TS, Y + TS); }
   }
   m.stroke(); m.restore();
-  // Lichterkette unter jeder Felsdecke: eine Birne auf jedem zweiten Kästchen, im Fels (nur Schmuck, kein Hindernis).
-  // Bei Tag sind sie aus (Sahne), bei Nacht glühen sie; ein paar funkeln später im Bild (birnenFunkeln)
-  mapBirnen = [];
-  for (let y = 0; y < M.rows - 1; y++) for (let x = 0; x < M.cols; x++) {
-    if (M.grid[y][x] !== '#' || !open(x, y + 1) || (x + y) % 2) continue;
-    const bx = x * TS + TS / 2, by = y * TS + TS - 8;
-    mapBirnen.push([bx, by]);
-    if (C.dark) {
-      const gl = m.createRadialGradient(bx, by, 0, bx, by, 13);
-      gl.addColorStop(0, 'rgba(255,200,90,.55)'); gl.addColorStop(1, 'rgba(255,200,90,0)');
-      m.fillStyle = gl; m.beginPath(); m.arc(bx, by, 13, 0, 7); m.fill();
-    }
-    m.fillStyle = C.birne; m.strokeStyle = C.dark ? 'rgba(0,0,0,.25)' : C.kante; m.lineWidth = 1;
-    m.beginPath(); m.arc(bx, by, 3.4, 0, 7); m.fill(); if (!C.dark) { m.globalAlpha = 0.45; m.stroke(); m.globalAlpha = 1; }
-    if (C.dark) { m.fillStyle = C.kern; m.beginPath(); m.arc(bx - 0.6, by - 0.6, 1.4, 0, 7); m.fill(); }
-  }
-  // Rotstift: Zacken, rot gestrichen mit einem Sahne-Streifen wie die Spitzen am Kassenhäuschen
+  // Rotstift: drei flache Zacken in Systemrot
   m.save(); m.lineJoin = 'round';
   for (let y = 0; y < M.rows; y++) for (let x = 0; x < M.cols; x++) {
     if (M.grid[y][x] !== '^') continue;
@@ -1650,29 +1649,10 @@ function renderMap() {
     m.beginPath(); m.moveTo(X, Y + TS);
     for (let k = 0; k < 3; k++) { m.lineTo(X + k * TS / 3 + TS / 6, Y + 8 + (k % 2) * 4); m.lineTo(X + (k + 1) * TS / 3, Y + TS); }
     m.closePath();
-    m.save(); if (C.dark) { m.shadowColor = C.hot; m.shadowBlur = 8; } m.fillStyle = C.hot; m.fill(); m.restore();
-    m.save(); m.clip(); m.fillStyle = C.sahne; m.globalAlpha = 0.9; m.fillRect(X, Y + 17, TS, 4); m.restore();
-    m.strokeStyle = C.dark ? C.hot : C.kante; m.lineWidth = 1.5; m.stroke();
+    m.fillStyle = C.hot; m.fill();
   }
   m.restore();
   mapCv = c;
-}
-let mapBirnen = [];
-// Nachts funkeln ein paar Birnen der Lichterkette (nicht bei „weniger Bewegung“)
-const wenigBewegung = matchMedia('(prefers-reduced-motion: reduce)');
-function birnenFunkeln() {
-  if (!C.dark || wenigBewegung.matches || !mapBirnen.length) return;
-  const t = performance.now() / 1000, vx = W / 2 / ZOOM + 16, vy = H / 2 / ZOOM + 16;
-  g.save();
-  for (let k = 0; k < mapBirnen.length; k += 3) {
-    const [x, y] = mapBirnen[k];
-    if (Math.abs(x - cam.x) > vx || Math.abs(y - cam.y) > vy) continue;
-    const a = Math.max(0, Math.sin(t * 1.6 + k * 2.3));
-    if (a < 0.05) continue;
-    g.globalAlpha = a * 0.55; g.fillStyle = C.birneAn; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill();
-    g.globalAlpha = a; g.fillStyle = C.kern; g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill();
-  }
-  g.restore();
 }
 
 // Symbole: Waffen, Herz, Rüstung (Rüstung = Büroklammer-Schild)
@@ -1709,12 +1689,12 @@ function drawItems() {
     }
     const y = it.y + Math.sin(it.bob * 2.4) * 3;
     g.save();
-    if (it.kind === 'heart') { heartPath(it.x, y, 1.6); g.fillStyle = C.hot; g.fill(); g.lineWidth = 2; g.strokeStyle = C.ink; g.stroke(); }
-    else if (it.kind === 'armor') { shieldPath(it.x, y, 1.5); g.fillStyle = C.tape; g.fill(); g.lineWidth = 2; g.strokeStyle = C.ink; g.stroke(); }
+    // flach wie ein Symbol: Herz in Rot, Rüstung in Grau, Waffen auf einer kleinen hellen Kiste mit feinem Rand
+    if (it.kind === 'heart') { heartPath(it.x, y, 1.6); g.fillStyle = C.hot; g.fill(); }
+    else if (it.kind === 'armor') { shieldPath(it.x, y, 1.5); g.fillStyle = C.tape; g.fill(); }
     else {
       g.translate(it.x, y); g.rotate(Math.sin(it.bob * 1.3) * 0.08);
-      if (VON_HAND) Plan.kasten(g, -16, -14, 32, 28, 5, ORDER.indexOf(it.kind) * 11 + 3, { fill: C.sheet, stroke: C.ink, width: 2, hatch: 0.12 });   // Demo: Waffenkiste von Hand
-      else { g.fillStyle = C.sheet; g.strokeStyle = C.ink; g.lineWidth = 2; g.beginPath(); g.roundRect(-16, -14, 32, 28, 5); g.fill(); g.stroke(); }
+      g.fillStyle = C.kiste; g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.roundRect(-17, -14, 34, 28, 8); g.fill(); g.stroke();
       wpnGlyph(it.kind, 0, 0, 1, C.ink);
     }
     g.restore();
@@ -1733,7 +1713,7 @@ function drawFlags() {
     g.strokeStyle = C.ink; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y + 14); g.lineTo(x, y - 30); g.stroke();
     const dir = c ? (c.ax >= 0 ? -1 : 1) : (fl.team === 0 ? 1 : -1);
     g.fillStyle = col; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(x, y - 30); g.quadraticCurveTo(x + dir * 12, y - 30 + wave, x + dir * 24, y - 22); g.lineTo(x, y - 14); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(x, y - 30); g.quadraticCurveTo(x + dir * 12, y - 30 + wave, x + dir * 24, y - 22); g.lineTo(x, y - 14); g.closePath(); g.fill();
     if (fl.st === 'dropped') {   // wie lange sie noch liegen bleibt
       g.strokeStyle = C.ink; g.globalAlpha = 0.5; g.lineWidth = 2;
       g.beginPath(); g.arc(x, y - 40, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(fl.t / 20, 0, 1)); g.stroke();
@@ -1748,76 +1728,19 @@ function drawFlagArrows() {
     if (sx > 0 && sx < W && sy > 0 && sy < H) continue;
     const x = clamp(sx, m, W - m), y = clamp(sy, m + 60, H - m), a = Math.atan2(sy - y, sx - x);
     g.save(); g.translate(x, y);
-    g.fillStyle = C.sheet; g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.arc(0, 0, 15, 0, 7); g.fill(); g.stroke();
+    Apfel.glas(g, -16, -16, 32, 32, 16);
     g.strokeStyle = C.ink; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(-4, 8); g.lineTo(-4, -8); g.stroke();
-    g.fillStyle = C.pc[fl.team]; g.beginPath(); g.moveTo(-4, -8); g.lineTo(8, -4); g.lineTo(-4, 0); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = C.pc[fl.team]; g.beginPath(); g.moveTo(-4, -8); g.lineTo(8, -4); g.lineTo(-4, 0); g.closePath(); g.fill();
     g.rotate(a); g.fillStyle = C.ink; g.beginPath(); g.moveTo(22, 0); g.lineTo(16, -4); g.lineTo(16, 4); g.closePath(); g.fill();
     g.restore();
   }
 }
 // Waffe in der Hand: Form je nach Art, zeigt dahin, wo man zielt
 const GUN = { hammer: [18, 5], pistol: [24, 8], shotgun: [30, 9], grenade: [28, 12], laser: [32, 6], sniper: [42, 5] };
-// Demo: Figuren wie im Asset-Blatt – Blob mit Buntstift-Schraffur in der Spielerfarbe, die über den Tusche-Rand
-// hinausgeht, Papier scheint durch; Seil als graue gedrehte Schnur, Haken in Grau. Der Körper wird je Farbe und Größe
-// einmal auf eine kleine Leinwand gemalt und dann nur noch (gestaucht wie bisher) aufgelegt.
-const blobCache = new Map();
-function blobPfad(c, r) {   // Gummibärchen-Form: unten etwas breiter, leicht unregelmäßig
-  c.beginPath();
-  for (let i = 0; i <= 48; i++) {
-    const t = i / 48 * Math.PI * 2, sn = Math.sin(t), w = 1 + 0.035 * Math.sin(3 * t + 1.3);
-    const x = Math.cos(t) * r * (1 + 0.08 * Math.max(0, sn)) * w, y = (sn > 0 ? sn * 0.94 : sn * 1.02) * r * w;
-    i ? c.lineTo(x, y) : c.moveTo(x, y);
-  }
-  c.closePath();
-}
-function blobBild(col, r) {
-  const k = col + '|' + r;
-  let cv = blobCache.get(k);
-  if (cv) return cv;
-  const S = 4, m = r + 5;
-  cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(2 * m * S);
-  const c = cv.getContext('2d');
-  c.scale(S, S); c.translate(m, m); c.lineCap = 'round'; c.lineJoin = 'round';
-  let z = 7;
-  const rnd = () => { z = (z * 16807) % 2147483647; return z / 2147483647; };
-  // helle Grundfläche: Papier scheint durch
-  blobPfad(c, r); c.globalAlpha = 0.42; c.fillStyle = col; c.fill(); c.globalAlpha = 1;
-  // schräge Buntstiftstriche, etwas über den Rand hinaus wie schnell ausgemalt: kurze, ungleich lange Striche,
-  // leicht verkippt; unten rechts eine zweite Lage als Schatten
-  const striche = (clipR, cx, cy, dichte, alpha) => {
-    c.save(); c.beginPath(); c.arc(cx, cy, clipR, 0, Math.PI * 2); c.clip();
-    c.strokeStyle = col;
-    for (let o = -r - 4; o < r + 4; o += dichte + rnd() * 0.9) {
-      const kipp = -0.96 + (rnd() - 0.5) * 0.16, dx = Math.cos(kipp), dy = Math.sin(kipp);
-      for (let a = -r - 4 + rnd() * 3; a < r + 4;) {
-        const len = 4 + rnd() * 9;
-        c.lineWidth = 0.8 + rnd() * 0.6; c.globalAlpha = alpha * (0.55 + rnd() * 0.45);
-        c.beginPath(); c.moveTo(-dy * o + dx * a, dx * o + dy * a); c.lineTo(-dy * o + dx * (a + len), dx * o + dy * (a + len)); c.stroke();
-        a += len + rnd() * 1.6;
-      }
-    }
-    c.restore();
-  };
-  striche(r + 2.6, 0, 0, 1.25, 1);
-  striche(r * 0.75, r * 0.35, r * 0.4, 1.6, 0.8);
-  // Tusche-Rand, zweimal nachgezogen (immer dunkel wie die Panzer: Buntstift auf Papier, auch im Dunkelmodus)
-  c.globalAlpha = 1; c.strokeStyle = '#1f1b16'; c.lineWidth = 2.4; blobPfad(c, r); c.stroke();
-  c.globalAlpha = 0.4; c.lineWidth = 1; c.save(); c.rotate(0.05); c.scale(1.02, 1.01); blobPfad(c, r); c.stroke(); c.restore();
-  if (blobCache.size > 40) blobCache.clear();
-  blobCache.set(k, cv);
-  return cv;
-}
-function seilZeichnen(x0, y0, x1, y1) {   // Hanfseil wie am Trapez: dunkler Rand, helle Faser, schräge Drehungen
-  const L = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / L, uy = (y1 - y0) / L;
-  g.save(); g.lineCap = 'round';
-  g.strokeStyle = C.seilRand; g.lineWidth = 4.6; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-  g.strokeStyle = C.seil; g.lineWidth = 2.6; g.stroke();
-  g.strokeStyle = C.seilRand; g.lineWidth = 0.9; g.globalAlpha = 0.6; g.beginPath();
-  for (let d = 4; d < L - 2; d += 4.5) {
-    const cx = x0 + ux * d, cy = y0 + uy * d;
-    g.moveTo(cx - ux * 1.2 - uy * 1.6, cy - uy * 1.2 + ux * 1.6); g.lineTo(cx + ux * 1.2 + uy * 1.6, cy + uy * 1.2 - ux * 1.6);
-  }
-  g.stroke(); g.restore();
+// Seil: feine graue Linie wie eine Leine, der Haken in der Spielerfarbe
+function seilZeichnen(x0, y0, x1, y1) {
+  g.save(); g.lineCap = 'round'; g.strokeStyle = C.seil; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.restore();
 }
 function drawPlayer(p) {
   if (p.dead) return;
@@ -1825,21 +1748,12 @@ function drawPlayer(p) {
   const ang = Math.atan2(p.ay, p.ax), left = p.ax < 0;
   // Haken-Seil
   const h = p.hook;
-  if (h.st !== 'idle' && UI_NEU) {   // Demo: Schnur und grauer Haken wie im Asset-Blatt
-    seilZeichnen(p.x, p.y, h.x, h.y);
-    g.save(); g.translate(h.x, h.y); g.rotate(Math.atan2(h.y - p.y, h.x - p.x)); g.lineCap = 'round';
-    g.strokeStyle = C.ink; g.lineWidth = 4.6; g.beginPath(); g.arc(-4, 0, 6, -Math.PI * 0.6, Math.PI * 0.6); g.stroke();
-    g.strokeStyle = C.tape; g.lineWidth = 2.4; g.stroke();
-    g.fillStyle = C.tape; g.strokeStyle = C.ink; g.lineWidth = 1.2; g.beginPath(); g.arc(-6, 0, 2.8, 0, 7); g.fill(); g.stroke();
-    g.restore();
-  } else if (h.st !== 'idle') {   // Hanfseil, der Haken in der Spielerfarbe
+  if (h.st !== 'idle') {
     seilZeichnen(p.x, p.y, h.x, h.y);
     g.save(); g.lineCap = 'round';
-    const ha = Math.atan2(h.y - p.y, h.x - p.x);
-    g.translate(h.x, h.y); g.rotate(ha);
-    g.lineWidth = 5; g.strokeStyle = C.seilRand; g.beginPath(); g.arc(-4, 0, 6, -Math.PI * 0.6, Math.PI * 0.6); g.stroke();
-    g.lineWidth = 3; g.strokeStyle = pcol(p.i); g.stroke();
-    g.fillStyle = C.seilRand; g.beginPath(); g.arc(-6, 0, 2.6, 0, 7); g.fill();
+    g.translate(h.x, h.y); g.rotate(Math.atan2(h.y - p.y, h.x - p.x));
+    g.lineWidth = 3.5; g.strokeStyle = pcol(p.i); g.beginPath(); g.arc(-4, 0, 6, -Math.PI * 0.6, Math.PI * 0.6); g.stroke();
+    g.fillStyle = C.seil; g.beginPath(); g.arc(-6, 0, 2.6, 0, 7); g.fill();
     g.restore();
   }
   const sq = 1 + p.stretch * 0.16 - p.land * 0.25, sx = 1 / Math.sqrt(Math.max(0.5, sq)), sy = sq;
@@ -1858,26 +1772,28 @@ function drawPlayer(p) {
     // Mündungsblitz: kurzer Stern an der Spitze
     if (k > 0.55 && p.wpn !== 'laser' && p.wpn !== 'sniper') {
       const tip = p.r - 8 + gl + 4, s = (k - 0.55) / 0.45 * (p.wpn === 'shotgun' ? 13 : 9);
-      g.fillStyle = C.sheet; g.strokeStyle = C.ink; g.lineWidth = 1.5; g.lineJoin = 'round';
+      g.fillStyle = C.F.gelb; g.lineJoin = 'round';
       g.beginPath();
       for (let n = 0; n < 8; n++) { const a = n / 8 * Math.PI * 2, rr = n % 2 ? s * 0.4 : s; g.lineTo(tip + Math.cos(a) * rr * 1.3, Math.sin(a) * rr); }
-      g.closePath(); g.fill(); g.stroke();
+      g.closePath(); g.fill();
     }
   }
   g.restore();
   g.scale(sx, sy);
   if (p.spawnT > 0) g.globalAlpha = 1 - p.spawnT;   // sanft einblenden statt flackern
-  if (UI_NEU) { const b = blobBild(col, p.r), m = p.r + 5; g.drawImage(b, -m, -m, 2 * m, 2 * m); }   // Demo: Buntstift-Blob
-  else {
-    g.beginPath(); g.arc(0, 0, p.r, 0, Math.PI * 2);
-    g.fillStyle = col; g.fill(); g.lineWidth = 2.5; g.strokeStyle = C.ink; g.stroke();
-  }
+  // Körper: flacher Kreis in der Spielerfarbe mit einem Hauch Licht oben und feinem Rand
+  g.beginPath(); g.arc(0, 0, p.r, 0, Math.PI * 2);
+  g.fillStyle = col; g.fill();
+  const lg = g.createLinearGradient(0, -p.r, 0, p.r);
+  lg.addColorStop(0, 'rgba(255,255,255,.28)'); lg.addColorStop(0.55, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(0,0,0,.10)');
+  g.fillStyle = lg; g.fill();
+  g.lineWidth = 1; g.strokeStyle = C.dark ? 'rgba(255,255,255,.18)' : 'rgba(0,0,0,.14)'; g.stroke();
   // Augen schauen dahin, wo man zielt
   const ex = p.ax * 4, ey = p.ay * 3 - 3;
   const blink = (time + p.blink) % 3.4 < 0.1;
   for (const o of [-5, 5]) {
     g.fillStyle = '#fff'; g.beginPath(); g.ellipse(ex + o, ey, 3.8, blink ? 0.8 : 4.8, 0, 0, 7); g.fill();
-    if (!blink) { g.fillStyle = '#1f1b16'; g.beginPath(); g.arc(ex + o + p.ax * 1.6, ey + p.ay * 1.8, 2.1, 0, 7); g.fill(); }
+    if (!blink) { g.fillStyle = '#000'; g.beginPath(); g.arc(ex + o + p.ax * 1.6, ey + p.ay * 1.8, 2.1, 0, 7); g.fill(); }
   }
   g.restore();
   // Angeschossen (ein Treffer vom Scharfschützengewehr): gestrichelter roter Ring – der nächste Scharfschuss ist tödlich
@@ -1890,15 +1806,14 @@ function drawPlayer(p) {
   // Name über den Computergegnern; nach einem Treffer kurz darunter, wie viel Leben und Rüstung noch da ist
   if (p.ai || p.i !== myIdx) {
     const since = time - p.hurtT, bar = since < 2.5;
-    g.font = '500 12px Mali, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
-    g.fillStyle = C.text2; g.globalAlpha = 0.85; g.fillText(nameOf(p), p.x, p.y - p.r - (bar ? 15 : 8)); g.globalAlpha = 1;
-    if (bar) {
+    g.font = '500 12px ' + SF; g.textAlign = 'center'; g.textBaseline = 'bottom';
+    g.fillStyle = C.text2; g.fillText(nameOf(p), p.x, p.y - p.r - (bar ? 15 : 8));
+    if (bar) {   // Leben als feiner Balken wie ein iOS-Fortschrittsbalken: graue Spur, rote Füllung, Rüstung darunter
       const w = 34, x = p.x - w / 2, y = p.y - p.r - 12;
       g.globalAlpha = Math.min(1, (2.5 - since) * 3);
-      g.fillStyle = C.sheet; g.strokeStyle = C.ink; g.lineWidth = 1;
-      g.beginPath(); g.roundRect(x - 1, y - 1, w + 2, 6, 2); g.fill(); g.stroke();
-      g.fillStyle = C.hot; g.fillRect(x, y, w * clamp(p.hp / T.hp, 0, 1), 4);
-      if (p.armor > 0) { g.fillStyle = C.tape; g.fillRect(x, y + 2.5, w * p.armor / T.armor, 1.5); }
+      g.fillStyle = C.F.fuell; g.beginPath(); g.roundRect(x, y, w, 4, 2); g.fill();
+      g.fillStyle = C.hot; g.beginPath(); g.roundRect(x, y, Math.max(2, w * clamp(p.hp / T.hp, 0, 1)), 4, 2); g.fill();
+      if (p.armor > 0) { g.fillStyle = C.tape; g.beginPath(); g.roundRect(x, y + 5, Math.max(2, w * p.armor / T.armor), 2, 1); g.fill(); }
       g.globalAlpha = 1;
     }
   } else if (p.hitFromT > 0) {
@@ -1920,8 +1835,8 @@ function drawShots() {
     const tl = s.w === 'shotgun' ? 10 : 18;
     g.strokeStyle = C.ink; g.lineCap = 'round'; g.globalAlpha = 0.3; g.lineWidth = s.r;
     g.beginPath(); g.moveTo(s.x - s.vx / sp * tl, s.y - s.vy / sp * tl); g.lineTo(s.x, s.y); g.stroke();
-    g.globalAlpha = 1; g.fillStyle = pcol(s.owner); g.lineWidth = 1.2;
-    g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill(); g.stroke();
+    g.globalAlpha = 1; g.fillStyle = pcol(s.owner);
+    g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill();
   }
 }
 function drawBeams() {
@@ -1950,7 +1865,7 @@ function drawParts() {
   g.globalAlpha = 1;
 }
 function drawTexts() {
-  g.font = '400 22px "Caveat Brush", Mali, cursive'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '700 20px ' + SF; g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const t of texts) { g.globalAlpha = Math.min(1, (t.max - t.t) * 3); g.fillStyle = t.ink ? C.ink : C.hot; g.fillText(t.txt, t.x, t.y); }
   g.globalAlpha = 1;
 }
@@ -1962,8 +1877,8 @@ function drawOffscreen(p) {
   if (sx > -p.r && sx < W + p.r && sy > -p.r && sy < H + p.r) return;
   const x = clamp(sx, m, W - m), y = clamp(sy, m + 50, H - m), a = Math.atan2(sy - y, sx - x);
   g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = 0.8;
-  g.fillStyle = pcol(p.i); g.strokeStyle = C.ink; g.lineWidth = 1.5;
-  g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -8); g.lineTo(-6, 8); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = pcol(p.i); g.lineJoin = 'round'; g.strokeStyle = C.luft; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -8); g.lineTo(-6, 8); g.closePath(); g.stroke(); g.fill();
   g.restore();
 }
 
@@ -1991,8 +1906,8 @@ function drawCrosshair() {
   }
   // Leer geschossen: kleiner Hinweis am Fadenkreuz statt automatischem Wechsel
   if (!me.dead && me.wpn !== 'hammer' && me.ammo[me.wpn] <= 0) {
-    g.font = '500 13px Mali, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = C.hot;
-    g.fillText('leer – Waffe mit 1–6', 0, 16);
+    g.font = '600 13px ' + SF; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = C.hot;
+    g.fillText('leer, Waffe mit 1 bis 6', 0, 16);
   }
   g.restore();
 }
@@ -2000,42 +1915,34 @@ function drawCrosshair() {
 function drawHud() {
   const me = players[myIdx];
   if (!me) return;
-  // Schildchen hinter den Anzeigen (bei Tag Sahne, bei Nacht dunkles Budenschild mit Messingrand), damit sie überall lesbar sind
-  const note = (x, y, w, h) => {
-    g.save(); g.globalAlpha *= 0.9;
-    if (VON_HAND) Plan.kasten(g, x, y, w, h, 8, x * 7 + y, { fill: C.sheet, stroke: C.line });   // Demo: Zettel von Hand
-    else { g.fillStyle = C.zettel; g.strokeStyle = C.zettelRand; g.lineWidth = 1.5; g.beginPath(); g.roundRect(x, y, w, h, 8); g.fill(); g.stroke(); }
-    g.restore();
-  };
-  // Leben und Rüstung oben links
+  // Glas hinter den Anzeigen (Apfel.glas: halbdurchsichtige Kapsel mit Lichtkante), damit sie über jeder Stelle der Höhle lesbar sind
+  const note = (x, y, w, h, r = Math.min(h / 2, 22)) => Apfel.glas(g, x, y, w, h, r);
+  // Leben, Rüstung und Waffen oben links
   g.save();
-  note(8, 8, 244, 120);
+  note(12, 12, 250, 124, 24);
   for (let k = 0; k < T.hp; k++) {
-    heartPath(26 + k * 22, 26, 1.05);
-    if (k < me.hp) { g.fillStyle = C.hot; g.fill(); }
-    g.lineWidth = 1.6; g.strokeStyle = C.ink; g.globalAlpha = k < me.hp ? 1 : 0.35; g.stroke(); g.globalAlpha = 1;
+    heartPath(34 + k * 22, 34, 1.05);
+    g.fillStyle = k < me.hp ? C.hot : C.F.fuell; g.fill();
   }
   for (let k = 0; k < T.armor; k++) {
-    shieldPath(26 + k * 22, 52, 1.0);
-    if (k < me.armor) { g.fillStyle = C.tape; g.fill(); }
-    g.lineWidth = 1.6; g.strokeStyle = C.ink; g.globalAlpha = k < me.armor ? 1 : 0.3; g.stroke(); g.globalAlpha = 1;
+    shieldPath(34 + k * 22, 58, 1.0);
+    g.fillStyle = k < me.armor ? C.tape : C.F.fuell; g.fill();
   }
-  // Waffen: Ziffer, Symbol, Munition für die aktuelle
+  // Waffen: Symbol, kleine Ziffer, die aktuelle auf einer grauen Kapsel wie ein gewähltes Segment
   ORDER.forEach((w, k) => {
-    const x = 30 + k * 40, y = 88, has = me.has[w], cur = me.wpn === w;
+    const x = 37 + k * 40, y = 92, has = me.has[w], cur = me.wpn === w;
+    if (cur) { g.fillStyle = C.F.fuell2; g.beginPath(); g.roundRect(x - 18, y - 15, 36, 30, 10); g.fill(); }
     g.globalAlpha = has ? 1 : 0.25;
-    if (cur && VON_HAND) Plan.kasten(g, x - 18, y - 16, 36, 32, 6, 11, { fill: C.sheet, stroke: C.ink, width: 2 });   // Demo: von Hand
-    else if (cur) { g.fillStyle = C.sheet; g.strokeStyle = C.ink; g.lineWidth = 2; g.beginPath(); g.roundRect(x - 18, y - 16, 36, 32, 6); g.fill(); g.stroke(); }
-    wpnGlyph(w, x, y, 0.95, cur ? pcol(myIdx) : C.ink);
-    g.font = '500 10px "JetBrains Mono", monospace'; g.fillStyle = C.muted; g.textAlign = 'left'; g.textBaseline = 'top';
-    g.fillText(k + 1, x - 16, y - 14);
+    wpnGlyph(w, x, y, 0.9, cur ? pcol(myIdx) : C.ink);
+    g.font = '600 9px ' + SF; g.fillStyle = C.text2; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText(k + 1, x - 15, y - 13);
+    g.globalAlpha = 1;
   });
-  g.globalAlpha = 1;
   if (me.wpn !== 'hammer' && me.wpn !== 'pistol') {   // Hammer und Pistole werden nie leer
     const n = me.ammo[me.wpn];
     for (let k = 0; k < maxAmmo(me.wpn); k++) {
-      g.beginPath(); g.arc(16 + k * 9, 116, 3, 0, 7);
-      if (k < n) { g.fillStyle = C.ink; g.fill(); } else { g.strokeStyle = C.line; g.lineWidth = 1; g.stroke(); }
+      g.beginPath(); g.arc(28 + k * 10, 122, 3, 0, 7);
+      g.fillStyle = k < n ? C.ink : C.F.fuell; g.fill();
     }
   }
   g.restore();
@@ -2046,47 +1953,47 @@ function drawHud() {
   const lead = sorted[0], rank = sorted.indexOf(me) + 1;
   const leadTxt = lead === me ? (sorted[1] && sorted[1].score === me.score ? 'gleichauf vorne' : 'du führst') : 'vorne: ' + nameOf(lead) + ' ' + lead.score;
   const myFlag = flags.length ? flags[teamOf(me)] : null, theirFlag = flags.length ? flags[1 - teamOf(me)] : null;
-  const flagTxt = !myFlag ? '' : theirFlag.by === me ? 'du trägst die Flagge – bring sie heim!' : myFlag.st === 'carried' ? 'eure Flagge ist weg!'
+  const flagTxt = !myFlag ? '' : theirFlag.by === me ? 'du trägst die Flagge, bring sie heim!' : myFlag.st === 'carried' ? 'eure Flagge ist weg!'
     : theirFlag.st === 'carried' ? 'dein Team trägt die Flagge' : 'du bist ' + TEAMS[teamOf(me)];
   const standTxt = practice() ? 'ohne Gegner, ohne Zeit · Esc: Pause und zurück'
     : ctf() ? 'Blau ' + caps[0] + ' : ' + caps[1] + ' Rot · bis ' + CAPS + ' · ' + flagTxt
     : 'Du: ' + me.score + ' von ' + T.frags + ' · Platz ' + rank + ' · ' + leadTxt;
   g.textAlign = 'center'; g.textBaseline = 'top';
-  g.font = '500 14px Mali, system-ui, sans-serif';
-  const sw = g.measureText(standTxt).width + 32;
-  note(W / 2 - sw / 2, 6, sw, 54);
-  g.fillStyle = C.text2; g.fillText(standTxt, W / 2, 36);
-  g.font = '500 18px "JetBrains Mono", monospace'; g.fillStyle = matchT < 30 ? C.hot : C.ink;
-  g.fillText(practice() ? 'Üben' : m + ':' + String(s).padStart(2, '0'), W / 2, 12);
+  g.font = '500 13px ' + SF;
+  const sw = Math.max(150, g.measureText(standTxt).width + 44);
+  note(W / 2 - sw / 2, 12, sw, 54, 27);
+  g.fillStyle = C.text2; g.fillText(standTxt, W / 2, 41);
+  g.font = '600 19px ' + MONO; g.fillStyle = matchT < 30 && !practice() ? C.hot : C.ink;
+  g.fillText(practice() ? 'Üben' : m + ':' + String(s).padStart(2, '0'), W / 2, 18);
 
   // Unten rechts beim Freund: wie lange die Verbindung zum Gastgeber braucht
   if (net && net.role === 'client' && net.gotPong) {
-    g.font = '500 12px "JetBrains Mono", monospace'; g.textAlign = 'right'; g.textBaseline = 'bottom';
-    const ptxt = Math.round(net.rtt) + ' ms', pw = g.measureText(ptxt).width + 16;
-    note(W - 8 - pw, H - 30, pw, 22);
-    g.fillStyle = net.rtt > 150 ? C.hot : C.muted; g.fillText(ptxt, W - 16, H - 12);
+    g.font = '500 12px ' + MONO; g.textAlign = 'right'; g.textBaseline = 'middle';
+    const ptxt = Math.round(net.rtt) + ' ms', pw = g.measureText(ptxt).width + 24;
+    note(W - 12 - pw, H - 40, pw, 28);
+    g.fillStyle = net.rtt > 150 ? C.hot : C.text2; g.fillText(ptxt, W - 24, H - 26);
   }
 
   // Unten Mitte: der aktuelle Tipp
   if (hintsOn && hint && !hint.wait && HINTS[hint.i] && !me.ai) {
     const ok = hint.okT > 0, txt = HINTS[hint.i].txt, maxW = 560;
-    g.font = '500 16px Mali, system-ui, sans-serif';
+    g.font = '500 16px ' + SF;
     const lines = []; let line = '';
     for (const word of txt.split(' ')) {
       if (line && g.measureText(line + ' ' + word).width > maxW) { lines.push(line); line = word; } else line = line ? line + ' ' + word : word;
     }
     lines.push(line);
-    const bw = Math.max(...lines.map(l => g.measureText(l).width)) + 56, bh = lines.length * 22 + 40, bx = W / 2 - bw / 2, by = H - 26 - bh;
+    const bw = Math.max(...lines.map(l => g.measureText(l).width)) + 64, bh = lines.length * 22 + 44, bx = W / 2 - bw / 2, by = H - 24 - bh;
     g.save(); g.globalAlpha = Math.min(1, hint.t * 3 + (ok ? 1 : 0));
-    note(bx, by, bw, bh);
+    note(bx, by, bw, bh, 24);
     g.textAlign = 'center'; g.textBaseline = 'top';
-    g.font = '500 12px Mali, system-ui, sans-serif'; g.fillStyle = C.muted;
-    g.fillText('Tipp ' + (hint.i + 1) + ' von ' + HINTS.length + ' · H blendet die Tipps aus', W / 2, by + 9);
-    g.font = '500 16px Mali, system-ui, sans-serif'; g.fillStyle = ok ? C.pc[2] : C.ink;
-    lines.forEach((l, k) => g.fillText(l, W / 2, by + 28 + k * 22));
-    if (ok) {   // geschafft: Häkchen
-      g.strokeStyle = C.pc[2]; g.lineWidth = 3.5; g.lineCap = 'round'; g.lineJoin = 'round';
-      g.beginPath(); g.moveTo(bx + 14, by + bh / 2 + 2); g.lineTo(bx + 20, by + bh / 2 + 9); g.lineTo(bx + 31, by + bh / 2 - 6); g.stroke();
+    g.font = '500 12px ' + SF; g.fillStyle = C.text2;
+    g.fillText('Tipp ' + (hint.i + 1) + ' von ' + HINTS.length + ' · H blendet die Tipps aus', W / 2, by + 12);
+    g.font = '500 16px ' + SF; g.fillStyle = ok ? C.F.gruen : C.ink;
+    lines.forEach((l, k) => g.fillText(l, W / 2, by + 32 + k * 22));
+    if (ok) {   // geschafft: grünes Häkchen
+      g.strokeStyle = C.F.gruen; g.lineWidth = 3.5; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(bx + 16, by + bh / 2 + 2); g.lineTo(bx + 22, by + bh / 2 + 8); g.lineTo(bx + 33, by + bh / 2 - 5); g.stroke();
     }
     g.restore();
   }
@@ -2094,15 +2001,16 @@ function drawHud() {
   // Oben rechts: wer wen erwischt hat
   g.textBaseline = 'middle';
   feed.forEach((f, k) => {
-    const y = 66 + k * 26, a = Math.min(1, (7 - f.t) * 2);
-    g.globalAlpha = a; g.font = '600 14px Mali, system-ui, sans-serif'; g.textAlign = 'right';
+    const y = 30 + k * 34, a = Math.min(1, (7 - f.t) * 2);
+    g.globalAlpha = a; g.font = '600 14px ' + SF; g.textAlign = 'right';
     const vName = nameOf(players[f.v]), kName = f.k !== null ? nameOf(players[f.k]) : null;
-    let x = W - 20;
-    const fw = g.measureText(vName).width + 38 + (kName ? g.measureText(kName).width : 0) + 20;
-    note(W - 10 - fw, y - 12, fw, 24);
+    let x = W - 28;
+    const fw = g.measureText(vName).width + 38 + (kName ? g.measureText(kName).width : 0) + 32;
+    note(W - 12 - fw, y - 14, fw, 28);
+    g.globalAlpha = a;
     g.fillStyle = pcol(f.v); g.fillText(vName, x, y); x -= g.measureText(vName).width + 10;
-    if (f.w === 'death') { g.strokeStyle = C.hot; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 16, y + 4); g.lineTo(x - 11, y - 4); g.lineTo(x - 6, y + 4); g.lineTo(x - 1, y - 4); g.stroke(); }
-    else if (f.w === 'hook') { g.strokeStyle = C.ink; g.lineWidth = 2.5; g.beginPath(); g.arc(x - 8, y, 6, -Math.PI * 0.6, Math.PI * 0.6); g.stroke(); }
+    if (f.w === 'death') { g.strokeStyle = C.hot; g.lineWidth = 2; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - 16, y + 4); g.lineTo(x - 11, y - 4); g.lineTo(x - 6, y + 4); g.lineTo(x - 1, y - 4); g.stroke(); }
+    else if (f.w === 'hook') { g.strokeStyle = C.ink; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.arc(x - 8, y, 6, -Math.PI * 0.6, Math.PI * 0.6); g.stroke(); }
     else wpnGlyph(f.w, x - 9, y, 0.8, C.ink);
     x -= 28;
     if (kName) { g.fillStyle = pcol(f.k); g.fillText(kName, x, y); }
@@ -2116,100 +2024,67 @@ function drawHud() {
     const rows = ranked.slice(0, 3).map((p, k) => [k + 1, p]);
     const mine = ranked.indexOf(me);
     if (mine > 2) rows.push([mine + 1, me]);
-    const rh = 24, pw = 196, ph = rows.length * rh + 12, px = 8, py = H - 8 - ph;
-    note(px, py, pw, ph);
+    const rh = 26, pw = 200, ph = rows.length * rh + 16, px = 12, py = H - 12 - ph;
+    note(px, py, pw, ph, 20);
     g.textBaseline = 'middle';
     rows.forEach(([rank, p], k) => {
-      const y = py + 6 + rh / 2 + k * rh, isMe = p === me;
-      if (k === 3) { g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(px + 10, y - rh / 2); g.lineTo(px + pw - 10, y - rh / 2); g.stroke(); }
-      g.font = '500 12px "JetBrains Mono", monospace'; g.textAlign = 'left'; g.fillStyle = C.muted;
-      g.fillText(rank + '.', px + 10, y);
-      g.fillStyle = pcol(p.i); g.strokeStyle = C.ink; g.lineWidth = 1.5; g.globalAlpha = p.dead ? 0.4 : 1;
-      g.beginPath(); g.arc(px + 38, y, 6, 0, 7); g.fill(); g.stroke(); g.globalAlpha = 1;
-      g.font = (isMe ? '700' : '500') + ' 14px Mali, system-ui, sans-serif'; g.fillStyle = C.ink;
-      g.fillText(nameOf(p), px + 52, y);
-      g.font = '500 14px "JetBrains Mono", monospace'; g.textAlign = 'right';
-      g.fillText(p.score, px + pw - 12, y);
+      const y = py + 8 + rh / 2 + k * rh, isMe = p === me;
+      if (k === 3) { g.fillStyle = C.line; g.fillRect(px + 40, y - rh / 2, pw - 40, 0.5); }
+      g.font = '500 13px ' + SF; g.textAlign = 'left'; g.fillStyle = C.text2;
+      g.fillText(rank, px + 16, y);
+      g.fillStyle = pcol(p.i); g.globalAlpha = p.dead ? 0.4 : 1;
+      g.beginPath(); g.arc(px + 40, y, 5, 0, 7); g.fill(); g.globalAlpha = 1;
+      g.font = (isMe ? '600' : '400') + ' 14px ' + SF; g.fillStyle = C.ink;
+      g.fillText(nameOf(p), px + 54, y);
+      g.font = '600 14px ' + SF; g.textAlign = 'right';
+      g.fillText(p.score, px + pw - 16, y);
     });
   }
 
   if (me.dead && winner === null) {
-    g.font = '400 30px "Caveat Brush", Mali, cursive'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const dtxt = 'Erwischt – gleich geht’s weiter', dw = g.measureText(dtxt).width + 48;
-    note(W / 2 - dw / 2, H / 2 + 56, dw, 48);
-    g.fillStyle = C.ink; g.fillText(dtxt, W / 2, H / 2 + 80);
+    g.font = '600 20px ' + SF; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const dtxt = 'Erwischt, gleich geht’s weiter', dw = g.measureText(dtxt).width + 56;
+    note(W / 2 - dw / 2, H / 2 + 56, dw, 50);
+    g.fillStyle = C.ink; g.fillText(dtxt, W / 2, H / 2 + 81);
   }
   if (showBoard || (winner !== null && state === 'play')) drawBoard();
 }
 
+// Punktestand (Tab halten, kurz vor dem Ende): Glasblatt wie ein Sheet, Rangliste wie im Game Center
 function drawBoard() {
   const rows = [...players].sort((a, b) => b.score - a.score || a.deaths - b.deaths);
-  const w = 420, h = 70 + rows.length * 34, x = W / 2 - w / 2, y = H / 2 - h / 2;
-  g.save(); g.fillStyle = C.zettel; g.strokeStyle = C.zettelRand; g.lineWidth = 1.5;
-  g.shadowColor = 'rgba(0,0,0,.18)'; g.shadowBlur = 24;
-  if (VON_HAND) { Plan.kasten(g, x, y, w, h, 12, 5, { fill: C.sheet }); g.shadowBlur = 0; Plan.kasten(g, x, y, w, h, 12, 5, { stroke: C.line }); }   // Demo: Blatt von Hand
-  else { g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill(); g.shadowBlur = 0; g.stroke(); }
-  g.font = '400 30px "Caveat Brush", Mali, cursive'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = C.ink;
-  g.fillText('Punkte', x + 24, y + 32);
-  g.font = '500 12px Mali, system-ui, sans-serif'; g.fillStyle = C.muted; g.textAlign = 'right';
-  g.fillText('Erwischt', x + w - 100, y + 34); g.fillText('Punkte', x + w - 24, y + 34);
+  const w = 440, h = 84 + rows.length * 40, x = W / 2 - w / 2, y = H / 2 - h / 2;
+  g.save();
+  Apfel.glas(g, x, y, w, h, 30);
+  g.font = '700 22px ' + SF; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = C.ink;
+  g.fillText('Punkte', x + 24, y + 34);
+  g.font = '500 12px ' + SF; g.fillStyle = C.text2; g.textAlign = 'right';
+  g.fillText('ERWISCHT', x + w - 96, y + 36); g.fillText('PUNKTE', x + w - 24, y + 36);
   rows.forEach((p, k) => {
-    const ry = y + 76 + k * 34;
-    g.strokeStyle = C.line; g.beginPath(); g.moveTo(x + 20, ry - 17); g.lineTo(x + w - 20, ry - 17); g.stroke();
-    g.fillStyle = pcol(p.i); g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.arc(x + 32, ry, 7, 0, 7); g.fill(); g.stroke();
-    g.textAlign = 'left'; g.font = (p === players[myIdx] ? '600' : '500') + ' 15px Mali, system-ui, sans-serif'; g.fillStyle = C.ink;
+    const ry = y + 84 + k * 40;
+    g.fillStyle = C.line; g.fillRect(x + 50, ry - 20, w - 50, 0.5);
+    g.fillStyle = pcol(p.i); g.beginPath(); g.arc(x + 32, ry, 6, 0, 7); g.fill();
+    g.textAlign = 'left'; g.font = (p === players[myIdx] ? '600' : '400') + ' 16px ' + SF; g.fillStyle = C.ink;
     g.fillText(nameOf(p), x + 50, ry);
-    g.textAlign = 'right'; g.font = '500 14px "JetBrains Mono", monospace'; g.fillStyle = C.text2;
-    g.fillText(p.kills, x + w - 100, ry);
-    g.fillStyle = C.ink; g.fillText(p.score, x + w - 24, ry);
+    g.textAlign = 'right'; g.font = '400 15px ' + SF; g.fillStyle = C.text2;
+    g.fillText(p.kills, x + w - 96, ry);
+    g.font = '600 16px ' + SF; g.fillStyle = C.ink; g.fillText(p.score, x + w - 24, ry);
   });
   g.restore();
 }
 
+// Countdown „3, 2, 1, Los!“: große SF-Ziffern auf einer Glas-Kapsel
 function drawCount() {
   if (state !== 'count' && !(state === 'play' && countT > -0.6)) return;
   const n = Math.ceil(countT / 0.8), txt = countT > 0 ? String(n) : 'Los!';
   const f = countT > 0 ? (countT % 0.8) / 0.8 : 1 + countT / 0.6;
   g.save(); g.globalAlpha = Math.min(1, f * 2.5);
-  g.translate(W / 2, H / 2 - 140); g.scale(0.8 + f * 0.25, 0.8 + f * 0.25);
-  if (!birnenSchild(txt, 0, 0, 110)) {   // ohne rummel.js: Pinselschrift wie früher
-    g.font = '400 140px "Caveat Brush", Mali, cursive'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = C.ink; g.fillText(txt, 0, 0);
-  }
+  g.translate(W / 2, H / 2 - 140); g.scale(0.85 + f * 0.15, 0.85 + f * 0.15);
+  g.font = '700 76px ' + SF; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const bw = Math.max(132, g.measureText(txt).width + 64);
+  Apfel.glas(g, -bw / 2, -66, bw, 132, 66);
+  g.fillStyle = countT > 0 ? C.ink : C.F.blau; g.fillText(txt, 0, 4);
   g.restore();
-}
-// Leuchtschrift auf der Zeichenfläche: dieselbe Glühbirnen-Schrift wie Rummel.lichter (die Lage der Birnen kommt aus
-// Rummel.lichterHTML), auf einem kleinen dunklen Schild mit Messingrand. Gibt false zurück, wenn rummel.js fehlt.
-const birnenCache = new Map();
-function birnenPunkte(txt) {
-  let b = birnenCache.get(txt);
-  if (b) return b;
-  const s = Rummel.lichterHTML(txt, { rahmen: false }), vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(s);
-  const lesen = re => [...s.matchAll(re)].map(m => [+m[1], +m[2]]);
-  b = { w: +vb[1], h: +vb[2], an: lesen(/<circle class="b" cx="([\d.]+)" cy="([\d.]+)"/g), aus: lesen(/<circle cx="([\d.]+)" cy="([\d.]+)" r="1.3"/g) };
-  birnenCache.set(txt, b);
-  return b;
-}
-function birnenSchild(txt, cx, cy, hoch) {
-  if (!window.Rummel) return false;
-  const b = birnenPunkte(txt), s = hoch / b.h, w = b.w * s, pad = 18;
-  g.save(); g.translate(cx - w / 2, cy - hoch / 2);
-  g.fillStyle = C.schild; g.strokeStyle = C.gold; g.lineWidth = 3;
-  g.shadowColor = 'rgba(0,0,0,.3)'; g.shadowBlur = 18; g.shadowOffsetY = 6;
-  g.beginPath(); g.roundRect(-pad, -pad, w + pad * 2, hoch + pad * 2, 12); g.fill();
-  g.shadowColor = 'transparent'; g.stroke();
-  g.fillStyle = 'rgba(251,240,217,.14)'; g.beginPath();
-  for (const [x, y] of b.aus) { g.moveTo(x * s + 1.3 * s, y * s); g.arc(x * s, y * s, 1.3 * s, 0, 7); }
-  g.fill();
-  g.fillStyle = C.birneAn; g.shadowColor = C.dark ? 'rgba(255,196,80,.95)' : 'rgba(255,170,40,.6)'; g.shadowBlur = C.dark ? 14 : 6;
-  g.beginPath();
-  for (const [x, y] of b.an) { g.moveTo(x * s + 3.4 * s, y * s); g.arc(x * s, y * s, 3.4 * s, 0, 7); }
-  g.fill();
-  g.shadowBlur = 0; g.fillStyle = C.kern; g.globalAlpha *= 0.8; g.beginPath();
-  for (const [x, y] of b.an) { g.moveTo(x * s + 0.9 * s, y * s - 0.8 * s); g.arc(x * s - 0.4 * s, y * s - 0.8 * s, 1.3 * s, 0, 7); }
-  g.fill();
-  g.restore();
-  return true;
 }
 
 function draw() {
@@ -2221,7 +2096,6 @@ function draw() {
   g.save();
   g.translate(W / 2 + sx, H / 2 + sy); g.scale(ZOOM, ZOOM); g.translate(-cam.x, -cam.y);
   g.drawImage(mapCv, 0, 0, M.w, M.h);
-  birnenFunkeln();
   drawItems();
   drawParts();
   drawShots();
@@ -2724,7 +2598,7 @@ const ONLINE_CARDS = ['online', 'wait', 'joined', 'netmenu'];
 function showOnlineCard(kind) {
   const rosterList = list => `<ol class="roster">${list.map((n, k) => `<li><span class="dot" style="--pc:var(--p${k + 1})"></span>${esc(n)}</li>`).join('')}</ol>`;
   if (kind === 'online') card.innerHTML = `
-    <a class="home r-wegweiser" href="#" id="back">‹ Zurück</a>
+    <a class="home" href="#" id="back">Zurück</a>
     <h2>Online</h2>
     <p>Bis zu sechs Spieler, jeder an seinem eigenen Gerät. Wer das Spiel erstellt, wählt Karte und Tempo; freie Plätze füllen Computergegner auf.</p>
     <p class="label">Dein Name</p>
@@ -2739,23 +2613,26 @@ function showOnlineCard(kind) {
   else if (kind === 'wait') {
     const list = [(meinName() || 'Gastgeber') + ' (du)', ...net.clients.map(seatName)], total = rosterSize(), bots = total - list.length;
     card.innerHTML = `
-    <a class="home r-wegweiser" href="#" id="back">‹ Spiel schließen</a>
+    <a class="home" href="#" id="back">Spiel schließen</a>
     <h2>Lobby</h2>
     <div id="codeOut">${esc(net.code)}</div>
     <div class="row two">${/^https?:$/.test(location.protocol) ? '<button id="link" class="secondary">Link kopieren</button>' : ''}<button id="copy" class="secondary">Code kopieren</button></div>
     <p class="label">Dabei <small>(${list.length} von ${MAX_PLAYERS}${bots > 0 ? ', dazu ' + bots + (bots === 1 ? ' Computergegner' : ' Computergegner') : ''})</small></p>
     ${rosterList(list)}
     ${optGroup('Karte', '', MAP_KEYS.map(k => [k, MAP_SRC[k].name, MAP_SRC[k].desc, '']), mapKey, 'map')}
+    <p class="label">Regeln</p>
+    <div class="wahlgruppe">
     ${optGroup('Spielart', '', Object.entries(MODES).map(([k, m]) => [k, m.name, m.desc]), modeKey, 'mode', true)}
     ${optGroup('Auffüllen', '', BOT_COUNTS.map(n => [n, n === 0 ? 'nein' : 'auf ' + (n + 1), 'Computergegner füllen freie Plätze']), botCount, 'bots', true)}
     ${optGroup('Stärke', '', Object.entries(AI_LEVELS).map(([k, l]) => [k, l.name, l.desc]), level, 'level', true)}
     ${optGroup('Tempo', '', Object.entries(TEMPOS).map(([k, t]) => [k, t.name, t.desc]), tempoKey, 'tempo', true)}
+    </div>
     <button id="start">Runde starten <kbd>Leertaste</kbd></button>
     <p class="status" id="status" aria-live="polite">${list.length === 1 ? 'Schick deinen Freunden den Code. Du kannst auch schon allein starten.' : ''}</p>`;
   } else if (kind === 'joined') {
     const r = net.room;
     card.innerHTML = `
-    <a class="home r-wegweiser" href="#" id="back">‹ Verlassen</a>
+    <a class="home" href="#" id="back">Verlassen</a>
     <h2>Verbunden</h2>
     <p>${r && r.playing ? 'Gerade läuft eine Runde – du steigst gleich ein.' : 'Der Gastgeber startet gleich die Runde.'}</p>
     ${r ? `<p class="label">Dabei</p>${rosterList(r.names.map((n, k) => (n || 'Spieler ' + (k + 1)) + (k === r.you ? ' (du)' : '')))}
@@ -2766,7 +2643,7 @@ function showOnlineCard(kind) {
     <h2>Kurz raus?</h2>
     <p>Online läuft die Runde weiter, solange dieses Blatt offen ist. Deine Figur steht still.</p>
     <button id="resume">Weiter <kbd>Esc</kbd></button>
-    <p class="hint">${net.role === 'host' ? '<a href="#" id="tolobby">Runde abbrechen, zur Lobby</a> · ' : ''}<a href="#" id="leave">Spiel verlassen</a></p>`;
+    <div class="a-liste wege">${net.role === 'host' ? '<a class="a-zeile" href="#" id="tolobby">Runde abbrechen, zur Lobby</a>' : ''}<a class="a-zeile rot" href="#" id="leave">Spiel verlassen</a></div>`;
   ov.hidden = false;
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
   const on = (id, f) => { const b = card.querySelector('#' + id); if (b) b.addEventListener('click', e => { e.preventDefault(); f(); }); };
@@ -2807,95 +2684,75 @@ function showOnlineCard(kind) {
 // ================== Karten (Menü, Pause, Ende) ==================
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const keyTable = () => `
-  <div class="keys">
-    <span>Laufen</span><span><kbd>A</kbd> <kbd>D</kbd></span>
-    <span>Springen (2×)</span><span><kbd>Leertaste</kbd> oder <kbd>W</kbd></span>
-    <span>Zielen</span><span>Maus</span>
-    <span>Schießen</span><span><kbd>linke Maustaste</kbd></span>
-    <span>Haken</span><span><kbd>rechte Maustaste</kbd> oder <kbd>E</kbd> halten</span>
-    <span>Waffe</span><span><kbd>1</kbd>–<kbd>6</kbd>, Mausrad, <kbd>Q</kbd> = letzte</span>
-    <span>Punktestand</span><span><kbd>Tab</kbd> halten</span>
-    <span>Ton</span><span><kbd>M</kbd> an / leise / aus</span>
-  </div>`;
+  <ul class="keys">
+    <li><span>Laufen</span><span><kbd>A</kbd> <kbd>D</kbd></span></li>
+    <li><span>Springen (2×)</span><span><kbd>Leertaste</kbd> oder <kbd>W</kbd></span></li>
+    <li><span>Zielen</span><span>Maus</span></li>
+    <li><span>Schießen</span><span><kbd>linke Maustaste</kbd></span></li>
+    <li><span>Haken</span><span><kbd>rechte Maustaste</kbd> oder <kbd>E</kbd> halten</span></li>
+    <li><span>Waffe</span><span><kbd>1</kbd> bis <kbd>6</kbd>, Mausrad, <kbd>Q</kbd> letzte</span></li>
+    <li><span>Punktestand</span><span><kbd>Tab</kbd> halten</span></li>
+    <li><span>Ton</span><span><kbd>M</kbd> an, leise, aus</span></li>
+  </ul>`;
 // slim: einzeilige Knöpfe; die Unterzeile steht dann nur als Tooltip dran
 const optGroup = (label, key, list, cur, attr, slim) => `${slim ? '<div class="optrow">' : ''}<p class="label">${label}${key && !UI_NEU ? ` <kbd>${key}</kbd>` : ''}</p>
     <div class="opts${slim ? ' slim' : ''}" style="--n:${list.length}" role="group" aria-label="${label}">
       ${list.map(([k, top, small, kb]) => `<button class="opt${slim ? ' slim' : ''}" data-${attr}="${k}" aria-pressed="${String(k) === String(cur)}"${slim && small ? ` title="${small}"` : ''}>
         <span class="top">${top}${kb && !UI_NEU ? `<kbd>${kb}</kbd>` : ''}</span>${slim ? '' : `<small>${small}</small>`}</button>`).join('')}
     </div>${slim ? '</div>' : ''}`;
-// Menü als Gefechtsplan (plan.css/plan.js) – Spielart und Karte als Kacheln (die Karte als Skizze aus MAP_SRC),
-// Gegner, Stärke und Tempo als runde Wahlknöpfe, Online und Los unten rechts. Die Knöpfe tragen dieselben data-*-Felder
-// wie die alten, die Klicks verdrahtet showCard wie gehabt.
-// Demo: reine Linien-Icons ohne Füllung (wie im Asset-Blatt): gekreuzte Schwerter für „Jeder gegen jeden“, Fahne für „Flagge erobern“
-const PLAN_ICON = UI_NEU
-  ? { dm: '<path d="M26 6L12 20M9 17l6 6M12 20l-6 6M6 6l14 14M23 17l-6 6M20 20l6 6"/>', ctf: '<path d="M9 28V4"/><path d="M9 5l15 4-15 6z"/>' }
-  : { dm: '<circle cx="16" cy="16" r="9"/><path d="M16 3v7M16 22v7M3 16h7M22 16h7"/>', ctf: '<path d="M9 28V4"/><path d="M9 5l15 4-15 6z" fill="currentColor" fill-opacity=".18"/>' };
-// Kartenskizze: ohne Demo die Wände als Fläche; in der Demo als Linie – nur die Kanten zwischen Wand und Luft, wie mit dem Stift umfahren
+// Menü im Stil der iOS-Einstellungen (plan.css, Aussehen apfel.css): Large Title, Spielart und Karte als Kacheln
+// (die Karte als kleine Übersicht aus MAP_SRC), Gegner, Stärke und Tempo als Zeilen mit Segmented Control,
+// „Steuerung und Waffen“ als aufklappbare Zeile, Online und Los in der schwebenden Glasleiste unten.
+// Die Knöpfe tragen dieselben data-*-Felder wie die alten, die Klicks verdrahtet showCard wie gehabt.
+// Symbole der Spielart: weißes Zeichen auf farbigem Quadrat (Fadenkreuz in Rot, Fahne in Blau)
+const PLAN_ICON = {
+  dm: ['var(--a-rot)', '<circle cx="12" cy="12" r="6.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><path d="M12 2.6v4.2M12 17.2v4.2M2.6 12h4.2M17.2 12h4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'],
+  ctf: ['var(--a-blau)', '<path d="M6.5 21.4V3.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M7.4 4h11.4c.6 0 .9.6.6 1.1L17 8.6l2.4 3.5c.3.5 0 1.1-.6 1.1H7.4z" fill="currentColor"/>'],
+};
+// Tastatur für die Zeile „Steuerung und Waffen“
+const SYM_TASTEN = '<svg class="a-symbol" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="2.4" y="6" width="19.2" height="12.4" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6.2 9.8h.1M9.4 9.8h.1M12.6 9.8h.1M15.8 9.8h.1M6.2 12.4h.1M17.8 12.4h.1M17.8 9.8h.1M8.8 15h6.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+// Kartenskizze: die ganze Karte (rechte Hälfte gespiegelt) als kleine Übersicht, Fels als Fläche
 function mapSkizze(k) {
-  const rows = MAP_SRC[k].rows, h = rows.length, w = rows[0].length;
-  if (!UI_NEU) {
-    let r = '';
-    rows.forEach((row, y) => { for (let x = 0; x < w;) { if (row[x] !== '#') { x++; continue; } let e = x; while (row[e] === '#') e++; r += `<rect x="${x}" y="${y}" width="${e - x}" height="1"/>`; x = e; } });
-    return `<svg class="plan-ic skizze" viewBox="0 0 ${w} ${h}" aria-hidden="true"><g fill="var(--ink)" opacity=".75">${r}</g></svg>`;
-  }
-  const wand = (x, y) => x < 0 || y < 0 || x >= w || y >= h || rows[y][x] === '#';
-  let d = '';
-  for (let y = 0; y <= h; y++) for (let x = 0; x < w;) {   // waagrechte Kanten zwischen Zeile y − 1 und y
-    const o = wand(x, y - 1);
-    if (o === wand(x, y)) { x++; continue; }
-    let e = x; while (e < w && wand(e, y - 1) === o && wand(e, y) !== o) e++;
-    d += `M${x} ${y}H${e}`; x = e;
-  }
-  for (let x = 0; x <= w; x++) for (let y = 0; y < h;) {   // senkrechte Kanten zwischen Spalte x − 1 und x
-    const l = wand(x - 1, y);
-    if (l === wand(x, y)) { y++; continue; }
-    let e = y; while (e < h && wand(x - 1, e) === l && wand(x, e) !== l) e++;
-    d += `M${x} ${y}V${e}`; y = e;
-  }
-  return `<svg class="plan-ic skizze" viewBox="-1 -1 ${w + 2} ${h + 2}" aria-hidden="true"><path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+  const src = MAP_SRC[k], hw = src.half, h = src.rows.length, w = hw * 2;
+  const rows = src.rows.map(r => { const l = (r + '.'.repeat(hw)).slice(0, hw); return l + l.split('').reverse().join(''); });
+  let r = '';
+  rows.forEach((row, y) => { for (let x = 0; x < w;) { if (row[x] !== '#' && row[x] !== 'X') { x++; continue; } let e = x; while (row[e] === '#' || row[e] === 'X') e++; r += `<rect x="${x}" y="${y}" width="${e - x}" height="1"/>`; x = e; } });
+  return `<svg class="plan-ic skizze" viewBox="-3 -3 ${w + 6} ${h + 6}" aria-hidden="true"><g>${r}</g></svg>`;
 }
 const planChips = (list, cur, attr) => list.map(([k, label, tip]) =>
   `<button class="plan-chip" data-${attr}="${k}" aria-pressed="${String(k) === String(cur)}"${tip ? ` title="${esc(tip)}"` : ''}>${label}</button>`).join('');
-// Budenschild: „Hakenschlag“ in Leuchtschrift (rummel.js), angeschaltet; nur beim ersten Mal gehen die Birnen nacheinander an
-let schildAn = false;
-function schildHTML() {
-  if (!window.Rummel) return '<h2>Hakenschlag</h2>';
-  const h = `<h2 class="r-lichter r-hell${schildAn ? ' r-ruhig' : ''}" aria-label="Hakenschlag">${Rummel.lichterHTML('Hakenschlag')}</h2>`;
-  schildAn = true;
-  return h;
-}
 function planMenu(go) {
   return `
-    <a class="home r-wegweiser" href="spiele.html">‹ Alle Spiele</a>
-    ${schildHTML()}
-    <div class="markise" aria-hidden="true"></div>
-    ${notice ? `<p class="notice" role="status">${esc(notice)}</p>` : ''}
-    <p class="menu-intro">Enterhaken, sechs Waffen und Höhlen – allein gegen den Computer oder online mit Freunden.</p>
-    <h3 class="plan-step" style="margin-top:22px"><i>1</i>Was?<small>Spielart</small></h3>
+    <a class="home a-zurueck" href="spiele.html">Alle Spiele</a>
+    <h2 class="a-titel">Hakenschlag</h2>
+    <p class="menu-intro a-sub">Enterhaken, sechs Waffen und Höhlen. Allein gegen den Computer oder online mit Freunden.</p>
+    ${notice ? `<p class="notice" role="status">${Apfel.symbol('info', 22)}<span>${esc(notice)}</span></p>` : ''}
+    <h3 class="plan-step"><i>1</i>Spielart</h3>
     <div class="plan-tiles" style="--n:2">${Object.entries(MODES).map(([k, m]) => `<button class="plan-tile" data-plan="mode" data-plan-key="${k}" data-mode="${k}" aria-pressed="${k === modeKey}">
-      <svg class="plan-ic" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PLAN_ICON[k]}</svg>
+      <svg class="plan-ic feld" style="--f:${PLAN_ICON[k][0]}" viewBox="0 0 24 24" aria-hidden="true">${PLAN_ICON[k][1]}</svg>
       <span><span class="plan-t">${m.name}</span><span class="plan-s">${m.desc}</span></span></button>`).join('')}</div>
-    <h3 class="plan-step"><i>2</i>Wo?<small>Karte</small></h3>
+    <h3 class="plan-step"><i>2</i>Karte</h3>
     <div class="plan-tiles" style="--n:${MAP_KEYS.length}">${MAP_KEYS.map(k => `<button class="plan-tile" data-plan="map" data-plan-key="${k}" data-map="${k}" aria-pressed="${k === mapKey}">
       ${mapSkizze(k)}<span><span class="plan-t">${MAP_SRC[k].name}</span><span class="plan-s">${MAP_SRC[k].desc}</span></span></button>`).join('')}</div>
     <h3 class="plan-step"><i>3</i>Gegen wen?</h3>
-    <div class="plan-zeile">
-      <div class="plan-feld"><span class="plan-k">Gegner</span><div class="plan-chips">${planChips(BOT_COUNTS.map(n => [n, n === 0 ? 'Üben' : n, n === 0 ? 'allein, ohne Zeit' : n === 1 ? 'Duell' : n + ' Computergegner']), botCount, 'bots')}</div></div>
-      <div class="plan-feld"><span class="plan-k">Stärke</span><div class="plan-chips">${planChips(Object.entries(AI_LEVELS).map(([k, l]) => [k, l.name, l.desc]), level, 'level')}</div></div>
-      <div class="plan-feld"><span class="plan-k">Tempo</span><div class="plan-chips">${planChips(Object.entries(TEMPOS).map(([k, t]) => [k, t.name, t.desc]), tempoKey, 'tempo')}</div></div>
+    <div class="a-liste wahl">
+      <div class="a-zeile"><span>Gegner</span><div class="plan-chips">${planChips(BOT_COUNTS.map(n => [n, n === 0 ? 'Üben' : n, n === 0 ? 'allein, ohne Zeit' : n === 1 ? 'Duell' : n + ' Computergegner']), botCount, 'bots')}</div></div>
+      <div class="a-zeile"><span>Stärke</span><div class="plan-chips">${planChips(Object.entries(AI_LEVELS).map(([k, l]) => [k, l.name, l.desc]), level, 'level')}</div></div>
+      <div class="a-zeile"><span>Tempo</span><div class="plan-chips">${planChips(Object.entries(TEMPOS).map(([k, t]) => [k, t.name, t.desc]), tempoKey, 'tempo')}</div></div>
     </div>
-    <details class="more"${moreOpen ? ' open' : ''}>
-      <summary>Steuerung und Waffen</summary>
+    <p class="a-kopf-fuss" id="neuhier"${hintsOn ? '' : ' hidden'}>Neu hier? Probier den Haken erst unter „Üben“ aus.</p>
+    <details class="more a-liste"${moreOpen ? ' open' : ''}>
+      <summary class="a-zeile mehr">${SYM_TASTEN}Steuerung und Waffen</summary>
       ${keyTable()}
-      <div class="weapons">Hammer und Pistole hast du immer. <b>Schrotflinte</b>, <b>Granatwerfer</b> und <b>Laser</b> liegen auf der Karte, dazu <b>Herzen</b> und <b>Rüstung</b>. In der Mitte jeder Karte liegt ein <b>Scharfschützengewehr</b> mit 5 Schuss: Der erste Treffer zeichnet den Gegner (roter Ring), der zweite ist sofort tödlich. Die eigene Granate schubst dich hoch – damit kommst du überall hin. Am grauen Klebeband rutscht der Haken ab, Rotstift ist tödlich.</div>
-      <p class="tips">${hintsOn ? 'Im Spiel zeigen dir Tipps den Haken. <a href="#" id="tipsoff">Tipps ausschalten</a>' : 'Die Tipps im Spiel sind aus. <a href="#" id="tipson">Wieder einschalten</a>'}</p>
+      <div class="weapons">Hammer und Pistole hast du immer. <b>Schrotflinte</b>, <b>Granatwerfer</b> und <b>Laser</b> liegen auf der Karte, dazu <b>Herzen</b> und <b>Rüstung</b>. In der Mitte jeder Karte liegt ein <b>Scharfschützengewehr</b> mit 5 Schuss: Der erste Treffer zeichnet den Gegner (roter Ring), der zweite ist sofort tödlich. Die eigene Granate schubst dich hoch, damit kommst du überall hin. Am gestreiften Klebeband rutscht der Haken ab, Rotstift ist tödlich.</div>
+      <label class="a-zeile tipps">Tipps im Spiel<input type="checkbox" class="a-schalter" role="switch" id="tipps"${hintsOn ? ' checked' : ''}></label>
     </details>
-    <div class="plan-fuss r-tresen">${hintsOn ? '<p class="hint">Neu hier? Probier den Haken erst unter „Üben“ aus.</p>' : ''}
-      <div class="plan-feld"><button id="online" class="plan-go zweit">Online</button><button id="go" class="plan-go">${go}</button></div></div>`;
+    <div class="plan-fuss"><button id="online" class="a-knopf zweit">${Apfel.symbol('globus', 20)}Online</button><button id="go" class="plan-go">${go}</button></div>`;
 }
 let moreOpen = false;   // „Steuerung und Waffen“ bleibt beim Umschalten der Auswahl so, wie man es gelassen hat
 function showCard(kind) {
-  card.classList.toggle('plan-karte', kind === 'menu');   // Menü: die breite Bude mit Leuchtschild
+  card.classList.toggle('plan-karte', kind === 'menu');   // Menü: ganze Seite wie die Einstellungen, sonst ein Sheet
+  ov.classList.toggle('menue', kind === 'menu');
   if (ONLINE_CARDS.includes(kind)) return showOnlineCard(kind);
   if (kind === 'over') overAt = performance.now();
   const client = !!net && net.role === 'client';
@@ -2906,24 +2763,23 @@ function showCard(kind) {
     <h2>Pause</h2>
     ${keyTable()}
     <button id="go">${go}</button>
-    <p class="hint"><a href="#" id="restart">Neu starten</a> · <a href="#" id="tomenu">Karte oder Gegner wechseln</a></p>`;
+    <div class="a-liste wege"><a class="a-zeile" href="#" id="restart">Neu starten</a><a class="a-zeile mehr nav" href="#" id="tomenu">Karte oder Gegner wechseln</a></div>`;
   else {
     const rows = [...players].sort((a, b) => b.score - a.score || a.deaths - b.deaths);
     const top = winner || [rows[0]], me = players[myIdx], won = top.includes(me);
-    const gw = w => UI_NEU ? Plan.krakel(w) : w;   // Demo: das Siegerwort in Krakel-Schrift
-    const dmTitle = top.length > 1 ? 'Unentschieden!' : won ? `<span class="pc" style="--pc:${pcss(me.i)}">Du</span> ${gw('gewinnst!')}` : `<span class="pc" style="--pc:${pcss(top[0].i)}">${esc(top[0].name)}</span> ${gw('gewinnt!')}`;
+    const dmTitle = top.length > 1 ? 'Unentschieden!' : won ? `<span class="pc" style="--pc:${pcss(me.i)}">Du</span> gewinnst!` : `<span class="pc" style="--pc:${pcss(top[0].i)}">${esc(top[0].name)}</span> gewinnt!`;
     const lead = caps[0] === caps[1] ? -1 : caps[0] > caps[1] ? 0 : 1;
-    const title = !ctf() ? dmTitle : lead < 0 ? 'Unentschieden!' : `<span class="pc" style="--pc:var(--p${lead + 1})">${lead === teamOf(me) ? 'Dein Team' : TEAMS[lead]}</span> ${gw('gewinnt!')}`;
+    const title = !ctf() ? dmTitle : lead < 0 ? 'Unentschieden!' : `<span class="pc" style="--pc:var(--p${lead + 1})">${lead === teamOf(me) ? 'Dein Team' : TEAMS[lead]}</span> gewinnt!`;
     card.innerHTML = `
     ${heimLink()}
     <h2>${title}</h2>
-    <p>${ctf() ? 'Blau ' + caps[0] + ' : ' + caps[1] + ' Rot' + (matchT <= 0 ? ' – die Zeit ist um.' : '') : matchT <= 0 ? 'Die Zeit ist um.' : (top[0] === me ? 'Du hast' : esc(top[0].name) + ' hat') + ' als Erstes ' + T.frags + ' Punkte.'}</p>
+    <p>${ctf() ? 'Blau ' + caps[0] + ' : ' + caps[1] + ' Rot' + (matchT <= 0 ? '. Die Zeit ist um.' : '') : matchT <= 0 ? 'Die Zeit ist um.' : (top[0] === me ? 'Du hast' : esc(top[0].name) + ' hat') + ' als Erstes ' + T.frags + ' Punkte.'}</p>
     <table class="board"><tbody>
       ${rows.map(p => `<tr class="${p === me ? 'me' : ''}"><td><span class="dot" style="--pc:${pcss(p.i)}"></span>${esc(nameOf(p))}</td>
-        <td class="n">${p.kills} erwischt · ${p.deaths} mal raus</td><td class="n"><b>${p.score}</b></td></tr>`).join('')}
+        <td class="n"><span>${p.kills} erwischt</span><span class="trenn"> · </span><span>${p.deaths} mal raus</span></td><td class="n"><b>${p.score}</b></td></tr>`).join('')}
     </tbody></table>
     ${client ? '<p class="status">Der Gastgeber startet die nächste Runde.</p>' : `<button id="go">${go}</button>`}
-    <p class="hint">${net ? (client ? '' : '<a href="#" id="tolobby">Zur Lobby <kbd>L</kbd></a> · ') + '<a href="#" id="leave">Spiel verlassen</a>' : '<a href="#" id="tomenu">Karte oder Gegner wechseln</a>'}</p>`;
+    <div class="a-liste wege">${net ? (client ? '' : '<a class="a-zeile" href="#" id="tolobby">Zur Lobby <kbd>L</kbd></a>') + '<a class="a-zeile rot" href="#" id="leave">Spiel verlassen</a>' : '<a class="a-zeile mehr nav" href="#" id="tomenu">Karte oder Gegner wechseln</a>'}</div>`;
   }
   if (UI_NEU) { const h = card.querySelector('h2'); if (h) h.innerHTML = h.innerHTML.replace(/!(\s*)$/, '$1'); }
   ov.hidden = false;
@@ -2943,8 +2799,9 @@ function showCard(kind) {
   opt('map', setMap); opt('bots', v => setBots(+v)); opt('level', setLevel); opt('tempo', setTempo); opt('mode', setMode);
   const more = card.querySelector('.more');
   if (more) more.addEventListener('toggle', () => { moreOpen = more.open; });
-  link('tipsoff', () => { setHints(false); showCard('menu'); });
-  link('tipson', () => { setHints(true); showCard('menu'); });
+  // Tipps im Spiel: iOS-Schalter; der Hinweis „Neu hier?“ unter den Gegnern gilt nur mit Tipps
+  const tipps = card.querySelector('#tipps');
+  if (tipps) tipps.addEventListener('change', () => { setHints(tipps.checked); const f = card.querySelector('#neuhier'); if (f) f.hidden = !hintsOn; });
   if (kind === 'menu') {
     notice = '';
     // Im Hintergrund: die Karte, ruhig von oben
