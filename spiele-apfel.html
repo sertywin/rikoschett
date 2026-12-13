@@ -31,6 +31,12 @@
   /* Large Title links, Avatar rechts auf derselben Zeile senkrecht mittig (wie die Account-Taste im App Store) */
   .titelzeile{display:flex;align-items:center;justify-content:space-between;gap:16px}
   .titelzeile h1{min-width:0}
+  /* Avatar oben rechts, darunter der Name (klein, grau, mittig); der Name hängt unter dem Avatar, ohne die Zeile höher zu machen */
+  .konto{position:relative;flex:none;display:grid;justify-items:center}
+  .konto-name{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);max-width:120px;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap;font:500 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2);pointer-events:none}
+  .konto-name:empty,.konto:has(> .avatar[hidden]) .konto-name{display:none}
+  @media (max-width:600px){header:has(.konto-name:not(:empty)) > .a-sub{padding-right:96px}}
   .datum{margin:0 0 2px;font:600 13px/18px var(--a-schrift);letter-spacing:-.08px;text-transform:uppercase;color:var(--a-label2)}
   header .a-sub{margin:6px 0 0;max-width:70ch}
   /* Avatar wie die Apple-Account-Taste: Kreis mit Initiale in der Profilfarbe, ohne Profil eine graue Person */
@@ -339,7 +345,7 @@
     <p class="datum" id="datum"></p>
     <div class="titelzeile">
       <h1 class="a-titel">Spieleabend</h1>
-      <button class="avatar" id="avatar" type="button" aria-label="Profil: Name und Farbe"></button>
+      <div class="konto"><button class="avatar" id="avatar" type="button" aria-label="Profil: Name und Farbe"></button><span class="konto-name" id="kontoName"></span></div>
     </div>
     <p class="a-sub"><span id="gruss">Was spielt ihr?</span> Allein, zu zweit an einem Gerät oder online mit Freunden.</p>
   </header>
@@ -1428,6 +1434,7 @@
     else if (!editorOffen) { box.hidden = false; profilKopf(); }
     $('gruss').textContent = p ? 'Hallo ' + p.name + ', was spielt ihr?' : GRUSS_TEXT;   // der Large Title bleibt „Spieleabend“
     avatarZeigen(p ? p.name : '', p ? p.farbe : null);
+    $('kontoName').textContent = p ? p.name : '';
     const st = document.body.style;
     ['--p1', '--p1-soft', '--p2', '--p2-soft'].forEach(v => st.removeProperty(v));
     if (p) {
