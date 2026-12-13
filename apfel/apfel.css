@@ -122,7 +122,7 @@ body:has(> .sound-toggle) .a-leiste{padding-right:calc(max(16px,env(safe-area-in
 :root:root .theme-toggle.away,:root:root .sound-toggle.away,.a-leiste .away,.a-leiste.away{opacity:0;pointer-events:none;
   visibility:hidden;transition:opacity .2s,visibility 0s .2s}   /* unsichtbar heißt auch: per Tab nicht erreichbar */
 
-/* Zurück „‹ Alle Spiele“: Glas-Kapsel mit Chevron */
+/* Zurück „Alle Spiele“: Glas-Kapsel; der Ringknauf mit Haus kommt weiter unten (Ringknauf) */
 .a-zurueck{display:inline-flex;align-items:center;gap:4px;height:44px;padding:0 16px 0 10px;border-radius:999px;box-sizing:border-box;
   background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);box-shadow:var(--a-glas-schatten);
   color:var(--a-label);font:500 17px/22px var(--a-schrift);letter-spacing:-.43px;text-decoration:none;white-space:nowrap;cursor:pointer;
@@ -314,6 +314,48 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 ::view-transition-new(root){animation:a-ein .22s var(--a-feder) both}
 @keyframes a-aus{to{opacity:0}}
 
+/* ---------- Ringknauf: Zurück und Los ----------
+   Runder, leicht gewölbter Knauf mit silbernem Symbol (Haus = zurück zu den Spielen, Play = Los), darum ein schillernder
+   Ring, der oben warm und links kühl leuchtet. Der Ring dreht seine Farben langsam (eine Runde in 9 s). Gilt für
+   .a-zurueck und für Los in der Los-Leiste (.a-los); Zeichenflächen nehmen Apfel.ring() mit denselben Farben. */
+@property --a-ring-w{syntax:'<angle>';inherits:false;initial-value:0deg}
+:root:root{
+  --a-knauf:radial-gradient(circle at 50% 28%,#ffffff,#e3e3e8 72%);
+  --a-ring-pause:#d1d1d6;                          /* ruhige Stellen im Ring */
+  --a-ring-glut:0 -5px 16px rgba(255,170,80,.30),-3px 2px 12px rgba(80,150,255,.20);
+  --a-ring-innen:rgba(255,255,255,.78);            /* Innenkapsel von Los */
+  --a-icon-haus:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%237c7c82'/%3E%3Cstop offset='1' stop-color='%232c2c30'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M12 2.6 1.6 12.2h3.2v9.2h5.4v-6.3h3.6v6.3h5.4v-9.2h3.2z' fill='url(%23g)'/%3E%3C/svg%3E");
+  --a-icon-spielen:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%237c7c82'/%3E%3Cstop offset='1' stop-color='%232c2c30'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M8.2 5.2v13.6c0 .8.9 1.3 1.6.9l10.6-6.8c.6-.4.6-1.3 0-1.7L9.8 4.4c-.7-.5-1.6 0-1.6.8z' fill='url(%23g)'/%3E%3C/svg%3E");
+}
+:root:root[data-theme="dark"]{
+  --a-knauf:radial-gradient(circle at 50% 28%,#4a4a4f,#26262a 72%);
+  --a-ring-pause:#2c2c30;
+  --a-ring-glut:0 -6px 20px rgba(255,170,80,.5),-4px 2px 16px rgba(80,150,255,.34),0 0 6px rgba(255,255,255,.12);
+  --a-ring-innen:rgba(30,30,32,.78);
+  --a-icon-haus:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%23b4b4ba'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M12 2.6 1.6 12.2h3.2v9.2h5.4v-6.3h3.6v6.3h5.4v-9.2h3.2z' fill='url(%23g)'/%3E%3C/svg%3E");
+  --a-icon-spielen:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%23b4b4ba'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M8.2 5.2v13.6c0 .8.9 1.3 1.6.9l10.6-6.8c.6-.4.6-1.3 0-1.7L9.8 4.4c-.7-.5-1.6 0-1.6.8z' fill='url(%23g)'/%3E%3C/svg%3E");
+}
+.a-zurueck::before,:root:root .a-los .plan-go:not(.zweit)::before,:root:root .a-los .a-knopf:not(.zweit):not(.glas)::before{
+  content:"";flex:none;box-sizing:border-box;width:var(--a-knauf-g,34px);height:var(--a-knauf-g,34px);border-radius:50%;
+  border:3px solid transparent;-webkit-mask:none;mask:none;
+  background:var(--a-icon,var(--a-icon-haus)) center/46% no-repeat padding-box,var(--a-knauf) padding-box,
+    conic-gradient(from var(--a-ring-w),#fff 0turn,#ffc46b .05turn,#ff5a36 .1turn,var(--a-ring-pause) .18turn,var(--a-ring-pause) .32turn,
+      #3d8bff .39turn,#fff .46turn,#ffd07a .52turn,#ff4d6d .57turn,#8a5cff .63turn,var(--a-ring-pause) .7turn,var(--a-ring-pause) .84turn,
+      #4aa8ff .92turn,#fff 1turn) border-box;
+  box-shadow:var(--a-ring-glut),inset 0 1px 0 rgba(255,255,255,.2);
+  animation:a-ring 9s linear infinite}
+@keyframes a-ring{to{--a-ring-w:360deg}}
+.a-zurueck{gap:10px;padding:0 18px 0 5px}
+/* Los: Innenkapsel in der Glas-Leiste, Knauf links, Text rechts */
+:root:root .a-los .plan-go:not(.zweit),:root:root .a-los .a-knopf:not(.zweit):not(.glas){
+  --a-knauf-g:40px;--a-icon:var(--a-icon-spielen);justify-content:flex-start;gap:12px;padding:0 22px 0 5px;
+  background:var(--a-ring-innen);color:var(--a-label);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 .5px rgba(127,127,127,.18)}
+:root:root .a-los .plan-go:not(.zweit):hover,:root:root .a-los .a-knopf:not(.zweit):not(.glas):hover{
+  background:var(--a-ring-innen);filter:brightness(1.06)}
+:root:root .a-los .plan-go:not(.zweit) kbd,:root:root .a-los .a-knopf:not(.zweit):not(.glas) kbd{
+  margin-left:auto;background:var(--a-fuell3);color:var(--a-label);box-shadow:none}
+
 /* ---------- Dialoge ---------- */
 .a-abdunkeln{position:fixed;inset:0;background:var(--a-abdunkeln);animation:a-ein .3s var(--a-feder) backwards}
 /* backwards statt both: eine gehaltene Deckkraft-Animation macht das Element zur Grenze für backdrop-filter, Sheets darin wären nicht mehr unscharf */
@@ -332,4 +374,5 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   :root:root .plan-tile[aria-pressed="true"]::after,:root:root .plan-tile.on::after,:root:root .a-kachel[aria-pressed="true"]::after,
   :root:root .a-kachel:has(input:checked)::after,.a-sheet,.a-abdunkeln{animation:none}
   ::view-transition-old(root),::view-transition-new(root){animation:none}
+  .a-zurueck::before,:root:root .a-los .plan-go:not(.zweit)::before,:root:root .a-los .a-knopf:not(.zweit):not(.glas)::before{animation:none}
 }

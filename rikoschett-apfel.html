@@ -3130,16 +3130,18 @@ function textFit(t, x, y, size, color, weight, align, font, maxW) {
 }
 // Blauer Los-Knopf: Kapsel 50 hoch, Lichtkante innen, Schatten in Blau; Druck = etwas kleiner
 function planGo(bx, cy, bw, label) {
-  const h = 50, y = cy - h / 2, hov = hoverCode === 'Go', s = pressCode === 'Go' ? 0.96 : 1;
+  // Los wie in der Los-Leiste der anderen Seiten: Glas außen, Innenkapsel, links der Ringknauf (Apfel.ring), rechts der Text
+  const h = 56, y = cy - h / 2, hov = hoverCode === 'Go', s = pressCode === 'Go' ? 0.96 : 1;
   ctx.save(); ctx.translate(bx + bw / 2, cy); ctx.scale(s, s); ctx.translate(-bx - bw / 2, -cy);
-  ctx.save(); ctx.shadowColor = themeName === 'dark' ? 'rgba(10,132,255,0.32)' : 'rgba(0,122,255,0.32)'; ctx.shadowBlur = px(20); ctx.shadowOffsetY = px(6);
-  kapsel(bx, y, bw, h, h / 2); ctx.fillStyle = AF.blau; ctx.fill(); ctx.restore();
-  if (hov) { kapsel(bx, y, bw, h, h / 2); ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill(); }
-  ctx.save(); kapsel(bx, y, bw, h, h / 2); ctx.clip();   // Lichtkante oben innen
-  kapsel(bx, y + 1, bw, h, h / 2); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
-  const cw = capW('Leertaste', 11), gw = textW(label, 17, 600) + 12 + cw;
-  text(label, bx + (bw - gw) / 2, cy + 0.5, 17, '#FFFFFF', 600, 'left');
-  keycap('Leertaste', bx + (bw + gw) / 2 - cw / 2, cy, cw, 24, 11, true);
+  glas(bx, y, bw, h, h / 2);
+  const ix = bx + 6, iy = y + 6, iw = bw - 12, ih = h - 12;
+  kapsel(ix, iy, iw, ih, ih / 2); ctx.fillStyle = themeName === 'dark' ? 'rgba(30,30,32,0.78)' : 'rgba(255,255,255,0.78)'; ctx.fill();
+  if (hov) { kapsel(ix, iy, iw, ih, ih / 2); ctx.fillStyle = themeName === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)'; ctx.fill(); }
+  const r = ih / 2 - 1, rx = ix + 1 + r;
+  Apfel.ring(ctx, rx, cy, r, { symbol: 'spielen', dunkel: themeName === 'dark' });
+  const cw = capW('Leertaste', 11);
+  text(label, rx + r + 12, cy + 0.5, 17, INK, 600, 'left');
+  keycap('Leertaste', ix + iw - 14 - cw / 2, cy, cw, 24, 11, false);
   ctx.restore();
   hot(bx, y, bw, h, 'Go');
 }
@@ -3214,7 +3216,7 @@ function drawPlan() {
   text('Panzer', x, ly + 0.5, 15, TEXT2, 400, 'left'); x += textW('Panzer', 15, 400) + 10;
   x += planSegment(x, ly, TANK_OPTS.map(([n, t], j) => ({ label: t ? n / 2 + ' gegen ' + n / 2 : String(n), on: n === tankCount && t === teamMode,
     code: 'Tank:' + j, off: modeKey === 'ctf' && !(n === 2 || t) })));
-  const goLabel = menuSel === 2 ? 'Spiel erstellen' : 'Los', bw = Math.max(220, textW(goLabel, 17, 600) + 12 + capW('Leertaste', 11) + 60);
+  const goLabel = menuSel === 2 ? 'Spiel erstellen' : 'Los', bw = Math.max(220, 6 + 44 + 12 + textW(goLabel, 17, 600) + 16 + capW('Leertaste', 11) + 20);
   const bx = W - PLAN_X - bw;
   // kleine Fenster: die Mindestschrift macht die Wahlknöpfe breiter; reicht der Platz nicht, rückt Los eine Zeile tiefer
   const gy = x + 24 > bx ? 672 : ly;
