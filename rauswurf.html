@@ -18,17 +18,17 @@
   html,body{margin:0;height:100%;overflow:hidden}
   html{background:var(--a-bg)}
   canvas{position:absolute;inset:0;margin:auto;display:block;border-radius:var(--a-r-klein);box-shadow:var(--a-karte-schatten)}
-  :root:root .theme-toggle{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:31}
-  .theme-toggle.away{opacity:0;pointer-events:none}
+  /* Hell/Dunkel oben rechts, im Spiel weg (.away): Lage und Aussehen aus apfel.css */
 
   /* Menü: flache Seite wie die Einstellungen-App; Pause, Ende und Online: Glas-Dialog über abgedunkeltem Spiel */
   #ov{position:fixed;inset:0;display:flex;justify-content:center;font-family:var(--a-schrift);color:var(--a-label);z-index:5;
     padding:16px;box-sizing:border-box;overflow:auto;-webkit-overflow-scrolling:touch}
   #ov[hidden]{display:none}
-  #ov.menue{background:var(--a-bg);padding:calc(max(12px,env(safe-area-inset-top)) + 56px) 16px 0}
-  #ov.dialog{background:var(--a-abdunkeln);align-items:center;animation:a-ein .3s var(--a-feder) both}
+  #ov.menue{background:var(--a-bg);padding:var(--a-leiste-platz) 16px 0;align-items:flex-start}   /* Karte so hoch wie ihr Inhalt, sonst reicht der Platz über dem Los nicht */
+  /* Dialog: #ov dunkelt ab (.a-abdunkeln, nur rückwärts gefüllt, damit das Glas des Sheets das Spiel unscharf sieht) */
+  #ov.dialog{align-items:center}
   .card{width:min(560px,100%);margin:0 auto;box-sizing:border-box}
-  .card.menue{padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 8px)}
+  .card.menue{padding-bottom:var(--a-los-platz)}   /* Platz über dem schwebenden Los */
   .card.a-sheet{width:min(420px,100%);margin:auto}
   .card h1.a-titel{margin:0 0 6px 16px}
   .card .a-sub{margin:0 16px 4px}
@@ -42,20 +42,10 @@
   .rw-zur{display:inline-flex;align-items:center;gap:2px;height:44px;margin:-12px 0 0 -12px;padding:0 12px;border-radius:999px;color:var(--a-blau);
     font:400 17px/22px var(--a-schrift);letter-spacing:-.43px;text-decoration:none;transition:opacity .2s}
   .rw-zur:hover{opacity:.7}
-  .card .a-leiste{position:fixed}
 
-  /* Arena und Gegner: Kacheln wie in der Einstellungen-App, die gewählte mit blauem Ring und Häkchen */
+  /* Arena und Gegner: Kacheln wie in der Einstellungen-App (.a-kachel aus apfel.css: gewählt mit blauem Ring und Häkchen) */
   .maps{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}
   .maps.opps{grid-template-columns:repeat(4,1fr)}
-  .card button.opt{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:76px;padding:14px 16px;box-sizing:border-box;
-    text-align:left;border:0;border-radius:var(--a-r-kachel);background:var(--a-flaeche);color:var(--a-label);font:inherit;cursor:pointer;
-    transition:transform .4s var(--a-druck),background-color .2s,box-shadow .2s}
-  .card button.opt:hover{background:var(--a-hover)}
-  .card button.opt:active{transform:scale(.97)}
-  .card button.opt[aria-pressed="true"]{box-shadow:inset 0 0 0 2.5px var(--a-blau)}
-  .card button.opt[aria-pressed="true"]::after{content:"";position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;pointer-events:none;
-    background:var(--a-blau) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 12.5 10.3 16.2 17.5 8.2' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat;
-    animation:a-haken .4s var(--a-druck) both}
   .opt .top{display:flex;width:100%;gap:8px;align-items:center;font:600 17px/22px var(--a-schrift);letter-spacing:-.43px}
   .opt small{font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2)}
   .maps.opps .opt{min-height:68px;padding:12px 14px}
@@ -72,11 +62,7 @@
   .card .hint{font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2);margin:16px 0 0;text-align:center}
   .hint a{color:var(--a-blau);text-decoration:none}
 
-  /* Los: schwebende Glas-Fläche am unteren Rand */
-  .rw-los{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));z-index:3;margin:24px 0 0;padding:8px;border-radius:999px;display:flex;gap:8px}
-  .rw-los .a-knopf{flex:1;min-width:0;height:50px;padding:0 16px}
-  .rw-los .a-knopf.zweit{flex:.55;background:var(--a-fuell3);color:var(--a-blau);box-shadow:none}
-  .rw-los .a-knopf kbd{margin-left:2px}
+  /* Online und Los schweben unten rechts im Glas-Bereich (.a-los aus apfel.css) */
 
   /* Dialoge */
   .stack{display:flex;flex-direction:column;gap:8px}
@@ -105,15 +91,16 @@
   .ui-neu .more .weapons{margin-bottom:16px}
   .ui-neu .more .keys{margin-bottom:0}
 
+  /* Handy: keine Tastenhinweise im Menü (wie auf den anderen Seiten); die Steuerung bleibt zum Nachlesen */
+  @media (max-width:600px){
+    .card.menue .a-kopf kbd,.card.menue .opt kbd{display:none}
+  }
   @media (max-width:520px){
     .maps.opps{grid-template-columns:1fr 1fr}
     /* schmal: die Bezeichnung steht über den Tasten, Blau und Rot nebeneinander */
     .keys{grid-template-columns:1fr 1fr;gap:6px 12px}
     .keys > span:nth-child(3n+1){grid-column:1/-1;margin-top:8px}
     .keys > span:first-child{display:none}
-  }
-  @media (prefers-reduced-motion:reduce){
-    .card button.opt,.card button.opt[aria-pressed="true"]::after,#ov.dialog{transition:none;animation:none}
   }
 </style>
 <script src="lib/peerjs.min.js"></script>
@@ -1185,11 +1172,11 @@ const keyTable = () => {
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Rahmen der Karte: Menü = flache Seite, alles andere = Glas-Dialog
-const zeigen = menue => { ov.className = menue ? 'menue' : 'dialog'; card.className = menue ? 'card menue' : 'card a-sheet'; };
+const zeigen = menue => { ov.className = menue ? 'menue' : 'dialog a-abdunkeln'; card.className = menue ? 'card menue' : 'card a-sheet'; };
 const zurueck = (href, text) => `<a class="rw-zur" href="${href}" id="back">${Apfel.symbol('chevronLinks', 16)}${text}</a>`;
 const mapButtons = () => `<div class="a-kopf">Arena</div>
     <div class="maps" role="group" aria-label="Arena">
-      ${Object.entries(MAPS).map(([k, m], i) => `<button class="opt" data-map="${k}" aria-pressed="${k === mapKey}">
+      ${Object.entries(MAPS).map(([k, m], i) => `<button class="opt a-kachel" data-map="${k}" aria-pressed="${k === mapKey}">
         <span class="top">${m.name}${UI_NEU ? '' : `<kbd>${i + 1}</kbd>`}</span><small>${m.desc}</small></button>`).join('')}
     </div>`;
 // Online-Karten: Spiel erstellen oder beitreten, auf den Freund warten, verbunden
@@ -1238,7 +1225,7 @@ function showCard(kind) {
   if (kind === 'online' || kind === 'wait' || kind === 'joined') return showOnlineCard(kind);
   if (kind === 'over') overAt = performance.now();
   const client = net && net.role === 'client';
-  const go = kind === 'pause' ? 'Weiter <kbd>Esc</kbd>' : kind === 'menu' ? 'Los geht\'s <kbd>Leertaste</kbd>' : 'Noch mal <kbd>Leertaste</kbd>';
+  const go = kind === 'pause' ? 'Weiter <kbd>Esc</kbd>' : kind === 'menu' ? 'Los geht’s <kbd>Leertaste</kbd>' : 'Noch mal <kbd>Leertaste</kbd>';
   if (kind === 'menu') card.innerHTML = `
     <div class="a-leiste"><a class="a-zurueck" href="spiele.html">Alle Spiele</a></div>
     <h1 class="a-titel">Rauswurf</h1>
@@ -1247,13 +1234,13 @@ function showCard(kind) {
     ${mapButtons()}
     <div class="a-kopf">Gegner${UI_NEU ? '' : ' <kbd>C</kbd>'}</div>
     <div class="maps opps" role="group" aria-label="Gegner">
-      ${OPPS.map(k => `<button class="opt" data-opp="${k}" aria-pressed="${k === opp}">
+      ${OPPS.map(k => `<button class="opt a-kachel" data-opp="${k}" aria-pressed="${k === opp}">
         <span class="top">${k === 'mensch' ? 'Mensch' : AI_LEVELS[k].name}</span><small>${k === 'mensch' ? 'zu zweit' : 'Computer'}</small></button>`).join('')}
     </div>
     ${UI_NEU ? `<details class="more"><summary>Steuerung und Waffen</summary>${keyTable()}</details>` : `<div class="a-kopf">Steuerung</div><div class="rw-steuerung">${keyTable()}</div>`}
-    <div class="rw-los a-glas">
+    <div class="a-los">
+      <button id="online" class="a-knopf zweit">${Apfel.symbol('globus', 20)}${UI_NEU ? 'Online' : 'Online <kbd>O</kbd>'}</button>
       <button id="go" class="a-knopf">${go}</button>
-      <button id="online" class="a-knopf zweit">${UI_NEU ? 'Online' : 'Online <kbd>O</kbd>'}</button>
     </div>`;
   else if (kind === 'pause') card.innerHTML = `
     <h2 class="a-titel2">Pause</h2>
