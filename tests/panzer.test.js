@@ -1408,3 +1408,9 @@ test('Controller: im Rikoschett-Menü bedient der Controller nur das Spiel, nich
     ok(G(`document.activeElement !== document.getElementById('zurueck')`), 'Fokus auf „Alle Spiele“');
   } finally { G(`pressed.clear(); __pads = []; Apfel.controller.schritt(${t += 16}); menuSel = 0`); }
 });
+test('Demo-Knopf in der Leiste nur mit ?demo in der Adresse', () => {
+  // die Testseite lädt Rikoschett ohne ?demo
+  eq(G(`DEMO_URL`), false);
+  G(`leisteSync()`);
+  ok(G(`document.getElementById('btnDemo').hidden`), 'Demo-Knopf ohne ?demo sichtbar');
+});
