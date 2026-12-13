@@ -609,7 +609,9 @@
 </div>
 
 <script>
-  // Demo: einmal mit ?demo geöffnet, gilt es im ganzen Tab (auch wenn die Lobby-Rückkehr die Adresse aufräumt)
+  // Demo: einmal mit ?demo geöffnet, gilt es im ganzen Tab (auch wenn die Lobby-Rückkehr die Adresse aufräumt).
+  // Den Demo-Knopf oben (und die Demo in den Einstellungen) gibt es nur, wenn die Seite mit ?demo geöffnet wurde.
+  let DEMO_ADRESSE = new URLSearchParams(location.search).has('demo');
   function demoAusAdresse() { if (new URLSearchParams(location.search).has('demo')) Profil.setzeDemo(true); }
   demoAusAdresse();
 
@@ -1546,9 +1548,7 @@
   // Kopf, Begrüßung, eigene Farbe, Links und „Zuletzt gespielt“ nach Demo und Profil
   function renderProfil() {
     const an = profilAn(), demo = demoAn(), p = an ? Profil.laden() : null;
-    let bekannt = false;
-    try { bekannt = sessionStorage.getItem('spiele-demo') !== null; } catch (e) {}
-    demoSchalter.hidden = !Profil.demo() && !bekannt;
+    demoSchalter.hidden = !DEMO_ADRESSE;
     demoSchalter.textContent = Profil.demo() ? 'Demo an' : 'Demo aus';
     demoSchalter.setAttribute('aria-pressed', String(Profil.demo()));
     const box = $('profil');

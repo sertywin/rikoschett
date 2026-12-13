@@ -261,6 +261,7 @@ let leisteSync = () => {};
       const label = muted ? 'Ton aus, klicken für an' : 'Ton an, klicken für aus';
       sb.innerHTML = muted ? SOUND.aus : SOUND.an; sb.setAttribute('aria-label', label); sb.title = label + ' (M)';
     }
+    demoKnopf.hidden = !DEMO_URL;   // Demo-Knopf nur, wenn Rikoschett mit ?demo geöffnet wurde
     if (shownDemo !== demo) { shownDemo = demo; demoKnopf.textContent = demo ? 'Demo an' : 'Demo aus'; demoKnopf.setAttribute('aria-pressed', String(demo)); }
   };
   const watch = () => { leisteSync(); requestAnimationFrame(watch); };

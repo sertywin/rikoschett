@@ -143,9 +143,10 @@ test('Einstellungen: Transparenz reduzieren gilt überall und bleibt gespeichert
 });
 test('Einstellungen: Demo nur, wenn der Demo-Schalter sichtbar ist, und synchron', () => {
   const alt = G(`[location.search, sessionStorage.getItem('spiele-demo')]`);
-  G(`history.replaceState(null, '', location.pathname); sessionStorage.removeItem('spiele-demo'); renderProfil()`);
+  G(`DEMO_ADRESSE = false; renderProfil()`);
   einstAuf();
   ok(G(`document.getElementById('einstSpiele').hidden`), 'Demo-Gruppe sichtbar, obwohl der Demo-Schalter versteckt ist');
+  G(`DEMO_ADRESSE = true`);
   G(`document.getElementById('einstFertig').click(); Profil.setzeDemo(false); renderProfil()`);
   einstAuf();
   ok(!G(`document.getElementById('einstSpiele').hidden`), 'Demo-Gruppe fehlt');
@@ -183,11 +184,11 @@ test('Thema.setzen: null nimmt die Systemeinstellung', () => {
   eq(G(`Thema.gespeichert()`), null);
   G(`Thema.setzen(${JSON.stringify(alt)})`);
 });
-test('Startmenü: Demo-Schalter nur, wenn Demo im Tab schon einmal an war', () => {
-  G(`sessionStorage.removeItem('spiele-demo'); renderProfil()`);
-  ok(G(`!document.querySelector('.demo-toggle') || document.querySelector('.demo-toggle').hidden`), 'ohne ?demo und ohne Tab-Speicher unsichtbar');
-  G(`Profil.setzeDemo(false); renderProfil()`);
-  ok(G(`!document.querySelector('.demo-toggle').hidden`), 'nach dem Ausschalten bleibt er sichtbar');
+test('Startmenü: Demo-Schalter nur, wenn die Seite mit ?demo geöffnet wurde', () => {
+  G(`DEMO_ADRESSE = false; Profil.setzeDemo(true); renderProfil()`);
+  ok(G(`document.querySelector('.demo-toggle').hidden`), 'ohne ?demo sichtbar, obwohl die Demo im Tab an ist');
+  G(`DEMO_ADRESSE = true; Profil.setzeDemo(false); renderProfil()`);
+  ok(G(`!document.querySelector('.demo-toggle').hidden`), 'mit ?demo unsichtbar');
   eq(G(`Profil.demo()`), false);
 });
 test('Startmenü mit Demo: Begrüßung, eigene Farbe, Links mit ?demo', () => {
