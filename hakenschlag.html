@@ -34,19 +34,15 @@
   canvas{position:absolute;inset:0;margin:auto;display:block}
   body.playing canvas{cursor:none}
 
-  /* Ebene über dem Spiel: hinter den Sheets dunkelt sie das Spiel ab, im Menü ist sie der graue Grund */
-  #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--a-abdunkeln);
-    color:var(--a-label);z-index:5;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));box-sizing:border-box;overflow:auto;
-    animation:a-ein .3s var(--a-feder) backwards}   /* nur rückwärts füllen: eine stehengebliebene Animation machte #ov zur Grenze, das Sheet-Glas sähe das Spiel nicht */
+  /* Ebene über dem Spiel: hinter den Sheets dunkelt sie das Spiel ab (.a-abdunkeln aus apfel.css), im Menü ist sie der graue Grund */
+  #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    color:var(--a-label);z-index:5;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));box-sizing:border-box;overflow:auto}
   #ov[hidden]{display:none}
-  #ov.menue{padding:88px 16px 148px;background:var(--a-bg);align-items:flex-start;animation:none}
+  #ov.menue{padding:var(--a-leiste-platz) 16px var(--a-los-platz);background:var(--a-bg);align-items:flex-start}
 
-  /* ---------- Sheet (Pause, Ende, Online, Lobby, verbunden) ---------- */
-  .card{position:relative;width:min(460px,100%);margin:auto;padding:8px 24px 24px;box-sizing:border-box;border-radius:var(--a-r-sheet);color:var(--a-label);
-    background:var(--a-glas-glanz),var(--a-glas-dicht);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 0 .5px rgba(0,0,0,.08),0 24px 64px rgba(0,0,0,.24);
-    animation:a-sheet .4s var(--a-feder) both}
-  :root[data-theme="dark"] .card:not(.plan-karte){box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 .5px rgba(255,255,255,.08),0 24px 64px rgba(0,0,0,.6)}
+  /* ---------- Sheet (Pause, Ende, Online, Lobby, verbunden): .a-sheet aus apfel.css, hier nur Breite und Rand ---------- */
+  .card{position:relative;box-sizing:border-box;color:var(--a-label)}
+  .card.a-sheet{width:min(460px,100%);margin:auto;padding:8px 24px 24px}
   .card h2{margin:4px 0 6px;font:700 28px/34px var(--a-schrift);letter-spacing:.36px;color:var(--a-label)}
   .card h2 .pc{color:var(--pc)}
   .card h2 + .keys{margin-top:14px}
@@ -58,30 +54,14 @@
     -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4.5 7.5 12l7.5 7.5' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
     mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4.5 7.5 12l7.5 7.5' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
   .card:not(.plan-karte) a.home:hover{opacity:.7}
-  .card a:focus-visible,.card button:focus-visible,.card summary:focus-visible{outline:3px solid var(--a-fokus);outline-offset:2px}
-  /* Hauptknopf (Weiter, Noch mal, Spiel erstellen, Runde starten): große blaue Kapsel */
-  .card :where(button:not(.plan-tile,.plan-chip,.plan-go,.a-knopf)){display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:50px;padding:0 24px;box-sizing:border-box;cursor:pointer;
-    border:0;border-radius:999px;background:var(--a-blau);color:#fff;font:600 17px/22px var(--a-schrift);letter-spacing:-.43px;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.08),0 6px 20px color-mix(in srgb,var(--a-blau) 30%,transparent);
-    transition:transform .4s var(--a-druck),filter .2s,background-color .2s}
-  .card :where(button:not(.plan-tile,.plan-chip,.plan-go,.a-knopf)):hover{filter:brightness(1.06)}
-  .card :where(button:not(.plan-tile,.plan-chip,.plan-go,.a-knopf)):active{transform:scale(.96)}
-  :root:root .card :where(button:not(.plan-tile,.plan-chip,.plan-go,.a-knopf)) kbd{background:rgba(255,255,255,.22);color:#fff;box-shadow:none}
-  /* Zweitknopf (Beitreten, Code kopieren): grau getönt mit blauer Schrift */
-  .card button.secondary{background:var(--a-fuell3);color:var(--a-blau);box-shadow:none}
-  .card button.secondary:hover{background:var(--a-fuell2);filter:none}
-  .card button.secondary kbd{background:var(--a-flaeche);color:var(--a-label)}
+  /* Knöpfe: .a-knopf (Hauptknopf blau und breit, Zweitknopf .zweit grau mit blauer Schrift) aus apfel.css */
   .stack{display:flex;flex-direction:column;gap:8px}
   .card .row{display:flex;gap:8px;margin:0 0 12px}
-  .card .row button{width:auto}
-  .card .row.two button{flex:1}
-  /* Eingabefelder wie das iOS-Textfeld; der Code in Mono und Großbuchstaben */
-  .card input:not(.a-schalter){flex:1;min-width:0;height:50px;box-sizing:border-box;padding:0 16px;border:0;border-radius:14px;outline:0;
-    background:var(--a-fuell3);color:var(--a-label);font:500 20px/24px var(--a-mono);letter-spacing:.3em;text-indent:.3em;text-align:center;text-transform:uppercase;
-    transition:box-shadow .2s}
-  .card input.name{font:400 17px/22px var(--a-schrift);letter-spacing:-.43px;text-indent:0;text-align:left;text-transform:none}
-  .card input::placeholder{color:var(--a-label3)}
-  .card input:focus{box-shadow:0 0 0 3px var(--a-fokus)}
+  .card .row .a-knopf{flex:none;height:44px}   /* so hoch wie das Textfeld daneben */
+  .card .row.two .a-knopf{flex:1}
+  /* Eingabefelder: .a-feld aus apfel.css; der Code in Mono und Großbuchstaben, der Name als normaler Text */
+  .card input.a-feld{flex:1;min-width:0;font:500 20px/24px var(--a-mono);letter-spacing:.3em;text-indent:.3em;text-align:center;text-transform:uppercase}
+  .card input.a-feld.name{font:400 17px/22px var(--a-schrift);letter-spacing:-.43px;text-indent:0;text-align:left;text-transform:none}
   /* Überschrift über einer Gruppe im Sheet (wie .a-kopf) */
   .label,.or{margin:20px 0 8px;padding:0 4px;font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;text-transform:uppercase;color:var(--a-label2)}
   .label small{font:inherit;color:var(--a-label3);text-transform:none}
@@ -122,12 +102,9 @@
     font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label)}
   .keys li + li::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
   .keys li > span:last-child{color:var(--a-label2);text-align:right}
-  /* Lobby: Karte als kleine Kacheln, Spielart, Auffüllen, Stärke und Tempo als Segmented Control */
+  /* Lobby: Karte als kleine Kacheln (.a-kachel), Spielart, Auffüllen, Stärke und Tempo als Segmented Control (.a-segmente) */
   .opts{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:8px;margin:0}
-  .card button.opt{position:relative;height:auto;min-height:60px;padding:10px 12px;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;text-align:left;
-    border-radius:var(--a-r-klein);background:var(--a-flaeche);color:var(--a-label);box-shadow:none;filter:none}
-  .card button.opt:hover{background:var(--a-hover)}
-  .card button.opt[aria-pressed="true"]{box-shadow:inset 0 0 0 2.5px var(--a-blau)}
+  :root:root .card .opt.a-kachel{min-height:60px;padding:10px 40px 10px 12px;border-radius:var(--a-r-klein)}
   .opt .top{display:flex;width:100%;justify-content:space-between;align-items:center;font:600 15px/20px var(--a-schrift);letter-spacing:-.24px}
   .opt small{font:400 12px/16px var(--a-schrift);color:var(--a-label2)}
   .optrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 0}
@@ -135,25 +112,15 @@
   .wahlgruppe .optrow{position:relative;min-height:50px;margin:0;padding:8px 0;box-sizing:border-box}
   .wahlgruppe .optrow + .optrow::before{content:"";position:absolute;left:0;right:-12px;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
   .optrow .label{margin:0;padding:0;text-transform:none;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label)}
-  .opts.slim{display:inline-flex;gap:0;padding:2px;border-radius:999px;background:var(--a-fuell3)}
-  .card button.opt.slim{min-height:0;height:28px;padding:0 12px;border-radius:999px;background:transparent;align-items:center;white-space:nowrap}
-  .card button.opt.slim:hover:not([aria-pressed="true"]){background:var(--a-fuell3)}
-  .card button.opt.slim .top{font:500 13px/18px var(--a-schrift);letter-spacing:-.08px;justify-content:center}
-  .card button.opt.slim[aria-pressed="true"]{background:var(--a-segment);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
-  .card button.opt.slim[aria-pressed="true"] .top{font-weight:600}
+  .optrow .a-segmente span{padding:0 12px}
   .card #start{margin-top:24px}
-  .card button.opt kbd{font-size:11px}
+  .card .opt kbd{font-size:11px}
   kbd{white-space:nowrap}
 
-  /* Hell/Dunkel und Ton: Glas-Kreise oben rechts (Aussehen aus apfel.css), im Spiel weg */
-  .theme-toggle{position:fixed;top:max(12px,env(safe-area-inset-top));right:16px;z-index:20}
-  .sound-toggle{right:72px}
-  .theme-toggle.away{opacity:0;pointer-events:none}
+  /* Hell/Dunkel und Ton: Glas-Kreise oben rechts, im Spiel weg (.away); Lage und Aussehen aus apfel.css */
 
   /* ---------- Menü: wie die Einstellungen (Large Title, Abschnitte, Gruppen auf grauem Grund) ---------- */
-  .card.plan-karte{width:min(820px,100%);margin:0 auto;padding:0;border-radius:0;background:none;box-shadow:none;
-    -webkit-backdrop-filter:none;backdrop-filter:none;animation:none}
-  .plan-karte a.home{position:fixed;top:max(12px,env(safe-area-inset-top));left:16px;z-index:20;margin:0}
+  .card.plan-karte{width:min(820px,100%);margin:0 auto;padding:0}
   .plan-karte h2.a-titel{margin:0 16px;font:700 34px/41px var(--a-schrift);letter-spacing:.37px}
   .plan-karte .menu-intro{margin:4px 16px 0;color:var(--a-label2)}
   .plan-karte p.notice{margin:20px 0 0}
@@ -187,30 +154,20 @@
   .more .tipps{position:relative}
   .more .tipps::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
   .more .tipps .a-schalter{margin-left:auto}
-  /* Fußleiste: schwebender Glas-Bereich unten mit Online und Los */
-  .plan-karte .plan-fuss{position:fixed;z-index:10;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));
-    display:flex;align-items:center;gap:8px;padding:8px;border-radius:999px;flex-wrap:nowrap;
-    background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);box-shadow:var(--a-glas-schatten)}
-  .plan-karte .plan-fuss .a-knopf.zweit{padding:0 24px}
-  :root:root .plan-karte .plan-fuss .plan-go{min-width:0;padding:0 24px}
+  /* Fußleiste: Online und Los im schwebenden Glas-Bereich unten rechts (.a-los aus apfel.css) */
 
-  /* Auf dem Handy: Menü über die volle Breite, Fußleiste unten über die ganze Breite */
+  /* Auf dem Handy: Menü über die volle Breite (die Fußleiste legt apfel.css über die ganze Breite) */
   @media (max-width:600px){
     #ov{padding-top:max(68px,env(safe-area-inset-top))}   /* Sheets beginnen unter den Glasknöpfen oben */
-    .card{padding:8px 18px 20px}
+    .card.a-sheet{padding:8px 18px 20px}
     .board td.n:not(:last-child){padding-left:8px;font-size:13px;line-height:16px}
     .board td.n span{display:block}
     .board td.n span.trenn{display:none}
-    .opts:not(.slim){grid-template-columns:1fr}
-    .card button.opt:not(.slim){min-height:48px;flex-direction:row;align-items:center;justify-content:space-between}
-    .card button.opt:not(.slim) .top{width:auto}
-    #ov.menue{padding:80px 16px 120px}
+    .opts{grid-template-columns:1fr}
+    :root:root .card .opt.a-kachel{min-height:48px;flex-direction:row;align-items:center;justify-content:space-between}
+    .card .opt.a-kachel .top{width:auto}
     .plan-karte h2.a-titel{margin:0 4px}
     .plan-karte .menu-intro{margin:4px 4px 0}
-    .plan-karte .plan-fuss{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom))}
-    .plan-karte .plan-fuss > *{flex:1}
-    :root:root .plan-karte .plan-fuss .plan-go{flex:1.6;padding:0 16px}
-    .plan-karte .plan-fuss .plan-go kbd{display:none}
     .plan-karte .wahl .a-zeile{padding-top:12px;padding-bottom:12px}
     .optrow{flex-wrap:wrap}
   }
@@ -223,9 +180,7 @@
     .card.pause .wege{order:3}
   }
   @media (prefers-reduced-motion:reduce){
-    #ov,.card{animation:none}
-    .card :where(button:not(.plan-tile,.plan-chip,.plan-go,.a-knopf)),.more > summary.a-zeile.mehr::after{transition:none}
-    .card :where(button:not(.plan-tile,.plan-chip,.plan-go,.a-knopf)):active{transform:none}
+    .more > summary.a-zeile.mehr::after{transition:none}
   }
 </style>
 <script src="lib/peerjs.min.js"></script>
@@ -2618,12 +2573,12 @@ function showOnlineCard(kind) {
     <h2>Online</h2>
     <p>Bis zu sechs Spieler, jeder an seinem eigenen Gerät. Wer das Spiel erstellt, wählt Karte und Tempo; freie Plätze füllen Computergegner auf.</p>
     <p class="label">Dein Name</p>
-    <div class="row"><input id="nameIn" class="name" maxlength="12" placeholder="Name" aria-label="Dein Name" autocomplete="off" spellcheck="false" value="${esc(meinName())}"></div>
-    <button id="host">Spiel erstellen</button>
+    <div class="row"><input id="nameIn" class="a-feld name" maxlength="12" placeholder="Name" aria-label="Dein Name" autocomplete="off" spellcheck="false" value="${esc(meinName())}"></div>
+    <button id="host" class="a-knopf breit">Spiel erstellen</button>
     <div class="or">oder Code eingeben</div>
     <div class="row">
-      <input id="codeIn" maxlength="5" placeholder="Code" aria-label="Code des Spiels" autocomplete="off" spellcheck="false">
-      <button id="join" class="secondary">Beitreten</button>
+      <input id="codeIn" class="a-feld" maxlength="5" placeholder="Code" aria-label="Code des Spiels" autocomplete="off" spellcheck="false">
+      <button id="join" class="a-knopf zweit">Beitreten</button>
     </div>
     <p class="status" id="status" aria-live="polite"></p>`;
   else if (kind === 'wait') {
@@ -2632,7 +2587,7 @@ function showOnlineCard(kind) {
     <a class="home" href="#" id="back">Spiel schließen</a>
     <h2>Lobby</h2>
     <div id="codeOut">${esc(net.code)}</div>
-    <div class="row two">${/^https?:$/.test(location.protocol) ? '<button id="link" class="secondary">Link kopieren</button>' : ''}<button id="copy" class="secondary">Code kopieren</button></div>
+    <div class="row two">${/^https?:$/.test(location.protocol) ? '<button id="link" class="a-knopf zweit">Link kopieren</button>' : ''}<button id="copy" class="a-knopf zweit">Code kopieren</button></div>
     <p class="label">Dabei <small>(${list.length} von ${MAX_PLAYERS}${bots > 0 ? ', dazu ' + bots + (bots === 1 ? ' Computergegner' : ' Computergegner') : ''})</small></p>
     ${rosterList(list)}
     ${optGroup('Karte', '', MAP_KEYS.map(k => [k, MAP_SRC[k].name, MAP_SRC[k].desc, '']), mapKey, 'map')}
@@ -2643,7 +2598,7 @@ function showOnlineCard(kind) {
     ${optGroup('Stärke', '', Object.entries(AI_LEVELS).map(([k, l]) => [k, l.name, l.desc]), level, 'level', true)}
     ${optGroup('Tempo', '', Object.entries(TEMPOS).map(([k, t]) => [k, t.name, t.desc]), tempoKey, 'tempo', true)}
     </div>
-    <button id="start">Runde starten <kbd>Leertaste</kbd></button>
+    <button id="start" class="a-knopf breit">Runde starten <kbd>Leertaste</kbd></button>
     <p class="status" id="status" aria-live="polite">${list.length === 1 ? 'Schick deinen Freunden den Code. Du kannst auch schon allein starten.' : ''}</p>`;
   } else if (kind === 'joined') {
     const r = net.room;
@@ -2658,7 +2613,7 @@ function showOnlineCard(kind) {
     ${heimLink()}
     <h2>Kurz raus?</h2>
     <p>Online läuft die Runde weiter, solange dieses Blatt offen ist. Deine Figur steht still.</p>
-    <button id="resume">Weiter <kbd>Esc</kbd></button>
+    <button id="resume" class="a-knopf breit">Weiter <kbd>Esc</kbd></button>
     <div class="a-liste wege">${net.role === 'host' ? '<a class="a-zeile" href="#" id="tolobby">Runde abbrechen, zur Lobby</a>' : ''}<a class="a-zeile rot" href="#" id="leave">Spiel verlassen</a></div>`;
   ov.hidden = false;
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
@@ -2690,7 +2645,8 @@ function showOnlineCard(kind) {
   on('link', () => copyText(location.origin + location.pathname + '?join=' + net.code, 'Link kopiert – wer ihn öffnet, landet direkt in deinem Spiel.'));
   // Lobby des Gastgebers: Karte, Auffüllen, Stärke und Tempo lassen sich hier ändern; die Freunde sehen es sofort
   if (kind === 'wait') {
-    const opt = (attr, set) => card.querySelectorAll(`[data-${attr}]`).forEach(b => b.addEventListener('click', () => {
+    // Kacheln melden sich mit click, die Radios des Segmented Control mit change (auch bei den Pfeiltasten)
+    const opt = (attr, set) => card.querySelectorAll(`[data-${attr}]`).forEach(b => b.addEventListener(b.type === 'radio' ? 'change' : 'click', () => {
       set(b.dataset[attr]); SFX.click(); roomChanged(); const again = card.querySelector(`[data-${attr}="${b.dataset[attr]}"]`); if (again) again.focus();
     }));
     opt('map', setMap); opt('bots', v => setBots(+v)); opt('level', setLevel); opt('tempo', setTempo); opt('mode', setMode);
@@ -2710,12 +2666,14 @@ const keyTable = () => `
     <li><span>Punktestand</span><span><kbd>Tab</kbd> halten</span></li>
     <li><span>Ton</span><span><kbd>M</kbd> an, leise, aus</span></li>
   </ul>`;
-// slim: einzeilige Knöpfe; die Unterzeile steht dann nur als Tooltip dran
+// Kacheln mit Unterzeile (.a-kachel); slim: Segmented Control (.a-segmente, Radios), die Unterzeile steht dann nur als Tooltip dran
 const optGroup = (label, key, list, cur, attr, slim) => `${slim ? '<div class="optrow">' : ''}<p class="label">${label}${key && !UI_NEU ? ` <kbd>${key}</kbd>` : ''}</p>
-    <div class="opts${slim ? ' slim' : ''}" style="--n:${list.length}" role="group" aria-label="${label}">
-      ${list.map(([k, top, small, kb]) => `<button class="opt${slim ? ' slim' : ''}" data-${attr}="${k}" aria-pressed="${String(k) === String(cur)}"${slim && small ? ` title="${small}"` : ''}>
-        <span class="top">${top}${kb && !UI_NEU ? `<kbd>${kb}</kbd>` : ''}</span>${slim ? '' : `<small>${small}</small>`}</button>`).join('')}
-    </div>${slim ? '</div>' : ''}`;
+    ${slim ? `<div class="a-segmente" role="radiogroup" aria-label="${label}">
+      ${list.map(([k, top, small]) => `<label${small ? ` title="${small}"` : ''}><input type="radio" name="hk-${attr}" value="${k}" data-${attr}="${k}"${String(k) === String(cur) ? ' checked' : ''}><span>${top}</span></label>`).join('')}
+    </div></div>` : `<div class="opts" style="--n:${list.length}" role="group" aria-label="${label}">
+      ${list.map(([k, top, small, kb]) => `<button class="opt a-kachel" data-${attr}="${k}" aria-pressed="${String(k) === String(cur)}">
+        <span class="top">${top}${kb && !UI_NEU ? `<kbd>${kb}</kbd>` : ''}</span><small>${small}</small></button>`).join('')}
+    </div>`}`;
 // Menü im Stil der iOS-Einstellungen (plan.css, Aussehen apfel.css): Large Title, Spielart und Karte als Kacheln
 // (die Karte als kleine Übersicht aus MAP_SRC), Gegner, Stärke und Tempo als Zeilen mit Segmented Control,
 // „Steuerung und Waffen“ als aufklappbare Zeile, Online und Los in der schwebenden Glasleiste unten.
@@ -2739,7 +2697,7 @@ const planChips = (list, cur, attr) => list.map(([k, label, tip]) =>
   `<button class="plan-chip" data-${attr}="${k}" aria-pressed="${String(k) === String(cur)}"${tip ? ` title="${esc(tip)}"` : ''}>${label}</button>`).join('');
 function planMenu(go) {
   return `
-    <a class="home a-zurueck" href="spiele.html">Alle Spiele</a>
+    <div class="a-leiste"><a class="home a-zurueck" href="spiele.html">Alle Spiele</a></div>
     <h2 class="a-titel">Hakenschlag</h2>
     <p class="menu-intro a-sub">Enterhaken, sechs Waffen und Höhlen. Allein gegen den Computer oder online mit Freunden.</p>
     ${notice ? `<p class="notice" role="status">${Apfel.symbol('info', 22)}<span>${esc(notice)}</span></p>` : ''}
@@ -2763,23 +2721,25 @@ function planMenu(go) {
       <div class="weapons">Hammer und Pistole hast du immer. <b>Schrotflinte</b>, <b>Granatwerfer</b> und <b>Laser</b> liegen auf der Karte, dazu <b>Herzen</b> und <b>Rüstung</b>. In der Mitte jeder Karte liegt ein <b>Scharfschützengewehr</b> mit 5 Schuss: Der erste Treffer zeichnet den Gegner (roter Ring), der zweite ist sofort tödlich. Die eigene Granate schubst dich hoch, damit kommst du überall hin. Am gestreiften Klebeband rutscht der Haken ab, Rotstift ist tödlich.</div>
       <label class="a-zeile tipps">Tipps im Spiel<input type="checkbox" class="a-schalter" role="switch" id="tipps"${hintsOn ? ' checked' : ''}></label>
     </details>
-    <div class="plan-fuss"><button id="online" class="a-knopf zweit">${Apfel.symbol('globus', 20)}Online</button><button id="go" class="plan-go">${go}</button></div>`;
+    <div class="plan-fuss a-los"><button id="online" class="a-knopf zweit">${Apfel.symbol('globus', 20)}Online</button><button id="go" class="plan-go">${go}</button></div>`;
 }
 let moreOpen = false;   // „Steuerung und Waffen“ bleibt beim Umschalten der Auswahl so, wie man es gelassen hat
 function showCard(kind) {
   card.classList.toggle('plan-karte', kind === 'menu');   // Menü: ganze Seite wie die Einstellungen, sonst ein Sheet
+  card.classList.toggle('a-sheet', kind !== 'menu');
+  ov.classList.toggle('a-abdunkeln', kind !== 'menu');
   card.classList.toggle('pause', kind === 'pause');
   ov.classList.toggle('menue', kind === 'menu');
   if (ONLINE_CARDS.includes(kind)) return showOnlineCard(kind);
   if (kind === 'over') overAt = performance.now();
   const client = !!net && net.role === 'client';
-  const go = kind === 'pause' ? 'Weiter <kbd>Esc</kbd>' : kind === 'menu' ? 'Los geht\'s <kbd>Leertaste</kbd>' : 'Noch mal <kbd>Leertaste</kbd>';
+  const go = kind === 'pause' ? 'Weiter <kbd>Esc</kbd>' : kind === 'menu' ? 'Los geht’s <kbd>Leertaste</kbd>' : 'Noch mal <kbd>Leertaste</kbd>';
   if (kind === 'menu') card.innerHTML = planMenu(go);
   else if (kind === 'pause') card.innerHTML = `
     ${heimLink()}
     <h2>Pause</h2>
     ${keyTable()}
-    <button id="go">${go}</button>
+    <button id="go" class="a-knopf breit">${go}</button>
     <div class="a-liste wege"><a class="a-zeile" href="#" id="restart">Neu starten</a><a class="a-zeile mehr nav" href="#" id="tomenu">Karte oder Gegner wechseln</a></div>`;
   else {
     const rows = [...players].sort((a, b) => b.score - a.score || a.deaths - b.deaths);
@@ -2795,7 +2755,7 @@ function showCard(kind) {
       ${rows.map(p => `<tr class="${p === me ? 'me' : ''}"><td><span class="dot" style="--pc:${pcss(p.i)}"></span>${esc(nameOf(p))}</td>
         <td class="n"><span>${p.kills} erwischt</span><span class="trenn"> · </span><span>${p.deaths} mal raus</span></td><td class="n"><b>${p.score}</b></td></tr>`).join('')}
     </tbody></table>
-    ${client ? '<p class="status">Der Gastgeber startet die nächste Runde.</p>' : `<button id="go">${go}</button>`}
+    ${client ? '<p class="status">Der Gastgeber startet die nächste Runde.</p>' : `<button id="go" class="a-knopf breit">${go}</button>`}
     <div class="a-liste wege">${net ? (client ? '' : '<a class="a-zeile" href="#" id="tolobby">Zur Lobby <kbd>L</kbd></a>') + '<a class="a-zeile rot" href="#" id="leave">Spiel verlassen</a>' : '<a class="a-zeile mehr nav" href="#" id="tomenu">Karte oder Gegner wechseln</a>'}</div>`;
   }
   if (UI_NEU) { const h = card.querySelector('h2'); if (h) h.innerHTML = h.innerHTML.replace(/!(\s*)$/, '$1'); }
