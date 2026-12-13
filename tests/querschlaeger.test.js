@@ -242,10 +242,10 @@ test('Lobby mit drei: „Jetzt starten“, sobald zwei da sind', () => {
   G(`net = null; document.getElementById('btnGoNow').hidden = true; T = null; zeigeStart('allein')`);
 });
 
-test('Einheitliche Oberfläche (Demo): Menükarte mit „‹ Alle Spiele“, Leertaste startet', () => {
+test('Einheitliche Oberfläche (Demo): Leiste mit „‹ Alle Spiele“, Leertaste startet', () => {
   G(`T = null; zeigeStart('allein')`);
   ok(G(`document.documentElement.classList.contains('ui-neu')`), 'mit ?demo an');
-  ok(G(`!!document.querySelector('#start a.home[href="spiele.html"]')`), '‹ Alle Spiele in der Karte');
+  ok(G(`!!document.querySelector('.a-leiste a.a-zurueck[href="spiele.html"]')`), '‹ Alle Spiele in der Leiste');
   eq(G(`document.querySelector('#los kbd').textContent`), 'Leertaste');
   G(`dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))`);
   ok(G(`!!T && document.getElementById('start').hidden`), 'Leertaste startet');
@@ -259,6 +259,35 @@ test('Einheitliche Oberfläche (Demo): „Noch mal“ und Ansage ohne Ausrufezei
   ok(G(`!document.getElementById('endeTitel').textContent.includes('!')`), 'ohne Ausrufezeichen');
   G(`dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))`);
   eq(G(`T.vorbei`), false, 'Leertaste spielt noch mal');
+});
+
+// Apfel-Look: keine Rummel-Reste mehr, Profilfarben aus dem gemeinsamen System, Modus als Segmented Control
+test('Apfel: Profilfarben sind Apfel.TOENE, kein Rummel geladen', () => {
+  eq(G(`PF_TOENE`), G(`Apfel.TOENE`));
+  eq(G(`typeof window.Rummel`), 'undefined', 'rummel.js nicht geladen');
+  ok(G(`!document.querySelector('link[href*="rummel"], script[src*="rummel"], link[href*="mali"]')`), 'keine Rummel-Dateien');
+});
+
+test('Apfel: Start ohne Leuchtschrift, Modus als Segmented Control, Pop-up-Knöpfe', () => {
+  G(`T = null; zeigeStart('allein')`);
+  ok(G(`!document.querySelector('.r-lichter, .r-schrift, [class*="r-hell"], [class*="r-wegweiser"]')`), 'keine r-Klassen am Start');
+  eq(G(`document.querySelector('#start h1').textContent.trim()`), 'Querschläger');
+  eq(G(`document.querySelectorAll('.segmente input[name=modus]').length`), 3, 'Modus als Segmented Control');
+  eq(G(`document.querySelector('.segmente').getAttribute('role')`), 'radiogroup');
+  ok(G(`!!document.querySelector('#optAllein .popup #bots')`), 'Bots als Pop-up');
+  ok(G(`!!document.querySelector('#optAllein .popup #staerke')`), 'Stärke als Pop-up');
+  ok(G(`!!document.querySelector('#start .regeln .a-zeile')`), 'Regeln als Liste');
+});
+
+test('Apfel: im Spiel und am Ende keine r-Klassen und keine Leuchtschrift', () => {
+  G(`starte({ modus: 'allein', bots: 1, staerke: 'einfach', seed: 4 })`);
+  eq(G(`document.querySelector('.r-lichter')`), null, 'nach dem Start kein .r-lichter');
+  ok(G(`![...document.querySelectorAll('body *')].some(e => [...e.classList].some(c => /^r-/.test(c)))`), 'keine r-Klassen im Spiel');
+  G(`for (let n = 0; n < 500 && !T.vorbei; n++) { const p = T.s.phase; waehle(0, p === 'einsatz' ? 10 : p === 'ziehen' ? false : null); }`);
+  ok(G(`T.vorbei && !document.getElementById('ende').hidden`), 'Ende sichtbar');
+  eq(G(`document.querySelector('.r-lichter')`), null, 'am Ende kein .r-lichter');
+  ok(G(`document.getElementById('ende').classList.contains('a-sheet')`), 'Ende als Sheet');
+  ok(G(`document.getElementById('endeTitel').children.length === 0`), 'Titel ist schlichter Text');
 });
 
 test('aufräumen', () => { G(`T = null`); speicherLeeren(); });
