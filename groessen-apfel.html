@@ -24,12 +24,12 @@
      Glas nur auf der Bedienebene: Leiste oben, Punktestand, Los, Sheets. Farben und Bausteine: apfel/apfel.css. */
   :root{
     --ref:var(--a-grau);          /* das Vergleichsding: systemGray */
-    --g-boden:var(--a-grau5);     /* Boden unter den Dingen (hell #E5E5EA, dunkel #2C2C2E) */
+    --g-boden:var(--a-grau5);     /* Boden unter den Dingen (hell #E5E5EA, dunkel #3A3A3C) */
     --g-raster:color-mix(in srgb,var(--a-trenner) 55%,transparent);   /* Rasterlinien: Trennlinie, auf 1x-Schirmen 1 px halb so kräftig */
     --g-linie:1px;
     --g-schild:#FFFFFF;           /* Schildchen mit dem echten Maß, wie in der Maßband-App */
   }
-  :root[data-theme="dark"]{--g-schild:#3A3A3C}
+  :root[data-theme="dark"]{--g-schild:#48484A;--g-boden:var(--a-grau4)}
   @media (min-resolution:2dppx){:root{--g-raster:var(--a-trenner);--g-linie:.5px}}   /* Haarlinie wie in iOS */
 
   *{box-sizing:border-box}
@@ -115,7 +115,7 @@
   .task .ref{color:var(--ref)}
   .task .tar{color:var(--c,var(--a-label))}
 
-  /* Spielfläche: flach auf Weiß (dunkel #1C1C1E), feines Raster in der Farbe der Trennlinien */
+  /* Spielfläche: flach auf Weiß (dunkel #2C2C2E), feines Raster in der Farbe der Trennlinien */
   .stage{position:relative;flex:1;min-height:320px;border-radius:var(--a-r-gruppe);overflow:hidden;background-color:var(--a-flaeche);
     background-image:linear-gradient(var(--g-raster) var(--g-linie),transparent var(--g-linie)),linear-gradient(90deg,var(--g-raster) var(--g-linie),transparent var(--g-linie));
     background-size:32px 32px;background-position:calc(-1 * var(--g-linie)) calc(-1 * var(--g-linie));touch-action:none;user-select:none;-webkit-user-select:none}
@@ -187,7 +187,7 @@
   .end-note:empty{display:none}
   /* Gruppen im Sheet: hell weiß, dunkel eine Stufe heller als das Sheet */
   .g-ende .a-gruppe,.g-ende .rating{background:var(--a-flaeche)}
-  :root[data-theme="dark"] .g-ende .a-gruppe,:root[data-theme="dark"] .g-ende .rating{background:var(--a-flaeche3)}
+  :root[data-theme="dark"] .g-ende .a-gruppe,:root[data-theme="dark"] .g-ende .rating{background:var(--a-grau3)}
   .g-ende .a-kopf{margin-top:24px}
 
   /* Bewertung: eine Karte je Spieler (Sterne, Rang, zwei mal zwei Werte) */

@@ -19,7 +19,7 @@
      Hier steht nur, was Hakenschlag selbst braucht: zwei Spielerfarben mehr, Klebeband, die Höhle (--hk-…),
      das Menü im Stil der Einstellungen (Large Title, Gruppen, schwebende Glasleiste mit Online und Los)
      und die Blätter (Pause, Ende, Online, Lobby) als Sheets aus Glas über dem Spiel.
-     Höhle: weiße (dunkel: #1C1C1E) Luft mit feinem Punktraster, Fels in den Grautönen von iOS. */
+     Höhle: weiße (dunkel: #2C2C2E) Luft mit feinem Punktraster, Fels in den Grautönen von iOS. */
   :root{
     --p5:#E07800; --p6:#30B0C7; --tape:#8E8E93;
     /* Höhle (Canvas): Luft, Punktraster, Fels am Rand, Fels tief drin, Kante, Klebeband und seine Streifen, Seil, Kiste */
@@ -28,8 +28,8 @@
   }
   :root[data-theme="dark"]{
     --p5:#FF9F0A; --p6:#40C8E0; --tape:#8E8E93;
-    --hk-luft:#1C1C1E; --hk-span:rgba(235,235,245,.14); --hk-fels:#3A3A3C; --hk-tief:#2C2C2E; --hk-kante:#636366;
-    --hk-band:#48484A; --hk-band-streifen:#2C2C2E; --hk-seil:#98989D; --hk-kiste:#2C2C2E;
+    --hk-luft:#2C2C2E; --hk-span:rgba(235,235,245,.14); --hk-fels:#48484A; --hk-tief:#3A3A3C; --hk-kante:#7C7C80;
+    --hk-band:#545458; --hk-band-streifen:#3A3A3C; --hk-seil:#98989D; --hk-kiste:#3A3A3C;
   }
   html,body{margin:0;height:100%;background:var(--a-bg);overflow:hidden;font-family:var(--a-schrift);color:var(--a-label)}
   canvas{position:absolute;inset:0;margin:auto;display:block}
@@ -1571,7 +1571,7 @@ function renderMap() {
   const c = document.createElement('canvas');
   c.width = Math.ceil(M.w * res); c.height = Math.ceil(M.h * res);
   const m = c.getContext('2d'); m.scale(res, res);
-  // Luft: weiß (dunkel: #1C1C1E); das Punktraster bleibt (man sieht daran, wie schnell man fliegt)
+  // Luft: weiß (dunkel: #2C2C2E); das Punktraster bleibt (man sieht daran, wie schnell man fliegt)
   m.fillStyle = C.luft; m.fillRect(0, 0, M.w, M.h);
   m.fillStyle = C.span;
   for (let y = TS; y < M.h; y += TS) for (let x = TS; x < M.w; x += TS) { m.beginPath(); m.arc(x, y, 1.5, 0, 7); m.fill(); }

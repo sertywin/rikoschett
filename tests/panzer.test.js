@@ -1339,7 +1339,7 @@ const PANZER_DUNKEL = [['#4fb3cf', '#73c6dd'], ['#f07a5c', '#f59a82'], ['#5fcf8a
 test('Apfel: Flächen in iOS-Systemfarben, kein Rummel-Lack mehr', () => {
   if (!istApfel()) return;   // nur die Apfel-Fassung (rikoschett-apfel.html)
   eq(G(`THEMES.light.sheet`), '#FFFFFF'); eq(G(`THEMES.light.paper`), '#F2F2F7');
-  eq(G(`THEMES.dark.sheet`), '#1C1C1E'); eq(G(`THEMES.dark.paper`), '#000000');
+  eq(G(`THEMES.dark.sheet`), '#2C2C2E'); eq(G(`THEMES.dark.paper`), '#1C1C1E');
   eq(G(`typeof THEMES.light.r`), 'undefined', 'Rummel-Lack hell'); eq(G(`typeof THEMES.dark.r`), 'undefined', 'Rummel-Lack dunkel');
   ok(G(`typeof Apfel === 'object' && typeof Rummel === 'undefined'`), 'Apfel geladen, Rummel nicht');
   ok(!G(`[...document.querySelectorAll('link[rel=stylesheet],script[src]')].some(e => /rummel|mali/i.test(e.getAttribute('href') || e.getAttribute('src')))`), 'Rummel-Dateien geladen');

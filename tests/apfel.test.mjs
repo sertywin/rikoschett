@@ -36,7 +36,7 @@ test('Apfel: Profilfarben exakt, für jeden Profilschlüssel', () => {
 });
 
 test('Apfel: Profilfarben lesbar und unterscheidbar', () => {
-  const bg = { light: ['#FFFFFF', '#F2F2F7'], dark: ['#000000', '#1C1C1E'] };
+  const bg = { light: ['#FFFFFF', '#F2F2F7'], dark: ['#1C1C1E', '#2C2C2E'] };
   for (const th of ['light', 'dark']) {
     const t = A.TOENE[th], ks = Object.keys(t);
     for (const k of ks) for (const b of bg[th]) assert.ok(ctx.kontrast(t[k], b) >= 2.2, `${th} ${k} zu blass auf ${b}`);
@@ -47,8 +47,8 @@ test('Apfel: Profilfarben lesbar und unterscheidbar', () => {
 test('Apfel: Systemfarben wie iOS', () => {
   const L = A.FARBEN.light, D = A.FARBEN.dark;
   assert.equal(L.blau, '#007AFF'); assert.equal(D.blau, '#0A84FF');
-  assert.equal(L.bg, '#F2F2F7'); assert.equal(D.bg, '#000000');
-  assert.equal(L.flaeche, '#FFFFFF'); assert.equal(D.flaeche, '#1C1C1E');
+  assert.equal(L.bg, '#F2F2F7'); assert.equal(D.bg, '#1C1C1E');
+  assert.equal(L.flaeche, '#FFFFFF'); assert.equal(D.flaeche, '#2C2C2E');
   assert.equal(L.label2, 'rgba(60,60,67,0.6)'); assert.equal(D.label2, 'rgba(235,235,245,0.6)');
   const felder = ['bg', 'flaeche', 'flaeche3', 'label', 'label2', 'label3', 'trenner', 'fuell', 'fuell2', 'fuell3', 'blau', 'rot', 'gruen', 'orange',
     'gelb', 'tuerkis', 'lila', 'indigo', 'pink', 'braun', 'grau', 'grau2', 'grau3', 'grau4', 'grau5', 'grau6', 'glas', 'glasKante', 'glasRand', 'schatten'];
