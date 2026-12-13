@@ -1,11 +1,11 @@
 # Spielesammlung
 
-Spiele für den Abend im Browser: an einem Gerät, gegen den Computer oder online mit Freunden. Die Sammlung ist ein Rummelplatz, jedes Spiel eine Bude, bei Tag (hell) oder bei Nacht (dunkel, mit leuchtenden Glühbirnen).
+Spiele für den Abend im Browser: an einem Gerät, gegen den Computer oder online mit Freunden. Die Sammlung sieht aus wie eine Apple-App (iOS 26, Liquid Glass), in Hell und Dunkel.
 
 **Startmenü:** https://sertywin.github.io/rikoschett/spiele.html · mit Demo-Spielen und -Funktionen: https://sertywin.github.io/rikoschett/spiele.html?demo
 
 ## Spiele
-Alle Spiele teilen das Aussehen **Rummel** ([docs/rummel.md](docs/rummel.md)): Titel in Leuchtschrift aus Glühbirnen, jede Bude mit eigener Markise, Eintrittskarten als Kacheln, ein Ring aus Glühbirnen um die Wahl, der rote Jahrmarktsknopf für „Los“. Der Menü-Aufbau bleibt: nummerierte Schritte, alles auf einen Blick, „Los“ unten rechts.
+Alle Spiele teilen das Aussehen **Apfel** ([docs/apfel.md](docs/apfel.md)): iOS-Systemfarben, SF Pro (sonst Inter), Menüs wie die Einstellungen, Spiele als Karten wie im App Store, die Wahl mit blauem Häkchen, „Los“ als blaue Kapsel. Glas nur auf dem, was über dem Inhalt schwebt (Leiste, Los, Anzeigen im Spiel, Dialoge). Der Menü-Aufbau bleibt: Schritte von oben nach unten, alles auf einen Blick, „Los“ unten rechts.
 
 
 | Spiel | Worum es geht | Wer spielt | Mehr |
@@ -29,7 +29,7 @@ Im Startmenü „Lobby erstellen“ und den Code oder Link an Freunde schicken; 
 Neues kommt zuerst hinter `?demo` (oder den Demo-Schalter im Spiel); ohne Demo bleibt alles, wie es war. Was gerade in der Demo steckt, steht bei den einzelnen Spielen.
 
 ## Für Entwickler
-- Jedes Spiel ist eine einzelne HTML-Datei ohne Build-Schritt. Gemeinsam genutzt werden `thema.js` (Hell/Dunkel), `profil.js` (Name, Farbe, Abend-Wertung), `netz.js` (Online-Verbindung, bisher in Größen schätzen und Querschläger) `plan.css`/`plan.js` (Menü-Bausteine: nummerierte Schritte, Kacheln, Kreis um die Wahl; auch Formklau lädt sie aus diesem Ordner) und `rummel/` (das Aussehen aller Seiten: Farben für Tag und Nacht, Leuchtschrift, Himmel mit Riesenrad; jede Seite lädt es nach `plan.css`/`plan.js`, siehe [docs/rummel.md](docs/rummel.md)). Schriften (`schriften/`) und PeerJS (`lib/`) liegen selbst im Projekt, damit beim Laden keine Anfrage an Google Fonts oder ein CDN geht; Lizenzen jeweils in `LIZENZ.md` dort.
+- Jedes Spiel ist eine einzelne HTML-Datei ohne Build-Schritt. Gemeinsam genutzt werden `thema.js` (Hell/Dunkel), `profil.js` (Name, Farbe, Abend-Wertung), `netz.js` (Online-Verbindung, bisher in Größen schätzen und Querschläger) `plan.css`/`plan.js` (Menü-Bausteine: nummerierte Schritte, Kacheln, Kreis um die Wahl; auch Formklau lädt sie aus diesem Ordner) und `apfel/` (das Aussehen aller Seiten: Farben für Hell und Dunkel, Glas, Bausteine, Symbole; jede Seite lädt es nach `plan.css`/`plan.js`, siehe [docs/apfel.md](docs/apfel.md); Musterblatt `tests/apfel-muster.html`). `rummel/` ist der alte Look und wird von keiner Seite mehr geladen. Schriften (`schriften/`) und PeerJS (`lib/`) liegen selbst im Projekt, damit beim Laden keine Anfrage an Google Fonts oder ein CDN geht; Lizenzen jeweils in `LIZENZ.md` dort.
 - **Tests:** `node tests/alle.mjs` führt alle schnellen Tests aus (Regeln und `netz.js` in Node, dann alle Seiten in Edge ohne Fenster, mit eigenem Webserver). Auf GitHub laufen sie bei jedem Hochladen von selbst (`.github/workflows/tests.yml`, dort mit Chrome und ohne Formklau).
 - **Online-Tests** mit echten Verbindungen laufen einzeln: `node tests/<spiel>-e2e.mjs <URL der Seite>` (z. B. `file:///…/groessen.html` oder die veröffentlichte Seite); sie brauchen Internet für den PeerJS-Server.
 - Entwürfe und Baupläne: `docs/superpowers/` (erledigte Pläne unter `plans/erledigt/`).

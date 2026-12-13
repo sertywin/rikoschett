@@ -1,4 +1,6 @@
-# Rummel – das Aussehen der Spielesammlung
+# Rummel: das frühere Aussehen der Spielesammlung
+
+> **Abgelöst am 2026-12-13 durch [Apfel](apfel.md).** Keine Seite dieses Projekts lädt `rummel/` noch; die Dateien bleiben liegen, falls Formklau sie lädt.
 
 Die Sammlung ist ein **Rummelplatz**. Das Startmenü ist der Platz selbst, jedes Spiel ist eine **Bude** darauf.
 Hell heißt **Rummel am Tag** (Sägemehl, Sahne-Lack, die Glühbirnen sind aus), Dunkel heißt **Rummel bei Nacht**

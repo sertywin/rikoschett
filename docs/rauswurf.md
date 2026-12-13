@@ -48,8 +48,8 @@ Im Menü „Online mit einem Freund“ (Taste `O`): Spiel erstellen (Code + Einl
 - Ohne Vorhersage: Der Freund sieht sich selbst um die Verzögerung später laufen. Getestet mit zwei Tabs; über echtes Internet noch nicht.
 
 ## Look
-Gleiches System wie die anderen Spiele (Papier/Tinte, Tafel im Dunkelmodus, „‹ Alle Spiele“, Hell/Dunkel-Knopf).
-Eigener Charakter: liniertes Heftpapier mit rotem Rand, Plattformen als dicke Filzstiftstriche, wer rausfliegt, hinterlässt einen Tintenklecks am Blattrand.
+Gleiches System wie die anderen Spiele (Apfel, [apfel.md](apfel.md)): flache Spielfläche mit feinem Raster, Plattformen
+als graue Leisten, Punktestand als Glas-Kapseln, Pause und Ende als Sheets, „‹ Alle Spiele“ und Hell/Dunkel als Glas-Knöpfe.
 
 ## Bewusst noch nicht drin
 Vorhersage für den Online-Freund (er sieht seine eigenen Bewegungen um die Verzögerung später), mehr als zwei Spieler.
