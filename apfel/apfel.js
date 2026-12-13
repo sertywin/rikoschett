@@ -8,6 +8,7 @@
 //   Apfel.FARBEN[th] / farben()  : iOS-Systemfarben für Zeichenflächen (bg, flaeche, label, blau, glas …)
 //   Apfel.SCHRIFT                : Schriftstapel für ctx.font (SF auf Apple-Geräten, sonst Inter)
 //   Apfel.glas(c, x, y, w, h, r, o): Glas-Kapsel auf einer Zeichenfläche (ohne Unschärfe), o: { dunkel, tint }
+//   Apfel.ring(c, cx, cy, r, o)   – Ringknauf (Zurück, Los) auf einer Zeichenfläche, o: { symbol, dunkel, zeit }
 //   Apfel.symbol(name, groesse)  : Symbol im Stil von SF Symbols als SVG-Zeichenkette (currentColor)
 (function () {
   var root = document.documentElement;
@@ -98,8 +99,47 @@
     globus: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.7 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.7-3.8-9S9.4 5.6 12 3z" fill="none" stroke="currentColor" stroke-width="1.9"/>',
     spielen: '<path d="M7 4.6v14.8c0 .8.9 1.3 1.6.9l12-7.4c.6-.4.6-1.3 0-1.7l-12-7.4C7.9 3.3 7 3.8 7 4.6z" fill="currentColor"/>',
     info: '<circle cx="12" cy="12" r="9.5" fill="currentColor"/><path d="M12 10.8v6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.4" r="1.4" fill="#fff"/>',
+    haus: '<path d="M12 2.6 1.6 12.2h3.2v9.2h5.4v-6.3h3.6v6.3h5.4v-9.2h3.2z" fill="currentColor"/>',
     pokal: '<path d="M7 3.5h10v5.2a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M7 5.5H3.8c0 3 1.4 4.6 3.6 4.9M17 5.5h3.2c0 3-1.4 4.6-3.6 4.9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.6 13.4h2.8l.5 4H10.1zM7.5 18.4h9v2.1h-9z" fill="currentColor"/>'
   };
+
+  // Ringknauf (Zurück und Los): runder, leicht gewölbter Knauf mit silbernem Symbol, darum ein schillernder Ring, der
+  // oben warm leuchtet. Dieselben Farben wie --a-ring im CSS. Für Zeichenflächen; der Ring dreht sich langsam
+  // (eine Runde in 9 s), außer bei „Bewegung reduzieren“. o: { symbol: 'spielen' | 'haus', dunkel, zeit (ms) }
+  var RING = [[0, '#ffffff'], [0.05, '#ffc46b'], [0.1, '#ff5a36'], [0.18, '#2c2c30'], [0.32, '#2c2c30'], [0.39, '#3d8bff'],
+    [0.46, '#ffffff'], [0.52, '#ffd07a'], [0.57, '#ff4d6d'], [0.63, '#8a5cff'], [0.7, '#2c2c30'], [0.84, '#2c2c30'], [0.92, '#4aa8ff'], [1, '#ffffff']];
+  var ICON = { spielen: 'M8.2 5.2v13.6c0 .8.9 1.3 1.6.9l10.6-6.8c.6-.4.6-1.3 0-1.7L9.8 4.4c-.7-.5-1.6 0-1.6.8z', haus: 'M12 2.6 1.6 12.2h3.2v9.2h5.4v-6.3h3.6v6.3h5.4v-9.2h3.2z' };
+  var ruhig = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function ring(c, cx, cy, r, o) {
+    o = o || {};
+    var dunkel = o.dunkel === undefined ? thema() === 'dark' : o.dunkel;
+    var w = (ruhig && ruhig.matches) ? 0 : ((o.zeit === undefined ? Date.now() : o.zeit) / 9000) * Math.PI * 2;
+    var lw = Math.max(1.5, r * 0.16);
+    c.save();
+    // Leuchten: oben warm, links kühl
+    var g = c.createRadialGradient(cx, cy - r * 0.75, 0, cx, cy - r * 0.75, r * 1.5);
+    g.addColorStop(0, dunkel ? 'rgba(255,170,80,0.42)' : 'rgba(255,170,80,0.28)'); g.addColorStop(1, 'rgba(255,170,80,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(cx, cy - r * 0.75, r * 1.5, 0, 6.2832); c.fill();
+    // Ring
+    var rg;
+    if (c.createConicGradient) { rg = c.createConicGradient(w - Math.PI / 2, cx, cy); RING.forEach(function (s) { rg.addColorStop(s[0], s[1] === '#2c2c30' && !dunkel ? '#d1d1d6' : s[1]); }); }
+    else { rg = c.createLinearGradient(cx - r, cy - r, cx + r, cy + r); rg.addColorStop(0, '#4aa8ff'); rg.addColorStop(0.5, '#ffffff'); rg.addColorStop(1, '#ff5a36'); }
+    c.beginPath(); c.arc(cx, cy, r - lw / 2, 0, 6.2832); c.lineWidth = lw; c.strokeStyle = rg; c.stroke();
+    // Knauf
+    var kr = r - lw * 1.15, kg = c.createRadialGradient(cx, cy - kr * 0.45, 0, cx, cy, kr);
+    kg.addColorStop(0, dunkel ? '#4a4a4f' : '#ffffff'); kg.addColorStop(1, dunkel ? '#26262a' : '#e3e3e8');
+    c.beginPath(); c.arc(cx, cy, kr, 0, 6.2832); c.fillStyle = kg; c.fill();
+    c.lineWidth = 1; c.strokeStyle = dunkel ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.06)'; c.stroke();
+    // Symbol in Silber (dunkel) bzw. Graphit (hell)
+    var p = ICON[o.symbol] || ICON.spielen, k = kr * 0.96 / 12 * 0.5;
+    if (window.Path2D) {
+      c.translate(cx - 12 * k, cy - 12 * k); c.scale(k, k);
+      var sg = c.createLinearGradient(0, 3, 0, 21);
+      sg.addColorStop(0, dunkel ? '#ffffff' : '#7c7c82'); sg.addColorStop(1, dunkel ? '#b4b4ba' : '#2c2c30');
+      c.fillStyle = sg; c.fill(new Path2D(p));
+    }
+    c.restore();
+  }
   function symbol(name, groesse) {
     var g = groesse || 20;
     return '<svg class="a-symbol" viewBox="0 0 24 24" width="' + g + '" height="' + g + '" aria-hidden="true" focusable="false">' + (S[name] || '') + '</svg>';
@@ -107,7 +147,7 @@
 
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
-  window.Apfel = { TOENE: TOENE, REIHE: REIHE, FARBEN: FARBEN, farben: farben, SCHRIFT: SCHRIFT, glas: glas, symbol: symbol, SYMBOLE: S };
+  window.Apfel = { TOENE: TOENE, REIHE: REIHE, FARBEN: FARBEN, farben: farben, SCHRIFT: SCHRIFT, glas: glas, ring: ring, symbol: symbol, SYMBOLE: S };
 
   // Große Momente (früher Krakel- oder Leuchtschrift) sind schlichter, fetter Text; Ränder von Hand gibt es nicht
   if (window.Plan) {
