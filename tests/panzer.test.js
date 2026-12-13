@@ -1295,3 +1295,28 @@ test('Teamspiel: 6 s bis zum Wiedereinstieg (mit und ohne Demo), ohne Team weite
     ok(G(`modeDesc()`).startsWith('Nach 2 Sekunden'), G(`modeDesc()`));
   } finally { G(`demo = false; teamMode = false; tankCount = 2; modeKey = 'classic'; state = 'title'`); }
 });
+
+// ---------- Apfel: Apple-Look (iOS-Systemfarben), Panzer behalten ihre Farben ----------
+// Panzerfarben vom 2026-12-12 (Robin hat sie ausdrücklich zurückgeholt): hell aus PDEF, dunkel aus THEMES.dark.p
+const PANZER_HELL = [['#1f6f86', '#185a6d'], ['#d0553a', '#a8402a'], ['#2e8b57', '#256f46'], ['#e0861a', '#b56a12'], ['#6a4fb0', '#563f91'], ['#d66a8c', '#b0536f']];
+const PANZER_DUNKEL = [['#4fb3cf', '#73c6dd'], ['#f07a5c', '#f59a82'], ['#5fcf8a', '#85dda6'], ['#f0a83a', '#f5c06a'], ['#9c86e8', '#b6a5f0'], ['#f08fae', '#f4aec6']];
+test('Apfel: Flächen in iOS-Systemfarben, kein Rummel-Lack mehr', () => {
+  eq(G(`THEMES.light.sheet`), '#FFFFFF'); eq(G(`THEMES.light.paper`), '#F2F2F7');
+  eq(G(`THEMES.dark.sheet`), '#1C1C1E'); eq(G(`THEMES.dark.paper`), '#000000');
+  eq(G(`typeof THEMES.light.r`), 'undefined', 'Rummel-Lack hell'); eq(G(`typeof THEMES.dark.r`), 'undefined', 'Rummel-Lack dunkel');
+  ok(G(`typeof Apfel === 'object' && typeof Rummel === 'undefined'`), 'Apfel geladen, Rummel nicht');
+  ok(!G(`[...document.querySelectorAll('link[rel=stylesheet],script[src]')].some(e => /rummel|mali/i.test(e.getAttribute('href') || e.getAttribute('src')))`), 'Rummel-Dateien geladen');
+  ok(!G(`/Mali|Caveat|Permanent/.test(UI + MONO)`), 'alte Schrift auf der Zeichenfläche');
+  ok(G(`document.querySelector('#lobby .card').classList.contains('a-sheet')`), 'Online-Karte ist kein Sheet');
+});
+test('Apfel: Panzer behalten ihre Farben (PDEF, Ketten, Turm)', () => {
+  try {
+    G(`applyTheme('light')`);
+    eq(G(`PDEF.map(d => [d.color, d.ink])`), PANZER_HELL, 'PDEF hell');
+    eq(G(`THEMES.light.p`), PANZER_HELL); eq(G(`THEMES.dark.p`), PANZER_DUNKEL);
+    eq(G(`[THEMES.light.kette, THEMES.light.glied, THEMES.light.turm, THEMES.dark.kette, THEMES.dark.glied, THEMES.dark.turm]`),
+      ['#2b2620', 'rgba(243,238,227,0.45)', '#fbf8f1', '#d4d0c5', 'rgba(26,29,27,0.55)', '#222624']);
+    G(`applyTheme('dark')`);
+    eq(G(`PDEF.map(d => [d.color, d.ink])`), PANZER_DUNKEL, 'PDEF dunkel');
+  } finally { G(`applyTheme('light')`); }
+});
