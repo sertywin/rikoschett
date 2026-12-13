@@ -56,9 +56,11 @@ komplett raus, so wie der Rummel damals den Papier-Look ersetzt hat (nicht hinte
 | Blau (Akzent) | `#007AFF` | `#0A84FF` |
 | Rot / Grün / Orange / Gelb | `#FF3B30` `#34C759` `#FF9500` `#FFCC00` | `#FF453A` `#30D158` `#FF9F0A` `#FFD60A` |
 | Türkis / Lila / Indigo / Pink | `#30B0C7` `#AF52DE` `#5856D6` `#FF2D55` | `#40C8E0` `#BF5AF2` `#5E5CE6` `#FF375F` |
-- Spieler 1–4 (`--p1…--p4`): Türkis, Rot, Grün, Lila. Wo ein Farbtest Kontrast für Schrift verlangt, die
-  Apple-Variante „Kontrast erhöhen“ (hell: Türkis `#008299`, Rot `#D70015`, Grün `#248A3D`, Lila `#8944AB`;
-  dunkel: `#5DE6FF`, `#FF6961`, `#30DB5B`, `#DA8FFF`).
+- Profilfarben (eine Tabelle für alle Seiten): hell `blau #007AFF, rot #FF3B30, gruen #248A3D, orange #E07800,
+  lila #AF52DE, pink #FF2D55, gelb #A88300, braun #A2845E`; dunkel die Apple-Werte `#0A84FF #FF453A #30D158 #FF9F0A
+  #BF5AF2 #FF375F #FFD60A #AC8E68`. Hell sind Grün, Orange und Gelb abgedunkelt, weil Apples Werte auf Weiß die
+  Farbtests (Kontrast ≥ 2,2) nicht schaffen. Spieler 1–4 (`--p1…--p4`) = Blau, Rot, Grün, Lila.
+- Rikoschett-Panzer behalten ihre Farben (am 2026-12-12 ausdrücklich zurückgeholt).
 - Die alten Variablennamen (`--sheet`, `--paper`, `--desk`, `--ink`, `--text-2`, `--muted`, `--line`,
   `--line-strong`, `--p1…--p4`, `--hot`, `--ui`, `--mono`) bleiben und zeigen auf die Apple-Werte, damit jede Seite
   sie übernimmt.
