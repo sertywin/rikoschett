@@ -44,8 +44,11 @@
   function thema() { return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
   function farben() { return FARBEN[thema()]; }
 
-  // Glas auf der Zeichenfläche: etwas dichter als F.glas im CSS, weil dort die Unschärfe fehlt; halbdurchsichtige Fläche, weicher Schatten, Lichtkante oben, feiner Rand.
-  // Echte Unschärfe gibt es dort nicht; die Fläche ist dafür etwas dichter als im CSS.
+  // Glas auf der Zeichenfläche: halbdurchsichtige Fläche, weicher Schatten, Lichtkante oben, feiner Rand. Echte Unschärfe
+  // gibt es dort nicht, die Fläche ist dafür etwas dichter als F.glas im CSS. Mit „Transparenz reduzieren“ (oder der
+  // Testklasse a-ohne-glas) fest wie im CSS: #F9F9F9 bzw. #2C2C2E, ohne Glanz.
+  var wenigerGlas = window.matchMedia ? matchMedia('(prefers-reduced-transparency: reduce)') : null;
+  function fest() { return (wenigerGlas && wenigerGlas.matches) || root.classList.contains('a-ohne-glas'); }
   function kapsel(c, x, y, w, h, r) {
     r = Math.max(0, Math.min(r, w / 2, h / 2));
     c.beginPath();
@@ -55,13 +58,14 @@
   function glas(c, x, y, w, h, r, o) {
     o = o || {};
     var F = FARBEN[o.dunkel === undefined ? thema() : (o.dunkel ? 'dark' : 'light')];
-    var dunkel = F === FARBEN.dark;
+    var dunkel = F === FARBEN.dark, ohne = fest();
     c.save();
     kapsel(c, x, y, w, h, r);
     c.shadowColor = F.schatten; c.shadowBlur = 24; c.shadowOffsetY = 8;
-    c.fillStyle = o.tint || (dunkel ? 'rgba(44,44,46,0.82)' : 'rgba(255,255,255,0.86)');
+    c.fillStyle = o.tint || (ohne ? (dunkel ? '#2C2C2E' : '#F9F9F9') : dunkel ? 'rgba(44,44,46,0.82)' : 'rgba(255,255,255,0.86)');
     c.fill();
     c.shadowColor = 'transparent';
+    if (ohne) { c.lineWidth = 1; c.strokeStyle = F.glasRand; c.stroke(); c.restore(); return; }
     // Glanz: oben heller, zur Mitte hin weg
     var g = c.createLinearGradient(0, y, 0, y + h);
     g.addColorStop(0, dunkel ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.55)');
