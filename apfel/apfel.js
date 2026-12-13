@@ -12,6 +12,10 @@
 //   Apfel.figur(farbe, groesse, o) – Figur zur Profilfarbe (eigene Form je Farbe) als SVG-Zeichenkette
 //   Apfel.figurBild(farbe, groesse, dunkel) – dieselbe Figur als Bild für Zeichenflächen (null, solange sie lädt)
 //   Apfel.symbol(name, groesse)  : Symbol im Stil von SF Symbols als SVG-Zeichenkette (currentColor)
+//   Apfel.ruhig()                : true bei „Bewegung reduzieren“ (dann kein Wackeln, Zoomen, Pulsieren)
+//   Apfel.mehrKontrast()         : true bei „Kontrast erhöhen“; farben() liefert dann die kräftigeren Werte
+//   Von selbst: Sheets (.a-sheet) wachsen aus dem Knopf, der sie geöffnet hat; Scroll-Rand unter Leiste und Los;
+//   in Chromium brechen kleine Glasknöpfe das Licht am Rand (Safari behält die Unschärfe).
 (function () {
   var root = document.documentElement;
   root.classList.add('apfel');
@@ -44,8 +48,20 @@
   };
   var SCHRIFT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", system-ui, sans-serif';
 
+  // Kontrast erhöhen (wie iOS): kräftigere Systemfarben, deckendere Zweittexte, Glas fast deckend mit Rand.
+  // farben() und glas() nehmen diese Werte, wenn die Einstellung an ist (oder die Testklasse a-mehr-kontrast).
+  var KONTRAST = {
+    light: Object.assign({}, FARBEN.light, { blau: '#0040DD', rot: '#D70015', gruen: '#248A3D', orange: '#C93400', lila: '#8944AB', pink: '#D30F45', indigo: '#3634A3',
+      label2: 'rgba(60,60,67,0.85)', label3: 'rgba(60,60,67,0.6)', trenner: 'rgba(60,60,67,0.6)', fuell3: 'rgba(118,118,128,0.2)',
+      glas: 'rgba(255,255,255,0.92)', glasRand: 'rgba(60,60,67,0.6)' }),
+    dark: Object.assign({}, FARBEN.dark, { blau: '#409CFF', rot: '#FF6961', gruen: '#30DB5B', orange: '#FFB340', lila: '#DA8FFF', pink: '#FF6482', indigo: '#7D7AFF',
+      label2: 'rgba(235,235,245,0.85)', label3: 'rgba(235,235,245,0.6)', trenner: 'rgba(124,124,128,0.9)', fuell3: 'rgba(118,118,128,0.36)',
+      glas: 'rgba(44,44,46,0.94)', glasRand: 'rgba(235,235,245,0.6)' })
+  };
+  var mehrKontrastMq = window.matchMedia ? matchMedia('(prefers-contrast: more)') : null;
+  function mehrKontrast() { return (mehrKontrastMq && mehrKontrastMq.matches) || root.classList.contains('a-mehr-kontrast'); }
   function thema() { return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
-  function farben() { return FARBEN[thema()]; }
+  function farben(th) { return (mehrKontrast() ? KONTRAST : FARBEN)[th || thema()]; }
 
   // Glas auf der Zeichenfläche: halbdurchsichtige Fläche, weicher Schatten, Lichtkante oben, feiner Rand. Echte Unschärfe
   // gibt es dort nicht, die Fläche ist dafür etwas dichter als F.glas im CSS. Mit „Transparenz reduzieren“ (oder der
@@ -60,15 +76,15 @@
   }
   function glas(c, x, y, w, h, r, o) {
     o = o || {};
-    var F = FARBEN[o.dunkel === undefined ? thema() : (o.dunkel ? 'dark' : 'light')];
-    var dunkel = F === FARBEN.dark, ohne = fest();
+    var th = o.dunkel === undefined ? thema() : (o.dunkel ? 'dark' : 'light');
+    var F = farben(th), dunkel = th === 'dark', kontrast = mehrKontrast(), ohne = fest() || kontrast;
     c.save();
     kapsel(c, x, y, w, h, r);
     c.shadowColor = F.schatten; c.shadowBlur = 24; c.shadowOffsetY = 8;
     c.fillStyle = o.tint || (ohne ? (dunkel ? '#2C2C2E' : '#F9F9F9') : dunkel ? 'rgba(44,44,46,0.82)' : 'rgba(255,255,255,0.86)');
     c.fill();
     c.shadowColor = 'transparent';
-    if (ohne) { c.lineWidth = 1; c.strokeStyle = F.glasRand; c.stroke(); c.restore(); return; }
+    if (ohne) { c.lineWidth = kontrast ? 1.5 : 1; c.strokeStyle = F.glasRand; c.stroke(); c.restore(); return; }
     // Glanz: oben heller, zur Mitte hin weg
     var g = c.createLinearGradient(0, y, 0, y + h);
     g.addColorStop(0, dunkel ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.55)');
@@ -243,7 +259,8 @@
 
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
-  window.Apfel = { TOENE: TOENE, REIHE: REIHE, FARBEN: FARBEN, farben: farben, SCHRIFT: SCHRIFT, glas: glas, ring: ring, symbol: symbol, SYMBOLE: S, figur: figur, figurBild: figurBild, FIGUREN: FIGUREN };
+  window.Apfel = { TOENE: TOENE, REIHE: REIHE, FARBEN: FARBEN, farben: farben, SCHRIFT: SCHRIFT, glas: glas, ring: ring, symbol: symbol, SYMBOLE: S, figur: figur, figurBild: figurBild, FIGUREN: FIGUREN,
+    ruhig: function () { return !!(ruhig && ruhig.matches); }, mehrKontrast: mehrKontrast };
 
   // Große Momente (früher Krakel- oder Leuchtschrift) sind schlichter, fetter Text; Ränder von Hand gibt es nicht
   if (window.Plan) {
@@ -261,4 +278,141 @@
       return b;
     };
   }
+  // ---------- Bewegung und Glas zum Anfassen ----------
+  // (nur in einem echten Browser; der Mini-Browser der Node-Tests hat kein DOM)
+  if (typeof document.createElement !== 'function' || typeof document.addEventListener !== 'function') return;
+  var bereit = function (f) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', f); else f(); };
+
+  // Scroll-Rand: zwei feste Bänder (apfel.css .a-rand), sichtbar nur, wenn Inhalt unter der Leiste oben bzw. unter
+  // Los liegt. Seiten, die nicht scrollen (Spiele), bekommen nie ein Band.
+  bereit(function () {
+    var oben = document.createElement('div'), unten = document.createElement('div');
+    oben.className = 'a-rand oben'; unten.className = 'a-rand unten';
+    oben.setAttribute('aria-hidden', 'true'); unten.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(oben); document.body.appendChild(unten);
+    var plan = 0;
+    // Was scrollt: die Seite selbst oder (Hakenschlag, Rauswurf) eine Ebene, in der Los liegt
+    var scroller = function () {
+      var los = document.querySelector('.a-los:not([hidden])');
+      for (var e = los && los.parentElement; e && e !== document.body && e !== root; e = e.parentElement) {
+        var oy = getComputedStyle(e).overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && e.scrollHeight > e.clientHeight + 1) return e;
+      }
+      return document.scrollingElement || root;
+    };
+    var pruefen = function () {
+      plan = 0;
+      // Scrollt eine eigene Ebene (Menü in Hakenschlag, Rauswurf), liegen Zurück und Los in deren Stapel: ein Band
+      // auf Seitenebene läge über ihnen. Dann kein Band.
+      var se = scroller(), seite = se === document.scrollingElement || se === root;
+      var y = seite ? se.scrollTop : 0, rest = seite ? se.scrollHeight - y - innerHeight : 0;
+      var los = document.querySelector('.a-los:not([hidden])');
+      root.classList.toggle('a-unter-leiste', y > 2 && !!document.querySelector('.a-leiste'));
+      root.classList.toggle('a-unter-los', rest > 2 && !!los && los.getClientRects().length > 0);
+    };
+    var bald = function () { if (!plan) plan = requestAnimationFrame(pruefen); };
+    document.addEventListener('scroll', bald, { passive: true, capture: true }); addEventListener('resize', bald);
+    new MutationObserver(bald).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+    if (window.ResizeObserver) new ResizeObserver(bald).observe(document.body);
+    pruefen();
+  });
+
+  // Morphing: ein Sheet wächst aus dem Knopf, der es gerade geöffnet hat (wie Liquid Glass in iOS 26). Merkt sich den
+  // zuletzt gedrückten Knopf; startet kurz danach die Einblende-Animation eines .a-sheet, ersetzt sie eine Feder vom
+  // Knopf aus: Position und Größe gleiten vom Knopf zum Sheet, der Inhalt blendet erst danach ein. Ohne Knopf
+  // (Spielende, Taste Esc) bleibt das normale Hereingleiten. Bei „Bewegung reduzieren“ gar keine Bewegung.
+  var gedrueckt = null;
+  var merken = function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('button,a,[role="button"],.a-kachel,label') : null;
+    if (t) gedrueckt = { el: t, rect: t.getBoundingClientRect(), zeit: performance.now() };
+  };
+  document.addEventListener('pointerdown', merken, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') merken({ target: document.activeElement }); }, true);
+  var MORPH = 'cubic-bezier(.32,.72,0,1)';
+  try { if (CSS.supports('transition-timing-function', 'linear(0,1)')) MORPH = 'linear(0,0.033,0.114,0.221,0.337,0.453,0.561,0.657,0.74,0.81,0.866,0.91,0.944,0.969,0.988,1,1.008,1.012,1.015,1.015,1.015,1.013,1.012,1.01,1.008,1.006,1.005,1.004,1)'; } catch (e) {}
+  document.addEventListener('animationstart', function (e) {
+    if (e.animationName !== 'a-sheet' || !e.target.animate) return;
+    var g = gedrueckt; gedrueckt = null;
+    if (!g || performance.now() - g.zeit > 1000 || window.Apfel.ruhig()) return;
+    var s = e.target, k = g.rect;
+    if (!k.width || !k.height || s.contains(g.el)) return;
+    // die CSS-Animation (Hereingleiten von unten) abbrechen, dann vom Knopf aus federn
+    s.getAnimations().forEach(function (a) { if (a.animationName === 'a-sheet') a.cancel(); });
+    var r = s.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    var dx = (k.left + k.width / 2) - (r.left + r.width / 2), dy = (k.top + k.height / 2) - (r.top + r.height / 2);
+    var sx = Math.max(0.05, k.width / r.width), sy = Math.max(0.05, k.height / r.height);
+    var radius = parseFloat(getComputedStyle(s).borderTopLeftRadius) || 34;
+    s.animate([
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')', borderRadius: (k.height / 2 / sy) + 'px / ' + (k.height / 2 / sy) + 'px', opacity: 0.85 },
+      { transform: 'none', borderRadius: radius + 'px', opacity: 1 }
+    ], { duration: 560, easing: MORPH });
+    Array.prototype.forEach.call(s.children, function (kind) {
+      kind.animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
+    });
+  }, true);
+
+  // Lichtbrechung am Glasrand (nur Chromium: nur dort wirkt ein SVG-Filter in backdrop-filter; Safari und Firefox
+  // behalten die normale Unschärfe). Nur für kleine Knöpfe der Bedienebene, nie über dem laufenden Spiel, nicht bei
+  // „Transparenz reduzieren“ oder „Kontrast erhöhen“. Jede Form (Kreis, Kapsel je Breite) bekommt ihre eigene Karte:
+  // am Rand werden die Pixel dahinter nach außen gezogen wie Licht an einer gewölbten Glaskante, innen bleibt alles.
+  var BRECHUNG = '.a-zurueck,.a-kapsel,body > .theme-toggle,body > .sound-toggle,.a-rund,.a-los .plan-go,.a-los .a-knopf';
+  var chromium = !!(navigator.userAgentData && navigator.userAgentData.brands &&
+    navigator.userAgentData.brands.some(function (b) { return /Chromium/.test(b.brand); }));
+  var filterSvg = null, filterFertig = {};
+  function brechKarte(w, h, rand) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var g = c.getContext('2d'), d = g.createImageData(w, h), r = h / 2;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var px = x + 0.5, py = y + 0.5, cx = Math.min(Math.max(px, r), w - r), ddx = px - cx, ddy = py - r, dist = Math.sqrt(ddx * ddx + ddy * ddy);
+      var t = Math.max(0, 1 - (r - dist) / rand), stark = Math.min(1, t * t), nx = dist ? ddx / dist : 0, ny = dist ? ddy / dist : 0, i = (y * w + x) * 4;
+      d.data[i] = 128 - nx * stark * 127; d.data[i + 1] = 128 - ny * stark * 127; d.data[i + 2] = 128; d.data[i + 3] = 255;
+    }
+    g.putImageData(d, 0, 0); return c.toDataURL();
+  }
+  function brechFilter(w, h) {
+    var id = 'a-brechung-' + w + 'x' + h;
+    if (filterFertig[id]) return id;
+    if (!filterSvg) {
+      filterSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      filterSvg.setAttribute('aria-hidden', 'true');
+      filterSvg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+      document.body.appendChild(filterSvg);
+    }
+    var rand = Math.min(h / 2, Math.max(8, h * 0.32));
+    var f = document.createElementNS('http://www.w3.org/2000/svg', 'filter');
+    f.setAttribute('id', id); f.setAttribute('x', '0'); f.setAttribute('y', '0'); f.setAttribute('width', w); f.setAttribute('height', h);
+    f.setAttribute('filterUnits', 'userSpaceOnUse'); f.setAttribute('primitiveUnits', 'userSpaceOnUse'); f.setAttribute('color-interpolation-filters', 'sRGB');
+    f.innerHTML = '<feImage href="' + brechKarte(w, h, rand) + '" x="0" y="0" width="' + w + '" height="' + h + '" preserveAspectRatio="none" result="k"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="k" scale="' + Math.round(h * 0.7) + '" xChannelSelector="R" yChannelSelector="G"/>';
+    filterSvg.appendChild(f);
+    filterFertig[id] = true;
+    return id;
+  }
+  function brechen(el) {
+    var aus = fest() || mehrKontrast() || el.closest('.a-sheet');
+    var w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
+    if (aus || !w || !h || h > 72 || w > 480) { el.style.removeProperty('backdrop-filter'); el.style.removeProperty('-webkit-backdrop-filter'); el.classList.remove('a-bricht'); return; }
+    var wert = 'url(#' + brechFilter(w, h) + ') blur(5px) saturate(180%)';
+    if (el.style.backdropFilter !== wert) { el.style.backdropFilter = wert; el.classList.add('a-bricht'); }
+  }
+  if (chromium && window.ResizeObserver) bereit(function () {
+    var ro = new ResizeObserver(function (eintraege) { eintraege.forEach(function (e) { brechen(e.target); }); });
+    var gesehen = typeof WeakSet === 'function' ? new WeakSet() : null;
+    var suchen = function () {
+      document.querySelectorAll(BRECHUNG).forEach(function (el) {
+        if (gesehen && gesehen.has(el)) return;
+        if (gesehen) gesehen.add(el);
+        ro.observe(el);
+      });
+    };
+    suchen();
+    var plan = 0;
+    new MutationObserver(function () { if (!plan) plan = setTimeout(function () { plan = 0; suchen(); }, 120); })
+      .observe(document.body, { childList: true, subtree: true });
+    // Einstellungen geändert (Transparenz, Kontrast, Testklassen): alle neu prüfen
+    var neu = function () { document.querySelectorAll(BRECHUNG).forEach(brechen); };
+    [wenigerGlas, mehrKontrastMq].forEach(function (mq) { if (mq && mq.addEventListener) mq.addEventListener('change', neu); });
+    new MutationObserver(neu).observe(root, { attributes: true, attributeFilter: ['class'] });
+  });
 })();

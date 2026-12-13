@@ -29,6 +29,7 @@
   --a-mono:ui-monospace,"SF Mono","JetBrains Mono",monospace;
   /* Federn wie in iOS */
   --a-feder:cubic-bezier(.32,.72,0,1); --a-druck:cubic-bezier(.2,.8,.2,1.1);
+  --a-sprung:var(--a-druck); --a-morph:var(--a-feder);   /* echte Federn weiter unten, wo der Browser linear() kann */
   /* Radien wie iOS 26 */
   --a-r-gruppe:26px; --a-r-kachel:22px; --a-r-klein:16px; --a-r-sheet:34px;
   /* Abstand oben unter der Leiste (12 + 44 + 20: dort beginnt der Large Title) und unten über dem Los
@@ -63,7 +64,7 @@
   --a-abdunkeln:rgba(0,0,0,.48);
   --a-glas:rgba(44,44,46,.55); --a-glas-dicht:rgba(36,36,38,.82);
   --a-glas-glanz:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 52%);
-  --a-glas-schatten:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 .5px rgba(255,255,255,.1),0 0 0 .5px rgba(0,0,0,.5),0 8px 32px rgba(0,0,0,.45);
+  --a-glas-schatten:inset 0 1px 0 rgba(255,255,255,.24),inset 0 0 0 .5px rgba(255,255,255,.1),0 0 0 .5px rgba(255,255,255,.12),0 8px 32px rgba(0,0,0,.45);
   --a-karte-schatten:0 0 0 .5px rgba(255,255,255,.06);
 
   --line:rgba(84,84,88,.4);
@@ -71,6 +72,14 @@
   --p3:#30D158; --p3-soft:rgba(48,209,88,.28); --p4:#BF5AF2; --p4-soft:rgba(191,90,242,.28);
   --shadow-1:rgba(0,0,0,.3); --shadow-2:rgba(0,0,0,.45); --shadow-3:rgba(0,0,0,.6);
   color-scheme:dark;
+}
+/* Federn wie in iOS als Kurve (gedämpfte Schwingung, abgetastet): --a-sprung federt sichtbar nach (Drücken),
+   --a-morph kaum (Sheet wächst aus dem Knopf) */
+@supports (transition-timing-function:linear(0,1)){
+  :root:root{
+    --a-sprung:linear(0,0.059,0.199,0.377,0.559,0.724,0.86,0.962,1.032,1.074,1.092,1.094,1.085,1.07,1.052,1.036,1.021,1.009,1.001,0.995,0.992,0.991,0.991,0.992,0.994,0.996,0.997,0.998,1);
+    --a-morph:linear(0,0.033,0.114,0.221,0.337,0.453,0.561,0.657,0.74,0.81,0.866,0.91,0.944,0.969,0.988,1,1.008,1.012,1.015,1.015,1.015,1.013,1.012,1.01,1.008,1.006,1.005,1.004,1);
+  }
 }
 /* Ohne Glas: Browser ohne backdrop-filter, „Transparenz reduzieren“, oder die Testklasse a-ohne-glas */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
@@ -83,6 +92,27 @@
 }
 :root:root.a-ohne-glas{--a-glas:#F9F9F9;--a-glas-dicht:#F9F9F9;--a-glas-glanz:none;--a-glas-blur:none}
 :root:root.a-ohne-glas[data-theme="dark"]{--a-glas:#2C2C2E;--a-glas-dicht:#2C2C2E;--a-glas-glanz:none}
+
+/* Kontrast erhöhen (wie iOS): kräftigere Systemfarben, deckendere Zweittexte und Trenner, Glas fast deckend mit
+   sichtbarem Rand. Testklasse: a-mehr-kontrast */
+@media (prefers-contrast:more){
+  :root:root{--a-blau:#0040DD;--a-rot:#D70015;--a-gruen:#248A3D;--a-orange:#C93400;--a-lila:#8944AB;--a-pink:#D30F45;--a-indigo:#3634A3;
+    --a-label2:rgba(60,60,67,.85);--a-label3:rgba(60,60,67,.6);--a-trenner:rgba(60,60,67,.6);--a-fuell3:rgba(118,118,128,.2);
+    --a-glas:rgba(255,255,255,.92);--a-glas-dicht:rgba(252,252,253,.95);--a-glas-glanz:none;
+    --a-glas-schatten:inset 0 0 0 1px rgba(60,60,67,.6),0 8px 32px rgba(0,0,0,.12);--p1:#0040DD}
+  :root:root[data-theme="dark"]{--a-blau:#409CFF;--a-rot:#FF6961;--a-gruen:#30DB5B;--a-orange:#FFB340;--a-lila:#DA8FFF;--a-pink:#FF6482;--a-indigo:#7D7AFF;
+    --a-label2:rgba(235,235,245,.85);--a-label3:rgba(235,235,245,.6);--a-trenner:rgba(124,124,128,.9);--a-fuell3:rgba(118,118,128,.36);
+    --a-glas:rgba(44,44,46,.94);--a-glas-dicht:rgba(44,44,46,.96);
+    --a-glas-schatten:inset 0 0 0 1px rgba(235,235,245,.6),0 8px 32px rgba(0,0,0,.45);--p1:#409CFF}
+}
+:root:root.a-mehr-kontrast{--a-blau:#0040DD;--a-rot:#D70015;--a-gruen:#248A3D;--a-orange:#C93400;--a-lila:#8944AB;--a-pink:#D30F45;--a-indigo:#3634A3;
+  --a-label2:rgba(60,60,67,.85);--a-label3:rgba(60,60,67,.6);--a-trenner:rgba(60,60,67,.6);--a-fuell3:rgba(118,118,128,.2);
+  --a-glas:rgba(255,255,255,.92);--a-glas-dicht:rgba(252,252,253,.95);--a-glas-glanz:none;
+  --a-glas-schatten:inset 0 0 0 1px rgba(60,60,67,.6),0 8px 32px rgba(0,0,0,.12);--p1:#0040DD}
+:root:root.a-mehr-kontrast[data-theme="dark"]{--a-blau:#409CFF;--a-rot:#FF6961;--a-gruen:#30DB5B;--a-orange:#FFB340;--a-lila:#DA8FFF;--a-pink:#FF6482;--a-indigo:#7D7AFF;
+  --a-label2:rgba(235,235,245,.85);--a-label3:rgba(235,235,245,.6);--a-trenner:rgba(124,124,128,.9);--a-fuell3:rgba(118,118,128,.36);
+  --a-glas:rgba(44,44,46,.94);--a-glas-dicht:rgba(44,44,46,.96);
+  --a-glas-schatten:inset 0 0 0 1px rgba(235,235,245,.6),0 8px 32px rgba(0,0,0,.45);--p1:#409CFF}
 
 /* ---------- Grundlage ---------- */
 html.apfel{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;
@@ -127,17 +157,17 @@ body:has(> .sound-toggle) .a-leiste{padding-right:calc(max(16px,env(safe-area-in
 .a-zurueck{display:inline-flex;align-items:center;gap:4px;height:44px;padding:0 16px 0 10px;border-radius:999px;box-sizing:border-box;
   background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);box-shadow:var(--a-glas-schatten);
   color:var(--a-label);font:500 17px/22px var(--a-schrift);letter-spacing:-.43px;text-decoration:none;white-space:nowrap;cursor:pointer;
-  transition:transform .4s var(--a-druck),opacity .2s}
+  transition:transform .5s var(--a-sprung),opacity .2s}
 .a-zurueck::before{content:"";width:20px;height:20px;background:currentColor;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4.5 7.5 12l7.5 7.5' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 4.5 7.5 12l7.5 7.5' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
-.a-zurueck:active{transform:scale(.94)}
+.a-zurueck:active{transform:scale(1.06)}
 /* Textknopf in der Leiste (Demo, Steuerung …): Glas-Kapsel 44 hoch; eingeschaltet in Blau */
 .a-kapsel{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 16px;border:0;border-radius:999px;box-sizing:border-box;
   background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);box-shadow:var(--a-glas-schatten);
-  color:var(--a-label);font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;white-space:nowrap;cursor:pointer;transition:transform .4s var(--a-druck),opacity .2s}
+  color:var(--a-label);font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;white-space:nowrap;cursor:pointer;transition:transform .5s var(--a-sprung),opacity .2s}
 .a-kapsel[aria-pressed="true"]{color:var(--a-blau)}
-.a-kapsel:active{transform:scale(.94)}
+.a-kapsel:active{transform:scale(1.06)}
 .a-kapsel[hidden]{display:none}
 /* plan.js gibt Knöpfen mit aria-pressed data-hand; die Demo-Regel aus plan.css (gewählt = durchsichtig) gilt nicht für Glas */
 :root:root .a-glas[data-hand][aria-pressed],:root:root .a-kapsel[data-hand][aria-pressed]{background:var(--a-glas-glanz),var(--a-glas);
@@ -146,9 +176,9 @@ body:has(> .sound-toggle) .a-leiste{padding-right:calc(max(16px,env(safe-area-in
 /* Hell/Dunkel, Ton, runde Leistenknöpfe: Glas-Kreis 44 px */
 :root:root .theme-toggle,:root:root .sound-toggle,:root:root .a-rund{width:44px;height:44px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;
   cursor:pointer;color:var(--a-label);background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
-  box-shadow:var(--a-glas-schatten);transition:transform .4s var(--a-druck),opacity .2s}
+  box-shadow:var(--a-glas-schatten);transition:transform .5s var(--a-sprung),opacity .2s}
 :root:root .theme-toggle:hover,:root:root .sound-toggle:hover,:root:root .a-rund:hover{color:var(--a-label);background:var(--a-glas-glanz),var(--a-glas)}
-:root:root .theme-toggle:active,:root:root .sound-toggle:active,:root:root .a-rund:active{transform:scale(.9)}
+:root:root .theme-toggle:active,:root:root .sound-toggle:active,:root:root .a-rund:active{transform:scale(1.08)}
 :root:root .theme-toggle svg,:root:root .sound-toggle svg,:root:root .a-rund svg{width:20px;height:20px;filter:none}
 
 /* ---------- Inhalt (flach) ---------- */
@@ -158,7 +188,7 @@ body:has(> .sound-toggle) .a-leiste{padding-right:calc(max(16px,env(safe-area-in
 .a-kopf:first-child,:root:root .plan-step:first-child{margin-top:0}
 /* Nummer der Schritte: nur für Vorleseprogramme */
 :root:root .plan-step i{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);border:0;padding:0}
-:root:root .plan-step small{font:inherit;color:var(--a-label3);letter-spacing:inherit}
+:root:root .plan-step small{font:inherit;color:var(--a-label2);letter-spacing:inherit}
 :root:root .plan-step small::before{content:"· "}
 .a-kopf-fuss{margin:8px 0 0;padding:0 16px;font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2)}
 
@@ -214,6 +244,10 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04),0 0 0 .5px rgba(0,0,0,.04)}
 :root:root .plan-chip:focus-visible{outline:4px solid var(--a-fokus);outline-offset:1px}
 :root:root .plan-chip.klein{height:22px;min-width:30px;padding:0 9px;font-size:11px;line-height:13px;letter-spacing:.07px}
+/* Trefffläche: unsichtbar auf 44 px Höhe erweitert (Segment 28, klein 22) */
+:root:root .plan-chip{position:relative}
+:root:root .plan-chip::before{content:"";position:absolute;inset:-8px -1px}
+:root:root .plan-chip.klein::before{inset:-11px -1px}
 :root:root .plan-chip:disabled{opacity:.35;background:transparent;color:var(--a-label)}
 :root:root .plan-zeile .plan-k{font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
 /* Segmented Control für Seiten ohne plan.js: <div class="a-segmente" role="radiogroup"><label><input type="radio"><span>…</span></label>…</div>;
@@ -223,6 +257,7 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 .a-segmente label{position:relative;flex:none;min-width:0;cursor:pointer}
 .a-segmente.breit label{flex:1 1 0}
 .a-segmente input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.a-segmente label::before{content:"";position:absolute;inset:-8px -1px}
 .a-segmente span{display:flex;align-items:center;justify-content:center;height:28px;min-width:44px;padding:0 14px;box-sizing:border-box;border-radius:999px;
   text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:500 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label);
   transition:background-color .25s var(--a-feder),box-shadow .25s var(--a-feder)}
@@ -249,9 +284,22 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 :root:root .plan-go.zweit:hover,.a-knopf.glas:hover{background:var(--a-glas-glanz),var(--a-glas);filter:none}
 :root:root .plan-go.zweit:active{box-shadow:var(--a-glas-schatten)}
 :root:root .plan-go.zweit kbd,:root:root .a-knopf.glas kbd{background:var(--a-fuell3);color:var(--a-label)}
+:root:root .a-los .plan-go.zweit,:root:root .a-los .a-knopf.glas,:root:root .a-los .a-knopf.zweit{height:56px}
+/* grauer Zweitknopf im Los-Bereich: dort liegt er frei über dem Inhalt, also eigenes Glas wie Los */
+:root:root .a-los .a-knopf.zweit{background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
+  color:var(--a-label);box-shadow:var(--a-glas-schatten);transition:transform .5s var(--a-sprung),filter .2s}
+:root:root .a-los .a-knopf.zweit:hover{background:var(--a-glas-glanz),var(--a-glas)}
+:root:root .a-los .a-knopf.zweit:active{transform:scale(1.06)}
+:root:root .plan-go.zweit,.a-knopf.glas{transition:transform .5s var(--a-sprung),filter .2s}
+:root:root .plan-go.zweit:active,.a-knopf.glas:active{transform:scale(1.06)}
+/* im Sheet (selbst schon Glas) wird ein Glasknopf flach grau gefüllt: kein Glas auf Glas */
+:root:root .a-sheet .plan-go.zweit,:root:root .a-sheet .a-knopf.glas{background:var(--a-fuell3);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+:root:root .a-sheet .plan-go.zweit:hover,:root:root .a-sheet .a-knopf.glas:hover{background:var(--a-fuell2)}
 /* grau getönt (im Inhalt, wie „Bearbeiten“-Knöpfe), klein, App-Store-„Laden“, Text-Knopf, zerstörend */
 .a-knopf.zweit{background:var(--a-fuell3);color:var(--a-blau);box-shadow:none}
 .a-knopf.zweit:hover{background:var(--a-fuell2);filter:none}
+.a-knopf.klein,.a-knopf.laden{position:relative}
+.a-knopf.klein:not(.a-los *)::before,.a-knopf.laden::before{content:"";position:absolute;inset:-7px -2px}
 .a-knopf.klein{height:34px;padding:0 16px;font-size:15px;line-height:20px;letter-spacing:-.24px;gap:6px}
 .a-knopf.laden{height:30px;min-width:76px;padding:0 16px;background:var(--a-fuell3);color:var(--a-blau);font:700 15px/20px var(--a-schrift);letter-spacing:-.24px;box-shadow:none}
 .a-knopf.laden:hover{background:var(--a-fuell2);filter:none}
@@ -265,11 +313,13 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 :root:root[data-theme="dark"] .a-knopf.zweit kbd,:root:root[data-theme="dark"] .a-knopf.laden kbd,:root:root[data-theme="dark"] .a-knopf.text kbd{background:var(--a-grau4);
   box-shadow:0 0 0 .5px rgba(0,0,0,.6),0 1px 0 .5px rgba(0,0,0,.5)}
 
-/* Los-Bereich: schwebt unten rechts als Glas-Kapsel (8 px Rand), darin Los und Zweitknöpfe wie „Online“.
+/* Los-Bereich: schwebt unten rechts, nur Anordnung (kein Glas auf Glas): Los ist ein eigenes getöntes Glas,
+   Zweitknöpfe wie „Online“ daneben ebenfalls, 8 px Abstand, damit sie als Gruppe wirken.
    Der Inhalt darüber hält unten var(--a-los-platz) frei. Auf dem Handy über die ganze Breite. */
 :root:root .a-los{position:fixed;z-index:20;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));left:auto;
-  display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:nowrap;margin:0;padding:8px;box-sizing:border-box;border-radius:999px;
-  background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);box-shadow:var(--a-glas-schatten)}
+  display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:nowrap;margin:0;padding:0;box-sizing:border-box;border-radius:999px;
+  background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;pointer-events:none}
+:root:root .a-los > *{pointer-events:auto}
 :root:root .a-los[hidden]{display:none}
 :root:root .a-los .plan-go,:root:root .a-los .a-knopf{min-width:0;padding:0 24px}
 :root:root .a-los > :only-child{min-width:200px}
@@ -365,14 +415,43 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 /* Los: Innenkapsel in der Glas-Leiste, Knauf links, Text rechts */
 :root:root .a-los .plan-go:not(.zweit),:root:root .a-los .a-knopf:not(.zweit):not(.glas){
-  --a-knauf-g:40px;--a-icon:var(--a-icon-spielen);position:relative;justify-content:flex-start;gap:12px;padding:0 22px 0 5px;
-  background:var(--a-glasknopf-ton),var(--a-ring-innen);color:var(--a-label);
-  box-shadow:var(--a-glasknopf-innen),var(--a-glasknopf-glut)}
+  --a-knauf-g:44px;--a-icon:var(--a-icon-spielen);position:relative;justify-content:flex-start;gap:12px;padding:0 22px 0 6px;
+  height:56px;background:var(--a-glasknopf-ton),var(--a-ring-innen);color:var(--a-label);
+  -webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
+  box-shadow:var(--a-glasknopf-innen),var(--a-glasknopf-glut),var(--a-glas-schatten);transition:transform .5s var(--a-sprung),filter .2s}
+:root:root .a-los .plan-go:not(.zweit):active,:root:root .a-los .a-knopf:not(.zweit):not(.glas):active{transform:scale(1.05)}
 :root:root .a-los .plan-go:not(.zweit)::after,:root:root .a-los .a-knopf:not(.zweit):not(.glas)::after{background:var(--a-glasknopf-rand)}
 :root:root .a-los .plan-go:not(.zweit):hover,:root:root .a-los .a-knopf:not(.zweit):not(.glas):hover{
   background:var(--a-glasknopf-ton),var(--a-ring-innen);filter:brightness(1.08)}
 :root:root .a-los .plan-go:not(.zweit) kbd,:root:root .a-los .a-knopf:not(.zweit):not(.glas) kbd{
   margin-left:auto;background:var(--a-fuell3);color:var(--a-label);box-shadow:none}
+
+/* Ohne Glas („Transparenz reduzieren“, a-ohne-glas): auch Tönung, Innenschein, Glut und Leuchtrand weg, Los deckend */
+@media (prefers-reduced-transparency:reduce){
+  :root:root{--a-glasknopf-ton:linear-gradient(transparent,transparent);--a-glasknopf-innen:0 0 transparent;--a-glasknopf-glut:0 0 transparent;
+    --a-ring-glut:0 0 transparent;--a-ring-innen:var(--a-glas)}
+  .a-zurueck::after,:root:root .a-los .plan-go:not(.zweit)::after,:root:root .a-los .a-knopf:not(.zweit):not(.glas)::after{display:none}
+}
+:root:root.a-ohne-glas{--a-glasknopf-ton:linear-gradient(transparent,transparent);--a-glasknopf-innen:0 0 transparent;--a-glasknopf-glut:0 0 transparent;
+  --a-ring-glut:0 0 transparent;--a-ring-innen:var(--a-glas)}
+.a-ohne-glas .a-zurueck::after,.a-ohne-glas .a-los .plan-go:not(.zweit)::after,.a-ohne-glas .a-los .a-knopf:not(.zweit):not(.glas)::after{display:none}
+
+/* ---------- Scroll-Rand ----------
+   Läuft Inhalt unter die Leiste oben oder unter Los, wird er dort weich unscharf und blendet aus (wie iOS 26).
+   apfel.js legt die beiden Bänder an und schaltet sie nur ein, wenn wirklich Inhalt darunter liegt (also nie über
+   einem Spiel, das nicht scrollt). Ohne Glas: Verlauf in der Hintergrundfarbe statt Unschärfe. */
+.a-rand{position:fixed;left:0;right:0;pointer-events:none;opacity:0;transition:opacity .25s;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);background:color-mix(in srgb,var(--a-bg) 40%,transparent)}
+.a-rand.oben{top:0;z-index:29;height:var(--a-leiste-platz);
+  -webkit-mask:linear-gradient(#000 45%,transparent);mask:linear-gradient(#000 45%,transparent)}
+.a-rand.unten{bottom:0;z-index:19;height:var(--a-los-platz);
+  -webkit-mask:linear-gradient(transparent,#000 55%);mask:linear-gradient(transparent,#000 55%)}
+html.a-unter-leiste .a-rand.oben,html.a-unter-los .a-rand.unten{opacity:1}
+@media (prefers-reduced-transparency:reduce){.a-rand{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--a-bg)}}
+.a-ohne-glas .a-rand{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--a-bg)}
+
+/* Tastenkappen auf Knöpfen nur mit Tastatur (auf Touch-Geräten weg; Tastentabellen bleiben) */
+@media (hover:none) and (pointer:coarse){:root:root button kbd,:root:root a kbd{display:none}}
 
 /* ---------- Dialoge ---------- */
 .a-abdunkeln{position:fixed;inset:0;background:var(--a-abdunkeln);animation:a-ein .3s var(--a-feder) backwards}
@@ -381,6 +460,7 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   background:var(--a-glas-glanz),var(--a-glas-dicht);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 0 .5px rgba(0,0,0,.08),0 24px 64px rgba(0,0,0,.24);
   animation:a-sheet .4s var(--a-feder) both}
+:root[data-theme="dark"] .a-sheet .a-liste,:root[data-theme="dark"] .a-sheet .a-gruppe{background:var(--a-flaeche3)}
 :root[data-theme="dark"] .a-sheet{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 .5px rgba(255,255,255,.08),0 24px 64px rgba(0,0,0,.6)}
 @keyframes a-sheet{from{transform:translateY(48px);opacity:0}}
 @keyframes a-ein{from{opacity:0}}
@@ -388,7 +468,10 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 @media (prefers-reduced-motion:reduce){
   :root:root .plan-tile,:root:root .plan-chip,:root:root .plan-go,.a-knopf,.a-zurueck,.a-schalter,.a-schalter::before,
   :root:root .theme-toggle,:root:root .sound-toggle,:root:root .a-rund,button.a-zeile,a.a-zeile,.a-feld,.a-kapsel,:root:root .a-kachel,.a-segmente span{transition:none}
-  :root:root .plan-tile:active,:root:root .plan-go:active,.a-knopf:active,.a-zurueck:active,.a-kapsel:active,:root:root .a-kachel:active{transform:none}
+  :root:root .plan-tile:active,:root:root .plan-go:active,.a-knopf:active,.a-zurueck:active,.a-kapsel:active,:root:root .a-kachel:active,
+  :root:root .theme-toggle:active,:root:root .sound-toggle:active,:root:root .a-rund:active,:root:root .a-los .plan-go:not(.zweit):active,
+  :root:root .a-los .a-knopf:not(.zweit):not(.glas):active{transform:none}
+  .a-rand{transition:none}
   :root:root .plan-tile[aria-pressed="true"]::after,:root:root .plan-tile.on::after,:root:root .a-kachel[aria-pressed="true"]::after,
   :root:root .a-kachel:has(input:checked)::after,.a-sheet,.a-abdunkeln{animation:none}
   ::view-transition-old(root),::view-transition-new(root){animation:none}

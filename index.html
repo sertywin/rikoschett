@@ -3071,11 +3071,11 @@ function planSegment(x, y, items, h = 32, size = 13) {
   });
   return total;
 }
-// Abschnittsüberschrift wie in den Einstellungen: Footnote, GROSS, secondaryLabel, 16 eingerückt; Notiz blasser dahinter
+// Abschnittsüberschrift wie in den Einstellungen: Footnote, GROSS, secondaryLabel, 16 eingerückt; Notiz dahinter ebenso (Information, kein tertiaryLabel)
 function planStep(label, note, y) {
   const t = label.toUpperCase();
   text(t, PLAN_X + 16, y, 13, TEXT2, 400, 'left');
-  if (note) text('· ' + note.toUpperCase(), PLAN_X + 22 + textW(t, 13, 400), y, 13, AF.label3, 400, 'left');
+  if (note) text('· ' + note.toUpperCase(), PLAN_X + 22 + textW(t, 13, 400), y, 13, TEXT2, 400, 'left');
 }
 function planTank(def, x, y, a, s = 0.62) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(a); tankBody({ def, tread: 0, flash: 0, weapon: null }); ctx.restore();
@@ -3369,7 +3369,9 @@ function render() {
   if (state !== 'title') hotspots = [];
   if (wallCv.width !== cv.width || wallCv.height !== cv.height) renderWalls();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
+  // Bei „Bewegung reduzieren“ kein Bildschirmwackeln
+  const wk = window.Apfel && Apfel.ruhig && Apfel.ruhig() ? 0 : shake;
+  const sx = (Math.random() - 0.5) * wk, sy = (Math.random() - 0.5) * wk;
   if (sx || sy) { ctx.fillStyle = PAPER; ctx.fillRect(0, 0, cv.width, cv.height); } // beim Wackeln keine Lücke am Rand
   ctx.drawImage(wallCv, sx * K * DPR, sy * K * DPR);
   ctx.setTransform(K * DPR, 0, 0, K * DPR, (VX + sx * K) * DPR, (VY + sy * K) * DPR);
@@ -3400,7 +3402,9 @@ function render() {
       ansage(t1, INK, t2);
     } else if (!paused && goT > 0) {
       ctx.save(); ctx.globalAlpha = goT / 0.6;
-      display('Los', W / 2, H / 2, 88 + (0.6 - goT) * 40, GO); ctx.restore();
+      // Bei „Bewegung reduzieren“ ohne Zoom, nur Ausblenden
+      const ruhig = window.Apfel && Apfel.ruhig && Apfel.ruhig();
+      display('Los', W / 2, H / 2, ruhig ? 100 : 88 + (0.6 - goT) * 40, GO); ctx.restore();
     }
     if (!paused && lastRoundWinner !== -1 && endT > 0) {
       overlay(0.35);

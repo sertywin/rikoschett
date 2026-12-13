@@ -64,7 +64,7 @@
   .card input.a-feld.name{font:400 17px/22px var(--a-schrift);letter-spacing:-.43px;text-indent:0;text-align:left;text-transform:none}
   /* Überschrift über einer Gruppe im Sheet (wie .a-kopf) */
   .label,.or{margin:20px 0 8px;padding:0 4px;font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;text-transform:uppercase;color:var(--a-label2)}
-  .label small{font:inherit;color:var(--a-label3);text-transform:none}
+  .label small{font:inherit;color:var(--a-label2);text-transform:none}
   .or{text-align:center}
   /* Code: groß in Mono auf einer weißen Fläche */
   #codeOut{margin:4px 0 12px;padding:14px 0;border-radius:var(--a-r-klein);background:var(--a-flaeche);color:var(--a-label);
@@ -1911,13 +1911,16 @@ function drawHud() {
     shieldPath(34 + k * 22, 58, 1.0);
     g.fillStyle = k < me.armor ? C.tape : C.F.fuell; g.fill();
   }
-  // Waffen: Symbol, kleine Ziffer, die aktuelle auf einer grauen Kapsel wie ein gewähltes Segment
+  // Waffen: Ziffer (11 px halbfett) und Symbol, die aktuelle auf einer grauen Kapsel wie ein gewähltes Segment.
+  // Fehlende Waffen gedämpft (mind. 3:1 auf dem Glas) und durchgestrichen
   ORDER.forEach((w, k) => {
-    const x = 37 + k * 40, y = 92, has = me.has[w], cur = me.wpn === w;
+    const x = 37 + k * 40, y = 92, has = me.has[w], cur = me.wpn === w, gx = x + 4;
     if (cur) { g.fillStyle = C.F.fuell2; g.beginPath(); g.roundRect(x - 18, y - 15, 36, 30, 10); g.fill(); }
-    g.globalAlpha = has ? 1 : 0.25;
-    wpnGlyph(w, x, y, 0.9, cur ? pcol(myIdx) : C.ink);
-    g.font = '600 9px ' + SF; g.fillStyle = C.text2; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.globalAlpha = has ? 1 : 0.5;
+    wpnGlyph(w, gx, y, 0.8, cur ? pcol(myIdx) : C.ink);
+    if (!has) { g.strokeStyle = C.ink; g.lineWidth = 1.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(gx - 9, y + 8); g.lineTo(gx + 9, y - 8); g.stroke(); }
+    g.globalAlpha = has ? 1 : 0.6;
+    g.font = '600 11px ' + SF; g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'top';
     g.fillText(k + 1, x - 15, y - 13);
     g.globalAlpha = 1;
   });
@@ -2062,7 +2065,9 @@ function drawCount() {
   const n = Math.ceil(countT / 0.8), txt = countT > 0 ? String(n) : 'Los!';
   const f = countT > 0 ? (countT % 0.8) / 0.8 : 1 + countT / 0.6;
   g.save(); g.globalAlpha = Math.min(1, f * 2.5);
-  g.translate(W / 2, H / 2 - 140); g.scale(0.85 + f * 0.15, 0.85 + f * 0.15);
+  g.translate(W / 2, H / 2 - 140);
+  // Zoom nur ohne „Bewegung reduzieren“
+  if (!(window.Apfel && Apfel.ruhig && Apfel.ruhig())) g.scale(0.85 + f * 0.15, 0.85 + f * 0.15);
   g.font = '700 76px ' + SF; g.textAlign = 'center'; g.textBaseline = 'middle';
   const bw = Math.max(132, g.measureText(txt).width + 64);
   Apfel.glas(g, -bw / 2, -66, bw, 132, 66);
@@ -2072,7 +2077,9 @@ function drawCount() {
 
 function draw() {
   const base = dpr * scale;
-  const sx = shake ? (R() - 0.5) * shake : 0, sy = shake ? (R() - 0.5) * shake : 0;
+  // Bei „Bewegung reduzieren“ kein Bildschirmwackeln
+  const wk = window.Apfel && Apfel.ruhig && Apfel.ruhig() ? 0 : shake;
+  const sx = wk ? (R() - 0.5) * wk : 0, sy = wk ? (R() - 0.5) * wk : 0;
   g.setTransform(base, 0, 0, base, 0, 0);
   g.fillStyle = getComputedStyle(document.body).backgroundColor; g.fillRect(0, 0, W, H);
   if (!mapCv) renderMap();
