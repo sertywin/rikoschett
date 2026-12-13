@@ -49,15 +49,45 @@ test('Startmenü ohne Demo: Profil gilt, Links ohne ?demo', () => {
   eq(G(`document.body.style.getPropertyValue('--p1').trim()`), G(`ton('gruen')[0]`));
   ok(G(`!document.querySelector('a.sheet.rikoschett').href.includes('demo')`));
 });
-test('Startmenü: Avatar oben rechts ist die Figur der Profilfarbe, Klick führt zum Namensfeld', () => {
+test('Startmenü: Avatar oben rechts ist die Figur der Profilfarbe', () => {
   eq(G(`document.querySelector('#avatar svg.a-figur').getAttribute('aria-label')`), 'Kleeblatt', 'Grün ist das Kleeblatt');
   eq(G(`document.getElementById('avatar').dataset.figur`), 'gruen');
   eq(G(`document.getElementById('kontoName').textContent`), 'Robin', 'Name unter dem Avatar');
   ok(G(`getComputedStyle(document.getElementById('kontoName')).display !== 'none'`), 'Name unter dem Avatar unsichtbar');
   eq(G(`document.querySelectorAll('#profil .farben button svg.a-figur').length`), 8, 'Farbwahl zeigt die acht Figuren');
+});
+test('Startmenü: Avatar öffnet das Menü mit Figur, Name und Einstellungen', () => {
   G(`document.getElementById('avatar').click()`);
-  ok(G(`document.activeElement === document.querySelector('#profil .schild input')`), 'Namensfeld nicht im Fokus');
+  ok(G(`!document.getElementById('kontoMenue').hidden`), 'Menü nicht offen');
+  eq(G(`document.getElementById('avatar').getAttribute('aria-expanded')`), 'true');
+  eq(G(`document.getElementById('avatar').getAttribute('aria-haspopup')`), 'menu');
+  eq(G(`document.querySelector('#kontoMenue .a-menue-name').textContent`), 'Robin');
+  ok(G(`!!document.querySelector('#kontoMenue .a-menue-kopf svg.a-figur')`), 'Figur fehlt im Kopf');
+  eq(G(`[...document.querySelectorAll('#kontoMenue [role=menuitem]')].map(e => e.textContent.trim())`), ['Einstellungen']);
+  ok(G(`!/Profil bearbeiten/.test(document.getElementById('kontoMenue').textContent)`), '„Profil bearbeiten“ steht im Menü');
+  ok(G(`getComputedStyle(document.getElementById('kontoMenue')).display !== 'none'`), 'Menü unsichtbar');
+});
+test('Startmenü: Avatar-Menü schließt bei Klick daneben und Escape', () => {
+  G(`document.querySelector('main').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); document.querySelector('main').click()`);
+  ok(G(`document.getElementById('kontoMenue').hidden`), 'Klick daneben schließt nicht');
+  eq(G(`document.getElementById('avatar').getAttribute('aria-expanded')`), 'false');
+  G(`document.getElementById('avatar').click()`);
+  ok(G(`!document.getElementById('kontoMenue').hidden`));
+  G(`document.querySelector('#kontoMenue [role=menuitem]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }))`);
+  ok(G(`document.getElementById('kontoMenue').hidden`), 'Escape schließt nicht');
+  ok(G(`document.activeElement === document.getElementById('avatar')`), 'Fokus nicht zurück auf dem Avatar');
   G(`document.activeElement.blur()`);
+});
+test('Startmenü: Avatar-Menü ohne Profil und Name nur als Text', () => {
+  G(`Profil.speichern({name:'<b>x</b>', farbe:'gruen'}); renderProfil(); document.getElementById('avatar').click()`);
+  eq(G(`document.querySelector('#kontoMenue .a-menue-name').textContent`), '<b>x</b>');
+  ok(G(`!document.querySelector('#kontoMenue .a-menue-name b')`), 'Name als HTML');
+  G(`document.getElementById('avatar').click()`);
+  G(`localStorage.removeItem('spiele-profil'); renderProfil(); document.getElementById('avatar').click()`);
+  eq(G(`document.querySelector('#kontoMenue .a-menue-name').textContent`), 'Kein Profil');
+  G(`document.getElementById('avatar').click()`);
+  ok(G(`document.getElementById('kontoMenue').hidden`), 'zweiter Klick auf den Avatar schließt nicht');
+  G(`Profil.speichern({name:'Robin', farbe:'gruen'}); renderProfil()`);
 });
 test('Startmenü: Demo-Schalter nur, wenn Demo im Tab schon einmal an war', () => {
   G(`sessionStorage.removeItem('spiele-demo'); renderProfil()`);

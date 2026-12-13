@@ -95,6 +95,10 @@ Spiel, das nicht scrollt, also nie.
 - **Los-Bereich** (`.a-los`): schwebt unten rechts, nur Anordnung: Los und Zweitknöpfe wie „Online“ sind je eigenes
   Glas, 56 hoch, 8 px Abstand (Los ganz rechts). Auf dem Handy (bis 600 px) über die ganze Breite, 12 px vom Rand, ohne Tastenkappen.
 - **Karte** (`.a-karte`): wie im App Store, große Radien, weicher Schatten.
+- **Menü** (`.a-menue`, `role="menu"`): Aufklappmenü wie in iOS, schwebt rechtsbündig unter seinem Knopf (Eltern
+  `position:relative`), Glas, Radius 22, 250 breit, wächst aus der Ecke am Knopf. Oben ein Kopf `.a-menue-kopf`
+  (z. B. Figur und Name in `.a-menue-name`), darunter Zeilen `.a-zeile` mit `role="menuitem"`, Symbol rechts.
+  Auf der Startseite öffnet der Avatar so das Konto-Menü mit „Einstellungen“.
 - **Schalter** (`.a-schalter`), **Textfeld** (`.a-feld`), **Tasten** (`kbd`, kleine macOS-Tastenkappe).
 - **Sheet** (`.a-sheet`): Dialog aus dichtem Glas, Radius 34, gleitet mit Feder herein. Dahinter dunkelt
   `.a-abdunkeln` ab; es blendet nur rückwärts gefüllt ein, denn eine gehaltene Deckkraft-Animation machte die Ebene zur

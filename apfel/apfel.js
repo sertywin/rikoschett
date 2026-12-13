@@ -120,6 +120,7 @@
     spielen: '<path d="M7 4.6v14.8c0 .8.9 1.3 1.6.9l12-7.4c.6-.4.6-1.3 0-1.7l-12-7.4C7.9 3.3 7 3.8 7 4.6z" fill="currentColor"/>',
     info: '<circle cx="12" cy="12" r="9.5" fill="currentColor"/><path d="M12 10.8v6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="7.4" r="1.4" fill="#fff"/>',
     haus: '<path d="M12 2.6 1.6 12.2h3.2v9.2h5.4v-6.3h3.6v6.3h5.4v-9.2h3.2z" fill="currentColor"/>',
+    zahnrad: '<path d="M19.56 9.71 L22.02 10.07 L22.02 13.93 L19.56 14.29 L18.96 15.73 L20.45 17.72 L17.72 20.45 L15.73 18.96 L14.29 19.56 L13.93 22.02 L10.07 22.02 L9.71 19.56 L8.27 18.96 L6.28 20.45 L3.55 17.72 L5.04 15.73 L4.44 14.29 L1.98 13.93 L1.98 10.07 L4.44 9.71 L5.04 8.27 L3.55 6.28 L6.28 3.55 L8.27 5.04 L9.71 4.44 L10.07 1.98 L13.93 1.98 L14.29 4.44 L15.73 5.04 L17.72 3.55 L20.45 6.28 L18.96 8.27Z M12 8.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8z" fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>',
     pokal: '<path d="M7 3.5h10v5.2a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M7 5.5H3.8c0 3 1.4 4.6 3.6 4.9M17 5.5h3.2c0 3-1.4 4.6-3.6 4.9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.6 13.4h2.8l.5 4H10.1zM7.5 18.4h9v2.1h-9z" fill="currentColor"/>'
   };
 

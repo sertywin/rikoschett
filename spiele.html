@@ -35,6 +35,7 @@
   .konto-name{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);max-width:120px;overflow:hidden;text-overflow:ellipsis;
     white-space:nowrap;font:500 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2);pointer-events:none}
   .konto-name:empty,.konto:has(> .avatar[hidden]) .konto-name{display:none}
+  .konto:has(> .a-menue:not([hidden])) .konto-name{visibility:hidden}   /* der Kopf des Menüs zeigt den Namen */
   @media (max-width:600px){header:has(.konto-name:not(:empty)) > .a-sub{padding-right:96px}}
   .datum{margin:0 0 2px;font:600 13px/18px var(--a-schrift);letter-spacing:-.08px;text-transform:uppercase;color:var(--a-label2)}
   header .a-sub{margin:6px 0 0;max-width:70ch}
@@ -345,7 +346,11 @@
     <p class="datum" id="datum"></p>
     <div class="titelzeile">
       <h1 class="a-titel">Spieleabend</h1>
-      <div class="konto"><button class="avatar" id="avatar" type="button" aria-label="Profil: Name und Farbe"></button><span class="konto-name" id="kontoName"></span></div>
+      <div class="konto"><button class="avatar" id="avatar" type="button" aria-label="Konto und Einstellungen" aria-haspopup="menu" aria-expanded="false" aria-controls="kontoMenue"></button><span class="konto-name" id="kontoName"></span>
+        <div class="a-menue" id="kontoMenue" role="menu" aria-label="Konto" hidden>
+          <div class="a-menue-kopf"><span class="a-menue-figur"></span><span class="a-menue-name"></span></div>
+          <button type="button" class="a-zeile" role="menuitem" id="zuEinstellungen"><span>Einstellungen</span></button>
+        </div></div>
     </div>
     <p class="a-sub"><span id="gruss">Was spielt ihr?</span> Allein, zu zweit an einem Gerät oder online mit Freunden.</p>
   </header>
@@ -1314,12 +1319,26 @@
     else { delete el.dataset.figur; el.innerHTML = Apfel.symbol('person', groesse); }
   }
   const avatarZeigen = (name, farbe) => avatarFuellen($('avatar'), name, farbe, 24, 44);
-  // Avatar oben rechts führt zum Namensfeld in der Profilgruppe
-  $('avatar').addEventListener('click', () => {
-    const i = $('profil').querySelector('input[type=text]');
-    if (!i) return;
-    i.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'center' });
-    i.focus({ preventScroll: true });
+  // Avatar oben rechts öffnet ein Menü wie in iOS: Kopf mit Figur und Name, darunter Einstellungen
+  const kontoMenue = $('kontoMenue');
+  $('zuEinstellungen').insertAdjacentHTML('beforeend', Apfel.symbol('zahnrad', 20));
+  function kontoMenueAuf() {
+    const p = Profil.laden();
+    kontoMenue.querySelector('.a-menue-figur').innerHTML = p ? Apfel.figur(p.farbe, 36) : Apfel.symbol('person', 26);
+    kontoMenue.querySelector('.a-menue-name').textContent = p ? p.name : 'Kein Profil';
+    kontoMenue.hidden = false;
+    $('avatar').setAttribute('aria-expanded', 'true');
+  }
+  function kontoMenueZu(fokusZurueck) {
+    if (kontoMenue.hidden) return;
+    kontoMenue.hidden = true;
+    $('avatar').setAttribute('aria-expanded', 'false');
+    if (fokusZurueck) $('avatar').focus();
+  }
+  $('avatar').addEventListener('click', () => { if (kontoMenue.hidden) kontoMenueAuf(); else kontoMenueZu(false); });
+  document.addEventListener('pointerdown', e => { if (!kontoMenue.hidden && !e.target.closest('.konto')) kontoMenueZu(false); }, true);
+  kontoMenue.parentElement.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !kontoMenue.hidden) { e.preventDefault(); e.stopPropagation(); kontoMenueZu(true); }
   });
   // Profilgruppe: Avatar und Name direkt tippen (speichert bei Enter oder beim Verlassen), darunter die Farben (speichern sofort)
   function profilKopf() {
