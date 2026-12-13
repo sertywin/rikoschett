@@ -15,6 +15,7 @@
 //   Apfel.ruhig()                : true bei „Bewegung reduzieren“ (dann kein Wackeln, Zoomen, Pulsieren)
 //   Apfel.mehrKontrast()         : true bei „Kontrast erhöhen“; farben() liefert dann die kräftigeren Werte
 //   Apfel.naechstes(von, richtung, rechtecke): Index des nächsten Rechtecks in der Richtung (Controller), sonst -1
+//   Apfel.ohneGlas(an)           : „Transparenz reduzieren“ aus den Einstellungen lesen oder setzen (spiele-ohne-glas)
 //   Apfel.controller             : Controller bedient Menüs (schritt, menue(an), verbunden(), zuletzt()), siehe unten
 //   Von selbst: Sheets (.a-sheet) wachsen aus dem Knopf, der sie geöffnet hat; Scroll-Rand unter Leiste und Los;
 //   in Chromium brechen kleine Glasknöpfe das Licht am Rand (Safari behält die Unschärfe).
@@ -260,6 +261,18 @@
   }
 
 
+  // Transparenz reduzieren aus den Einstellungen (Safari meldet die Systemeinstellung nicht zuverlässig): gespeichert
+  // unter 'spiele-ohne-glas', gilt auf allen Seiten über die Klasse a-ohne-glas. Ohne Argument nur lesen.
+  var OHNE_GLAS = 'spiele-ohne-glas';
+  try { if (localStorage.getItem(OHNE_GLAS) === '1') root.classList.add('a-ohne-glas'); } catch (e) {}
+  function ohneGlas(an) {
+    if (an !== undefined) {
+      try { if (an) localStorage.setItem(OHNE_GLAS, '1'); else localStorage.removeItem(OHNE_GLAS); } catch (e) {}
+      root.classList.toggle('a-ohne-glas', !!an);
+    }
+    return root.classList.contains('a-ohne-glas');
+  }
+
   // Räumliche Navigation (Controller): von einem Rechteck {x,y,w,h} aus das nächste in der Richtung
   // ('hoch' | 'runter' | 'links' | 'rechts'). Gibt den Index in rechtecke zurück, -1 wenn dort nichts liegt.
   // Wertung: Abstand Kante zu Kante in Richtung plus dreimal der Versatz quer dazu (0, wenn sie sich überlappen),
@@ -285,7 +298,7 @@
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
   window.Apfel = { TOENE: TOENE, REIHE: REIHE, FARBEN: FARBEN, farben: farben, SCHRIFT: SCHRIFT, glas: glas, ring: ring, symbol: symbol, SYMBOLE: S, figur: figur, figurBild: figurBild, FIGUREN: FIGUREN,
-    ruhig: function () { return !!(ruhig && ruhig.matches); }, mehrKontrast: mehrKontrast, naechstes: naechstes };
+    ruhig: function () { return !!(ruhig && ruhig.matches); }, mehrKontrast: mehrKontrast, naechstes: naechstes, ohneGlas: ohneGlas };
 
   // Große Momente (früher Krakel- oder Leuchtschrift) sind schlichter, fetter Text; Ränder von Hand gibt es nicht
   if (window.Plan) {
@@ -306,6 +319,7 @@
   // ---------- Bewegung und Glas zum Anfassen ----------
   // (nur in einem echten Browser; der Mini-Browser der Node-Tests hat kein DOM)
   if (typeof document.createElement !== 'function' || typeof document.addEventListener !== 'function') return;
+  addEventListener('storage', function (e) { if (e.key === OHNE_GLAS) root.classList.toggle('a-ohne-glas', e.newValue === '1'); });
   var bereit = function (f) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', f); else f(); };
 
   // Scroll-Rand: zwei feste Bänder (apfel.css .a-rand), sichtbar nur, wenn Inhalt unter der Leiste oben bzw. unter

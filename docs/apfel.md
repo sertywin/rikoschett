@@ -141,3 +141,15 @@ Ist ein Menü oder Sheet offen (`[role=dialog]`, `[role=menu]`, `.a-sheet`), ble
 - `Apfel.controller.verbunden()` gibt den Namen des Controllers (oder `null`), das Ereignis `apfel-controller`
   meldet Verbinden und Trennen, `Apfel.controller.zuletzt()` sagt, ob zuletzt der Controller benutzt wurde.
 - `Apfel.naechstes(von, richtung, rechtecke)` ist die räumliche Suche dahinter, auch für Zeichenflächen nutzbar.
+
+## Einstellungen
+
+Auf der Startseite öffnet der Avatar das Konto-Menü, darin „Einstellungen“ (Sheet). Die Werte gelten auf allen Seiten:
+
+- **Darstellung:** Automatisch, Hell, Dunkel. `Thema.setzen('light' | 'dark' | null)` in `thema.js` speichert unter
+  `spiele-theme`; `null` heißt Automatisch (nichts gespeichert, es gilt die Systemeinstellung).
+- **Transparenz reduzieren:** `Apfel.ohneGlas(an)` speichert unter `spiele-ohne-glas` und setzt `a-ohne-glas` auf
+  `<html>`. `apfel.js` liest den Wert beim Laden jeder Seite (auch Änderungen aus anderen Tabs). Gedacht für Safari,
+  das die Systemeinstellung nicht zuverlässig meldet.
+- **Demo-Funktionen:** derselbe Schalter wie oben in der Leiste, nur sichtbar, wenn er dort sichtbar ist, gilt nur im Tab.
+- **Controller:** Status (`Apfel.controller.verbunden()`) und die Tastenbelegung als zweite Ansicht im Sheet.
