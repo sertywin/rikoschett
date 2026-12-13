@@ -1380,3 +1380,19 @@ test('Apfel: Kopfzeile zu zweit überdeckt nichts (Ziel 10 mit 4 Wirkungen, Kön
     }
   } finally { G(`modeKey='classic'; target=5; state='title'; for (const p of players) { p.weapon=null; p.shieldT=0; p.speedT=0; p.confT=0; }`); }
 });
+test('Bewegung reduzieren: kein Bildschirmwackeln, „Los“ ohne Zoom', () => {
+  // Versatz der Wände beim Zeichnen mit Wackeln (shake = 20), einmal mit, einmal ohne „Bewegung reduzieren“
+  const lauf = ruhig => G(`(() => { const r = Apfel.ruhig, d = ctx.drawImage, t = ctx.fillText; let wand = null, los = null;
+    Apfel.ruhig = () => ${ruhig};
+    ctx.drawImage = function (b, x, y) { if (!wand && b === wallCv) wand = [x, y]; return d.apply(this, arguments); };
+    ctx.fillText = function (s) { if (s === 'Los') los = ctx.font; return t.apply(this, arguments); };
+    try { shake = 20; goT = 0.5; render(); } finally { Apfel.ruhig = r; ctx.drawImage = d; ctx.fillText = t; shake = 0; goT = 0; }
+    return [wand, los]; })()`);
+  try {
+    G(`tankCount=2; newGame(true); state='play'; freezeT=0; paused=false; lastRoundWinner=-1`);
+    const [still, losStill] = lauf(true), [wackel, losWackel] = lauf(false);
+    eq(still, [0, 0], 'Wackelversatz bei „Bewegung reduzieren“');
+    ok(Math.abs(wackel[0]) + Math.abs(wackel[1]) > 0, 'ohne „Bewegung reduzieren“ wackelt nichts');
+    ok(losStill && losWackel && losStill !== losWackel, 'Größe von „Los“ hängt nicht an „Bewegung reduzieren“: ' + losStill + ' / ' + losWackel);
+  } finally { G(`state='title'`); }
+});
