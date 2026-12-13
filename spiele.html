@@ -295,16 +295,11 @@
   .pf-edit .reihe{display:flex;gap:10px}
   .profil > .pf-edit{padding:16px;background:var(--a-flaeche);border-radius:var(--a-r-gruppe)}
 
-  /* ---------- Leiste oben: Demo und Hell/Dunkel (Glas) ---------- */
-  .demo-toggle{height:44px;padding:0 16px;border:0;border-radius:999px;cursor:pointer;font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;
-    color:var(--a-label);transition:transform .4s var(--a-druck)}
-  .demo-toggle[aria-pressed="true"]{color:var(--a-blau)}
-  .demo-toggle:active{transform:scale(.94)}
-  .demo-toggle[hidden]{display:none}
+  /* ---------- Leiste oben: Demo als Glas-Kapsel (.a-kapsel), daneben Hell/Dunkel (Lage und Aussehen: apfel.css) ---------- */
   #leiste{justify-content:flex-end}
 
   @media (prefers-reduced-motion:reduce){
-    .sheet,.sheet::after,.fk .grab,.fk .grab .free,.fk .hand,.gs .grow,.gs .knob,.hk .swing,.hk .upright,.avatar,.farben button,.demo-toggle,.seats .seat{transition:none!important}
+    .sheet,.sheet::after,.fk .grab,.fk .grab .free,.fk .hand,.gs .grow,.gs .knob,.hk .swing,.hk .upright,.avatar,.farben button,.seats .seat{transition:none!important}
     .stamp.on{animation:none}
     .sheet:active,.sheet.pick,.sheet.winner,.avatar:active,.farben button:hover,.farben button:active{transform:none}
   }
@@ -558,8 +553,8 @@
   rkSheet.addEventListener('pointerenter', fire);
   rkSheet.addEventListener('focus', fire);
 
-  // ---------- Leiste oben (Glas): Hell/Dunkel, eine Wahl für alle Spiele (thema.js); der Demo-Schalter kommt unten dazu ----------
-  document.getElementById('leiste').append(Thema.knopf());
+  // ---------- Leiste oben (Glas): Hell/Dunkel oben rechts, eine Wahl für alle Spiele (thema.js); der Demo-Schalter kommt unten in die Leiste ----------
+  Thema.knopf();
 
   // ---------- Kopf: Datum wie im App Store über dem Large Title, Symbole in der Online-Gruppe ----------
   document.getElementById('datum').textContent = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -1283,7 +1278,7 @@
   sheets.forEach(a => { a.dataset.href = a.getAttribute('href'); });
 
   const demoSchalter = document.createElement('button');
-  demoSchalter.type = 'button'; demoSchalter.className = 'demo-toggle a-glas';
+  demoSchalter.type = 'button'; demoSchalter.className = 'demo-toggle a-kapsel';
   demoSchalter.title = 'Neue Funktionen zum Ausprobieren';
   demoSchalter.addEventListener('click', () => {
     const an = !Profil.demo();
