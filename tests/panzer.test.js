@@ -907,8 +907,10 @@ test('Hauptmenü Gefechtsplan (ohne Demo): Klicks wählen Spielart, Stufe, Modus
   try {
     G(`demo = false; state = 'title'; menu = null; menuSel = 0; modeKey = 'classic'; mapKind = 'maze'; tankCount = 2; teamMode = false; target = 5; aiLevel = 1; render()`);
     const codes = G(`hotspots.map(h => h.code)`);
-    for (const c of ['Art0', 'Art2', 'Ai:3', 'Mode:king', 'Map:rooms', 'Goal:10', 'Tank:4', 'Go', 'Demo', 'ShowPups', 'GameMenu', 'Sound'])
+    for (const c of ['Art0', 'Art2', 'Ai:3', 'Mode:king', 'Map:rooms', 'Goal:10', 'Tank:4', 'Go'])
       ok(codes.includes(c), 'Klickfläche fehlt: ' + c);
+    // Zurück, Demo, Steuerung, Power-ups und Ton liegen in der Leiste (DOM), nicht mehr auf der Zeichenfläche
+    for (const c of ['Demo', 'ShowControls', 'ShowPups', 'GameMenu', 'Sound']) ok(!codes.includes(c), 'noch auf der Zeichenfläche: ' + c);
     CLICK('Ai:3'); eq(G(`[menuSel, aiLevel]`), [1, 3]);
     CLICK('Mode:hunt'); eq(G(`[modeKey, target]`), ['hunt', 10]);
     CLICK('Map:rooms'); eq(G(`mapKind`), 'rooms');
@@ -920,6 +922,27 @@ test('Hauptmenü Gefechtsplan (ohne Demo): Klicks wählen Spielart, Stufe, Modus
     CLICK('Tank:5'); eq(G(`[tankCount, teamMode]`), [4, true]);
     CLICK('Go'); eq(G(`[state, vsAI]`), ['play', true]);
   } finally { G(`demo = false; state = 'title'; menu = null; modeKey = 'classic'; mapKind = 'maze'; tankCount = 2; teamMode = false; target = 5; aiLevel = 1; menuSel = 0; genMaze()`); }
+});
+test('Leiste oben (DOM wie auf den anderen Seiten): Zurück, Demo, Steuerung, Power-ups, Ton und Hell/Dunkel; im Spiel weg', () => {
+  try {
+    G(`demo = false; state = 'title'; menu = null; paused = false; leisteSync()`);
+    ok(G(`!!document.querySelector('.a-leiste a.a-zurueck[href="spiele.html"]')`), 'kein „‹ Alle Spiele“ in der Leiste');
+    eq(G(`[...document.querySelectorAll('#rkMenue .a-kapsel')].map(b => b.textContent)`), ['Demo aus', 'Steuerung', 'Power-ups']);
+    eq(G(`Math.round(document.getElementById('btnSteuerung').getBoundingClientRect().height)`), 44, 'Kapsel nicht 44 hoch');
+    ok(G(`!!document.querySelector('body > .sound-toggle svg') && getComputedStyle(document.querySelector('body > .sound-toggle')).display !== 'none'`), 'Ton-Knopf fehlt ohne Demo');
+    G(`document.getElementById('btnPups').click(); handleMeta(); pressed.clear()`);
+    eq(G(`menu`), 'pups', 'Power-ups öffnet das Fenster nicht');
+    G(`menu = null; document.getElementById('btnSteuerung').click(); handleMeta(); pressed.clear()`);
+    eq(G(`menu`), 'controls', 'Steuerung öffnet das Fenster nicht');
+    G(`menu = null; document.getElementById('btnDemo').click(); handleMeta(); pressed.clear(); leisteSync()`);
+    eq(G(`[demo, document.getElementById('btnDemo').textContent, document.getElementById('btnDemo').getAttribute('aria-pressed')]`), [true, 'Demo an', 'true'], 'Demo schaltet nicht um');
+    G(`demo = false; modeKey = 'classic'; teamMode = false; tankCount = 2; newGame(false); leisteSync()`);
+    ok(G(`document.getElementById('zurueck').classList.contains('away') && document.querySelector('body > .theme-toggle').classList.contains('away')`), 'im Spiel nicht weg');
+    ok(G(`document.getElementById('rkMenue').classList.contains('away')`), 'Kapseln im Spiel sichtbar');
+    G(`paused = true; leisteSync()`);
+    ok(G(`!document.getElementById('zurueck').classList.contains('away')`), 'in der Pause kein Zurück');
+    ok(G(`document.getElementById('rkMenue').classList.contains('away')`), 'Kapseln in der Pause sichtbar');
+  } finally { G(`paused = false; state = 'title'; menu = null; demo = false; document.documentElement.classList.remove('ui-neu'); genMaze(); leisteSync()`); }
 });
 test('Hauptmenü in kleinen Fenstern: Stufen-Knöpfe bleiben in ihrer Kachel (Mindestschrift macht sie breiter)', () => {
   const drin = k => G(`(() => { const k0 = K; K = ${k}; state = 'title'; menu = null; render();

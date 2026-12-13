@@ -12,10 +12,9 @@
      Seitenverhältnis kein Rand sichtbar ist */
   html,body{margin:0;height:100%;background:var(--a-bg);overflow:hidden}
   canvas{position:absolute;inset:0;margin:auto;display:block}
-  #lobby{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--a-abdunkeln);
-    font-family:var(--a-schrift);color:var(--a-label);z-index:5;padding:16px;box-sizing:border-box;animation:rk-dimmen .3s var(--a-feder) both}
-  /* nur die Farbe blendet ein: eine Deckkraft-Animation hier würde dem Sheet die Unschärfe nehmen (backdrop-filter) */
-  @keyframes rk-dimmen{from{background-color:transparent}}
+  /* Online-Lobby: dunkelt das Spiel ab (.a-abdunkeln aus apfel.css), das Sheet liegt in der Mitte */
+  #lobby{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:var(--a-schrift);color:var(--a-label);z-index:5;padding:16px;box-sizing:border-box}
   #lobby[hidden]{display:none}
   /* Online-Karte: Sheet (Glas) mit Titel, Textfeld und Knöpfen wie in iOS */
   .card.a-sheet{width:min(400px,100%);max-height:100%;overflow:auto;padding:20px 24px 24px}
@@ -43,13 +42,17 @@
     color:var(--a-blau);font:400 17px/22px var(--a-schrift);letter-spacing:-.43px;text-decoration:none}
   .card a.home .a-symbol{width:20px;height:20px}
   .card a.home:hover{opacity:.7}
-  /* Hell/Dunkel und Ton oben rechts: Glas-Kreise (apfel.css), hier nur die Lage */
-  .theme-toggle{position:fixed;top:12px;right:16px;z-index:20}
-  .theme-toggle.away{opacity:0;pointer-events:none}
-  /* Demo: Ton-Knopf neben Hell/Dunkel (wie Hakenschlag) */
-  .sound-toggle{right:68px}
-  :root:root:not(.ui-neu) .sound-toggle{display:none}
-  @media (prefers-reduced-motion:reduce){#lobby{animation:none}}
+  /* Leiste oben wie auf den anderen Seiten (apfel.css): Zurück links; rechts Demo, Steuerung und Power-ups als
+     Glas-Kapseln, daneben Ton und Hell/Dunkel. Im laufenden Spiel weg (.away), die Kapseln gibt es nur im Menü. */
+  .rk-menue{display:flex;align-items:center;gap:8px}
+  /* schmal: die Kapseln rücken in eine zweite Reihe unter die Leiste, das Spielfeld liegt dann ohnehin tiefer */
+  @media (max-width:600px){
+    .rk-menue{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 52px);right:max(16px,env(safe-area-inset-right))}
+  }
+  /* flach: Zurück nur als Chevron, wie die Zurück-Taste in iOS 26, damit der Titel auf dem Feld frei bleibt */
+  @media (max-height:560px){
+    #zurueck{width:44px;padding:0;justify-content:center;font-size:0;gap:0}
+  }
 </style>
 <script src="lib/peerjs.min.js"></script>
 <script src="profil.js"></script>
@@ -62,7 +65,15 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="lobby" hidden>
+<div class="a-leiste" id="leiste">
+  <a class="a-zurueck" href="spiele.html" id="zurueck" aria-label="Alle Spiele">Alle Spiele</a>
+  <div class="rk-menue" id="rkMenue">
+    <button type="button" class="a-kapsel" id="btnDemo" aria-pressed="false" title="Neue Funktionen zum Ausprobieren">Demo aus</button>
+    <button type="button" class="a-kapsel" id="btnSteuerung">Steuerung</button>
+    <button type="button" class="a-kapsel" id="btnPups">Power-ups</button>
+  </div>
+</div>
+<div id="lobby" class="a-abdunkeln" hidden>
   <div class="card a-sheet" role="dialog" aria-labelledby="lobbyTitel">
     <a class="home" href="spiele.html"><svg class="a-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5 7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Alle Spiele</a>
     <h2 class="a-titel a-titel1" id="lobbyTitel">Online spielen</h2>
@@ -220,26 +231,37 @@ function applyTheme(name, redraw = true) {
 // Hell/Dunkel: eine Wahl für alle Spiele (thema.js); beim Wechsel die Spielfarben mitziehen
 Thema.anwenden = t => applyTheme(t);
 applyTheme(Thema.aktuell(), false);
-// Hell/Dunkel-Knopf (thema.js) und Lautsprecher oben rechts: Glas-Kreise mit Symbolen wie SF Symbols (apfel.js)
+// Leiste oben (DOM, wie auf den anderen Seiten): Zurück, im Menü Demo, Steuerung und Power-ups als Glas-Kapseln,
+// dazu Hell/Dunkel (thema.js) und Lautsprecher als Glas-Kreise oben rechts (Lage und Aussehen: apfel.css).
+// Die Knöpfe legen dieselben Codes in `pressed` wie früher die Klickflächen auf der Zeichenfläche (handleMeta).
+// leisteSync() gleicht Sichtbarkeit und Beschriftung an den Spielstand an (jedes Bild, Tests rufen es direkt).
+let leisteSync = () => {};
 (() => {
   const b = Thema.knopf();
-  // Während einer laufenden Runde ausblenden, sonst deckt er den Namen oben rechts zu; in der Pause ist er wieder da
   const SOUND = { an: Apfel.symbol('ton', 20), aus: Apfel.symbol('tonAus', 20) };
   const sb = document.createElement('button');
   sb.type = 'button'; sb.className = 'theme-toggle sound-toggle';
-  let shownMute = null;
+  let shownMute = null, shownDemo = null;
   sb.addEventListener('click', () => { muted = !muted; if (!muted) SFX.click(); sb.blur(); });
   document.body.appendChild(sb);
-  const watch = () => {
+  const id = n => document.getElementById(n);   // $ gibt es hier noch nicht
+  const zurueck = id('zurueck'), menue = id('rkMenue'), demoKnopf = id('btnDemo');
+  const drueck = (el, code) => el.addEventListener('click', e => { e.preventDefault(); audioInit(); pressed.add(code); el.blur(); });
+  drueck(zurueck, 'GameMenu');   // online vorher sauber abmelden (handleMeta)
+  drueck(demoKnopf, 'Demo'); drueck(id('btnSteuerung'), 'ShowControls'); drueck(id('btnPups'), 'ShowPups');
+  leisteSync = () => {
+    // Während einer laufenden Runde ausblenden, sonst decken sie die Anzeigen oben zu; in der Pause sind sie wieder da
     const away = state === 'play' && !paused && !lobbyOpen();
-    b.classList.toggle('away', away); sb.classList.toggle('away', away);
+    b.classList.toggle('away', away); sb.classList.toggle('away', away); zurueck.classList.toggle('away', away);
+    menue.classList.toggle('away', state !== 'title' || !!menu || lobbyOpen() || !!(net && net.role === 'client'));
     if (shownMute !== muted) {
       shownMute = muted;
       const label = muted ? 'Ton aus, klicken für an' : 'Ton an, klicken für aus';
       sb.innerHTML = muted ? SOUND.aus : SOUND.an; sb.setAttribute('aria-label', label); sb.title = label + ' (M)';
     }
-    requestAnimationFrame(watch);
+    if (shownDemo !== demo) { shownDemo = demo; demoKnopf.textContent = demo ? 'Demo an' : 'Demo aus'; demoKnopf.setAttribute('aria-pressed', String(demo)); }
   };
+  const watch = () => { leisteSync(); requestAnimationFrame(watch); };
   requestAnimationFrame(watch);
 })();
 // Geschoss-Arten: n=normal, p=Schrot, r=Rakete, d=Bohrer, c=Streubombe
@@ -302,6 +324,8 @@ document.addEventListener('fullscreenchange', resize);
 const keys = new Set(), pressed = new Set();
 const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter']);
 addEventListener('keydown', e => {
+  // Enter oder Leertaste auf einem Knopf der Leiste lösen den Knopf aus, nicht das Spiel
+  if ((e.code === 'Enter' || e.code === 'Space') && e.target.closest && e.target.closest('.a-leiste, .theme-toggle')) return;
   if (!lobbyOpen()) firstGesture();
   if (lobbyOpen()) { if (e.code === 'Escape') closeLobby(); return; }
   if (GAME_KEYS.has(e.code)) e.preventDefault();
@@ -2589,7 +2613,7 @@ function drawFx() {
     text(f.text, f.x, f.y, 14, f.color, 600); ctx.restore();
   }
 }
-// Kopfzeile ab 3 Panzern: ein Glas-Feld je Panzer in einer Reihe (y 4–74, „zurück in“ y 66), Mitteltext darunter (y 84)
+// Kopfzeile ab 3 Panzern: ein Glas-Feld je Panzer in einer Reihe (y 4 bis 74, „zurück in“ y 66), Mitteltext darunter (y 84)
 // Hinweis „Zeitraffer“: lokal (Host/offline) aus timeScale(), beim Freund nur aus dem Flag des Hosts (er simuliert nicht)
 const showTimeLapse = () => net && net.role === 'client' ? !!net.tl : timeScale() > 1;
 function drawHudMulti() {
@@ -3053,15 +3077,6 @@ function planStep(label, note, y) {
   text(t, PLAN_X + 16, y, 13, TEXT2, 400, 'left');
   if (note) text('· ' + note.toUpperCase(), PLAN_X + 22 + textW(t, 13, 400), y, 13, AF.label3, 400, 'left');
 }
-// Menüpunkt oben rechts (Demo, Steuerung, Power-ups, Ton): Glas-Kapsel; rechte Kante bei xr, gibt die Breite zurück
-function planPill(label, xr, cy, code) {
-  const w = textW(label, 15, 500) + 32, x = xr - w;
-  glas(x, cy - 18, w, 36, 18);
-  if (hoverCode === code) { kapsel(x, cy - 18, w, 36, 18); ctx.fillStyle = AF.fuell3; ctx.fill(); }
-  text(label, x + w / 2, cy + 0.5, 15, INK, 500);
-  hot(x, cy - 18, w, 36, code);
-  return w;
-}
 function planTank(def, x, y, a, s = 0.62) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(a); tankBody({ def, tread: 0, flash: 0, weapon: null }); ctx.restore();
 }
@@ -3130,21 +3145,10 @@ function planGo(bx, cy, bw, label) {
 function drawPlan() {
   planBegin();
   planTrack('art', menuSel); planTrack('mode', modeKey); planTrack('map', mapKind);
-  // Zurück „‹ Alle Spiele“: Glas-Kapsel mit Chevron (wie .a-zurueck)
-  const bt = 'Alle Spiele', bbw = textW(bt, 15, 500) + 46, bx0 = PLAN_X - 8;
-  glas(bx0, 14, bbw, 38, 19);
-  if (hoverCode === 'GameMenu') { kapsel(bx0, 14, bbw, 38, 19); ctx.fillStyle = AF.fuell3; ctx.fill(); }
-  chevronLinks(bx0 + 19, 33, 12, INK);
-  text(bt, bx0 + 31, 33.5, 15, INK, 500, 'left');
-  hot(bx0, 14, bbw, 38, 'GameMenu');
+  // Zurück, Demo, Steuerung und Power-ups liegen in der Leiste oben (DOM, #leiste), Ton und Hell/Dunkel daneben
   // Spieltitel als Large Title, darunter ein Satz in secondaryLabel
   text('Rikoschett', PLAN_X, 90, 34, INK, 700, 'left');
   text('Jede Kugel prallt bis zu dreimal ab. Pass auf dich selbst auf.', PLAN_X, 122, 15, TEXT2, 400, 'left');
-  // Menüpunkte oben rechts als Glas-Kapseln (in der Demo sitzt der Ton-Knopf oben rechts in der Leiste)
-  const pills = [[demo ? 'Demo: an' : 'Demo: aus', 'Demo'], ['Steuerung', 'ShowControls'], ['Power-ups', 'ShowPups']];
-  if (!demo) pills.push([muted ? 'Ton an' : 'Ton aus', 'Sound']);
-  let xr = W - PLAN_X;
-  for (let k = pills.length - 1; k >= 0; k--) xr -= planPill(pills[k][0], xr, 92, pills[k][1]) + 8;
 
   // Wer spielt?
   planStep('Wer spielt?', '', 162);
@@ -3521,7 +3525,6 @@ function handleMeta() {
     const aiStep = d => { aiLevel = (aiLevel + d + AI_LEVELS.length) % AI_LEVELS.length; SFX.click(); };
     if (pressed.has('ShowControls')) { menu = 'controls'; SFX.click(); return; }
     if (pressed.has('ShowPups')) { menu = 'pups'; SFX.click(); return; }
-    if (pressed.has('Sound')) { muted = !muted; if (!muted) SFX.click(); }
     // Demo an/aus: gilt auch online, wenn man danach ein Spiel eröffnet (der Freund übernimmt es)
     if (pressed.has('Demo')) { demo = !demo; document.documentElement.classList.toggle('ui-neu', demo); SFX.click(); }
     if (pressed.has('ModePrev')) cycleMode(-1);
