@@ -35,6 +35,12 @@ test('Profil: Sitz nur für den eigenen Code, Ergebnis nur mit Sitz', () => {
   eq(G(`Profil.ergebnisseHolen('AAAAA').length`), 0);
 });
 
+// Partie in einer Abend-Liste (#abend in der Lobby, #zettel im Startmenü): Spiel und Sieger stehen in eigenen Elementen
+const PARTIE = (box, spiel, sieger) => `[...document.querySelectorAll('#${box} .partien li')].some(li => li.querySelector('.spiel').textContent === '${spiel}' && li.querySelector('.sieger').textContent === '${sieger}')`;
+// Startzustand der Online-Gruppe: genau zwei Zeilen (Lobby erstellen, Code eingeben), keine Erklärabsätze
+const START_ZEILEN = `[...document.querySelectorAll('.inv-karte > *')].filter(e => getComputedStyle(e).display !== 'none').map(e => e.className.split(' ')[0])`;
+const START_RUHIG = `${START_ZEILEN}.join() === 'inv-host,inv-join' && ![...document.querySelectorAll('.inv-karte p')].some(p => p.offsetParent !== null)`;
+
 // ---------- Task 2: Startmenü ----------
 test('Startmenü ohne Demo: Profil gilt, Links ohne ?demo', () => {
   G(`Profil.setzeDemo(false); history.replaceState(null,'',location.pathname); Profil.speichern({name:'Robin',farbe:'gruen'}); renderProfil()`);
@@ -258,8 +264,21 @@ test('Abend: Stand geht an die Freunde und steht im Lobby-Kasten', () => {
   eq(G(`__m.abend.stand.map(x => x.name + ' ' + x.punkte)`), ['Max 1', 'Robin 0']);
   eq(G(`__m.abend.liste`), [{spiel:'rikoschett', text:'Max'}]);
   ok(G(`document.getElementById('abend').textContent.includes('Max 1')`), G(`document.getElementById('abend').textContent`));
-  ok(G(`document.getElementById('abend').textContent.includes('Rikoschett – Max')`));
+  ok(G(PARTIE('abend', 'Rikoschett', 'Max')), G(`document.getElementById('abend').textContent`));
   G(`teardownLobby(); abend = null; renderAbend()`);
+});
+test('Lobby: Farbpunkte, Stempel und Abend folgen Hell/Dunkel sofort', () => {
+  G(`(()=>{ Thema.anwenden('light'); const l = newLobby('host','THEMA',null); l.players=['host','g1']; l.connected=true; l.guests=new Map();
+     l.profile={host:{id:'aaaaaaaaaaaa',name:'Robin',farbe:'rot'}, g1:{id:'bbbbbbbbbbbb',name:'Max',farbe:'gruen'}}; l.votes={g1:'rikoschett'}; lobby=l;
+     abend=abendNeu('THEMA'); abend.reihenfolge=['aaaaaaaaaaaa']; abend.leute={aaaaaaaaaaaa:{name:'Robin',farbe:'rot'}}; abend.liste=[{spiel:'groessen',text:'Robin'}];
+     renderSeats(); renderVotes(); })()`);
+  const farben = () => G(`[document.querySelector('#seats .chip .dot'), document.querySelector('a.sheet.rikoschett .stamp.open'), document.querySelector('#abend .rang .dot')]
+    .map(e => getComputedStyle(e).backgroundColor)`);
+  const rgb = h => 'rgb(' + G(`Profil.hexRgb('${h}')`).split(',').map(Number).join(', ') + ')';
+  eq(farben(), [rgb(G(`Apfel.TOENE.light.rot`)), rgb(G(`Apfel.TOENE.light.gruen`)), rgb(G(`Apfel.TOENE.light.rot`))]);
+  G(`Thema.anwenden('dark')`);
+  eq(farben(), [rgb(G(`Apfel.TOENE.dark.rot`)), rgb(G(`Apfel.TOENE.dark.gruen`)), rgb(G(`Apfel.TOENE.dark.rot`))], 'nach dem Umschalten');
+  G(`lobby.connected = false; teardownLobby(); abend = null; leaveLobby(''); Thema.anwenden(Thema.bevorzugt())`);
   ok(G(`document.getElementById('abend').hidden`));
 });
 test('Abend: Rückkehr des Gastgebers trägt die Ergebnisse ein', () => {
@@ -327,9 +346,9 @@ test('Blatt: zuletzt gespielt liegt obenauf, Marken mit Spielerzahl', () => {
   eq(G(`document.querySelector('a.sheet.formklau .marken').textContent`), '1–2 an einem Gerät · online zu zweit');
   ok(G(`getComputedStyle(document.querySelector('a.sheet.formklau .marken')).display !== 'none'`));
 });
-test('Online-Kasten im Demo dicht: Erklärtexte weg', () => {
+test('Online-Gruppe mit Demo: im Start nur die zwei Zeilen Lobby erstellen und Code', () => {
   ok(G(`document.body.classList.contains('demo')`));
-  eq(G(`[...document.querySelectorAll('.inv-host p, .inv-join p')].filter(p => getComputedStyle(p).display !== 'none').length`), 0);
+  ok(G(START_RUHIG), G(START_ZEILEN));
 });
 test('Zettel: Gastgeber-Abend liegt im Startmenü, Lobby wieder öffnen, Abend beenden', () => {
   G(`(()=>{ const id = Profil.laden().id; const a = abendNeu('ZETTL'); a.reihenfolge=[id,'bbbbbbbbbbbb'];
@@ -337,7 +356,7 @@ test('Zettel: Gastgeber-Abend liegt im Startmenü, Lobby wieder öffnen, Abend b
      a.liste=[{spiel:'groessen',text:'Robbie'},{spiel:'rikoschett',text:'Robbie'}]; abend=a; abendSpeichern(); abend=null; renderZettel(); })()`);
   ok(G(`!document.getElementById('zettel').hidden`), 'kein Zettel');
   ok(G(`document.getElementById('zettel').textContent.includes('Robbie 2')`), G(`document.getElementById('zettel').textContent`));
-  ok(G(`document.getElementById('zettel').textContent.includes('Größen schätzen – Robbie')`));
+  ok(G(PARTIE('zettel', 'Größen schätzen', 'Robbie')), G(`document.getElementById('zettel').textContent`));
   G(`window.__ol = openLobby; window.__oc = null; openLobby = c => { window.__oc = c; }; ${ZETTEL_KNOPF('Lobby wieder öffnen')}.click(); openLobby = window.__ol`);
   eq(G(`window.__oc`), 'ZETTL');
   G(`${ZETTEL_KNOPF('Abend beenden')}.click()`);
@@ -350,7 +369,7 @@ test('Zettel: Lobby verlassen behält den Abend', () => {
   G(`document.getElementById('btnLeave').click()`);
   ok(G(`sessionStorage.getItem('spiele-abend') !== null`), 'Abend gelöscht');
   ok(G(`!document.getElementById('zettel').hidden`));
-  ok(G(`document.getElementById('zettel').textContent.includes('Formklau – Max')`));
+  ok(G(PARTIE('zettel', 'Formklau', 'Max')), G(`document.getElementById('zettel').textContent`));
   G(`sessionStorage.removeItem('spiele-abend'); abend = null; renderZettel()`);
 });
 test('Zettel: Freund merkt sich den Stand und kann wieder beitreten', () => {
@@ -377,7 +396,7 @@ test('Ohne Demo: Schild, Zettel, Marken, obenauf und ruhiger Online-Kasten', () 
   ok(G(`!document.body.classList.contains('demo')`));
   ok(G(`getComputedStyle(document.querySelector('a.sheet.formklau .marken')).display !== 'none'`), 'keine Marken');
   ok(G(`!!document.querySelector('a.sheet.groessen.oben')`), 'nichts obenauf');
-  eq(G(`[...document.querySelectorAll('.inv-host p, .inv-join p')].filter(p => getComputedStyle(p).display !== 'none').length`), 0, 'Online-Kasten nicht ruhig');
+  ok(G(START_RUHIG), 'Online-Gruppe nicht ruhig: ' + G(START_ZEILEN));
   G(`sessionStorage.removeItem('spiele-abend'); Profil.setzeDemo(true); renderProfil()`);
 });
 

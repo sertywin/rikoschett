@@ -26,12 +26,14 @@
   .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;padding:0}
 
   /* ---------- Kopf: Datum, Large Title, Satz; Avatar rechts ---------- */
-  header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:0 0 30px}
-  .kopf-text{min-width:0}
+  header{margin:0 0 30px}
+  /* Large Title links, Avatar rechts auf derselben Zeile senkrecht mittig (wie die Account-Taste im App Store) */
+  .titelzeile{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .titelzeile h1{min-width:0}
   .datum{margin:0 0 2px;font:600 13px/18px var(--a-schrift);letter-spacing:-.08px;text-transform:uppercase;color:var(--a-label2)}
   header .a-sub{margin:6px 0 0;max-width:70ch}
   /* Avatar wie die Apple-Account-Taste: Kreis mit Initiale in der Profilfarbe, ohne Profil eine graue Person */
-  .avatar{--c:var(--a-grau);flex:none;width:44px;height:44px;margin-bottom:2px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  .avatar{--c:var(--a-grau);flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;
     background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0)),var(--c);color:#fff;font:600 19px/1 var(--a-schrift);letter-spacing:0;
     transition:transform .4s var(--a-druck),background-color .2s}
   .avatar:active{transform:scale(.92)}
@@ -55,7 +57,7 @@
 
   /* Szene oben: flach in Apple-Farben auf einer leicht getönten Fläche */
   .szene{display:block;padding:14px 16px;background:color-mix(in srgb,var(--sz) 13%,var(--a-flaeche))}
-  :root[data-theme="dark"] .szene{background-color:color-mix(in srgb,var(--sz) 6%,var(--a-flaeche3))}
+  :root[data-theme="dark"] .szene{background-color:var(--a-flaeche3)}
   :root[data-theme="dark"] .sheet .szene{--gitter:color-mix(in srgb,var(--sz) 18%,transparent)}
   .scene{display:block;width:100%;height:auto;overflow:visible}
   .sheet.formklau{--sz:var(--a-tuerkis)}
@@ -134,6 +136,7 @@
   .sheet:hover .gs .knob,.sheet.on .gs .knob{transform:translate(40.9px,-56px)}
 
   .hk .earth{fill:color-mix(in srgb,var(--sz) 30%,var(--a-label))}
+  :root[data-theme="dark"] .hk .earth{fill:color-mix(in srgb,var(--sz) 42%,var(--a-grau3))}
   .hk .spikes{fill:var(--a-rot)}
   .hk .rope{stroke:var(--a-label);stroke-width:2;stroke-dasharray:5 4;stroke-linecap:round}
   .hk .claw{fill:none;stroke:var(--p1);stroke-width:3;stroke-linecap:round}
@@ -205,7 +208,7 @@
   .inv-abend{order:1}
   .inv-host,.inv-join{display:flex}
   .inv-join form{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
-  .invite #codeIn{flex:1;min-width:0;max-width:200px;height:38px;padding:0 12px;font:500 20px/1 var(--a-mono);letter-spacing:.24em;text-transform:uppercase;text-align:center}
+  .invite #codeIn{flex:1;min-width:0;max-width:200px;height:38px;padding:0 12px;font:500 20px/1 var(--a-mono);letter-spacing:.24em;text-indent:.24em;text-transform:uppercase;text-align:center}
   .invite #codeIn::placeholder{font:400 17px/1 var(--a-schrift);letter-spacing:-.43px;text-transform:none}
   /* Warten: der Code groß in Mono, darunter der Link und die Knöpfe */
   .inv-wait{padding:16px 16px 18px;text-align:center}
@@ -253,8 +256,7 @@
   .rang li{position:relative;display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 16px;font:400 17px/22px var(--a-schrift);letter-spacing:-.43px}
   .rang li + li::before{content:"";position:absolute;left:52px;right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
   .rang .platz{width:24px;flex:none;text-align:center;font-weight:600;color:var(--a-label2);font-variant-numeric:tabular-nums}
-  .rang li:first-child .platz{color:var(--a-gelb)}
-  :root:not([data-theme="dark"]) .rang li:first-child .platz{color:#A88300}
+  .rang li:first-child .platz{color:var(--ton-gelb)}
   .rang .dot{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
   .rang .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .rang .pkt{font-weight:600;font-variant-numeric:tabular-nums}
@@ -334,12 +336,12 @@
 <div class="a-leiste" id="leiste"></div>
 <main>
   <header>
-    <div class="kopf-text">
-      <p class="datum" id="datum"></p>
+    <p class="datum" id="datum"></p>
+    <div class="titelzeile">
       <h1 class="a-titel">Spieleabend</h1>
-      <p class="a-sub"><span id="gruss">Was spielt ihr?</span> Allein, zu zweit an einem Gerät oder online mit Freunden.</p>
+      <button class="avatar" id="avatar" type="button" aria-label="Profil: Name und Farbe"></button>
     </div>
-    <button class="avatar" id="avatar" type="button" aria-label="Profil: Name und Farbe"></button>
+    <p class="a-sub"><span id="gruss">Was spielt ihr?</span> Allein, zu zweit an einem Gerät oder online mit Freunden.</p>
   </header>
 
   <ul class="desk">
@@ -940,7 +942,7 @@
     const leute = leuteJetzt().filter(x => l.connected || x.lid === l.me);
     const els = leute.map(x => {
       const c = document.createElement('span'); c.className = 'chip' + (x.doppelt ? ' doppelt' : '');
-      const d = document.createElement('span'); d.className = 'dot'; d.style.setProperty('--c', ton(x.farbe)[0]);
+      const d = document.createElement('span'); d.className = 'dot'; d.style.setProperty('--c', tonVar(x.farbe));
       const n = document.createElement('span'); n.className = 'nm'; n.textContent = x.name + (x.lid === l.me ? ' (du)' : '');
       c.append(d, n);
       if (x.doppelt) { const h = document.createElement('span'); h.className = 'hinweis'; h.textContent = 'Farbe doppelt'; c.append(h); }
@@ -950,7 +952,7 @@
     for (let k = leute.length; k < MAX_PLAYERS; k++) { const r = document.createElement('span'); r.className = 'seat'; els.push(r); }
     chips.replaceChildren(...els);
     const ich = leute.find(x => x.lid === l.me);
-    if (ich) document.body.style.setProperty('--me', ton(ich.farbe)[0]);
+    if (ich) document.body.style.setProperty('--me', tonVar(ich.farbe));
     $('seatsText').textContent = leute.length + ' von ' + MAX_PLAYERS;
     renderLobbyProfil();
   }
@@ -981,7 +983,7 @@
     leuteJetzt().forEach(x => {
       if (st[x.lid] !== g) return;
       const e = document.createElement('span'); e.className = 'stamp open on';
-      e.style.setProperty('--c', ton(x.farbe)[0]);
+      e.style.setProperty('--c', tonVar(x.farbe));
       e.textContent = x.name + (x.lid === l.me ? ' (du)' : '');
       box.insertBefore(e, vor);
     });
@@ -1050,25 +1052,25 @@
     };
   }
   // Rangliste wie im Game Center (Platz, Farbpunkt, Name, Siege rechts), darunter die letzten Partien (Spiel, Sieger).
-  // Zwischen Name und Zahl bzw. Spiel und Sieger steht unsichtbarer Text für Vorleseprogramme und die Tests (Leerzeichen bzw. Strich).
+  // Zwischen Name und Zahl bzw. Spiel und Sieger steht unsichtbarer Text für Vorleseprogramme (Leerzeichen bzw. Komma).
   function abendListen(stand, liste) {
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const rang = el('ol', 'rang');
     stand.forEach((z, i) => {
-      const li = el('li'), d = el('span', 'dot'); d.style.setProperty('--c', ton(z.farbe)[0]);
+      const li = el('li'), d = el('span', 'dot'); d.style.setProperty('--c', tonVar(z.farbe));
       li.append(el('span', 'platz', String(i + 1)), d, el('span', 'nm', z.name), ' ', el('span', 'pkt', String(z.punkte)));
       rang.append(li);
     });
     const partien = el('ol', 'partien');
     partien.setAttribute('aria-label', 'Letzte Partien');
-    liste.forEach(z => { const li = el('li'); li.append(el('span', 'spiel', GAMES[z.spiel].name), el('span', 'sr', ' – '), el('span', 'sieger', z.text)); partien.append(li); });
+    liste.forEach(z => { const li = el('li'); li.append(el('span', 'spiel', GAMES[z.spiel].name), el('span', 'sr', ', '), el('span', 'sieger', z.text)); partien.append(li); });
     return [rang, partien];
   }
   function renderAbend() {
     const box = $('abend'), l = lobby;
     const a = !l || !profilAn() ? null : l.role === 'host' ? abendFuerFreunde() : l.abend;
     if (!a || !a.liste.length) { box.hidden = true; box.replaceChildren(); return; }
-    box.replaceChildren(...abendListen(a.stand, a.liste.slice(0, 5))); box.hidden = false;
+    box.replaceChildren(...abendListen(a.stand, a.liste)); box.hidden = false;
   }
 
   // ---------- Abstimmung: jeder eine Stimme, geheim bis beide abgestimmt haben ----------
@@ -1259,6 +1261,13 @@
   })();
   const LOBBY_REIHE = Apfel.REIHE.slice();
   const thema = () => document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  // dieselben Töne als CSS-Variablen --ton-blau … je Thema: Punkte, Kapseln und Stempel wechseln mit Hell/Dunkel sofort mit
+  {
+    const st = document.createElement('style'), zeile = th => Object.keys(Apfel.TOENE[th]).map(k => '--ton-' + k + ':' + Apfel.TOENE[th][k]).join(';');
+    st.textContent = ':root{' + zeile('light') + '}:root[data-theme="dark"]{' + zeile('dark') + '}';
+    document.head.append(st);
+  }
+  const tonVar = k => 'var(--ton-' + (Profil.FARBEN.includes(k) ? k : 'blau') + ')';
   const ton = k => LOBBY_TOENE[thema()][k] || LOBBY_TOENE[thema()].blau;
   // Profil, offene Abstimmung und Abend gelten immer; als Freund nur, wenn der Gastgeber sie kennt (dm im Gruß)
   function profilAn() { return lobby && lobby.role === 'guest' && 'hostDm' in lobby ? !!lobby.hostDm : true; }

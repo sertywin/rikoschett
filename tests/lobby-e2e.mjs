@@ -686,6 +686,8 @@ test('Profil: Gastgeber ohne Demo – Namen und offene Stimmen trotzdem, Spiel o
 });
 
 const ABEND = `(document.getElementById('abend') ? document.getElementById('abend').textContent : '')`;
+// Partien im Abend als „Spiel / Sieger“, neueste zuerst (spiele.html: #abend .partien li mit .spiel und .sieger)
+const PARTIEN = `[...document.querySelectorAll('#abend .partien li')].map(li => li.querySelector('.spiel').textContent + ' / ' + li.querySelector('.sieger').textContent)`;
 test('Abend: Rikoschett-Sieg zählt nach der Rückkehr einmal', async () => {
   const { ts: [a, b] } = await demoLobby([ROBIN, { ...MAX, farbe: 'lila' }]);
   for (const t of [a, b]) await t.ev(`castVote('rikoschett')`);
@@ -700,12 +702,12 @@ test('Abend: Rikoschett-Sieg zählt nach der Rückkehr einmal', async () => {
   await a.ev(`players[0].score = target; finishRound(); 0`);
   if (await a.ev(`state`) !== 'over') throw new Error('Partie nicht beendet');
   await a.ev(`toLobby(); 0`);
-  for (const t of [a, b]) await until(t, `location.pathname.endsWith('/spiele.html') && ${ABEND}.includes('Robin 1') && ${ABEND}.includes('Rikoschett – Robin')`, 40000, ABEND + ` + ' / ' + location.href`);
+  for (const t of [a, b]) await until(t, `location.pathname.endsWith('/spiele.html') && ${ABEND}.includes('Robin 1') && ${PARTIEN}.includes('Rikoschett / Robin')`, 40000, ABEND + ` + ' / ' + location.href`);
   if (!(await a.ev(`${ABEND}.includes('Max 0')`))) throw new Error('Max fehlt im Stand: ' + await a.ev(ABEND));
   // Gastgeber lädt die Lobby neu: der Sieg zählt nicht doppelt
   const code = await a.ev('lobby.code');   // die Lobby läuft jetzt unter dem Spiel-Code
   await a.go(at(0, 'lobbyhost=' + code));
-  await until(a, `lobby && lobby.code === ${JSON.stringify(code)} && ${ABEND}.includes('Rikoschett – Robin')`, 20000, ABEND);
+  await until(a, `lobby && lobby.code === ${JSON.stringify(code)} && ${PARTIEN}.includes('Rikoschett / Robin')`, 20000, ABEND);
   if (!(await a.ev(`${ABEND}.includes('Robin 1') && !${ABEND}.includes('Robin 2')`))) throw new Error('doppelt gezählt: ' + await a.ev(ABEND));
   for (const t of [a, b]) await t.close();
 });
@@ -725,7 +727,7 @@ test('Abend: drei Spiele hintereinander', async () => {
   await until(b, `[0, 1, 2].map(p => who(p).name).sort().join() === 'Du,Lisa,Robin'`, 8000, `[0,1,2].map(p => who(p).name).join()`);   // Plätze nach Verbindungsreihenfolge
   await a.ev(`totals = [800, 100, 100]; profilErgebnis(); toLobby(); 0`);
   const LOBBY = `location.pathname.endsWith('/spiele.html') && lobby && lobby.connected`;
-  for (const t of ts) await until(t, `${LOBBY} && ${ABEND}.includes('Größen schätzen – Robin')`, 40000, ABEND + ` + ' / ' + location.href`);
+  for (const t of ts) await until(t, `${LOBBY} && ${PARTIEN}.includes('Größen schätzen / Robin')`, 40000, ABEND + ` + ' / ' + location.href`);
   await until(a, `lobby.players.length === 3`, 20000, 'lobby.players.length');
   // 2) Hakenschlag: abgebrochen über „Zur Spiele-Lobby“
   for (const t of ts) await until(t, `!lobby.locked && lobby.connected`, 10000, 'lobby.locked');
@@ -735,12 +737,13 @@ test('Abend: drei Spiele hintereinander', async () => {
   if (await a.ev(`new Set(players.map((p, i) => pcol(i))).size !== players.length`)) throw new Error('Hakenschlag: Farben doppelt');
   if (await a.ev(`players.slice(0, 3).map(p => p.name).sort().join()`) !== 'Lisa,Max,Robin') throw new Error('Hakenschlag: Namen ' + await a.ev(`players.map(p => p.name).join()`));
   await a.ev(`zurSpieleLobby(); 0`);
-  for (const t of ts) await until(t, `${LOBBY} && ${ABEND}.includes('Hakenschlag – –')`, 40000, ABEND + ` + ' / ' + location.href`);
+  for (const t of ts) await until(t, `${LOBBY} && ${PARTIEN}.includes('Hakenschlag / –')`, 40000, ABEND + ` + ' / ' + location.href`);
   // Stand bei allen gleich: Robin 1, die anderen 0; neueste Partie oben
   const stand = [];
   for (const t of ts) stand.push(await t.ev(ABEND));
   if (new Set(stand).size !== 1) throw new Error('Stand verschieden: ' + stand.join(' | '));
-  if (!/Robin 1.*Max 0.*Lisa 0/.test(stand[0]) || stand[0].indexOf('Hakenschlag – –') > stand[0].indexOf('Größen schätzen – Robin')) throw new Error('Stand: ' + stand[0]);
+  const partien = await ts[0].ev(PARTIEN);
+  if (!/Robin 1.*Max 0.*Lisa 0/.test(stand[0]) || partien.indexOf('Hakenschlag / –') > partien.indexOf('Größen schätzen / Robin')) throw new Error('Stand: ' + stand[0] + ' / ' + partien.join(', '));
   for (const t of ts) await t.close();
 });
 
