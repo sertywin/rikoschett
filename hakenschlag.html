@@ -37,7 +37,7 @@
   /* Ebene über dem Spiel: hinter den Sheets dunkelt sie das Spiel ab, im Menü ist sie der graue Grund */
   #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--a-abdunkeln);
     color:var(--a-label);z-index:5;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));box-sizing:border-box;overflow:auto;
-    animation:a-ein .3s var(--a-feder) both}
+    animation:a-ein .3s var(--a-feder) backwards}   /* nur rückwärts füllen: eine stehengebliebene Animation machte #ov zur Grenze, das Sheet-Glas sähe das Spiel nicht */
   #ov[hidden]{display:none}
   #ov.menue{padding:88px 16px 148px;background:var(--a-bg);align-items:flex-start;animation:none}
 
@@ -214,9 +214,14 @@
     .plan-karte .wahl .a-zeile{padding-top:12px;padding-bottom:12px}
     .optrow{flex-wrap:wrap}
   }
-  /* Ränder von Hand aus plan.js (nur Demo): im Apple-Look kein Wackeln, kein Aufploppen */
-  :root.ui-neu [data-hand]:hover:not(:disabled),:root.ui-neu .plan-auf,:root.ui-neu .plan-auf:hover{animation:none}
-  :root.ui-neu [data-hand]:active:not(:disabled){translate:none;scale:none}
+  /* Pause in flachen Fenstern (Querformat): „Weiter“ gleich unter den Titel, die Tasten darunter */
+  .card.pause{display:flex;flex-direction:column}
+  .card.pause > *{flex:none}
+  .card.pause a.home{align-self:flex-start}
+  @media (max-height:560px){
+    .card.pause .keys{order:2;margin:16px 0 0}
+    .card.pause .wege{order:3}
+  }
   @media (prefers-reduced-motion:reduce){
     #ov,.card{animation:none}
     .card :where(button:not(.plan-tile,.plan-chip,.plan-go,.a-knopf)),.more > summary.a-zeile.mehr::after{transition:none}
@@ -563,7 +568,7 @@ let C = {};
 function readColors() {
   const s = getComputedStyle(document.documentElement), v = n => s.getPropertyValue(n).trim();
   const F = Apfel.farben();   // iOS-Systemfarben des aktuellen Themas
-  C = { F, paper: F.bg, sheet: F.flaeche, ink: F.label, text2: F.label2, muted: F.grau, line: F.trenner,
+  C = { F, sheet: F.flaeche, ink: F.label, text2: F.label2, muted: F.grau, line: F.trenner,
     tape: v('--tape'), hot: F.rot, pc: [1, 2, 3, 4, 5, 6].map(i => v('--p' + i)),
     // Höhle: Luft, Punktraster, Fels am Rand und tief drin, Kante, Klebeband, Seil, Waffenkiste
     luft: v('--hk-luft'), span: v('--hk-span'), fels: v('--hk-fels'), tief: v('--hk-tief'), kante: v('--hk-kante'),
@@ -1726,7 +1731,7 @@ function drawFlagArrows() {
   for (const fl of flags) {
     const [sx, sy] = toScreen(fl.st === 'carried' && fl.by ? fl.by.x : fl.x, fl.st === 'carried' && fl.by ? fl.by.y : fl.y), m = 26;
     if (sx > 0 && sx < W && sy > 0 && sy < H) continue;
-    const x = clamp(sx, m, W - m), y = clamp(sy, m + 60, H - m), a = Math.atan2(sy - y, sx - x);
+    const [x, y] = hudRaus(clamp(sx, m, W - m), clamp(sy, m + 60, H - m), 18), a = Math.atan2(sy - y, sx - x);
     g.save(); g.translate(x, y);
     Apfel.glas(g, -16, -16, 32, 32, 16);
     g.strokeStyle = C.ink; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(-4, 8); g.lineTo(-4, -8); g.stroke();
@@ -1875,15 +1880,26 @@ function drawOffscreen(p) {
   if (p.dead || p === players[myIdx]) return;
   const [sx, sy] = toScreen(p.x, p.y), m = 18;
   if (sx > -p.r && sx < W + p.r && sy > -p.r && sy < H + p.r) return;
-  const x = clamp(sx, m, W - m), y = clamp(sy, m + 50, H - m), a = Math.atan2(sy - y, sx - x);
+  const [x, y] = hudRaus(clamp(sx, m, W - m), clamp(sy, m + 50, H - m), 12), a = Math.atan2(sy - y, sx - x);
   g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = 0.8;
   g.fillStyle = pcol(p.i); g.lineJoin = 'round'; g.strokeStyle = C.luft; g.lineWidth = 2;
   g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -8); g.lineTo(-6, 8); g.closePath(); g.stroke(); g.fill();
   g.restore();
 }
 
+// Pfeile am Rand: aus den festen Anzeigen links (Leben oben, Rangliste unten) herausschieben, r = halbe Pfeilgröße
+function hudRaus(x, y, r) {
+  if (x < 262 + r && y < 136 + r) y = 136 + r;   // Leben, Rüstung, Waffen oben links
+  if (!practice()) {   // Rangliste unten links (Höhe wie in drawHud)
+    const me = players[myIdx], ranked = [...players].sort((a, b) => b.score - a.score || a.deaths - b.deaths);
+    const ph = (Math.min(3, players.length) + (me && ranked.indexOf(me) > 2 ? 1 : 0)) * 26 + 16, top = H - 12 - ph;
+    if (x < 212 + r && y > top - r) y = top - r;
+  }
+  return [x, y];
+}
 function drawCrosshair() {
   if (state !== 'play' && state !== 'count') return;
+  if (showBoard || (winner !== null && state === 'play')) return;   // über dem Punktestand kein Fadenkreuz
   const me = players[myIdx];
   if (!me || me.ai) return;
   g.save(); g.translate(mouse.x, mouse.y);
@@ -2106,9 +2122,9 @@ function draw() {
   drawTexts();
   g.restore();
   if (state !== 'menu') {
-    players.forEach(drawOffscreen);
-    drawFlagArrows();
     drawHud();
+    players.forEach(drawOffscreen);   // nach den Anzeigen und um sie herum, damit kein Pfeil unter einer Glaskapsel liegt
+    drawFlagArrows();
     drawCount();
     drawCrosshair();
   }
@@ -2752,6 +2768,7 @@ function planMenu(go) {
 let moreOpen = false;   // „Steuerung und Waffen“ bleibt beim Umschalten der Auswahl so, wie man es gelassen hat
 function showCard(kind) {
   card.classList.toggle('plan-karte', kind === 'menu');   // Menü: ganze Seite wie die Einstellungen, sonst ein Sheet
+  card.classList.toggle('pause', kind === 'pause');
   ov.classList.toggle('menue', kind === 'menu');
   if (ONLINE_CARDS.includes(kind)) return showOnlineCard(kind);
   if (kind === 'over') overAt = performance.now();
