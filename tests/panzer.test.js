@@ -1,5 +1,3 @@
-// Läuft gegen beide Fassungen: index.html (Rummel, run.html) und rikoschett-apfel.html (Apfel, run-apfel.html)
-const istApfel = () => G(`document.documentElement.classList.contains('apfel')`);
 test('2 Panzer: Klassisch – Überlebender bekommt den Punkt', () => {
   G(`modeKey='classic'; mapKind='pillars'; target=99; tankCount=2; newGame(false)`); sim(2);
   G(`hit(players[1])`); sim(3);
@@ -918,11 +916,10 @@ test('Hauptmenü Gefechtsplan (ohne Demo): Klicks wählen Spielart, Stufe, Modus
   try {
     G(`demo = false; state = 'title'; menu = null; menuSel = 0; modeKey = 'classic'; mapKind = 'maze'; tankCount = 2; teamMode = false; target = 5; aiLevel = 1; render()`);
     const codes = G(`hotspots.map(h => h.code)`);
-    // Rummel (index.html) zeichnet Demo, Power-ups, Zurück und Ton auf die Zeichenfläche; Apfel legt sie in die Leiste (DOM)
-    const leisteImDom = ['Demo', 'ShowPups', 'GameMenu', 'Sound'];
-    for (const c of ['Art0', 'Art2', 'Ai:3', 'Mode:king', 'Map:rooms', 'Goal:10', 'Tank:4', 'Go'].concat(istApfel() ? [] : leisteImDom))
+    for (const c of ['Art0', 'Art2', 'Ai:3', 'Mode:king', 'Map:rooms', 'Goal:10', 'Tank:4', 'Go'])
       ok(codes.includes(c), 'Klickfläche fehlt: ' + c);
-    if (istApfel()) for (const c of leisteImDom.concat('ShowControls')) ok(!codes.includes(c), 'noch auf der Zeichenfläche: ' + c);
+    // Zurück, Demo, Steuerung, Power-ups und Ton liegen in der Leiste (DOM), nicht auf der Zeichenfläche
+    for (const c of ['Demo', 'ShowPups', 'GameMenu', 'Sound', 'ShowControls']) ok(!codes.includes(c), 'noch auf der Zeichenfläche: ' + c);
     CLICK('Ai:3'); eq(G(`[menuSel, aiLevel]`), [1, 3]);
     CLICK('Mode:hunt'); eq(G(`[modeKey, target]`), ['hunt', 10]);
     CLICK('Map:rooms'); eq(G(`mapKind`), 'rooms');
@@ -936,7 +933,6 @@ test('Hauptmenü Gefechtsplan (ohne Demo): Klicks wählen Spielart, Stufe, Modus
   } finally { G(`demo = false; state = 'title'; menu = null; modeKey = 'classic'; mapKind = 'maze'; tankCount = 2; teamMode = false; target = 5; aiLevel = 1; menuSel = 0; genMaze()`); }
 });
 test('Leiste oben (DOM wie auf den anderen Seiten): Zurück, Demo, Steuerung, Power-ups, Ton und Hell/Dunkel; im Spiel weg', () => {
-  if (!istApfel()) return;   // nur die Apfel-Fassung (rikoschett-apfel.html)
   try {
     G(`demo = false; state = 'title'; menu = null; paused = false; leisteSync()`);
     ok(G(`!!document.querySelector('.a-leiste a.a-zurueck[href="spiele.html"]')`), 'kein „‹ Alle Spiele“ in der Leiste');
@@ -1337,7 +1333,6 @@ test('Teamspiel: 6 s bis zum Wiedereinstieg (mit und ohne Demo), ohne Team weite
 const PANZER_HELL = [['#1f6f86', '#185a6d'], ['#d0553a', '#a8402a'], ['#2e8b57', '#256f46'], ['#e0861a', '#b56a12'], ['#6a4fb0', '#563f91'], ['#d66a8c', '#b0536f']];
 const PANZER_DUNKEL = [['#4fb3cf', '#73c6dd'], ['#f07a5c', '#f59a82'], ['#5fcf8a', '#85dda6'], ['#f0a83a', '#f5c06a'], ['#9c86e8', '#b6a5f0'], ['#f08fae', '#f4aec6']];
 test('Apfel: Flächen in iOS-Systemfarben, kein Rummel-Lack mehr', () => {
-  if (!istApfel()) return;   // nur die Apfel-Fassung (rikoschett-apfel.html)
   eq(G(`THEMES.light.sheet`), '#FFFFFF'); eq(G(`THEMES.light.paper`), '#F2F2F7');
   eq(G(`THEMES.dark.sheet`), '#2C2C2E'); eq(G(`THEMES.dark.paper`), '#1C1C1E');
   eq(G(`typeof THEMES.light.r`), 'undefined', 'Rummel-Lack hell'); eq(G(`typeof THEMES.dark.r`), 'undefined', 'Rummel-Lack dunkel');
@@ -1347,7 +1342,6 @@ test('Apfel: Flächen in iOS-Systemfarben, kein Rummel-Lack mehr', () => {
   ok(G(`document.querySelector('#lobby .card').classList.contains('a-sheet')`), 'Online-Karte ist kein Sheet');
 });
 test('Apfel: Panzer behalten ihre Farben (PDEF, Ketten, Turm)', () => {
-  if (!istApfel()) return;   // nur die Apfel-Fassung (rikoschett-apfel.html)
   try {
     G(`applyTheme('light')`);
     eq(G(`PDEF.map(d => [d.color, d.ink])`), PANZER_HELL, 'PDEF hell');
@@ -1360,7 +1354,6 @@ test('Apfel: Panzer behalten ihre Farben (PDEF, Ketten, Turm)', () => {
 });
 // Kopfzeile zu zweit: Power-ups, Punkte und Kapseln liegen nie unter der Glas-Fläche in der Mitte und nie über der oberen Feldwand
 test('Apfel: Kopfzeile zu zweit überdeckt nichts (Ziel 10 mit 4 Wirkungen, König bis 30, kleine Fenster)', () => {
-  if (!istApfel()) return;   // nur die Apfel-Fassung (rikoschett-apfel.html)
   const lage = (k, vy, setup) => G(`(() => { const k0 = K, vy0 = VY, g0 = glas, r = [];
     try { K = ${k}; VY = ${vy}; ${setup}; state = 'play'; freezeT = 0; goT = 0; paused = false; endT = 0; lastRoundWinner = -1;
       glas = (x, y, w, h) => r.push([x, y, w, h]); drawHud(); } finally { K = k0; VY = vy0; glas = g0; }

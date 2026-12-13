@@ -42,7 +42,7 @@ const c1 = await lauf(['--test', '--test-reporter=dot', ...regeln]);
 console.log(c1 === 0 ? 'Node-Tests grün' : 'Node-Tests FEHLGESCHLAGEN');
 
 console.log('--- Seiten (Edge headless)');
-const c2 = await lauf([join('tests', 'einheit.mjs'), BASIS + 'run.html', BASIS + 'run-apfel.html', ...SEITEN.map(t => BASIS + 'seite.html?t=' + t)]);
+const c2 = await lauf([join('tests', 'einheit.mjs'), BASIS + 'run.html', ...SEITEN.map(t => BASIS + 'seite.html?t=' + t)]);
 
 server.close();
 console.log(c1 === 0 && c2 === 0 ? '\nALLES GRÜN' : '\nNICHT ALLES GRÜN');
