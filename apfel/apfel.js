@@ -16,6 +16,7 @@
 //   Apfel.mehrKontrast()         : true bei „Kontrast erhöhen“; farben() liefert dann die kräftigeren Werte
 //   Apfel.naechstes(von, richtung, rechtecke): Index des nächsten Rechtecks in der Richtung (Controller), sonst -1
 //   Apfel.ohneGlas(an)           : „Transparenz reduzieren“ aus den Einstellungen lesen oder setzen (spiele-ohne-glas)
+//   Apfel.akzent(farbe)          : Profilfarbe für die Farbflächen hinter dem Glas (--a-akzent), sonst Blau
 //   Apfel.controller             : Controller bedient Menüs (schritt, menue(an), verbunden(), zuletzt()), siehe unten
 //   Von selbst: Sheets (.a-sheet) wachsen aus dem Knopf, der sie geöffnet hat; Scroll-Rand unter Leiste und Los;
 //   in Chromium brechen kleine Glasknöpfe das Licht am Rand (Safari behält die Unschärfe).
@@ -273,6 +274,20 @@
     return root.classList.contains('a-ohne-glas');
   }
 
+  // Farbflächen hinter dem Glas (apfel.css body::before): die größte in der Profilfarbe, die zweite Lila (bei Lila
+  // Blau, damit es zwei verschiedene bleiben). Ohne gültige Farbe Blau. Start aus dem gespeicherten Profil.
+  var AKZENTE = ['blau', 'rot', 'gruen', 'lila', 'orange', 'pink', 'gelb', 'braun'];
+  function akzent(farbe) {
+    var k = AKZENTE.indexOf(farbe) >= 0 ? farbe : 'blau';
+    if (root.style && root.style.setProperty) {
+      root.style.setProperty('--a-akzent', 'var(--a-' + k + ')');
+      root.style.setProperty('--a-akzent2', 'var(--a-' + (k === 'lila' ? 'blau' : 'lila') + ')');
+    }
+    return k;
+  }
+  var profilFarbe = function (json) { try { return (JSON.parse(json) || {}).farbe; } catch (e) { return null; } };
+  try { akzent(profilFarbe(localStorage.getItem('spiele-profil'))); } catch (e) { akzent(); }
+
   // Räumliche Navigation (Controller): von einem Rechteck {x,y,w,h} aus das nächste in der Richtung
   // ('hoch' | 'runter' | 'links' | 'rechts'). Gibt den Index in rechtecke zurück, -1 wenn dort nichts liegt.
   // Wertung: Abstand Kante zu Kante in Richtung plus dreimal der Versatz quer dazu (0, wenn sie sich überlappen),
@@ -298,7 +313,7 @@
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
   window.Apfel = { TOENE: TOENE, REIHE: REIHE, FARBEN: FARBEN, farben: farben, SCHRIFT: SCHRIFT, glas: glas, ring: ring, symbol: symbol, SYMBOLE: S, figur: figur, figurBild: figurBild, FIGUREN: FIGUREN,
-    ruhig: function () { return !!(ruhig && ruhig.matches); }, mehrKontrast: mehrKontrast, naechstes: naechstes, ohneGlas: ohneGlas };
+    ruhig: function () { return !!(ruhig && ruhig.matches); }, mehrKontrast: mehrKontrast, naechstes: naechstes, ohneGlas: ohneGlas, akzent: akzent };
 
   // Große Momente (früher Krakel- oder Leuchtschrift) sind schlichter, fetter Text; Ränder von Hand gibt es nicht
   if (window.Plan) {
@@ -319,7 +334,10 @@
   // ---------- Bewegung und Glas zum Anfassen ----------
   // (nur in einem echten Browser; der Mini-Browser der Node-Tests hat kein DOM)
   if (typeof document.createElement !== 'function' || typeof document.addEventListener !== 'function') return;
-  addEventListener('storage', function (e) { if (e.key === OHNE_GLAS) root.classList.toggle('a-ohne-glas', e.newValue === '1'); });
+  addEventListener('storage', function (e) {
+    if (e.key === OHNE_GLAS) root.classList.toggle('a-ohne-glas', e.newValue === '1');
+    if (e.key === 'spiele-profil') akzent(profilFarbe(e.newValue));   // Farbe in einem anderen Tab geändert
+  });
   var bereit = function (f) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', f); else f(); };
 
   // Scroll-Rand: zwei feste Bänder (apfel.css .a-rand), sichtbar nur, wenn Inhalt unter der Leiste oben bzw. unter

@@ -21,8 +21,10 @@
   /* Glas */
   --a-glas:rgba(255,255,255,.62); --a-glas-dicht:rgba(250,250,252,.82);
   --a-glas-blur:blur(24px) saturate(180%);
-  --a-glas-glanz:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0) 52%);
-  --a-glas-schatten:inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 .5px rgba(255,255,255,.45),0 0 0 .5px rgba(0,0,0,.06),0 8px 32px rgba(0,0,0,.12);
+  /* Lichtkante: oben eine kräftige helle Kante, innen ein feiner heller Rand, dazu ein schräger Glanz (Licht von links
+     oben, unten rechts ein Rest Spiegelung). So liest man Glas als Glas, auch wo wenig dahinter liegt */
+  --a-glas-glanz:linear-gradient(160deg,rgba(255,255,255,.55),rgba(255,255,255,.08) 40%,rgba(255,255,255,0) 60%,rgba(255,255,255,.18));
+  --a-glas-schatten:inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.5),0 0 0 .5px rgba(0,0,0,.06),0 8px 32px rgba(0,0,0,.12);
   --a-karte-schatten:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.08);
   /* Schrift: SF auf Apple-Geräten (Systemschrift), sonst Inter (schriften/) */
   --a-schrift:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter",system-ui,sans-serif;
@@ -47,6 +49,7 @@
   --hot:var(--a-rot); --scrim:var(--a-abdunkeln);
   --shadow-1:rgba(0,0,0,.06); --shadow-2:rgba(0,0,0,.12); --shadow-3:rgba(0,0,0,.18);
   --ease:var(--a-feder);
+  --a-akzent:var(--a-blau); --a-akzent2:var(--a-lila);   /* Farbflächen hinter dem Glas (apfel.js setzt die Profilfarbe) */
   --ui:var(--a-schrift); --hand:var(--a-schrift); --brush:var(--a-schrift); --marker:var(--a-schrift); --plan-hand:var(--a-schrift);
   --mono:var(--a-mono); --plan-rot:var(--a-blau);
   color-scheme:light;
@@ -63,8 +66,8 @@
   --a-hover:color-mix(in srgb,var(--a-flaeche),#fff 5%);
   --a-abdunkeln:rgba(0,0,0,.48);
   --a-glas:rgba(44,44,46,.55); --a-glas-dicht:rgba(36,36,38,.82);
-  --a-glas-glanz:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 52%);
-  --a-glas-schatten:inset 0 1px 0 rgba(255,255,255,.24),inset 0 0 0 .5px rgba(255,255,255,.1),0 0 0 .5px rgba(255,255,255,.12),0 8px 32px rgba(0,0,0,.45);
+  --a-glas-glanz:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,.03) 40%,rgba(255,255,255,0) 60%,rgba(255,255,255,.08));
+  --a-glas-schatten:inset 0 1.5px 0 rgba(255,255,255,.32),inset 0 0 0 1px rgba(255,255,255,.12),0 0 0 .5px rgba(255,255,255,.12),0 8px 32px rgba(0,0,0,.45);
   --a-karte-schatten:0 0 0 .5px rgba(255,255,255,.06);
 
   --line:rgba(84,84,88,.4);
@@ -492,6 +495,36 @@ html.a-controller-fokus .a-segmente input:focus + span{outline:4px solid var(--a
 :root[data-theme="dark"] .a-sheet{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 .5px rgba(255,255,255,.08),0 24px 64px rgba(0,0,0,.6)}
 @keyframes a-sheet{from{transform:translateY(48px);opacity:0}}
 @keyframes a-ein{from{opacity:0}}
+
+/* ---------- Farbflächen hinter dem Glas ----------
+   Glas braucht etwas zum Brechen: über einem einfarbigen Grund wirkt es wie ein getöntes Rechteck. Hinter allen Seiten
+   liegen deshalb weiche Farbflächen wie ein iOS-Hintergrundbild, die größte in der Profilfarbe (--a-akzent). Fest am
+   Bildschirm (position:fixed statt background-attachment, das Safari auf dem iPad nicht kann). Karten und Listen
+   bleiben deckend; durch Leiste, Los, Menüs und Sheets scheint die Farbe. */
+/* Stärke: so viel, dass das Glas Farbe bekommt, aber Zweittext direkt auf dem Grund lesbar bleibt (dunkel mindestens
+   4,5:1, hell nah an Apples 3,3:1; tests/apfel.test.mjs rechnet es für jede Profilfarbe nach) */
+html.apfel{--a-flaechen:
+  radial-gradient(60% 55% at 10% 6%,color-mix(in srgb,var(--a-akzent) 20%,transparent),transparent 70%),
+  radial-gradient(50% 45% at 90% 16%,color-mix(in srgb,var(--a-akzent2) 18%,transparent),transparent 70%),
+  radial-gradient(55% 50% at 82% 94%,color-mix(in srgb,var(--a-orange) 18%,transparent),transparent 70%),
+  radial-gradient(50% 45% at 8% 88%,color-mix(in srgb,var(--a-gruen) 15%,transparent),transparent 70%)}
+html.apfel[data-theme="dark"]{--a-flaechen:
+  radial-gradient(60% 55% at 10% 6%,color-mix(in srgb,var(--a-akzent) 16%,transparent),transparent 70%),
+  radial-gradient(50% 45% at 90% 16%,color-mix(in srgb,var(--a-akzent2) 16%,transparent),transparent 70%),
+  radial-gradient(55% 50% at 82% 94%,color-mix(in srgb,var(--a-orange) 14%,transparent),transparent 70%),
+  radial-gradient(50% 45% at 8% 88%,color-mix(in srgb,var(--a-gruen) 12%,transparent),transparent 70%)}
+/* Seiten mit einer deckenden Menü-Ebene über dem Spielfeld legen var(--a-flaechen) selbst darauf (z. B. Hakenschlag) */
+html.apfel body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--a-flaechen)}
+/* body als eigener Stapel: so liegen die Flächen (z-index -1) über dem body-Grund und unter dem Inhalt, auch wenn eine
+   Seite html und body beide färbt (Hakenschlag). body behält seinen Grund, Seiten lesen ihn (Hakenschlag löscht damit) */
+html.apfel body{isolation:isolate}
+/* ruhiger Grund bei „Transparenz reduzieren“ und „Kontrast erhöhen“ */
+@media (prefers-reduced-transparency:reduce){html.apfel body::before{display:none}
+  html.apfel,html.apfel[data-theme="dark"]{--a-flaechen:linear-gradient(transparent,transparent)}}
+@media (prefers-contrast:more){html.apfel body::before{display:none}
+  html.apfel,html.apfel[data-theme="dark"]{--a-flaechen:linear-gradient(transparent,transparent)}}
+.a-ohne-glas body::before,.a-mehr-kontrast body::before{display:none}
+html.apfel.a-ohne-glas,html.apfel.a-mehr-kontrast,html.apfel.a-ohne-glas[data-theme="dark"],html.apfel.a-mehr-kontrast[data-theme="dark"]{--a-flaechen:linear-gradient(transparent,transparent)}
 
 /* ---------- Hover nur mit Mauszeiger ----------
    Auf dem iPad blieb ein Hover nach dem Tippen hängen (Kachel grau, Knopf aufgehellt). Die Effekte gelten deshalb nur,

@@ -1561,6 +1561,7 @@
   // Kopf, Begrüßung, eigene Farbe, Links und „Zuletzt gespielt“ nach Demo und Profil
   function renderProfil() {
     const an = profilAn(), demo = demoAn(), p = an ? Profil.laden() : null;
+    Apfel.akzent((Profil.laden() || {}).farbe);   // Farbflächen hinter dem Glas folgen der Profilfarbe sofort
     demoSchalter.hidden = !DEMO_ADRESSE;
     demoSchalter.textContent = Profil.demo() ? 'Demo an' : 'Demo aus';
     demoSchalter.setAttribute('aria-pressed', String(Profil.demo()));

@@ -146,3 +146,7 @@ test('Touch: Pause-Knopf beim Online-Gast schickt genau eine Pause (Tipp und Kli
 test('Touch: kein Doppeltipp-Zoom auf der Seite', () => {
   eq(G(`getComputedStyle(document.body).touchAction`), 'manipulation');
 });
+test('Farbflächen: das Menü liegt auf dem Grund mit Farbflächen', () => {
+  G(`state = 'menu'; showCard('menu')`);
+  ok(G(`getComputedStyle(document.getElementById('ov')).backgroundImage.includes('radial-gradient')`), 'Menü ohne Farbflächen');
+});

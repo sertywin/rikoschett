@@ -10,7 +10,8 @@ const P = join(dirname(fileURLToPath(import.meta.url)), '..');
 const lies = f => readFileSync(join(P, f), 'utf8');
 
 // Mini-Browser: nur so viel, wie apfel.js beim Laden anfasst
-const root = { classList: { _s: new Set(), add(c) { this._s.add(c); }, contains(c) { return this._s.has(c); } }, getAttribute: () => 'light' };
+const root = { classList: { _s: new Set(), add(c) { this._s.add(c); }, contains(c) { return this._s.has(c); } }, getAttribute: () => 'light',
+  style: { _p: {}, setProperty(k, v) { this._p[k] = v; }, getPropertyValue(k) { return this._p[k] || ''; } } };
 const ctx = { document: { documentElement: root }, Plan: { krakel: null, hand: null } };
 ctx.window = ctx;
 vm.createContext(ctx);
@@ -18,6 +19,7 @@ vm.runInContext(lies('apfel/apfel.js'), ctx);
 vm.runInContext(lies('tests/farben.js'), ctx);
 vm.runInContext(lies('profil.js').replace(/^\(function \(\) \{/, '(function () { var localStorage = null, sessionStorage = null;'), ctx);
 const A = ctx.Apfel;
+const eq = (a, b, m) => assert.equal(a, b, m);
 
 const HELL = { blau: '#007AFF', rot: '#FF3B30', gruen: '#248A3D', orange: '#E07800', lila: '#AF52DE', pink: '#FF2D55', gelb: '#A88300', braun: '#A2845E' };
 const DUNKEL = { blau: '#0A84FF', rot: '#FF453A', gruen: '#30D158', orange: '#FF9F0A', lila: '#BF5AF2', pink: '#FF375F', gelb: '#FFD60A', braun: '#AC8E68' };
@@ -139,6 +141,64 @@ test('Apfel: Hover-Effekte nur mit Mauszeiger, Knöpfe ohne Doppeltipp-Zoom', ()
   assert.ok(innen.includes('button.a-zeile:hover:not(:active)'), 'Hover der Zeilen überdeckt das Drücken');
   assert.ok(innen.includes('.a-knopf:hover:not(:disabled){filter:brightness(1.06)}'), 'deaktivierte Knöpfe hellen beim Hover auf');
   assert.ok(!/\.a-knopf:hover\{filter:brightness/.test(innen), 'Aufhellen ohne :not(:disabled)');
+});
+
+test('Apfel: Farbflächen hinter dem Glas, die größte in der Profilfarbe', () => {
+  const v = k => root.style.getPropertyValue(k);
+  eq(A.akzent('gruen'), 'gruen'); eq(v('--a-akzent'), 'var(--a-gruen)'); eq(v('--a-akzent2'), 'var(--a-lila)');
+  eq(A.akzent('lila'), 'lila'); eq(v('--a-akzent2'), 'var(--a-blau)', 'Lila zweimal');
+  eq(A.akzent('quatsch'), 'blau'); eq(v('--a-akzent'), 'var(--a-blau)');
+  eq(A.akzent(), 'blau');
+  const css = lies('apfel/apfel.css');
+  assert.match(css, /html\.apfel body::before\{[^}]*position:fixed[^}]*\}/, 'Farbflächen nicht fest am Bildschirm');
+  assert.match(css, /html\.apfel\{--a-flaechen:[^}]*var\(--a-akzent\)/, 'Profilfarbe fehlt in den Flächen');
+  assert.match(css, /body::before\{[^}]*background:var\(--a-flaechen\)/, 'body::before ohne die Flächen');
+  assert.match(css, /html\.apfel body\{isolation:isolate\}/, 'Flächen lägen unter einem gefärbten body');
+  assert.ok(!/html\.apfel body\{background:transparent\}/.test(css), 'body darf seinen Grund behalten (Seiten lesen ihn)');
+  // Transparenz reduzieren / Kontrast erhöhen: auch im Dunkelmodus ohne Flächen (sonst gewinnt die dunkle Regel)
+  for (const mq of ['prefers-reduced-transparency:reduce', 'prefers-contrast:more']) {
+    const i = css.indexOf('@media (' + mq + '){html.apfel body::before');
+    assert.ok(i >= 0 && css.slice(i, css.indexOf('}}', i)).includes('html.apfel[data-theme="dark"]'), mq + ' im Dunkelmodus mit Flächen');
+  }
+  // Zweittext direkt auf dem Grund bleibt lesbar: dunkel mindestens 4,5:1, hell nicht deutlich unter Apples 3,3:1
+  const staerke = th => { const m = css.match(new RegExp((th === 'dark' ? 'html\\.apfel\\[data-theme="dark"\\]' : 'html\\.apfel') + '\\{--a-flaechen:[^}]*?var\\(--a-akzent\\) (\\d+)%')); return m && +m[1] / 100; };
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const misch = (a, b, t) => a.map((v, i) => v * (1 - t) + b[i] * t);
+  const lum = c => { const l = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
+  const kontrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  for (const [th, grund, label, mindest] of [['dark', '#1C1C1E', [235, 235, 245], 4.5], ['light', '#F2F2F7', [60, 60, 67], 2.9]]) {
+    const s = staerke(th);
+    assert.ok(s, th + ': Stärke der Profilfläche nicht gefunden');
+    for (const farbe of A.REIHE) {
+      const bg = misch(rgb(grund), rgb(A.FARBEN[th][farbe]), s), text = misch(bg, label, 0.6);
+      assert.ok(kontrast(text, bg) >= mindest, th + ' ' + farbe + ' bei ' + s + ': ' + kontrast(text, bg).toFixed(2));
+    }
+  }
+  // ruhiger Grund bei weniger Transparenz und mehr Kontrast
+  assert.match(css, /prefers-reduced-transparency:reduce\)\{[^@]*body::before\{display:none\}/, 'Flächen bei Transparenz reduzieren');
+  assert.match(css, /prefers-contrast:more\)\{[^@]*body::before\{display:none\}/, 'Flächen bei Kontrast erhöhen');
+  assert.ok(css.includes('.a-ohne-glas body::before,') || css.includes('.a-ohne-glas body::before{'), 'Flächen bei a-ohne-glas');
+  assert.ok(css.includes('.a-mehr-kontrast body::before'), 'Flächen bei a-mehr-kontrast');
+});
+
+test('Apfel: kräftigere Lichtkante am Glas, Text darauf bleibt lesbar', () => {
+  const css = lies('apfel/apfel.css');
+  const wert = (block, name) => { const m = block.match(new RegExp(name + ':([^;]+);')); return m && m[1]; };
+  const hell = css.slice(css.indexOf(':root:root{'), css.indexOf(':root:root[data-theme="dark"]{'));
+  assert.match(wert(hell, '--a-glas-schatten') || '', /inset 0 1\.5px 0/, 'keine kräftige Lichtkante oben');
+  assert.match(wert(hell, '--a-glas-schatten') || '', /inset 0 0 0 1px/, 'kein heller Innenrand');
+  assert.match(wert(hell, '--a-glas-glanz') || '', /linear-gradient\(160deg/, 'Glanz nicht schräg');
+  // Lesbarkeit: Glas (Deckkraft wie bisher) über der kräftigsten Fläche, für jede Profilfarbe, hell und dunkel
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const misch = (a, b, t) => a.map((v, i) => v * (1 - t) + b[i] * t);
+  const lum = c => { const l = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
+  const kontrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  for (const [th, grund, glas, glasA, text, staerke] of [['light', '#F2F2F7', '#FFFFFF', 0.62, '#000000', 0.30], ['dark', '#1C1C1E', '#2C2C2E', 0.55, '#FFFFFF', 0.34]]) {
+    for (const farbe of A.REIHE) {
+      const unten = misch(rgb(grund), rgb(A.FARBEN[th][farbe]), staerke), oben = misch(unten, rgb(glas), glasA);
+      assert.ok(kontrast(oben, rgb(text)) >= 4.5, th + ' ' + farbe + ': ' + kontrast(oben, rgb(text)).toFixed(2));
+    }
+  }
 });
 
 test('Figuren: eine pro Profilfarbe, in der Farbe des Themas, eigene Form, scharf in jeder Größe', () => {
