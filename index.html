@@ -2991,6 +2991,8 @@ function padRichtung() {
 function padMenue(ms) {
   // Knopf der Leiste gedrückt (er nimmt sich den Fokus) oder das Spiel läuft: zurück aufs Canvas
   if (leisteFokus && (!inLeiste(document.activeElement) || (state === 'play' && !paused))) padZurueck();
+  // jede Taste oder Richtung am Controller (auch im Spiel) zählt: Pause und Ende zeigen dann Ring und Controller-Tasten
+  if (pads.some(p => p.now.some(Boolean) || p.ax.some(a => Math.abs(a) > 0.5))) padZuletzt = true;
   if (lobbyOpen() || leisteFokus) { padHalten = null; return; }
   const ziele = padZiele();
   if (!ziele.length) { padFokus = null; padHalten = null; return; }
@@ -3005,10 +3007,14 @@ function padMenue(ms) {
       padZuletzt = true;
       const i = Apfel.naechstes(ziele.find(h => h.code === padFokus), r, ziele);
       if (i >= 0) padFokus = ziele[i].code;
-      else if (r === 'hoch') { padZurLeiste(); return; }
+      else if (r === 'hoch' && !menu) { padZurLeiste(); return; }   // aus einem offenen Fenster nicht in die Leiste
     }
   } else padHalten = null;
-  if (pads.some(p => p.edge(0))) { padZuletzt = true; pressed.add(padFokus); }
+  if (pads.some(p => p.edge(0))) {
+    padZuletzt = true; pressed.add(padFokus);
+    // dieses A ist verbraucht: im selben Bild (z. B. „Weiter“ aus der Pause) nicht auch noch schießen oder senden
+    for (const p of pads) { const e = p.edge; p.edge = i => i !== 0 && e(i); }
+  }
   if (pads.some(p => p.edge(1))) {
     padZuletzt = true;
     const zurueck = menu ? 'Close' : (state === 'play' && paused) || state === 'over' ? 'Escape' : null;

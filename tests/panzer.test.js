@@ -1550,3 +1550,46 @@ test('Controller Menü: Titel, Pause und Ende zeigen Controller-Tasten', () => {
     ok(c.includes('Start') && c.includes('B') && !c.includes('Esc'), 'Ende mit Controller: ' + c);
   } finally { G(`keycap = __kc`); padAufraeumen(); }
 });
+// echte Bilder (step), damit auch update() läuft: A darf nicht im selben Bild weiterspielen und schießen
+const schritt2 = () => G(`step(${pt += 16}, true)`);
+const tippeEcht = i => { knopf(i, true); schritt2(); knopf(i, false); schritt2(); };
+test('Controller Menü: A auf Weiter spielt weiter, ohne zu schießen', () => {
+  try {
+    padStart();
+    G(`newGame(); state = 'play'; paused = false; freezeT = 0; bullets.length = 0`); schritt2(); schritt2();
+    tippeEcht(9);
+    ok(G(`paused`), 'Start pausiert nicht');
+    eq(G(`padFokus`), 'Escape');
+    G(`bullets.length = 0`);
+    tippeEcht(0);
+    ok(!G(`paused`), 'A auf Weiter spielt nicht weiter');
+    eq(G(`bullets.length`), 0, 'A hat beim Weiterspielen geschossen');
+  } finally { padAufraeumen(); }
+});
+test('Controller Menü: Start im Spiel zeigt danach Controller-Tasten und Ring', () => {
+  try {
+    padStart();
+    G(`newGame(); state = 'play'; paused = false; padZuletzt = false`); schritt2();
+    tippeEcht(9);
+    ok(G(`paused`));
+    ok(G(`padZuletzt`), 'Controller im Spiel zählt nicht als zuletzt benutzt');
+  } finally { padAufraeumen(); }
+});
+test('Controller Menü: hoch im offenen Fenster bleibt im Fenster', () => {
+  try {
+    padStart();
+    G(`menu = 'controls'`); bild(); bild();
+    eq(G(`padFokus`), 'Close');
+    tippe(12); tippe(12);
+    ok(!G(`leisteFokus`), 'hoch verlässt das offene Fenster in die Leiste');
+    eq(G(`padFokus`), 'Close');
+  } finally { G(`leisteFokus = false; Apfel.controller.menue(false)`); padAufraeumen(); }
+});
+test('Controller Menü: verbrauchtes A gilt im selben Bild für niemanden mehr (auch nicht für den Online-Gast)', () => {
+  try {
+    padStart();
+    G(`newGame(); state = 'play'; paused = true; render()`); bild();
+    knopf(0, true);
+    eq(G(`pollPads(); padMenue(${pt += 16}); [pressed.has('Escape'), pads[0].edge(0), readInput(HUMAN, pads[0]).fire]`), [true, false, false]);
+  } finally { padAufraeumen(); }
+});
