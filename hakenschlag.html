@@ -719,6 +719,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { held.delete(e.code); if (e.code === 'Tab') showBoard = false; });
 addEventListener('blur', () => { held.clear(); showBoard = false; });
 addEventListener('mousemove', e => {
+  zielGeraet = 'maus';
   const r = cv.getBoundingClientRect();
   mouse.x = (e.clientX - r.left) / scale; mouse.y = (e.clientY - r.top) / scale;
 });
@@ -750,6 +751,10 @@ addEventListener('wheel', e => {
 // held (readHuman liest sie), Drücke über act(). Nur Flanken zählen, und die Knöpfe werden in jedem Bild gemerkt (auch
 // im Menü): ein A auf „Los“ springt danach nicht. Außerhalb des Spiels bedient apfel.js die Menüs.
 let padZuletzt = false, padVorher = [], padBoard = false;
+// Zielen: der rechte Stick setzt einen virtuellen Mauszeiger (Spieler auf dem Schirm + Richtung × 160). So zielen
+// readHuman, Kamera, Fadenkreuz und der Online-Gast wie mit der Maus. Losgelassen bleibt die Richtung; bewegt man die
+// Maus, zielt wieder die Maus (zuletzt benutzt gewinnt).
+let padZiel = null, zielGeraet = 'maus';
 const PAD_HALTE = ['PadLinks', 'PadRechts', 'PadFeuer', 'PadHaken'];
 function padTick(ms) {
   let ps = [];
@@ -778,6 +783,12 @@ function padTick(ms) {
   setze('PadRechts', aktiv && (ax(0) > 0.4 || an(15)));
   setze('PadFeuer', aktiv && an(7));
   setze('PadHaken', aktiv && an(6));
+  const rx = ax(2), ry = ax(3), rl = Math.hypot(rx, ry);
+  if (aktiv && rl > 0.3) { padZiel = { x: rx / rl, y: ry / rl }; zielGeraet = 'pad'; }
+  if (aktiv && zielGeraet === 'pad' && padZiel) {
+    const [sx, sy] = toScreen(me.x, me.y);
+    mouse.x = clamp(sx + padZiel.x * 160, 0, W); mouse.y = clamp(sy + padZiel.y * 160, 0, H);
+  }
   // Select halten zeigt den Punktestand (wie Tab)
   if (aktiv && an(8)) { showBoard = true; padBoard = true; } else if (padBoard) { showBoard = false; padBoard = false; }
   if (!aktiv) return;

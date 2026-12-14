@@ -271,3 +271,34 @@ test('Controller: Trennen bei gehaltenem R2 und L2', () => {
     eq([ich('fire'), ich('hookHeld')], [false, false]);
   } finally { padEnde(); }
 });
+const mitte = () => G(`(() => { const me = players[myIdx]; cam.x = me.x; cam.y = me.y; })()`);
+test('Controller: rechter Stick zielt', () => {
+  try {
+    partie(); mitte(); G(`mouse.x = 0; mouse.y = H / 2`);
+    hachse(2, 1); hachse(3, 0); hbild();
+    ok(ich('ax') > 0.9, 'Stick rechts zielt nicht nach rechts');
+    hachse(2, 0); hachse(3, -1); hbild();
+    ok(ich('ay') < -0.9, 'Stick hoch zielt nicht nach oben');
+  } finally { padEnde(); }
+});
+test('Controller: losgelassener Stick behält die Richtung, auch wenn der Spieler sich bewegt', () => {
+  try {
+    partie(); mitte();
+    hachse(2, 1); hbild(); hachse(2, 0); hbild();
+    // Kamera bleibt stehen, der Spieler rückt weiter nach rechts als der Zielpunkt lag
+    G(`players[myIdx].x += 1.3 * 160 / ZOOM`); hbild();
+    ok(ich('ax') > 0.9, 'Richtung nach dem Loslassen verloren');
+  } finally { padEnde(); }
+});
+test('Controller: Maus übernimmt wieder (auch für den Online-Gast: gleicher Zielpunkt)', () => {
+  try {
+    partie(); mitte(); G(`mouse.x = 0; mouse.y = H / 2`);
+    hachse(2, 1); hbild(); hachse(2, 0);
+    // der virtuelle Zielpunkt liegt rechts vom Spieler: denselben Punkt nimmt der Online-Gast (clientTick)
+    ok(G(`(() => { const [sx] = toScreen(players[myIdx].x, players[myIdx].y); return mouse.x > sx + 100; })()`), 'Zielpunkt nicht gesetzt');
+    G(`(() => { const r = cv.getBoundingClientRect(), [sx, sy] = toScreen(players[myIdx].x, players[myIdx].y);
+      dispatchEvent(new MouseEvent('mousemove', { clientX: r.left + (sx - 200) * scale, clientY: r.top + sy * scale })); })()`);
+    hbild();
+    ok(ich('ax') < -0.9, 'Maus übernimmt das Zielen nicht');
+  } finally { padEnde(); }
+});
