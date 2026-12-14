@@ -180,6 +180,15 @@ test('Einstellungen: Controller-Status und Tastenbelegung', () => {
   G(`document.getElementById('einstFertig').click();
     if (__gpAlt) Object.defineProperty(navigator, 'getGamepads', __gpAlt); else delete navigator.getGamepads`);
 });
+test('Farbflächen: die größte folgt der Profilfarbe sofort', () => {
+  const alt = G(`localStorage.getItem('spiele-profil')`);
+  try {
+    G(`Profil.speichern({ name: 'Robin', farbe: 'gruen' }); renderProfil()`);
+    G(`[...document.querySelectorAll('#profil .farben button')].find(b => b.querySelector('svg.a-figur[aria-label="Blume"]')).click()`);
+    eq(G(`Profil.laden().farbe`), 'lila', 'Farbwahl hat Lila nicht gespeichert');
+    eq(G(`document.documentElement.style.getPropertyValue('--a-akzent')`), 'var(--a-lila)');
+  } finally { G(`localStorage.setItem('spiele-profil', ${JSON.stringify(alt)}); renderProfil(); Apfel.akzent((Profil.laden() || {}).farbe)`); }
+});
 test('Thema.setzen: null nimmt die Systemeinstellung', () => {
   const alt = G(`localStorage.getItem('spiele-theme')`);
   G(`Thema.setzen('dark')`);

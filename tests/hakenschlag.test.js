@@ -126,7 +126,9 @@ test('Hakenschlag: Apple-Look statt Rummel (Menü, Fußleiste, Steuerung, Anzeig
     ok(G(`![...document.scripts].some(s => /Mali|Caveat|Permanent Marker/.test(s.textContent))`), 'Mali/Caveat in der Zeichenschrift');
     ok(G(`!document.querySelector('#card .markise')`), 'Wimpelmarkise noch da');
     eq(G(`document.querySelector('#card h2.a-titel') && document.querySelector('#card h2.a-titel').textContent`), 'Hakenschlag', 'Large Title');
-    eq(G(`getComputedStyle(ov).backgroundColor`), G(`getComputedStyle(document.body).backgroundColor`), 'Menü liegt auf dem grauen Grund');
+    // Menü: nicht abgedunkelt, sondern der Grund der Seite mit den Farbflächen (sie verdecken das Spielfeld dahinter)
+    eq(G(`getComputedStyle(ov).backgroundColor`), G(`getComputedStyle(document.documentElement).backgroundColor`), 'Menü liegt nicht auf dem Grund');
+    ok(G(`getComputedStyle(ov).backgroundImage.includes('radial-gradient')`), 'Menü ohne Farbflächen');
     ok(G(`document.getElementById('online').matches('.a-knopf.zweit')`), 'Online ist kein grauer Zweitknopf');
     // kein Glas auf Glas: die Fußleiste ordnet nur an, Los und Online sind je eigenes Glas
     eq(G(`getComputedStyle(document.querySelector('#card .plan-fuss')).backdropFilter`), 'none', 'Fußleiste hat eigenes Glas (Glas auf Glas)');
@@ -372,4 +374,9 @@ test('Controller: Zielrichtung bleibt am Bildschirmrand gerade', () => {
     const a = G(`(() => { const me = players[myIdx]; readHuman(me); return [me.ax, me.ay]; })()`);
     ok(Math.abs(a[0] - a[1]) < 0.05 && a[0] < -0.6, 'Richtung verbogen: ' + a.map(v => v.toFixed(2)));
   } finally { padEnde(); }
+});
+test('Farbflächen: body ist durchsichtig, der Grund liegt auf html (sonst deckt body die Flächen zu)', () => {
+  eq(G(`getComputedStyle(document.body).backgroundColor`), 'rgba(0, 0, 0, 0)', 'body deckt die Farbflächen zu');
+  ok(G(`getComputedStyle(document.documentElement).backgroundColor !== 'rgba(0, 0, 0, 0)'`), 'html ohne Grund');
+  eq(G(`getComputedStyle(document.body, '::before').position`), 'fixed');
 });

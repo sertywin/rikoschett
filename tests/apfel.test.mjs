@@ -10,7 +10,8 @@ const P = join(dirname(fileURLToPath(import.meta.url)), '..');
 const lies = f => readFileSync(join(P, f), 'utf8');
 
 // Mini-Browser: nur so viel, wie apfel.js beim Laden anfasst
-const root = { classList: { _s: new Set(), add(c) { this._s.add(c); }, contains(c) { return this._s.has(c); } }, getAttribute: () => 'light' };
+const root = { classList: { _s: new Set(), add(c) { this._s.add(c); }, contains(c) { return this._s.has(c); } }, getAttribute: () => 'light',
+  style: { _p: {}, setProperty(k, v) { this._p[k] = v; }, getPropertyValue(k) { return this._p[k] || ''; } } };
 const ctx = { document: { documentElement: root }, Plan: { krakel: null, hand: null } };
 ctx.window = ctx;
 vm.createContext(ctx);
@@ -18,6 +19,7 @@ vm.runInContext(lies('apfel/apfel.js'), ctx);
 vm.runInContext(lies('tests/farben.js'), ctx);
 vm.runInContext(lies('profil.js').replace(/^\(function \(\) \{/, '(function () { var localStorage = null, sessionStorage = null;'), ctx);
 const A = ctx.Apfel;
+const eq = (a, b, m) => assert.equal(a, b, m);
 
 const HELL = { blau: '#007AFF', rot: '#FF3B30', gruen: '#248A3D', orange: '#E07800', lila: '#AF52DE', pink: '#FF2D55', gelb: '#A88300', braun: '#A2845E' };
 const DUNKEL = { blau: '#0A84FF', rot: '#FF453A', gruen: '#30D158', orange: '#FF9F0A', lila: '#BF5AF2', pink: '#FF375F', gelb: '#FFD60A', braun: '#AC8E68' };
@@ -139,6 +141,24 @@ test('Apfel: Hover-Effekte nur mit Mauszeiger, Knöpfe ohne Doppeltipp-Zoom', ()
   assert.ok(innen.includes('button.a-zeile:hover:not(:active)'), 'Hover der Zeilen überdeckt das Drücken');
   assert.ok(innen.includes('.a-knopf:hover:not(:disabled){filter:brightness(1.06)}'), 'deaktivierte Knöpfe hellen beim Hover auf');
   assert.ok(!/\.a-knopf:hover\{filter:brightness/.test(innen), 'Aufhellen ohne :not(:disabled)');
+});
+
+test('Apfel: Farbflächen hinter dem Glas, die größte in der Profilfarbe', () => {
+  const v = k => root.style.getPropertyValue(k);
+  eq(A.akzent('gruen'), 'gruen'); eq(v('--a-akzent'), 'var(--a-gruen)'); eq(v('--a-akzent2'), 'var(--a-lila)');
+  eq(A.akzent('lila'), 'lila'); eq(v('--a-akzent2'), 'var(--a-blau)', 'Lila zweimal');
+  eq(A.akzent('quatsch'), 'blau'); eq(v('--a-akzent'), 'var(--a-blau)');
+  eq(A.akzent(), 'blau');
+  const css = lies('apfel/apfel.css');
+  assert.match(css, /html\.apfel body::before\{[^}]*position:fixed[^}]*\}/, 'Farbflächen nicht fest am Bildschirm');
+  assert.match(css, /html\.apfel\{--a-flaechen:[^}]*var\(--a-akzent\)/, 'Profilfarbe fehlt in den Flächen');
+  assert.match(css, /body::before\{[^}]*background:var\(--a-flaechen\)/, 'body::before ohne die Flächen');
+  assert.match(css, /html\.apfel body\{background:transparent\}/, 'body deckt die Flächen zu');
+  // ruhiger Grund bei weniger Transparenz und mehr Kontrast
+  assert.match(css, /prefers-reduced-transparency:reduce\)\{[^@]*body::before\{display:none\}/, 'Flächen bei Transparenz reduzieren');
+  assert.match(css, /prefers-contrast:more\)\{[^@]*body::before\{display:none\}/, 'Flächen bei Kontrast erhöhen');
+  assert.ok(css.includes('.a-ohne-glas body::before,') || css.includes('.a-ohne-glas body::before{'), 'Flächen bei a-ohne-glas');
+  assert.ok(css.includes('.a-mehr-kontrast body::before'), 'Flächen bei a-mehr-kontrast');
 });
 
 test('Figuren: eine pro Profilfarbe, in der Farbe des Themas, eigene Form, scharf in jeder Größe', () => {

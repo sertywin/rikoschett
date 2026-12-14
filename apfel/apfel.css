@@ -47,6 +47,7 @@
   --hot:var(--a-rot); --scrim:var(--a-abdunkeln);
   --shadow-1:rgba(0,0,0,.06); --shadow-2:rgba(0,0,0,.12); --shadow-3:rgba(0,0,0,.18);
   --ease:var(--a-feder);
+  --a-akzent:var(--a-blau); --a-akzent2:var(--a-lila);   /* Farbflächen hinter dem Glas (apfel.js setzt die Profilfarbe) */
   --ui:var(--a-schrift); --hand:var(--a-schrift); --brush:var(--a-schrift); --marker:var(--a-schrift); --plan-hand:var(--a-schrift);
   --mono:var(--a-mono); --plan-rot:var(--a-blau);
   color-scheme:light;
@@ -492,6 +493,33 @@ html.a-controller-fokus .a-segmente input:focus + span{outline:4px solid var(--a
 :root[data-theme="dark"] .a-sheet{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 .5px rgba(255,255,255,.08),0 24px 64px rgba(0,0,0,.6)}
 @keyframes a-sheet{from{transform:translateY(48px);opacity:0}}
 @keyframes a-ein{from{opacity:0}}
+
+/* ---------- Farbflächen hinter dem Glas ----------
+   Glas braucht etwas zum Brechen: über einem einfarbigen Grund wirkt es wie ein getöntes Rechteck. Hinter allen Seiten
+   liegen deshalb weiche Farbflächen wie ein iOS-Hintergrundbild, die größte in der Profilfarbe (--a-akzent). Fest am
+   Bildschirm (position:fixed statt background-attachment, das Safari auf dem iPad nicht kann). Karten und Listen
+   bleiben deckend; durch Leiste, Los, Menüs und Sheets scheint die Farbe. */
+html.apfel{--a-flaechen:
+  radial-gradient(60% 55% at 10% 6%,color-mix(in srgb,var(--a-akzent) 30%,transparent),transparent 70%),
+  radial-gradient(50% 45% at 90% 16%,color-mix(in srgb,var(--a-akzent2) 24%,transparent),transparent 70%),
+  radial-gradient(55% 50% at 82% 94%,color-mix(in srgb,var(--a-orange) 22%,transparent),transparent 70%),
+  radial-gradient(50% 45% at 8% 88%,color-mix(in srgb,var(--a-gruen) 18%,transparent),transparent 70%)}
+html.apfel[data-theme="dark"]{--a-flaechen:
+  radial-gradient(60% 55% at 10% 6%,color-mix(in srgb,var(--a-akzent) 34%,transparent),transparent 70%),
+  radial-gradient(50% 45% at 90% 16%,color-mix(in srgb,var(--a-akzent2) 28%,transparent),transparent 70%),
+  radial-gradient(55% 50% at 82% 94%,color-mix(in srgb,var(--a-orange) 22%,transparent),transparent 70%),
+  radial-gradient(50% 45% at 8% 88%,color-mix(in srgb,var(--a-gruen) 18%,transparent),transparent 70%)}
+/* Seiten mit einer deckenden Menü-Ebene über dem Spielfeld legen var(--a-flaechen) selbst darauf (z. B. Hakenschlag) */
+html.apfel body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--a-flaechen)}
+/* Grund auf html, body durchsichtig: sonst malt der Browser den body-Grund über die Flächen (Seiten, die html und
+   body beide färben, z. B. Hakenschlag) */
+html.apfel{background:var(--a-bg)}
+html.apfel body{background:transparent}
+/* ruhiger Grund bei „Transparenz reduzieren“ und „Kontrast erhöhen“ */
+@media (prefers-reduced-transparency:reduce){html.apfel body::before{display:none} html.apfel{--a-flaechen:linear-gradient(transparent,transparent)}}
+@media (prefers-contrast:more){html.apfel body::before{display:none} html.apfel{--a-flaechen:linear-gradient(transparent,transparent)}}
+.a-ohne-glas body::before,.a-mehr-kontrast body::before{display:none}
+html.apfel.a-ohne-glas,html.apfel.a-mehr-kontrast{--a-flaechen:linear-gradient(transparent,transparent)}
 
 /* ---------- Hover nur mit Mauszeiger ----------
    Auf dem iPad blieb ein Hover nach dem Tippen hängen (Kachel grau, Knopf aufgehellt). Die Effekte gelten deshalb nur,
