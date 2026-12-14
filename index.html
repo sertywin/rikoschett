@@ -2856,9 +2856,12 @@ function keyHints(items, cx, y, size = 14, color = TEXT2, weight = 500, align = 
   return parts; // Positionen, damit das Menü Mausklicks zuordnen kann
 }
 // Maße einer keyHints-Reihe (ohne zu zeichnen): Breite je Eintrag und gesamt
+// Einträge dürfen pad (Controller-Tasten) und padLabel tragen: gilt, solange zuletzt der Controller benutzt wurde
+const hinweis = it => padZuletzt && it.pad ? { ...it, keys: it.pad, label: it.padLabel || it.label } : it;
 function hintMass(items, size = 14, weight = 500) {
   const ks = size >= 16 ? 13 : size >= 14 ? 12 : 11, gap = 32;
-  const parts = items.map(it => {
+  const parts = items.map(roh => {
+    const it = hinweis(roh);
     const s = it.size || size, wt = it.weight || weight;
     const caps = (it.keys || []).map(k => capW(k, ks));
     const lw = it.label ? textW(it.label, s, wt) : 0;
@@ -3242,9 +3245,9 @@ function planGo(bx, cy, bw, label) {
   kapsel(ix + 0.6, iy + 0.6, iw - 1.2, ih - 1.2, ih / 2 - 0.6); ctx.lineWidth = 1.2; ctx.strokeStyle = rand; ctx.stroke();
   const r = ih / 2 - 1, rx = ix + 1 + r;
   Apfel.ring(ctx, rx, cy, r, { symbol: 'spielen', dunkel: themeName === 'dark' });
-  const cw = capW('Leertaste', 11);
+  const kt = padZuletzt ? 'Start' : 'Leertaste', cw = capW(kt, 11);   // mit Controller: Start ist Los
   text(label, rx + r + 12, cy + 0.5, 17, INK, 600, 'left');
-  keycap('Leertaste', ix + iw - 14 - cw / 2, cy, cw, 24, 11, false);
+  keycap(kt, ix + iw - 14 - cw / 2, cy, cw, 24, 11, false);
   ctx.restore();
   hot(bx, y, bw, h, 'Go');
 }
@@ -3327,7 +3330,8 @@ function drawPlan() {
   planGo(bx, gy, bw, goLabel);
   ctx.restore();
 
-  keyHints([{ keys: ['↑', '↓'], label: 'Spielart' }, { keys: ['Leertaste'], label: 'los' }], PLAN_X + 16, 672, 13, TEXT2, 400, 'left');
+  keyHints([{ keys: ['↑', '↓'], pad: ['A'], padLabel: 'wählen', label: 'Spielart' }, { keys: ['Leertaste'], pad: ['Start'], label: 'los' }],
+    PLAN_X + 16, 672, 13, TEXT2, 400, 'left');
 }
 // Klicks im Gefechtsplan (Codes aus drawPlan); true = Spiel startet
 function planInput() {
@@ -3512,7 +3516,7 @@ function render() {
     }
     if (paused) {
       overlay(0.55);
-      const top = H / 2 - 120, tasten = [{ keys: ['Esc', 'P'], label: demo ? 'Weiter' : 'weiter' }, { keys: ['Q'], label: net ? 'Spiel verlassen' : 'zum Menü' }];
+      const top = H / 2 - 120, tasten = [{ keys: ['Esc', 'P'], pad: ['B'], label: demo ? 'Weiter' : 'weiter' }, { keys: ['Q'], pad: [], label: net ? 'Spiel verlassen' : 'zum Menü' }];
       const pw = Math.max(560, hintMass(tasten, 16).total + 72);
       sheetGlas(W / 2 - pw / 2, top, pw, 240);
       display('Pause', W / 2, top + 66, 40, INK);
@@ -3526,8 +3530,9 @@ function render() {
     const p = players[winner].def, multi = players.length > 2;
     // Endbildschirm als Sheet: Siegername groß in seiner Farbe, darunter „gewinnt“, Punkte bzw. Rangliste, dann die Tasten
     // online: weiterspielen (Revanche) oder zusammen zurück in die Lobby
-    const lobbyHint = net && net.connected ? [{ keys: ['L'], label: 'Zur Lobby', color: INK, weight: 600 }] : [];
-    const tasten = [{ keys: ['Leertaste'], label: demo ? 'Noch mal' : 'Revanche', color: INK, weight: 600 }, ...lobbyHint, { keys: ['Esc'], label: net ? 'Verlassen' : 'Menü' }];
+    const lobbyHint = net && net.connected ? [{ keys: ['L'], pad: [], label: 'Zur Lobby', color: INK, weight: 600 }] : [];
+    const tasten = [{ keys: ['Leertaste'], pad: ['Start'], label: demo ? 'Noch mal' : 'Revanche', color: INK, weight: 600 }, ...lobbyHint,
+      { keys: ['Esc'], pad: ['B'], label: net ? 'Verlassen' : 'Menü' }];
     const per = players.length / 2, sw = Math.max(teamMode && multi ? 780 : multi ? 560 : Math.max(560, textW(p.name, 64, 700) + 120), hintMass(tasten, 16).total + 72);
     const sh = teamMode && multi ? 260 + per * 30 + 76 : multi ? 196 + players.length * 32 + 92 : 330;
     const top = Math.round(H / 2 - sh / 2);

@@ -16,6 +16,17 @@ Das Menü zeigt drei Schritte wie die iOS-Einstellungen ([apfel.md](apfel.md)), 
 
 Darunter stehen **Ziel** und **Panzer** (2 bis 6, auch „2 gegen 2“ und „3 gegen 3“; bei Fahnenraub sind 3–6 ausgegraut) und unten rechts „Los“. Tastatur: `↑`/`↓` Spielart, Leertaste los. `Esc` oder `P` pausiert, `M` schaltet den Ton.
 
+## Controller
+Ein oder zwei Controller (Xbox, PlayStation, MFi). Im Spiel: linker Stick oder Steuerkreuz fährt, A, R1 oder R2 schießt,
+Start pausiert; mit zwei Controllern steuert jeder einen Panzer.
+
+Im Menü, in den Fenstern (Steuerung, Power-ups), in der Pause und im Ende markiert der Controller eine Fläche mit einem
+blauen Ring: Steuerkreuz oder Stick wandert (halten wiederholt), A drückt, B ist zurück (Fenster schließen, Pause
+weiter, Ende ins Menü), Start ist Los bzw. Revanche. Beim Öffnen ist markiert: Titel „Los“, Fenster „Schließen“, Pause
+„Weiter“, Ende „Revanche“. Ganz oben noch einmal hoch springt in die Leiste (Alle Spiele, Demo, Steuerung, Power-ups,
+Ton, Hell/Dunkel), runter von dort zurück ins Menü. Solange zuletzt der Controller benutzt wurde, zeigen die Hinweise
+Controller-Tasten (B, Start) statt Tastatur-Tasten. Maus oder Tastatur nehmen den Ring wieder weg.
+
 ## Modi
 - **Klassisch:** Wer die Runde überlebt, punktet; jede Runde eine neue Karte.
 - **Jagd:** Nach 2 Sekunden wieder im Spiel – wer zuerst genug Abschüsse hat, gewinnt.

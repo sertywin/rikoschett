@@ -171,6 +171,8 @@ test('Einstellungen: Controller-Status und Tastenbelegung', () => {
   ok(G(`!document.getElementById('einstBelegungSeite').hidden`), 'Tastenbelegung nicht offen');
   const k = G(`[...document.querySelectorAll('#einstBelegungSeite .a-kopf')].map(e => e.textContent.trim())`);
   ok(k.includes('Menüs') && k.includes('Rikoschett'), 'Überschriften: ' + k);
+  ok(G(`[...document.querySelectorAll('#einstBelegungSeite .a-kopf')].find(e => e.textContent.trim() === 'Rikoschett').nextElementSibling.textContent.includes('Steuerkreuz')`),
+    'Rikoschett-Belegung ohne Steuerkreuz im Menü');
   G(`document.getElementById('einstZurueck').click()`);
   ok(G(`document.getElementById('einstBelegungSeite').hidden`), 'Zurück schließt die Tastenbelegung nicht');
   G(`document.getElementById('einstFertig').click();

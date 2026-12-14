@@ -1533,3 +1533,20 @@ test('Controller Menü: hoch aus dem Titel in die Leiste und wieder zurück', ()
     ok(G(`document.activeElement !== document.getElementById('zurueck')`), 'Fokus bleibt auf „Alle Spiele“');
   } finally { G(`leisteFokus = false; Apfel.controller.menue(false)`); padAufraeumen(); }
 });
+test('Controller Menü: Titel, Pause und Ende zeigen Controller-Tasten', () => {
+  G(`window.__caps = []; window.__kc = keycap; keycap = function (l) { __caps.push(l); return __kc.apply(this, arguments); }`);
+  const caps = code => { G(`__caps = []; ${code}; render()`); return G(`__caps`); };
+  try {
+    let c = caps(`state = 'title'; menu = null; padZuletzt = true`);
+    ok(c.includes('Start') && !c.includes('Leertaste'), 'Titel mit Controller: ' + c);
+    c = caps(`padZuletzt = false`);
+    ok(c.includes('Leertaste'), 'Titel ohne Controller: ' + c);
+    G(`newGame(); state = 'play'`);
+    c = caps(`paused = true; padZuletzt = true`);
+    ok(c.includes('B') && !c.includes('Esc'), 'Pause mit Controller: ' + c);
+    c = caps(`padZuletzt = false`);
+    ok(c.includes('Esc'), 'Pause ohne Controller: ' + c);
+    c = caps(`paused = false; players[0].score = target; winner = 0; state = 'over'; padZuletzt = true`);
+    ok(c.includes('Start') && c.includes('B') && !c.includes('Esc'), 'Ende mit Controller: ' + c);
+  } finally { G(`keycap = __kc`); padAufraeumen(); }
+});
