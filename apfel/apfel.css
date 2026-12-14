@@ -205,7 +205,6 @@ body:has(> .sound-toggle) .a-leiste{padding-right:calc(max(16px,env(safe-area-in
 /* Wert und Chevron rücken zusammen an den rechten Rand */
 .a-zeile.mehr:has(.a-wert)::after{margin-left:6px}
 button.a-zeile,a.a-zeile{cursor:pointer;transition:background-color .2s}
-button.a-zeile:hover,a.a-zeile:hover{background:var(--a-hover)}
 button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 
 /* Karte (App Store): flach, große Radien, weicher Schatten */
@@ -216,7 +215,7 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   text-align:left;font:inherit;cursor:pointer}
 :root:root .plan-tile,:root:root .a-kachel{border:0;border-radius:var(--a-r-kachel);background:var(--a-flaeche);outline:0;box-shadow:none;min-height:76px;padding:14px 16px;
   color:var(--a-label);transition:transform .4s var(--a-druck),background-color .2s,box-shadow .2s}
-:root:root .plan-tile:hover,:root:root .a-kachel:hover{background:var(--a-hover);border-color:transparent;box-shadow:none;translate:none}
+:root:root .plan-tile:hover,:root:root .a-kachel:hover{border-color:transparent;box-shadow:none;translate:none;background:var(--a-flaeche)}
 :root:root .plan-tile:active,:root:root .a-kachel:active{transform:scale(.97)}
 :root:root .plan-tile:focus-visible,:root:root .a-kachel:focus-visible{outline:4px solid var(--a-fokus);outline-offset:2px}
 :root:root .plan-tile[aria-pressed="true"],:root:root .plan-tile.on,:root:root .plan-tile:has(input:checked),
@@ -239,7 +238,6 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 :root:root .plan-chip{height:28px;min-width:44px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--a-label);
   font:500 13px/18px var(--a-schrift);letter-spacing:-.08px;box-shadow:none;transition:background-color .25s var(--a-feder),box-shadow .25s var(--a-feder),color .2s}
 :root:root .plan-chip:hover{background:transparent;color:var(--a-label)}
-:root:root .plan-chip:hover:not([aria-pressed="true"]):not(:disabled){background:var(--a-fuell3)}
 :root:root .plan-chip[aria-pressed="true"]{background:var(--a-segment);color:var(--a-label);font-weight:600;border-color:transparent;
   box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04),0 0 0 .5px rgba(0,0,0,.04)}
 :root:root .plan-chip:focus-visible{outline:4px solid var(--a-fokus);outline-offset:1px}
@@ -262,7 +260,6 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:500 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label);
   transition:background-color .25s var(--a-feder),box-shadow .25s var(--a-feder)}
 .a-segmente.breit span{padding:0 8px}
-.a-segmente label:hover input:not(:checked):not(:disabled) + span{background:var(--a-fuell3)}
 .a-segmente input:checked + span{background:var(--a-segment);font-weight:600;
   box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04),0 0 0 .5px rgba(0,0,0,.04)}
 .a-segmente input:focus-visible + span{outline:4px solid var(--a-fokus);outline-offset:1px}
@@ -274,7 +271,7 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.08),0 6px 20px color-mix(in srgb,var(--a-blau) 32%,transparent);
   transition:transform .4s var(--a-druck),filter .2s,background-color .2s}
 :root:root .plan-go{min-width:200px}
-:root:root .plan-go:hover,.a-knopf:hover{background:var(--a-blau);opacity:1;filter:brightness(1.06)}
+:root:root .plan-go:hover{background:var(--a-blau);opacity:1}   /* Hover aus plan.css zurücksetzen; das Aufhellen steht unten nur für Mauszeiger */
 :root:root .plan-go:active,.a-knopf:active{transform:scale(.96);translate:none}
 :root:root .plan-go:focus-visible,.a-knopf:focus-visible{outline:4px solid var(--a-fokus);outline-offset:3px}
 :root:root .plan-go:disabled,.a-knopf:disabled{opacity:.4;cursor:default;filter:none;transform:none}
@@ -294,17 +291,13 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 :root:root .plan-go.zweit:active,.a-knopf.glas:active{transform:scale(1.06)}
 /* im Sheet (selbst schon Glas) wird ein Glasknopf flach grau gefüllt: kein Glas auf Glas */
 :root:root .a-sheet .plan-go.zweit,:root:root .a-sheet .a-knopf.glas{background:var(--a-fuell3);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
-:root:root .a-sheet .plan-go.zweit:hover,:root:root .a-sheet .a-knopf.glas:hover{background:var(--a-fuell2)}
 /* grau getönt (im Inhalt, wie „Bearbeiten“-Knöpfe), klein, App-Store-„Laden“, Text-Knopf, zerstörend */
 .a-knopf.zweit{background:var(--a-fuell3);color:var(--a-blau);box-shadow:none}
-.a-knopf.zweit:hover{background:var(--a-fuell2);filter:none}
 .a-knopf.klein,.a-knopf.laden{position:relative}
 .a-knopf.klein:not(.a-los *)::before,.a-knopf.laden::before{content:"";position:absolute;inset:-7px -2px}
 .a-knopf.klein{height:34px;padding:0 16px;font-size:15px;line-height:20px;letter-spacing:-.24px;gap:6px}
 .a-knopf.laden{height:30px;min-width:76px;padding:0 16px;background:var(--a-fuell3);color:var(--a-blau);font:700 15px/20px var(--a-schrift);letter-spacing:-.24px;box-shadow:none}
-.a-knopf.laden:hover{background:var(--a-fuell2);filter:none}
 .a-knopf.text{background:transparent;color:var(--a-blau);box-shadow:none;padding:0 8px;height:44px;font-weight:400}
-.a-knopf.text:hover{background:transparent;filter:none;opacity:.7}
 .a-knopf.rot{background:var(--a-rot);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 6px 20px color-mix(in srgb,var(--a-rot) 30%,transparent)}
 .a-knopf.breit{width:100%}
 /* Tasten auf grauen und durchsichtigen Knöpfen: Kappe wie im Inhalt, nicht weiß auf Weiß */
@@ -422,7 +415,7 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 :root:root .a-los .plan-go:not(.zweit):active,:root:root .a-los .a-knopf:not(.zweit):not(.glas):active{transform:scale(1.05)}
 :root:root .a-los .plan-go:not(.zweit)::after,:root:root .a-los .a-knopf:not(.zweit):not(.glas)::after{background:var(--a-glasknopf-rand)}
 :root:root .a-los .plan-go:not(.zweit):hover,:root:root .a-los .a-knopf:not(.zweit):not(.glas):hover{
-  background:var(--a-glasknopf-ton),var(--a-ring-innen);filter:brightness(1.08)}
+  background:var(--a-glasknopf-ton),var(--a-ring-innen)}
 :root:root .a-los .plan-go:not(.zweit) kbd,:root:root .a-los .a-knopf:not(.zweit):not(.glas) kbd{
   margin-left:auto;background:var(--a-fuell3);color:var(--a-label);box-shadow:none}
 
@@ -499,6 +492,25 @@ html.a-controller-fokus .a-segmente input:focus + span{outline:4px solid var(--a
 :root[data-theme="dark"] .a-sheet{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 .5px rgba(255,255,255,.08),0 24px 64px rgba(0,0,0,.6)}
 @keyframes a-sheet{from{transform:translateY(48px);opacity:0}}
 @keyframes a-ein{from{opacity:0}}
+
+/* ---------- Hover nur mit Mauszeiger ----------
+   Auf dem iPad blieb ein Hover nach dem Tippen hängen (Kachel grau, Knopf aufgehellt). Die Effekte gelten deshalb nur,
+   wo es einen Mauszeiger gibt; oben stehen nur die Regeln, die Effekte aus plan.css zurücksetzen. */
+@media (hover:hover){
+  button.a-zeile:hover:not(:active),a.a-zeile:hover:not(:active){background:var(--a-hover)}   /* Drücken bleibt sichtbar */
+  :root:root .plan-tile:hover,:root:root .a-kachel:hover{background:var(--a-hover)}
+  :root:root .plan-chip:hover:not([aria-pressed="true"]):not(:disabled){background:var(--a-fuell3)}
+  .a-segmente label:hover input:not(:checked):not(:disabled) + span{background:var(--a-fuell3)}
+  :root:root .plan-go:hover:not(:disabled),.a-knopf:hover:not(:disabled){filter:brightness(1.06)}
+  :root:root .plan-go.zweit:hover,.a-knopf.glas:hover{filter:none}
+  :root:root .a-sheet .plan-go.zweit:hover,:root:root .a-sheet .a-knopf.glas:hover{background:var(--a-fuell2)}
+  .a-knopf.zweit:hover{background:var(--a-fuell2);filter:none}
+  .a-knopf.laden:hover{background:var(--a-fuell2);filter:none}
+  .a-knopf.text:hover{background:transparent;filter:none;opacity:.7}
+  :root:root .a-los .plan-go:not(.zweit):hover:not(:disabled),:root:root .a-los .a-knopf:not(.zweit):not(.glas):hover:not(:disabled){filter:brightness(1.08)}
+}
+/* kein Doppeltipp-Zoom auf Bedienelementen (ohne Gewicht: eine Seite darf touch-action:none setzen, z. B. Spielknöpfe) */
+:where(html.apfel) :where(button,a,summary,label,select,.a-kachel,.plan-tile,.plan-chip){touch-action:manipulation}
 
 @media (prefers-reduced-motion:reduce){
   :root:root .plan-tile,:root:root .plan-chip,:root:root .plan-go,.a-knopf,.a-zurueck,.a-schalter,.a-schalter::before,

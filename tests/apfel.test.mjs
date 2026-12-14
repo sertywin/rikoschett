@@ -114,6 +114,33 @@ test('Apfel: räumliche Navigation findet den Nachbarn in der Richtung', () => {
   assert.equal(A_.naechstes(P, 'rechts', [P]), -1);
 });
 
+test('Apfel: Hover-Effekte nur mit Mauszeiger, Knöpfe ohne Doppeltipp-Zoom', () => {
+  const css = lies('apfel/apfel.css');
+  // Inhalt aller @media (hover:hover){…}-Blöcke herauslösen, der Rest bleibt außen
+  let innen = '', aussen = '', i = 0;
+  while (i < css.length) {
+    const j = css.indexOf('@media (hover:hover){', i);
+    if (j < 0) { aussen += css.slice(i); break; }
+    aussen += css.slice(i, j);
+    let k = j + '@media (hover:hover){'.length, tiefe = 1;
+    const start = k;
+    while (tiefe && k < css.length) { if (css[k] === '{') tiefe++; else if (css[k] === '}') tiefe--; k++; }
+    innen += css.slice(start, k - 1); i = k;
+  }
+  for (const s of ['button.a-zeile:hover', '.a-kachel:hover{background', '.plan-chip:hover:not(', '.a-segmente label:hover',
+    '.a-knopf.zweit:hover', '.a-knopf.laden:hover', '.a-knopf.text:hover', 'filter:brightness(1.06)']) {
+    assert.ok(innen.includes(s), 'nicht im Hover-Block: ' + s);
+    // außen nur als eigene Regel verboten (spezifischere Rücksetzer wie „.a-los .a-knopf.zweit:hover“ dürfen bleiben)
+    const eigen = new RegExp('(^|[\\n},])\\s*' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    assert.ok(!eigen.test(aussen), 'auch außerhalb des Hover-Blocks: ' + s);
+  }
+  assert.match(aussen, /touch-action:manipulation/, 'Knöpfe ohne touch-action:manipulation');
+  // Hover darf Drücken und Deaktiviert nicht überschreiben (der Block steht weiter hinten in der Datei)
+  assert.ok(innen.includes('button.a-zeile:hover:not(:active)'), 'Hover der Zeilen überdeckt das Drücken');
+  assert.ok(innen.includes('.a-knopf:hover:not(:disabled){filter:brightness(1.06)}'), 'deaktivierte Knöpfe hellen beim Hover auf');
+  assert.ok(!/\.a-knopf:hover\{filter:brightness/.test(innen), 'Aufhellen ohne :not(:disabled)');
+});
+
 test('Figuren: eine pro Profilfarbe, in der Farbe des Themas, eigene Form, scharf in jeder Größe', () => {
   const formen = new Set();
   for (const k of A.REIHE) {

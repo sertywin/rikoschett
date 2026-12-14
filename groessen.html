@@ -63,7 +63,8 @@
   button.step{position:relative;display:grid;place-items:center;width:58px;height:44px;padding:0;border:0;border-radius:999px;
     background:transparent;color:var(--a-label);cursor:pointer;transition:background-color .2s}
   button.step + button.step::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:1px;background:var(--a-trenner);transform:scaleX(.5)}
-  button.step:hover{background:var(--a-fuell3)}
+  @media (hover:hover){button.step:hover{background:var(--a-fuell3)}}   /* nur mit Mauszeiger: auf dem iPad bliebe er hängen */
+  @media (hover:none) and (pointer:coarse){.keys{display:none}}       /* ohne Tastatur keine Tastenhinweise */
   button.step:active{background:var(--a-fuell)}
   button.step svg{width:20px;height:20px;display:block}
 
@@ -951,8 +952,26 @@ $('lock').onclick = lockIn;
 $('next').onclick = next;
 const again = () => net && net.toLobby ? undefined : mode !== 'online' ? toStart() : net && net.gone ? leaveOnline('') : onlineAgain();
 $('again').onclick = again;
-$('plus').onclick = () => setK(k * 1.02);
-$('minus').onclick = () => setK(k / 1.02);
+// Plus und Minus: tippen = ein Schritt, gedrückt halten wiederholt (nach 400 ms alle 80 ms). Mit Maus oder Finger
+// schreitet pointerdown; der Klick danach (detail > 0) zählt nicht noch einmal, egal wie lange gehalten wurde.
+// Tastatur (Enter, Leertaste) schickt Klicks mit detail 0: ein Schritt.
+let halten = null;
+function halteSchritt(jetzt) {
+  if (!halten) return;
+  while (jetzt >= halten.naechste) { halten.fn(); halten.naechste += 80; }
+}
+for (const [id, f] of [['plus', 1.02], ['minus', 1 / 1.02]]) {
+  const b = $(id), schritt = () => setK(k * f);
+  b.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    schritt();
+    halten = { fn: schritt, naechste: performance.now() + 400 };
+  });
+  const los = () => { halten = null; };
+  b.addEventListener('pointerup', los); b.addEventListener('pointerleave', los); b.addEventListener('pointercancel', los);
+  b.addEventListener('click', e => { if (e.detail > 0) return; schritt(); });
+}
+setInterval(() => halteSchritt(performance.now()), 16);
 
 function syncMode() {
   const v = document.querySelector('input[name=mode]:checked').value;
