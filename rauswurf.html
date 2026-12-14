@@ -17,7 +17,29 @@
      Die Zeichenfläche liest dieselben Farben (readColors, Apfel.farben); Hell/Dunkel färbt sie sofort um. */
   html,body{margin:0;height:100%;overflow:hidden}
   html{background:var(--a-bg)}
-  canvas{position:absolute;inset:0;margin:auto;display:block;border-radius:var(--a-r-klein);box-shadow:var(--a-karte-schatten)}
+  html,body{touch-action:manipulation}   /* kein Doppeltipp-Zoom, wenn ein Tipp knapp neben einem Knopf landet */
+  canvas{position:absolute;inset:0;margin:auto;display:block;border-radius:var(--a-r-klein);box-shadow:var(--a-karte-schatten);
+    touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  /* Bildschirmsteuerung (Touch): links ein Steuerfeld, das unter dem Daumen erscheint, rechts Springen und Schießen.
+     Halbdurchsichtiges Glas, damit das Spielfeld sichtbar bleibt; nur im laufenden Spiel auf Touch-Geräten */
+  .rw-touch{position:fixed;inset:0;z-index:5;pointer-events:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .rw-touch[hidden]{display:none}
+  .rw-feld{position:absolute;left:0;top:0;bottom:0;width:50%;pointer-events:auto;touch-action:none}
+  .rw-stick{position:absolute;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;pointer-events:none;
+    background:var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);box-shadow:var(--a-glas-schatten);opacity:.85}
+  .rw-stick[hidden]{display:none}
+  .rw-stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:var(--a-flaeche);
+    box-shadow:0 2px 8px rgba(0,0,0,.18)}
+  .rw-knopf{position:absolute;pointer-events:auto;touch-action:none;width:88px;height:88px;padding:0;border:0;border-radius:50%;
+    display:grid;place-items:center;color:var(--a-label);font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;
+    background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
+    box-shadow:var(--a-glas-schatten);opacity:.9;transition:transform .3s var(--a-sprung)}
+  .rw-knopf.an{transform:scale(1.08);background:var(--a-glas-glanz),color-mix(in srgb,var(--a-blau) 28%,var(--a-glas))}
+  .rw-knopf.feuer{right:max(24px,env(safe-area-inset-right));bottom:max(120px,calc(env(safe-area-inset-bottom) + 100px))}
+  /* Pause im Spiel (alle Geräte, ohne Tastatur sonst nicht erreichbar): Glas-Kreis 44 oben links */
+  :root:root .rw-pause{position:fixed;z-index:6;left:max(16px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top))}
+  :root:root .rw-pause[hidden]{display:none}
+  .rw-knopf.sprung{right:max(124px,calc(env(safe-area-inset-right) + 100px));bottom:max(24px,env(safe-area-inset-bottom))}
   /* Hell/Dunkel oben rechts, im Spiel weg (.away): Lage und Aussehen aus apfel.css */
 
   /* Menü: flache Seite wie die Einstellungen-App; Pause, Ende und Online: Glas-Dialog über abgedunkeltem Spiel */
@@ -112,6 +134,12 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="touch" class="rw-touch" hidden>
+  <div id="touchFeld" class="rw-feld" aria-hidden="true"><div id="touchStick" class="rw-stick" hidden><i></i></div></div>
+  <button type="button" id="touchSprung" class="rw-knopf sprung" aria-label="Springen">Springen</button>
+  <button type="button" id="touchFeuer" class="rw-knopf feuer" aria-label="Schießen">Schießen</button>
+</div>
+<button type="button" id="touchPause" class="a-rund rw-pause" aria-label="Pause" title="Pause (Esc)" hidden><svg class="a-symbol" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/></svg></button>
 <div id="ov">
   <div class="card" id="card"></div>
 </div>
@@ -178,6 +206,8 @@ const KEYS = [
   { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', fire: ['Enter', 'NumpadEnter'] },
 ];
 const NAMES = ['Blau', 'Rot'];
+// Bildschirmsteuerung (Touch) als dritter Tastensatz: gilt für den Menschen an diesem Gerät
+const TOUCH = { left: 'TouchLinks', right: 'TouchRechts', up: 'TouchSprung', down: 'TouchRunter', fire: ['TouchFeuer'] };
 
 // Gegner: Mensch an derselben Tastatur oder der Computer (spielt Rot) in drei Stärken.
 // think = wie oft er neu entscheidet (s), aimTol = wie genau er auf einer Höhe sein will, dodge = Chance auszuweichen,
@@ -194,7 +224,7 @@ const vsAI = () => !net && opp !== 'mensch';   // online spielt immer ein Mensch
 
 // Tasten eines Spielers; gegen den Computer und online darf der Mensch an diesem Gerät beide Tastensätze benutzen.
 // Beim Online-Gastgeber kommen die Tasten von Rot (Platz 1) aus dem Netz.
-const keySets = i => (vsAI() || net) && i === 0 ? KEYS : [KEYS[i]];
+const keySets = i => i !== 0 ? [KEYS[i]] : (vsAI() || net) ? [...KEYS, TOUCH] : [KEYS[0], TOUCH];
 function btn(p, k) {
   if (p.ai) return k === 'fire' ? p.ai.fire && p.ai.fireT <= 0 : !!p.ai[k];
   if (net && net.role === 'host' && p.i === 1) return !!(net.rin && net.rin[k]);
@@ -312,17 +342,21 @@ addEventListener('keydown', e => {
     return;
   }
   if (e.code === 'Escape' && (state === 'play' || state === 'count')) { client ? netSend({ t: 'pause' }) : pause(); return; }
+  spielDruck(e.code);
+});
+// Springen und Durchfallen als Druck (Tastatur und Bildschirmsteuerung nehmen denselben Weg)
+function spielDruck(code) {
   if (state !== 'play' && state !== 'count') return;
-  // Online-Freund: Sprung und Durchfallen als Zähler mitschicken, damit kein kurzer Tastendruck verloren geht
-  if (client) { for (const K of KEYS) { if (isKey(K.up, e.code)) net.jc++; if (isKey(K.down, e.code)) net.dc++; } return; }
+  // Online-Freund: Sprung und Durchfallen als Zähler mitschicken, damit kein kurzer Druck verloren geht
+  if (net && net.role === 'client') { for (const K of [...KEYS, TOUCH]) { if (isKey(K.up, code)) net.jc++; if (isKey(K.down, code)) net.dc++; } return; }
   players.forEach((p, i) => {
     if (p.ai || (net && i === 1)) return;
     for (const K of keySets(i)) {
-      if (isKey(K.up, e.code)) p.buf = T.buffer;
-      if (isKey(K.down, e.code)) p.dropReq = true;
+      if (isKey(K.up, code)) p.buf = T.buffer;
+      if (isKey(K.down, code)) p.dropReq = true;
     }
   });
-});
+}
 addEventListener('keyup', e => held.delete(e.code));
 addEventListener('blur', () => held.clear());
 // Rechte Maustaste = Schießen (gedrückt halten schießt weiter); das Kontextmenü bleibt dafür zu,
@@ -330,6 +364,72 @@ addEventListener('blur', () => held.clear());
 addEventListener('mousedown', e => { if (e.button === 2) { audioInit(); held.add('Mouse2'); } });
 addEventListener('mouseup', e => { if (e.button === 2) held.delete('Mouse2'); });
 addEventListener('contextmenu', e => { if (!(e.target.closest && e.target.closest('input,a'))) e.preventDefault(); });
+
+// ================== Touch ==================
+// Steuerfeld (linke Hälfte): es erscheint, wo der Daumen aufsetzt; über 18 px seitlich läuft, über 28 px nach unten fällt
+// durch (ein Druck beim Hineinziehen) und hält „runter“ fürs schräge Schießen. Rechts Springen und Schießen zum Halten.
+// Mehrere Finger gleichzeitig: jeder Zeiger gehört zu genau einem Bedienelement.
+const TOUCH_CODES = ['TouchLinks', 'TouchRechts', 'TouchRunter', 'TouchSprung', 'TouchFeuer'];
+let touchGeraet = () => !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);
+const touchUi = document.getElementById('touch'), touchFeld = document.getElementById('touchFeld'), touchStick = document.getElementById('touchStick');
+let feldId = null, feldX = 0, feldY = 0;
+const fang = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch (err) {} };
+function touchLoslassen() {
+  TOUCH_CODES.forEach(c => held.delete(c));
+  feldId = null; touchStick.hidden = true;
+  touchUi.querySelectorAll('.rw-knopf').forEach(b => { b.classList.remove('an'); delete b.dataset.zeiger; });
+}
+const touchPause = document.getElementById('touchPause');
+function touchSync() {
+  const spielt = (state === 'play' || state === 'count') && ov.hidden, an = touchGeraet() && spielt;
+  if (touchUi.hidden === an) { touchUi.hidden = !an; if (!an) touchLoslassen(); }
+  if (touchPause.hidden === spielt) touchPause.hidden = !spielt;
+}
+// wie Esc: offline Pause, als Online-Gast die Bitte um Pause an den Gastgeber. Mit dem Finger schon beim Loslassen:
+// liegt noch ein anderer Finger (Steuerfeld, Schießen), schickt der Browser keinen Klick. Den Klick nach einem
+// Einzeltipp danach nicht noch einmal zählen.
+let pauseGetippt = -Infinity;
+function pauseKnopf() {
+  audioInit(); touchPause.blur();
+  if (state !== 'play' && state !== 'count') return;
+  if (net && net.role === 'client') netSend({ t: 'pause' }); else pause();
+}
+touchPause.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') return; pauseGetippt = performance.now(); pauseKnopf(); });
+touchPause.addEventListener('click', () => { if (performance.now() - pauseGetippt < 700) return; pauseKnopf(); });
+touchFeld.addEventListener('pointerdown', e => {
+  if (feldId !== null) return;
+  e.preventDefault(); audioInit(); fang(touchFeld, e);
+  feldId = e.pointerId; feldX = e.clientX; feldY = e.clientY;
+  touchStick.style.left = feldX + 'px'; touchStick.style.top = feldY + 'px'; touchStick.hidden = false;
+  touchStick.firstElementChild.style.transform = '';
+});
+touchFeld.addEventListener('pointermove', e => {
+  if (e.pointerId !== feldId) return;
+  const dx = e.clientX - feldX, dy = e.clientY - feldY, setze = (c, v) => { if (v) held.add(c); else held.delete(c); };
+  setze('TouchLinks', dx < -18); setze('TouchRechts', dx > 18);
+  const unten = dy > 28;
+  if (unten && !held.has('TouchRunter')) { held.add('TouchRunter'); spielDruck('TouchRunter'); } else if (!unten) held.delete('TouchRunter');
+  const d = Math.hypot(dx, dy), k = d > 40 ? 40 / d : 1;
+  touchStick.firstElementChild.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+});
+const feldLos = e => {
+  if (e.pointerId !== feldId) return;
+  feldId = null; touchStick.hidden = true;
+  ['TouchLinks', 'TouchRechts', 'TouchRunter'].forEach(c => held.delete(c));
+};
+touchFeld.addEventListener('pointerup', feldLos);
+touchFeld.addEventListener('pointercancel', feldLos);
+for (const [id, code] of [['touchSprung', 'TouchSprung'], ['touchFeuer', 'TouchFeuer']]) {
+  const b = document.getElementById(id);
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault(); audioInit(); fang(b, e);
+    b.dataset.zeiger = e.pointerId; b.classList.add('an'); held.add(code);
+    if (code === 'TouchSprung') spielDruck(code);
+  });
+  const los = e => { if (String(e.pointerId) !== b.dataset.zeiger) return; delete b.dataset.zeiger; b.classList.remove('an'); held.delete(code); };
+  b.addEventListener('pointerup', los);
+  b.addEventListener('pointercancel', los);
+}
 
 // ================== Spielzustand ==================
 let state = 'menu', players = [], bullets = [], parts = [], splats = [], pickups = [], texts = [];
@@ -352,7 +452,7 @@ function startMatch() {
   state = 'count'; countT = 2.4; ov.hidden = true;
   updateCam(1, true);
 }
-function pause() { state = 'pause'; showCard('pause'); }
+function pause() { state = 'pause'; touchLoslassen(); showCard('pause'); }
 function resume() { state = countT > 0 ? 'count' : 'play'; ov.hidden = true; }
 function backToMenu() { if (net) teardown(); state = 'menu'; M = MAPS[mapKey]; showCard('menu'); }
 
@@ -1154,7 +1254,7 @@ function netTick(now) {
   if (net.role === 'host') { if (now - lastSnap >= 15) { lastSnap = now; sendSnap(); } }
   else if (now - lastIn >= 15) {
     lastIn = now;
-    const h = k => KEYS.some(K => isHeld(K[k])) ? 1 : 0;
+    const h = k => [...KEYS, TOUCH].some(K => isHeld(K[k])) ? 1 : 0;
     netSend({ t: 'in', l: h('left'), r: h('right'), u: h('up'), d: h('down'), f: h('fire'), jc: net.jc, dc: net.dc });
   }
 }
@@ -1165,6 +1265,14 @@ function copyText(t, okMsg) {
 
 // ================== Karten (Menü, Pause, Sieg) ==================
 const keyTable = () => {
+  // Touch-Gerät: die Bildschirmsteuerung statt Tasten
+  if (touchGeraet()) return `
+  <ul class="a-liste touch-tabelle">
+    <li class="a-zeile"><span>Laufen und Durchfallen</span><span class="a-wert">Steuerfeld links: Daumen zur Seite, nach unten</span></li>
+    <li class="a-zeile"><span>Springen (2×)</span><span class="a-wert">Knopf Springen, halten springt höher</span></li>
+    <li class="a-zeile"><span>Schießen</span><span class="a-wert">Knopf Schießen halten, mit Daumen unten schräg</span></li>
+    <li class="a-zeile"><span>Pause</span><span class="a-wert">Knopf oben links</span></li>
+  </ul>`;
   // allein (gegen den Computer oder online): eine Spalte „Du“, beide Tastensätze gehen
   const solo = vsAI() || !!net, me = myIdx(), or = solo ? 'oder ' : '';
   return `
@@ -1231,6 +1339,7 @@ function showOnlineCard(kind) {
   on('link', () => copyText(location.origin + location.pathname + '?join=' + net.code, 'Link kopiert – schick ihn deinem Freund, er landet direkt im Spiel.'));
 }
 function showCard(kind) {
+  touchLoslassen();   // Karte über dem Spiel: kein Finger bleibt auf Laufen oder Schießen hängen
   if (kind === 'online' || kind === 'wait' || kind === 'joined') return showOnlineCard(kind);
   if (kind === 'over') overAt = performance.now();
   const client = net && net.role === 'client';
@@ -1246,6 +1355,7 @@ function showCard(kind) {
       ${OPPS.map(k => `<button class="opt a-kachel" data-opp="${k}" aria-pressed="${k === opp}">
         <span class="top">${k === 'mensch' ? 'Mensch' : AI_LEVELS[k].name}</span><small>${k === 'mensch' ? 'zu zweit' : 'Computer'}</small></button>`).join('')}
     </div>
+    ${opp === 'mensch' && touchGeraet() ? '<p class="a-kopf-fuss" id="zweitTastatur">Auf dem Touchscreen steuerst du Blau. Rot braucht eine Tastatur.</p>' : ''}
     ${UI_NEU ? `<details class="more"><summary>Steuerung und Waffen</summary>${keyTable()}</details>` : `<div class="a-kopf">Steuerung</div><div class="rw-steuerung">${keyTable()}</div>`}
     <div class="a-los">
       <button id="online" class="a-knopf zweit">${Apfel.symbol('globus', 20)}${UI_NEU ? 'Online' : 'Online <kbd>O</kbd>'}</button>
@@ -1320,7 +1430,7 @@ function tick(now, drawIt = true) {
   if (drawIt) draw();
 }
 let lastFrame = 0;
-function frame(now) { lastFrame = performance.now(); tick(now); requestAnimationFrame(frame); }
+function frame(now) { lastFrame = performance.now(); touchSync(); tick(now); requestAnimationFrame(frame); }
 showCard('menu');
 // Einladungslink: ?join=CODE tritt automatisch bei (wartet bis zu 5 Minuten auf den Gastgeber).
 // Startmenü (spiele.html): ?host=CODE eröffnet das Spiel mit genau dem Code, den der Freund schon hat.

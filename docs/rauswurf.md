@@ -21,6 +21,16 @@
 
 Gegen den Computer und online gehen beide Tastensätze für den einen Menschen. Auf der Siegkarte startet die Leertaste erst nach knapp einer Sekunde eine neue Runde, damit ein letzter Sprung nicht aus Versehen neu startet.
 
+## Touch
+Auf Touch-Geräten (iPad, Handy) erscheint im laufenden Spiel eine Bildschirmsteuerung für den Menschen an diesem Gerät
+(offline Blau, online als Gast Rot): links ein Steuerfeld, das unter dem Daumen erscheint (zur Seite laufen, nach
+unten durchfallen und schräg nach unten schießen), rechts die runden Knöpfe Springen (halten springt höher,
+Doppelsprung) und Schießen (halten). Mehrere Finger gleichzeitig gehen. Intern legt sie eigene Codes in `held`
+(Tastensatz `TOUCH`), Springen und Durchfallen laufen über `spielDruck()` wie die Tasten, auch beim Online-Gast.
+Oben links gibt es im Spiel auf allen Geräten einen Pause-Knopf (wie Esc). Zu zweit an einem Touch-Gerät steuert
+der Touchscreen Blau; Rot braucht eine Tastatur, das Menü sagt das dazu. Die Tabelle „Steuerung“ zeigt auf
+Touch-Geräten die Bildschirmsteuerung statt der Tasten.
+
 ## Waffen
 Der **Schubser** ist immer dabei. Alle 6–9 s fällt eine Waffenkarte auf eine zufällige Fläche (höchstens 2 gleichzeitig); drüberlaufen hebt sie auf, leer geht's zurück zum Schubser.
 - **Abprall-Gewehr** (5 Schuss): prallt bis zu dreimal von Blöcken, Plattformen und Blatträndern ab – danach trifft es auch den Schützen. Gruß an Rikoschett.
