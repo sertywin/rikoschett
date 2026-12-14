@@ -33,7 +33,7 @@
   /* Avatar oben rechts, darunter der Name (klein, grau, mittig); der Name hängt unter dem Avatar, ohne die Zeile höher zu machen */
   .konto{position:relative;flex:none;display:grid;justify-items:center}
   .konto-name{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);max-width:120px;overflow:hidden;text-overflow:ellipsis;
-    white-space:nowrap;font:500 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2);pointer-events:none}
+    white-space:nowrap;font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2);pointer-events:none}
   .konto-name:empty,.konto:has(> .avatar[hidden]) .konto-name{display:none}
   .konto:has(> .a-menue:not([hidden])) .konto-name{visibility:hidden}
   /* Einstellungen: Sheet mittig über abgedunkeltem Grund */
@@ -50,13 +50,13 @@
   .datum{margin:0 0 2px;font:600 13px/18px var(--a-schrift);letter-spacing:-.08px;text-transform:uppercase;color:var(--a-label2)}
   header .a-sub{margin:6px 0 0;max-width:70ch}
   /* Avatar wie die Apple-Account-Taste: Kreis mit Initiale in der Profilfarbe, ohne Profil eine graue Person */
-  .avatar{--c:var(--a-grau);flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  .avatar{--c:var(--a-grau);flex:none;width:60px;height:60px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;
     background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0)),var(--c);color:#fff;font:600 19px/1 var(--a-schrift);letter-spacing:0;
     transition:transform .4s var(--a-druck),background-color .2s}
   .avatar:active{transform:scale(.92)}
   .avatar[hidden]{display:none}
   .avatar:focus-visible{outline:4px solid var(--a-fokus);outline-offset:2px}
-  .avatar .a-symbol{width:24px;height:24px;margin-top:6px}
+  .avatar .a-symbol{width:30px;height:30px;margin-top:8px}
   /* mit Profil: die Figur der Profilfarbe (Apfel.figur) statt des Kreises */
   .avatar.mit-figur{background:none;overflow:visible}
   .a-figur{display:block}
@@ -1388,7 +1388,7 @@
     if (farbe) { el.dataset.figur = farbe; el.innerHTML = Apfel.figur(farbe, figurG); }
     else { delete el.dataset.figur; el.innerHTML = Apfel.symbol('person', groesse); }
   }
-  const avatarZeigen = (name, farbe) => avatarFuellen($('avatar'), name, farbe, 24, 44);
+  const avatarZeigen = (name, farbe) => avatarFuellen($('avatar'), name, farbe, 30, 60);   // oben rechts: 60 px
   // Avatar oben rechts öffnet ein Menü wie in iOS: Kopf mit Figur und Name, darunter Einstellungen
   const kontoMenue = $('kontoMenue');
   $('zuEinstellungen').insertAdjacentHTML('beforeend', Apfel.symbol('zahnrad', 20));

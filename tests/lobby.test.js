@@ -56,6 +56,12 @@ test('Startmenü: Avatar oben rechts ist die Figur der Profilfarbe', () => {
   ok(G(`getComputedStyle(document.getElementById('kontoName')).display !== 'none'`), 'Name unter dem Avatar unsichtbar');
   eq(G(`document.querySelectorAll('#profil .farben button svg.a-figur').length`), 8, 'Farbwahl zeigt die acht Figuren');
 });
+test('Startmenü: Avatar oben rechts groß genug, Name gut lesbar', () => {
+  const r = G(`(() => { const a = document.getElementById('avatar'), f = a.querySelector('svg.a-figur'), n = document.getElementById('kontoName');
+    return { avatar: a.getBoundingClientRect().width, figur: f ? f.getBoundingClientRect().width : 0, schrift: parseFloat(getComputedStyle(n).fontSize) }; })()`);
+  ok(r.avatar >= 56 && r.figur >= 56, 'Avatar zu klein: ' + JSON.stringify(r));
+  ok(r.schrift >= 15, 'Name zu klein: ' + r.schrift);
+});
 test('Startmenü: Avatar öffnet das Menü mit Figur, Name und Einstellungen', () => {
   G(`document.getElementById('avatar').click()`);
   ok(G(`!document.getElementById('kontoMenue').hidden`), 'Menü nicht offen');
