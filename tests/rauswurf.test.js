@@ -5,7 +5,7 @@ const partie = (touch = true) => G(`net = null; touchGeraet = () => ${touch}; op
   players[0].buf = 0; players[0].dropReq = false; touchSync()`);
 const taste = k => G(`btn(players[0], '${k}')`);
 const touchCodes = () => G(`[...held].filter(c => c.startsWith('Touch'))`);
-const ende = () => G(`touchLoslassen(); held.clear(); net = null; touchGeraet = () => false; state = 'menu'; showCard('menu'); touchSync()`);
+const ende = () => G(`touchLoslassen(); pauseGetippt = -Infinity; held.clear(); net = null; touchGeraet = () => false; state = 'menu'; showCard('menu'); touchSync()`);
 
 test('Touch: nur auf Touch-Geräten und nur im Spiel', () => {
   try {
@@ -123,4 +123,26 @@ test('Touch: Tabelle zeigt die Bildschirmsteuerung', () => {
     G(`touchGeraet = () => false`);
     ok(G(`keyTable()`).includes('<kbd>'), 'Tabelle ohne Touch verändert');
   } finally { ende(); }
+});
+test('Touch: Pause-Knopf geht auch, während ein anderer Finger liegt (ohne Klick)', () => {
+  try {
+    partie();
+    zeiger('touchFeld', 'pointerdown', 1, 200, 500);
+    zeiger('touchPause', 'pointerdown', 4, 30, 30);
+    zeiger('touchPause', 'pointerup', 4, 30, 30);
+    eq(G(`state`), 'pause', 'Tipp auf Pause bei liegendem Finger pausiert nicht');
+  } finally { ende(); }
+});
+test('Touch: Pause-Knopf beim Online-Gast schickt genau eine Pause (Tipp und Klick)', () => {
+  try {
+    partie();
+    G(`window.__sent = []; net = { role: 'client', connected: true, conn: { send: m => __sent.push(m) }, jc: 0, dc: 0 }`);
+    zeiger('touchPause', 'pointerdown', 4, 30, 30);
+    zeiger('touchPause', 'pointerup', 4, 30, 30);
+    G(`document.getElementById('touchPause').click()`);   // der Klick, den der Browser nach einem Einzeltipp noch schickt
+    eq(G(`__sent.filter(m => m.t === 'pause').length`), 1, 'Pause doppelt geschickt');
+  } finally { ende(); }
+});
+test('Touch: kein Doppeltipp-Zoom auf der Seite', () => {
+  eq(G(`getComputedStyle(document.body).touchAction`), 'manipulation');
 });

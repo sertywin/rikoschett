@@ -17,6 +17,7 @@
      Die Zeichenfläche liest dieselben Farben (readColors, Apfel.farben); Hell/Dunkel färbt sie sofort um. */
   html,body{margin:0;height:100%;overflow:hidden}
   html{background:var(--a-bg)}
+  html,body{touch-action:manipulation}   /* kein Doppeltipp-Zoom, wenn ein Tipp knapp neben einem Knopf landet */
   canvas{position:absolute;inset:0;margin:auto;display:block;border-radius:var(--a-r-klein);box-shadow:var(--a-karte-schatten);
     touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   /* Bildschirmsteuerung (Touch): links ein Steuerfeld, das unter dem Daumen erscheint, rechts Springen und Schießen.
@@ -384,12 +385,17 @@ function touchSync() {
   if (touchUi.hidden === an) { touchUi.hidden = !an; if (!an) touchLoslassen(); }
   if (touchPause.hidden === spielt) touchPause.hidden = !spielt;
 }
-// wie Esc: offline Pause, als Online-Gast die Bitte um Pause an den Gastgeber
-touchPause.addEventListener('click', () => {
+// wie Esc: offline Pause, als Online-Gast die Bitte um Pause an den Gastgeber. Mit dem Finger schon beim Loslassen:
+// liegt noch ein anderer Finger (Steuerfeld, Schießen), schickt der Browser keinen Klick. Den Klick nach einem
+// Einzeltipp danach nicht noch einmal zählen.
+let pauseGetippt = -Infinity;
+function pauseKnopf() {
   audioInit(); touchPause.blur();
   if (state !== 'play' && state !== 'count') return;
   if (net && net.role === 'client') netSend({ t: 'pause' }); else pause();
-});
+}
+touchPause.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') return; pauseGetippt = performance.now(); pauseKnopf(); });
+touchPause.addEventListener('click', () => { if (performance.now() - pauseGetippt < 700) return; pauseKnopf(); });
 touchFeld.addEventListener('pointerdown', e => {
   if (feldId !== null) return;
   e.preventDefault(); audioInit(); fang(touchFeld, e);
