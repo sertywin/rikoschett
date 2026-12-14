@@ -187,3 +187,87 @@ test('Bewegung reduzieren: kein Bildschirmwackeln, Countdown ohne Zoom', () => {
     ok(zoomWackel > 0, 'Countdown zoomt sonst nicht');
   } finally { G(`state = 'menu'; showCard('menu'); ov.hidden = true`); }
 });
+
+// ---------- Controller (Gamepad) ----------
+const PADS = n => G(`window.__pads = Array.from({ length: ${n} }, (_, j) => ({ id: 'Pad ' + j, connected: true,
+  buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }));
+  Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => window.__pads })`);
+let ht = 50000;
+const hbild = () => G(`padTick(${ht += 16}); tick(${ht}, false)`);
+const hknopf = (i, an) => G(`__pads[0].buttons[${i}].pressed = ${an}; __pads[0].buttons[${i}].value = ${an ? 1 : 0}`);
+const hachse = (i, v) => G(`__pads[0].axes[${i}] = ${v}`);
+const htippe = i => { hknopf(i, true); hbild(); hknopf(i, false); hbild(); };
+const partie = () => { PADS(1); G(`net = null; setMode('dm'); startMatch(); state = 'play'; countT = -1; ov.hidden = true; acc = 0`); hbild(); };
+const padEnde = () => G(`__pads = []; padTick(${ht += 16}); padZuletzt = false; net = null; held.clear(); showBoard = false; state = 'menu'; showCard('menu'); Apfel.controller.menue(true)`);
+const ich = (feld) => G(`(() => { const me = players[myIdx]; readHuman(me); return me.${feld}; })()`);
+
+test('Controller: laufen mit Stick und Steuerkreuz', () => {
+  try {
+    partie();
+    hachse(0, -1); hbild();
+    ok(G(`held.has('PadLinks')`), 'Stick links fehlt in held');
+    eq(ich('left'), true);
+    hachse(0, 0); hknopf(15, true); hbild();
+    eq(ich('right'), true, 'Steuerkreuz rechts');
+    hknopf(15, false); hbild();
+    eq([ich('left'), ich('right')], [false, false]);
+  } finally { padEnde(); }
+});
+test('Controller: A springt, R2 schießt, L2 hakt, R1/Y/X wechseln, Select zeigt den Punktestand', () => {
+  try {
+    partie();
+    G(`players[myIdx].buf = 0`); hknopf(0, true); G(`padTick(${ht += 16})`);
+    ok(G(`players[myIdx].buf > 0`), 'A springt nicht'); hknopf(0, false); hbild();
+    G(`players[myIdx].fireBuf = 0`); hknopf(7, true); G(`padTick(${ht += 16})`);
+    ok(G(`players[myIdx].fireBuf > 0`), 'R2 schießt nicht'); eq(ich('fire'), true, 'R2 gehalten');
+    hknopf(7, false); hbild();
+    G(`players[myIdx].hookReq = false`); hknopf(6, true); G(`padTick(${ht += 16})`);
+    eq(G(`players[myIdx].hookReq`), true, 'L2 hakt nicht'); eq(ich('hookHeld'), true, 'L2 gehalten');
+    hknopf(6, false); hbild();
+    G(`(() => { const me = players[myIdx]; me.has.shotgun = true; me.ammo.shotgun = 5; me.has.laser = true; me.ammo.laser = 5; me.wpn = 'pistol'; me.lastWpn = 'laser'; me.want = null; })()`);
+    hknopf(5, true); G(`padTick(${ht += 16})`); hknopf(5, false); G(`padTick(${ht += 16})`);
+    eq(G(`players[myIdx].want`), 'shotgun', 'R1 nimmt nicht die nächste Waffe');
+    G(`players[myIdx].want = null`); hknopf(3, true); G(`padTick(${ht += 16})`); hknopf(3, false); G(`padTick(${ht += 16})`);
+    eq(G(`players[myIdx].want`), 'shotgun', 'Y nimmt nicht die nächste Waffe');
+    G(`players[myIdx].want = null`); hknopf(2, true); G(`padTick(${ht += 16})`); hknopf(2, false); G(`padTick(${ht += 16})`);
+    eq(G(`players[myIdx].want`), 'laser', 'X nimmt nicht die letzte Waffe');
+    hknopf(8, true); hbild(); eq(G(`showBoard`), true, 'Select zeigt den Punktestand nicht');
+    hknopf(8, false); hbild(); eq(G(`showBoard`), false, 'Punktestand bleibt');
+  } finally { padEnde(); }
+});
+test('Controller: Start pausiert, Start in der Pause spielt weiter', () => {
+  try {
+    partie();
+    htippe(9); eq(G(`state`), 'pause');
+    htippe(9); eq(G(`state`), 'play');
+  } finally { padEnde(); }
+});
+test('Controller: Menübedienung nur außerhalb des Spiels', () => {
+  try {
+    partie();
+    G(`document.activeElement && document.activeElement.blur()`);
+    hknopf(13, true); hbild(); G(`Apfel.controller.schritt(${ht})`); hknopf(13, false); hbild(); G(`Apfel.controller.schritt(${ht})`);
+    ok(G(`!document.getElementById('card').contains(document.activeElement)`), 'Menübedienung im Spiel aktiv');
+    G(`backToMenu()`); hbild(); G(`Apfel.controller.schritt(${ht += 16})`);
+    hknopf(9, true); G(`Apfel.controller.schritt(${ht += 16})`); hknopf(9, false); G(`Apfel.controller.schritt(${ht += 16})`);
+    ok(G(`state === 'count' || state === 'play'`), 'Start klickt im Menü nicht auf Los: ' + G(`state`));
+  } finally { padEnde(); }
+});
+test('Controller: A auf Los springt danach nicht', () => {
+  try {
+    PADS(1); G(`net = null; state = 'menu'; showCard('menu')`); hbild();
+    hknopf(0, true); hbild();
+    G(`setMode('dm'); startMatch(); players[myIdx].buf = 0`);
+    hbild(); hbild(); hbild();
+    eq(G(`players[myIdx].buf`), 0, 'gehaltenes A vom Menü springt im Spiel');
+  } finally { padEnde(); }
+});
+test('Controller: Trennen bei gehaltenem R2 und L2', () => {
+  try {
+    partie();
+    hknopf(7, true); hknopf(6, true); hbild();
+    G(`__pads = []`); hbild();
+    ok(G(`!held.has('PadFeuer') && !held.has('PadHaken')`), 'Codes bleiben nach dem Trennen');
+    eq([ich('fire'), ich('hookHeld')], [false, false]);
+  } finally { padEnde(); }
+});

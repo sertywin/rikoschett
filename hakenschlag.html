@@ -745,6 +745,49 @@ addEventListener('wheel', e => {
   wheelSum = 0; wheelBlock = now + 180;
 }, { passive: false });
 
+// ================== Controller ==================
+// Einmal pro Bild (frame): übersetzt den Controller in das, was Tastatur und Maus liefern. Gehaltenes als Codes in
+// held (readHuman liest sie), Drücke über act(). Nur Flanken zählen, und die Knöpfe werden in jedem Bild gemerkt (auch
+// im Menü): ein A auf „Los“ springt danach nicht. Außerhalb des Spiels bedient apfel.js die Menüs.
+let padZuletzt = false, padVorher = [], padBoard = false;
+const PAD_HALTE = ['PadLinks', 'PadRechts', 'PadFeuer', 'PadHaken'];
+function padTick(ms) {
+  let ps = [];
+  try { ps = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(p => p && p.connected !== false); } catch (e) {}
+  const spielt = (state === 'play' || state === 'count') && ov.hidden;
+  if (window.Apfel && Apfel.controller) Apfel.controller.menue(!spielt);
+  if (!ps.length) {
+    PAD_HALTE.forEach(c => held.delete(c)); padVorher = [];
+    if (padBoard) { showBoard = false; padBoard = false; }
+    return;
+  }
+  const jetzt = ps.map(p => p.buttons.map(b => !!b && (b.pressed || b.value > 0.5)));
+  const an = i => jetzt.some(b => b[i]);
+  const alt = padVorher, neu = i => jetzt.some((b, j) => b[i] && !(alt[j] && alt[j][i]));
+  padVorher = jetzt;
+  const ax = i => ps.reduce((m, p) => Math.abs(p.axes[i] || 0) > Math.abs(m) ? p.axes[i] || 0 : m, 0);
+  if (jetzt.some(b => b.some(Boolean)) || [0, 1, 2, 3].some(i => Math.abs(ax(i)) > 0.5)) padZuletzt = true;
+  // Start: Pause (online wie Esc das Blatt), in der Pause weiter
+  if (neu(9)) {
+    if (state === 'pause') resume();
+    else if (state === 'play' || state === 'count') { if (!net) pause(); else if (ov.hidden) showCard('netmenu'); else ov.hidden = true; }
+  }
+  const me = players[myIdx], aktiv = spielt && !!me && !me.ai;
+  const setze = (c, v) => { if (v) held.add(c); else held.delete(c); };
+  setze('PadLinks', aktiv && (ax(0) < -0.4 || an(14)));
+  setze('PadRechts', aktiv && (ax(0) > 0.4 || an(15)));
+  setze('PadFeuer', aktiv && an(7));
+  setze('PadHaken', aktiv && an(6));
+  // Select halten zeigt den Punktestand (wie Tab)
+  if (aktiv && an(8)) { showBoard = true; padBoard = true; } else if (padBoard) { showBoard = false; padBoard = false; }
+  if (!aktiv) return;
+  if (neu(0) || neu(4)) act('jump');
+  if (neu(7) && state === 'play') act('fire');
+  if (neu(6)) act('hook');
+  if (neu(5) || neu(3)) act('want', cycleWeapon(me, 1));
+  if (neu(2)) act('want', me.lastWpn);
+}
+
 // ================== Spielzustand ==================
 let net = null, myIdx = 0;   // online: Verbindung und der eigene Platz in players (allein immer 0)
 let state = 'menu', players = [], shots = [], parts = [], rings = [], beams = [], texts = [], feed = [], items = [];
@@ -973,10 +1016,10 @@ function stepPlayer(p, dt) {
 }
 
 function readHuman(p) {
-  p.left = held.has('KeyA') || held.has('ArrowLeft');
-  p.right = held.has('KeyD') || held.has('ArrowRight');
-  p.fire = held.has('Mouse0');
-  p.hookHeld = held.has('Mouse2') || held.has('KeyE');
+  p.left = held.has('KeyA') || held.has('ArrowLeft') || held.has('PadLinks');
+  p.right = held.has('KeyD') || held.has('ArrowRight') || held.has('PadRechts');
+  p.fire = held.has('Mouse0') || held.has('PadFeuer');
+  p.hookHeld = held.has('Mouse2') || held.has('KeyE') || held.has('PadHaken');
   const [wx, wy] = toWorld(mouse.x, mouse.y);
   const dx = wx - p.x, dy = wy - p.y, d = Math.hypot(dx, dy);
   if (d > 4) { p.ax = dx / d; p.ay = dy / d; }
@@ -2844,7 +2887,7 @@ function tick(now, drawIt = true) {
   draw();
   viewEnd();
 }
-function frame(now) { tick(now); requestAnimationFrame(frame); }
+function frame(now) { padTick(now); tick(now); requestAnimationFrame(frame); }
 showCard('menu');
 // Einladungslink: ?join=CODE tritt direkt bei (mit dem zuletzt benutzten Namen, wartet bis zu 5 Minuten auf den Gastgeber).
 // Lobby des Startmenüs (spiele.html): ?host=CODE eröffnet das Spiel mit genau dem Code, den der Freund schon hat, und startet, sobald er da ist.
