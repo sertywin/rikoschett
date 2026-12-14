@@ -1516,3 +1516,20 @@ test('Controller Menü: Maus und Tastatur danach wie früher', () => {
     eq(G(`menuSel`), 1, 'Pfeiltaste wählt die Spielart nicht mehr');
   } finally { padAufraeumen(); G(`menuSel = 0`); }
 });
+test('Controller Menü: hoch aus dem Titel in die Leiste und wieder zurück', () => {
+  try {
+    padStart();
+    for (let i = 0; i < 15 && !G(`leisteFokus`); i++) tippe(12);
+    ok(G(`leisteFokus`), 'Leiste nicht erreicht');
+    eq(G(`document.activeElement.id`), 'zurueck', 'Fokus nicht auf „Alle Spiele“');
+    ok(G(`document.documentElement.classList.contains('a-controller-fokus')`), 'kein Fokusring in der Leiste');
+    eq(G(`zeichnePadFokus()`), null, 'Ring auf dem Canvas bleibt, obwohl die Leiste den Fokus hat');
+    // in der Leiste bedient apfel.js; runter findet dort nichts mehr und gibt an Rikoschett zurück
+    // erst ein leeres Bild (wie im echten Ablauf zwischen zwei Drücken), dann runter
+    G(`leisteSync(); Apfel.controller.schritt(${pt += 16}); __pads[0].buttons[13].pressed = true; Apfel.controller.schritt(${pt += 16})`);
+    G(`__pads[0].buttons[13].pressed = false; Apfel.controller.schritt(${pt += 16})`);
+    ok(!G(`leisteFokus`), 'runter holt den Fokus nicht zurück');
+    eq(G(`padFokus`), 'Go');
+    ok(G(`document.activeElement !== document.getElementById('zurueck')`), 'Fokus bleibt auf „Alle Spiele“');
+  } finally { G(`leisteFokus = false; Apfel.controller.menue(false)`); padAufraeumen(); }
+});
