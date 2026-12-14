@@ -302,3 +302,19 @@ test('Controller: Maus übernimmt wieder (auch für den Online-Gast: gleicher Zi
     ok(ich('ax') < -0.9, 'Maus übernimmt das Zielen nicht');
   } finally { padEnde(); }
 });
+test('Controller: Pause und Ende fokussieren den Hauptknopf', () => {
+  try {
+    partie();
+    G(`document.activeElement && document.activeElement.blur()`);
+    htippe(9);
+    eq(G(`state`), 'pause');
+    eq(G(`document.activeElement && document.activeElement.id`), 'go', 'Pause: Fokus nicht auf Weiter');
+    G(`showCard('over')`);
+    eq(G(`document.activeElement && document.activeElement.id`), 'go', 'Ende: Fokus nicht auf Noch mal');
+    G(`document.activeElement.blur(); padZuletzt = false; showCard('over')`);
+    ok(G(`!document.activeElement || document.activeElement.id !== 'go'`), 'ohne Controller trotzdem fokussiert');
+    // Tastatur und Maus nehmen den Controller zurück
+    G(`padZuletzt = true; dispatchEvent(new MouseEvent('mousedown', { button: 0 }))`);
+    eq(G(`padZuletzt`), false, 'Maus setzt padZuletzt nicht zurück');
+  } finally { padEnde(); }
+});

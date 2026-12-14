@@ -664,6 +664,7 @@ const mouse = { x: W / 2 + 200, y: H / 2 };   // in Bildschirm-Spielpixeln
 let overAt = 0, showBoard = false;
 const GAME_KEYS = new Set(['Space', 'Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 addEventListener('keydown', e => {
+  if (e.isTrusted) padZuletzt = false;   // Tastatur: Hinweise wieder mit Tasten
   audioInit();
   if (e.target.closest && e.target.closest('input')) return;   // Namens- und Code-Feld: die Tasten gehören dem Feld
   if (e.code === 'KeyM' && !e.repeat) { cycleVol(); return; }
@@ -719,11 +720,12 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { held.delete(e.code); if (e.code === 'Tab') showBoard = false; });
 addEventListener('blur', () => { held.clear(); showBoard = false; });
 addEventListener('mousemove', e => {
-  zielGeraet = 'maus';
+  zielGeraet = 'maus'; padZuletzt = false;
   const r = cv.getBoundingClientRect();
   mouse.x = (e.clientX - r.left) / scale; mouse.y = (e.clientY - r.top) / scale;
 });
 addEventListener('mousedown', e => {
+  padZuletzt = false;
   if (!ov.hidden) return;
   audioInit();
   if (e.button === 0) { held.add('Mouse0'); if (state === 'play') act('fire'); }
@@ -2836,6 +2838,11 @@ function showCard(kind) {
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
   const goBtn = card.querySelector('#go');
   if (goBtn) goBtn.addEventListener('click', e => { e.currentTarget.blur(); audioInit(); kind === 'pause' ? resume() : startMatch(); });
+  // mit dem Controller liegt der Fokus gleich auf „Weiter“ bzw. „Noch mal“: A drückt ihn, B ist Esc
+  if (goBtn && padZuletzt && (kind === 'pause' || kind === 'over')) {
+    goBtn.focus({ preventScroll: true });
+    document.documentElement.classList.add('a-controller-fokus');
+  }
   const link = (id, f) => { const a = card.querySelector('#' + id); if (a) a.addEventListener('click', e => { e.preventDefault(); f(); }); };
   link('restart', startMatch);
   link('tomenu', backToMenu);
