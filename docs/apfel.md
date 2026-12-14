@@ -104,6 +104,13 @@ Spiel, das nicht scrollt, also nie.
   `.a-abdunkeln` ab; es blendet nur rückwärts gefüllt ein, denn eine gehaltene Deckkraft-Animation machte die Ebene zur
   Grenze für `backdrop-filter`, das Sheet darin wäre nicht mehr unscharf.
 
+## Touch
+
+Hover-Effekte (Kachel grau, Knopf aufgehellt) gelten nur mit Mauszeiger (`@media (hover:hover)`), sonst blieben sie
+auf dem iPad nach dem Tippen hängen. Regeln, die nur Effekte aus `plan.css` zurücksetzen, stehen außerhalb. Knöpfe,
+Links, Kacheln und Segmente haben `touch-action:manipulation` (kein Doppeltipp-Zoom); ohne Gewicht gesetzt, damit
+eine Seite für Spielknöpfe `touch-action:none` setzen kann.
+
 ## Bewegung
 
 Federn wie in iOS: `--a-sprung` federt sichtbar nach (Glasknöpfe), `--a-morph` kaum (Sheets). Beide sind echte
