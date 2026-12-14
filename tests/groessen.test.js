@@ -156,13 +156,14 @@ test('Touch: Plus gedrückt halten wiederholt, ein Tipp zählt einmal', () => {
     G(`halteSchritt(__n + 80)`); eq(faktor(), 3, 'nicht alle 80 ms');
     zeigerK('pointerup');
     G(`halteSchritt(__n + 1000)`); eq(faktor(), 3, 'nach dem Loslassen weiter');
-    G(`document.getElementById('plus').click()`); eq(faktor(), 3, 'Klick nach dem Tipp zählt doppelt');
+    // der Klick, den der Browser nach dem Loslassen schickt (detail 1), zählt nicht noch einmal, auch nach langem Halten
+    G(`document.getElementById('plus').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))`); eq(faktor(), 3, 'Klick nach dem Halten zählt doppelt');
     // Finger rutscht vom Knopf: Wiederholung hört auf
     G(`window.__t0 = performance.now(); window.__k0 = k`);
     zeigerK('pointerdown'); zeigerK('pointerleave');
     G(`halteSchritt(__t0 + 1000)`); eq(faktor(), 1, 'nach dem Verlassen weiter');
     // Tastatur (Klick ohne Zeiger davor): genau ein Schritt
-    G(`window.__k0 = k; halteGetippt = -Infinity; document.getElementById('plus').click()`); eq(faktor(), 1, 'Klick ohne Zeiger');
+    G(`window.__k0 = k; document.getElementById('plus').click()`); eq(faktor(), 1, 'Klick ohne Zeiger');
   } finally { G(`halten = null`); }
 });
 test('aufräumen', () => { G(`net = null; mode = 1`); speicherLeeren(); });

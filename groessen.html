@@ -952,9 +952,10 @@ $('lock').onclick = lockIn;
 $('next').onclick = next;
 const again = () => net && net.toLobby ? undefined : mode !== 'online' ? toStart() : net && net.gone ? leaveOnline('') : onlineAgain();
 $('again').onclick = again;
-// Plus und Minus: tippen = ein Schritt, gedrückt halten wiederholt (nach 400 ms alle 80 ms). Den Klick, den der
-// Browser nach einem Tipp noch schickt, nicht doppelt zählen; Tastatur (Enter, Leertaste) bleibt ein Schritt per Klick.
-let halten = null, halteGetippt = -Infinity;
+// Plus und Minus: tippen = ein Schritt, gedrückt halten wiederholt (nach 400 ms alle 80 ms). Mit Maus oder Finger
+// schreitet pointerdown; der Klick danach (detail > 0) zählt nicht noch einmal, egal wie lange gehalten wurde.
+// Tastatur (Enter, Leertaste) schickt Klicks mit detail 0: ein Schritt.
+let halten = null;
 function halteSchritt(jetzt) {
   if (!halten) return;
   while (jetzt >= halten.naechste) { halten.fn(); halten.naechste += 80; }
@@ -963,13 +964,12 @@ for (const [id, f] of [['plus', 1.02], ['minus', 1 / 1.02]]) {
   const b = $(id), schritt = () => setK(k * f);
   b.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
-    halteGetippt = performance.now();
     schritt();
     halten = { fn: schritt, naechste: performance.now() + 400 };
   });
   const los = () => { halten = null; };
   b.addEventListener('pointerup', los); b.addEventListener('pointerleave', los); b.addEventListener('pointercancel', los);
-  b.addEventListener('click', () => { if (performance.now() - halteGetippt < 700) return; schritt(); });
+  b.addEventListener('click', e => { if (e.detail > 0) return; schritt(); });
 }
 setInterval(() => halteSchritt(performance.now()), 16);
 

@@ -497,17 +497,17 @@ html.a-controller-fokus .a-segmente input:focus + span{outline:4px solid var(--a
    Auf dem iPad blieb ein Hover nach dem Tippen hängen (Kachel grau, Knopf aufgehellt). Die Effekte gelten deshalb nur,
    wo es einen Mauszeiger gibt; oben stehen nur die Regeln, die Effekte aus plan.css zurücksetzen. */
 @media (hover:hover){
-  button.a-zeile:hover,a.a-zeile:hover{background:var(--a-hover)}
+  button.a-zeile:hover:not(:active),a.a-zeile:hover:not(:active){background:var(--a-hover)}   /* Drücken bleibt sichtbar */
   :root:root .plan-tile:hover,:root:root .a-kachel:hover{background:var(--a-hover)}
   :root:root .plan-chip:hover:not([aria-pressed="true"]):not(:disabled){background:var(--a-fuell3)}
   .a-segmente label:hover input:not(:checked):not(:disabled) + span{background:var(--a-fuell3)}
-  :root:root .plan-go:hover,.a-knopf:hover{filter:brightness(1.06)}
+  :root:root .plan-go:hover:not(:disabled),.a-knopf:hover:not(:disabled){filter:brightness(1.06)}
   :root:root .plan-go.zweit:hover,.a-knopf.glas:hover{filter:none}
   :root:root .a-sheet .plan-go.zweit:hover,:root:root .a-sheet .a-knopf.glas:hover{background:var(--a-fuell2)}
   .a-knopf.zweit:hover{background:var(--a-fuell2);filter:none}
   .a-knopf.laden:hover{background:var(--a-fuell2);filter:none}
   .a-knopf.text:hover{background:transparent;filter:none;opacity:.7}
-  :root:root .a-los .plan-go:not(.zweit):hover,:root:root .a-los .a-knopf:not(.zweit):not(.glas):hover{filter:brightness(1.08)}
+  :root:root .a-los .plan-go:not(.zweit):hover:not(:disabled),:root:root .a-los .a-knopf:not(.zweit):not(.glas):hover:not(:disabled){filter:brightness(1.08)}
 }
 /* kein Doppeltipp-Zoom auf Bedienelementen (ohne Gewicht: eine Seite darf touch-action:none setzen, z. B. Spielknöpfe) */
 :where(html.apfel) :where(button,a,summary,label,select,.a-kachel,.plan-tile,.plan-chip){touch-action:manipulation}

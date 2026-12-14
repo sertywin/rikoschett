@@ -135,6 +135,10 @@ test('Apfel: Hover-Effekte nur mit Mauszeiger, Knöpfe ohne Doppeltipp-Zoom', ()
     assert.ok(!eigen.test(aussen), 'auch außerhalb des Hover-Blocks: ' + s);
   }
   assert.match(aussen, /touch-action:manipulation/, 'Knöpfe ohne touch-action:manipulation');
+  // Hover darf Drücken und Deaktiviert nicht überschreiben (der Block steht weiter hinten in der Datei)
+  assert.ok(innen.includes('button.a-zeile:hover:not(:active)'), 'Hover der Zeilen überdeckt das Drücken');
+  assert.ok(innen.includes('.a-knopf:hover:not(:disabled){filter:brightness(1.06)}'), 'deaktivierte Knöpfe hellen beim Hover auf');
+  assert.ok(!/\.a-knopf:hover\{filter:brightness/.test(innen), 'Aufhellen ohne :not(:disabled)');
 });
 
 test('Figuren: eine pro Profilfarbe, in der Farbe des Themas, eigene Form, scharf in jeder Größe', () => {
