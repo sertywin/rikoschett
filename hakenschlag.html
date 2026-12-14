@@ -400,15 +400,20 @@ const practice = () => players.length === 1;
 // Sind alle durch, bleiben sie aus; im Menü unter „Steuerung und Waffen“ kann man sie wieder einschalten. H blendet sie aus.
 const HINTS = [
   { txt: 'Halte die rechte Maustaste (oder E) und ziele auf einen grauen Felsblock: Der Haken zieht dich hin.', max: 60,
+    pad: 'Halte L2 und ziele mit dem rechten Stick auf einen grauen Felsblock: Der Haken zieht dich hin.',
     done: (me, h, dt) => { if (me.hook.st === 'grab' && !me.hook.tgt) h.acc += dt; return h.acc > 0.35; } },
   { txt: 'Lass los, solange du Schwung hast. In der Luft kannst du einmal nachspringen (Leertaste).', max: 30,
+    pad: 'Lass los, solange du Schwung hast. In der Luft kannst du einmal nachspringen (A).',
     done: me => me.airJumps === 0 && !onGround(me) },
   { txt: 'Am gestreiften Klebeband rutscht der Haken ab. Rotstift ist tödlich.', max: 7, done: () => false },
   { txt: 'Waffen liegen auf der Karte: drüberlaufen, dann mit 1–6 oder dem Mausrad wechseln.', max: 30,
+    pad: 'Waffen liegen auf der Karte: drüberlaufen, dann mit R1 oder Y wechseln, X nimmt die letzte.',
     done: me => me.wpn !== 'pistol' && me.wpn !== 'hammer' },
   { txt: 'Triffst du mit dem Haken einen Gegner, ziehst du ihn zu dir heran.', max: 20, needsEnemy: true,
     done: me => me.hook.st === 'grab' && !!me.hook.tgt },
 ];
+// mit dem Controller (zuletzt benutzt) der Text mit Controller-Tasten, sonst der mit Maus und Tastatur
+const hinweisText = h => padZuletzt && h.pad ? h.pad : h.txt;
 let hintsOn = load('hakenschlag-tipps', v => v === 'aus', 'an') !== 'aus';
 let hintNr = +load('hakenschlag-tipp-nr', v => /^\d$/.test(v || ''), '0');   // bis hierhin schon gesehen (bleibt über Runden und Neuladen)
 let hint = null;   // { i, t, acc, okT, wait }
@@ -664,6 +669,7 @@ const mouse = { x: W / 2 + 200, y: H / 2 };   // in Bildschirm-Spielpixeln
 let overAt = 0, showBoard = false;
 const GAME_KEYS = new Set(['Space', 'Tab', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 addEventListener('keydown', e => {
+  if (e.isTrusted) padZuletzt = false;   // Tastatur: Hinweise wieder mit Tasten
   audioInit();
   if (e.target.closest && e.target.closest('input')) return;   // Namens- und Code-Feld: die Tasten gehören dem Feld
   if (e.code === 'KeyM' && !e.repeat) { cycleVol(); return; }
@@ -719,10 +725,12 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { held.delete(e.code); if (e.code === 'Tab') showBoard = false; });
 addEventListener('blur', () => { held.clear(); showBoard = false; });
 addEventListener('mousemove', e => {
+  zielGeraet = 'maus'; padZuletzt = false;
   const r = cv.getBoundingClientRect();
   mouse.x = (e.clientX - r.left) / scale; mouse.y = (e.clientY - r.top) / scale;
 });
 addEventListener('mousedown', e => {
+  padZuletzt = false;
   if (!ov.hidden) return;
   audioInit();
   if (e.button === 0) { held.add('Mouse0'); if (state === 'play') act('fire'); }
@@ -744,6 +752,59 @@ addEventListener('wheel', e => {
   act('want', cycleWeapon(me, wheelSum > 0 ? 1 : -1));
   wheelSum = 0; wheelBlock = now + 180;
 }, { passive: false });
+
+// ================== Controller ==================
+// Einmal pro Bild (frame): übersetzt den Controller in das, was Tastatur und Maus liefern. Gehaltenes als Codes in
+// held (readHuman liest sie), Drücke über act(). Nur Flanken zählen, und die Knöpfe werden in jedem Bild gemerkt (auch
+// im Menü): ein A auf „Los“ springt danach nicht. Außerhalb des Spiels bedient apfel.js die Menüs.
+let padZuletzt = false, padVorher = [], padBoard = false;
+// Zielen: der rechte Stick setzt einen virtuellen Mauszeiger (Spieler auf dem Schirm + Richtung × 160). So zielen
+// readHuman, Kamera, Fadenkreuz und der Online-Gast wie mit der Maus. Losgelassen bleibt die Richtung; bewegt man die
+// Maus, zielt wieder die Maus (zuletzt benutzt gewinnt).
+let padZiel = null, zielGeraet = 'maus';
+const PAD_HALTE = ['PadLinks', 'PadRechts', 'PadFeuer', 'PadHaken'];
+function padTick(ms) {
+  let ps = [];
+  try { ps = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(p => p && p.connected !== false); } catch (e) {}
+  const spielt = (state === 'play' || state === 'count') && ov.hidden;
+  if (window.Apfel && Apfel.controller) Apfel.controller.menue(!spielt);
+  if (!ps.length) {
+    PAD_HALTE.forEach(c => held.delete(c)); padVorher = [];
+    if (padBoard) { showBoard = false; padBoard = false; }
+    return;
+  }
+  const jetzt = ps.map(p => p.buttons.map(b => !!b && (b.pressed || b.value > 0.5)));
+  const an = i => jetzt.some(b => b[i]);
+  const alt = padVorher, neu = i => jetzt.some((b, j) => b[i] && !(alt[j] && alt[j][i]));
+  padVorher = jetzt;
+  const ax = i => ps.reduce((m, p) => Math.abs(p.axes[i] || 0) > Math.abs(m) ? p.axes[i] || 0 : m, 0);
+  if (jetzt.some(b => b.some(Boolean)) || [0, 1, 2, 3].some(i => Math.abs(ax(i)) > 0.5)) padZuletzt = true;
+  // Start: Pause (online wie Esc das Blatt), in der Pause weiter
+  if (neu(9)) {
+    if (state === 'pause') resume();
+    else if (state === 'play' || state === 'count') { if (!net) pause(); else if (ov.hidden) showCard('netmenu'); else ov.hidden = true; }
+  }
+  const me = players[myIdx], aktiv = spielt && !!me && !me.ai;
+  const setze = (c, v) => { if (v) held.add(c); else held.delete(c); };
+  setze('PadLinks', aktiv && (ax(0) < -0.4 || an(14)));
+  setze('PadRechts', aktiv && (ax(0) > 0.4 || an(15)));
+  setze('PadFeuer', aktiv && an(7));
+  setze('PadHaken', aktiv && an(6));
+  const rx = ax(2), ry = ax(3), rl = Math.hypot(rx, ry);
+  if (aktiv && rl > 0.3) { padZiel = { x: rx / rl, y: ry / rl }; zielGeraet = 'pad'; }
+  if (aktiv && zielGeraet === 'pad' && padZiel) {
+    const [sx, sy] = toScreen(me.x, me.y);
+    mouse.x = sx + padZiel.x * 160; mouse.y = sy + padZiel.y * 160;   // nicht begrenzen: das verbiegt die Richtung am Rand
+  }
+  // Select halten zeigt den Punktestand (wie Tab)
+  if (aktiv && an(8)) { showBoard = true; padBoard = true; } else if (padBoard) { showBoard = false; padBoard = false; }
+  if (!aktiv) return;
+  if (neu(0) || neu(4)) act('jump');
+  if (neu(7) && state === 'play') act('fire');
+  if (neu(6)) act('hook');
+  if (neu(5) || neu(3)) act('want', cycleWeapon(me, 1));
+  if (neu(2)) act('want', me.lastWpn);
+}
 
 // ================== Spielzustand ==================
 let net = null, myIdx = 0;   // online: Verbindung und der eigene Platz in players (allein immer 0)
@@ -972,11 +1033,18 @@ function stepPlayer(p, dt) {
   stepHook(p, dt);
 }
 
+// gehaltene Eingaben aus Tastatur, Maus und Controller an einer Stelle (auch der Online-Gast sendet sie so)
+const haelt = {
+  links: () => held.has('KeyA') || held.has('ArrowLeft') || held.has('PadLinks'),
+  rechts: () => held.has('KeyD') || held.has('ArrowRight') || held.has('PadRechts'),
+  feuer: () => held.has('Mouse0') || held.has('PadFeuer'),
+  haken: () => held.has('Mouse2') || held.has('KeyE') || held.has('PadHaken')
+};
 function readHuman(p) {
-  p.left = held.has('KeyA') || held.has('ArrowLeft');
-  p.right = held.has('KeyD') || held.has('ArrowRight');
-  p.fire = held.has('Mouse0');
-  p.hookHeld = held.has('Mouse2') || held.has('KeyE');
+  p.left = haelt.links();
+  p.right = haelt.rechts();
+  p.fire = haelt.feuer();
+  p.hookHeld = haelt.haken();
   const [wx, wy] = toWorld(mouse.x, mouse.y);
   const dx = wx - p.x, dy = wy - p.y, d = Math.hypot(dx, dy);
   if (d > 4) { p.ax = dx / d; p.ay = dy / d; }
@@ -1962,7 +2030,7 @@ function drawHud() {
 
   // Unten Mitte: der aktuelle Tipp
   if (hintsOn && hint && !hint.wait && HINTS[hint.i] && !me.ai) {
-    const ok = hint.okT > 0, txt = HINTS[hint.i].txt, maxW = 560;
+    const ok = hint.okT > 0, txt = hinweisText(HINTS[hint.i]), maxW = 560;
     g.font = '500 16px ' + SF;
     const lines = []; let line = '';
     for (const word of txt.split(' ')) {
@@ -2465,7 +2533,7 @@ function predictMe(gd) {
   const p = players[myIdx];
   if (!p || p.dead) return;
   const free = ov.hidden;
-  p.left = free && (held.has('KeyA') || held.has('ArrowLeft')); p.right = free && (held.has('KeyD') || held.has('ArrowRight'));
+  p.left = free && haelt.links(); p.right = free && haelt.rechts();
   for (let rest = gd; rest > 1e-6; rest -= DT) {
     const dt = Math.min(rest, DT);
     const grounded = onGround(p);
@@ -2574,8 +2642,8 @@ function netTick(now) {
     let a = null;
     if (me) { const [wx, wy] = toWorld(mouse.x, mouse.y); a = Math.round(Math.atan2(wy - me.y, wx - me.x) * 1000) / 1000; }
     net.sent[++net.seq & 255] = performance.now();
-    send(net.conn, { t: 'in', q: net.seq, l: free && (held.has('KeyA') || held.has('ArrowLeft')), r: free && (held.has('KeyD') || held.has('ArrowRight')),
-      f: free && held.has('Mouse0'), h: free && (held.has('Mouse2') || held.has('KeyE')), a, jc: net.jc, hc: net.hc, fc: net.fc, wc: net.wc, w: net.w });
+    send(net.conn, { t: 'in', q: net.seq, l: free && haelt.links(), r: free && haelt.rechts(),
+      f: free && haelt.feuer(), h: free && haelt.haken(), a, jc: net.jc, hc: net.hc, fc: net.fc, wc: net.wc, w: net.w });
   }
 }
 function copyText(t, okMsg) {
@@ -2649,6 +2717,9 @@ function showOnlineCard(kind) {
   on('leave', () => leaveOnline());
   on('host', () => { keepName(); hostGame(); });
   on('resume', () => { ov.hidden = true; });
+  // „Kurz raus?“ ist online die Pause: mit dem Controller liegt der Fokus gleich auf „Weiter“ (A, A verließe sonst das Spiel)
+  const weiter = card.querySelector('#resume');
+  if (weiter && padZuletzt) { weiter.focus({ preventScroll: true }); document.documentElement.classList.add('a-controller-fokus'); }
   on('tolobby', () => toLobby());
   on('heim', zurSpieleLobby);
   on('start', () => { audioInit(); startMatch(); });
@@ -2674,7 +2745,17 @@ function showOnlineCard(kind) {
 
 // ================== Karten (Menü, Pause, Ende) ==================
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const keyTable = () => `
+const keyTable = () => padZuletzt ? `
+  <ul class="keys">
+    <li><span>Laufen</span><span>linker Stick</span></li>
+    <li><span>Springen (2×)</span><span><kbd>A</kbd> oder <kbd>L1</kbd></span></li>
+    <li><span>Zielen</span><span>rechter Stick</span></li>
+    <li><span>Schießen</span><span><kbd>R2</kbd></span></li>
+    <li><span>Haken</span><span><kbd>L2</kbd> halten</span></li>
+    <li><span>Waffe</span><span><kbd>R1</kbd> oder <kbd>Y</kbd>, <kbd>X</kbd> letzte</span></li>
+    <li><span>Punktestand</span><span><kbd>Select</kbd> halten</span></li>
+    <li><span>Pause</span><span><kbd>Start</kbd></span></li>
+  </ul>` : `
   <ul class="keys">
     <li><span>Laufen</span><span><kbd>A</kbd> <kbd>D</kbd></span></li>
     <li><span>Springen (2×)</span><span><kbd>Leertaste</kbd> oder <kbd>W</kbd></span></li>
@@ -2781,7 +2862,16 @@ function showCard(kind) {
   ov.hidden = false;
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
   const goBtn = card.querySelector('#go');
-  if (goBtn) goBtn.addEventListener('click', e => { e.currentTarget.blur(); audioInit(); kind === 'pause' ? resume() : startMatch(); });
+  if (goBtn) goBtn.addEventListener('click', e => {
+    // wie bei der Leertaste: kurz nach dem Ende zählt ein Druck noch als Spieleingabe (z. B. A zum Springen), nicht als „Noch mal“
+    if (kind === 'over' && performance.now() - overAt < 900) return;
+    e.currentTarget.blur(); audioInit(); kind === 'pause' ? resume() : startMatch();
+  });
+  // mit dem Controller liegt der Fokus gleich auf „Weiter“ bzw. „Noch mal“: A drückt ihn, B ist Esc
+  if (goBtn && padZuletzt && (kind === 'pause' || kind === 'over')) {
+    goBtn.focus({ preventScroll: true });
+    document.documentElement.classList.add('a-controller-fokus');
+  }
   const link = (id, f) => { const a = card.querySelector('#' + id); if (a) a.addEventListener('click', e => { e.preventDefault(); f(); }); };
   link('restart', startMatch);
   link('tomenu', backToMenu);
@@ -2844,7 +2934,7 @@ function tick(now, drawIt = true) {
   draw();
   viewEnd();
 }
-function frame(now) { tick(now); requestAnimationFrame(frame); }
+function frame(now) { padTick(now); tick(now); requestAnimationFrame(frame); }
 showCard('menu');
 // Einladungslink: ?join=CODE tritt direkt bei (mit dem zuletzt benutzten Namen, wartet bis zu 5 Minuten auf den Gastgeber).
 // Lobby des Startmenüs (spiele.html): ?host=CODE eröffnet das Spiel mit genau dem Code, den der Freund schon hat, und startet, sobald er da ist.

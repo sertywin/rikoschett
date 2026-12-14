@@ -173,6 +173,8 @@ test('Einstellungen: Controller-Status und Tastenbelegung', () => {
   ok(k.includes('Menüs') && k.includes('Rikoschett'), 'Überschriften: ' + k);
   ok(G(`[...document.querySelectorAll('#einstBelegungSeite .a-kopf')].find(e => e.textContent.trim() === 'Rikoschett').nextElementSibling.textContent.includes('Steuerkreuz')`),
     'Rikoschett-Belegung ohne Steuerkreuz im Menü');
+  ok(G(`(() => { const h = [...document.querySelectorAll('#einstBelegungSeite .a-kopf')].find(e => e.textContent.trim() === 'Hakenschlag');
+    return !!h && h.nextElementSibling.textContent.includes('R2') && /rechter stick/i.test(h.nextElementSibling.textContent); })()`), 'Hakenschlag-Belegung fehlt');
   G(`document.getElementById('einstZurueck').click()`);
   ok(G(`document.getElementById('einstBelegungSeite').hidden`), 'Zurück schließt die Tastenbelegung nicht');
   G(`document.getElementById('einstFertig').click();

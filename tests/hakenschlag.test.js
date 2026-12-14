@@ -187,3 +187,189 @@ test('Bewegung reduzieren: kein Bildschirmwackeln, Countdown ohne Zoom', () => {
     ok(zoomWackel > 0, 'Countdown zoomt sonst nicht');
   } finally { G(`state = 'menu'; showCard('menu'); ov.hidden = true`); }
 });
+
+// ---------- Controller (Gamepad) ----------
+const PADS = n => G(`window.__pads = Array.from({ length: ${n} }, (_, j) => ({ id: 'Pad ' + j, connected: true,
+  buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }));
+  Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => window.__pads })`);
+let ht = 50000;
+const hbild = () => G(`padTick(${ht += 16}); tick(${ht}, false)`);
+const hknopf = (i, an) => G(`__pads[0].buttons[${i}].pressed = ${an}; __pads[0].buttons[${i}].value = ${an ? 1 : 0}`);
+const hachse = (i, v) => G(`__pads[0].axes[${i}] = ${v}`);
+const htippe = i => { hknopf(i, true); hbild(); hknopf(i, false); hbild(); };
+const partie = () => { PADS(1); G(`net = null; setMode('dm'); startMatch(); state = 'play'; countT = -1; ov.hidden = true; acc = 0`); hbild(); };
+const padEnde = () => G(`__pads = []; padTick(${ht += 16}); padZuletzt = false; net = null; held.clear(); showBoard = false; state = 'menu'; showCard('menu'); Apfel.controller.menue(true)`);
+const ich = (feld) => G(`(() => { const me = players[myIdx]; readHuman(me); return me.${feld}; })()`);
+
+test('Controller: laufen mit Stick und Steuerkreuz', () => {
+  try {
+    partie();
+    hachse(0, -1); hbild();
+    ok(G(`held.has('PadLinks')`), 'Stick links fehlt in held');
+    eq(ich('left'), true);
+    hachse(0, 0); hknopf(15, true); hbild();
+    eq(ich('right'), true, 'Steuerkreuz rechts');
+    hknopf(15, false); hbild();
+    eq([ich('left'), ich('right')], [false, false]);
+  } finally { padEnde(); }
+});
+test('Controller: A springt, R2 schießt, L2 hakt, R1/Y/X wechseln, Select zeigt den Punktestand', () => {
+  try {
+    partie();
+    G(`players[myIdx].buf = 0`); hknopf(0, true); G(`padTick(${ht += 16})`);
+    ok(G(`players[myIdx].buf > 0`), 'A springt nicht'); hknopf(0, false); hbild();
+    G(`players[myIdx].fireBuf = 0`); hknopf(7, true); G(`padTick(${ht += 16})`);
+    ok(G(`players[myIdx].fireBuf > 0`), 'R2 schießt nicht'); eq(ich('fire'), true, 'R2 gehalten');
+    hknopf(7, false); hbild();
+    G(`players[myIdx].hookReq = false`); hknopf(6, true); G(`padTick(${ht += 16})`);
+    eq(G(`players[myIdx].hookReq`), true, 'L2 hakt nicht'); eq(ich('hookHeld'), true, 'L2 gehalten');
+    hknopf(6, false); hbild();
+    G(`(() => { const me = players[myIdx]; me.has.shotgun = true; me.ammo.shotgun = 5; me.has.laser = true; me.ammo.laser = 5; me.wpn = 'pistol'; me.lastWpn = 'laser'; me.want = null; })()`);
+    hknopf(5, true); G(`padTick(${ht += 16})`); hknopf(5, false); G(`padTick(${ht += 16})`);
+    eq(G(`players[myIdx].want`), 'shotgun', 'R1 nimmt nicht die nächste Waffe');
+    G(`players[myIdx].want = null`); hknopf(3, true); G(`padTick(${ht += 16})`); hknopf(3, false); G(`padTick(${ht += 16})`);
+    eq(G(`players[myIdx].want`), 'shotgun', 'Y nimmt nicht die nächste Waffe');
+    G(`players[myIdx].want = null`); hknopf(2, true); G(`padTick(${ht += 16})`); hknopf(2, false); G(`padTick(${ht += 16})`);
+    eq(G(`players[myIdx].want`), 'laser', 'X nimmt nicht die letzte Waffe');
+    hknopf(8, true); hbild(); eq(G(`showBoard`), true, 'Select zeigt den Punktestand nicht');
+    hknopf(8, false); hbild(); eq(G(`showBoard`), false, 'Punktestand bleibt');
+  } finally { padEnde(); }
+});
+test('Controller: Start pausiert, Start in der Pause spielt weiter', () => {
+  try {
+    partie();
+    htippe(9); eq(G(`state`), 'pause');
+    htippe(9); eq(G(`state`), 'play');
+  } finally { padEnde(); }
+});
+test('Controller: Menübedienung nur außerhalb des Spiels', () => {
+  try {
+    partie();
+    G(`document.activeElement && document.activeElement.blur()`);
+    hknopf(13, true); hbild(); G(`Apfel.controller.schritt(${ht})`); hknopf(13, false); hbild(); G(`Apfel.controller.schritt(${ht})`);
+    ok(G(`!document.getElementById('card').contains(document.activeElement)`), 'Menübedienung im Spiel aktiv');
+    G(`backToMenu()`); hbild(); G(`Apfel.controller.schritt(${ht += 16})`);
+    hknopf(9, true); G(`Apfel.controller.schritt(${ht += 16})`); hknopf(9, false); G(`Apfel.controller.schritt(${ht += 16})`);
+    ok(G(`state === 'count' || state === 'play'`), 'Start klickt im Menü nicht auf Los: ' + G(`state`));
+  } finally { padEnde(); }
+});
+test('Controller: A auf Los springt danach nicht', () => {
+  try {
+    PADS(1); G(`net = null; state = 'menu'; showCard('menu')`); hbild();
+    hknopf(0, true); hbild();
+    G(`setMode('dm'); startMatch(); players[myIdx].buf = 0`);
+    hbild(); hbild(); hbild();
+    eq(G(`players[myIdx].buf`), 0, 'gehaltenes A vom Menü springt im Spiel');
+  } finally { padEnde(); }
+});
+test('Controller: Trennen bei gehaltenem R2 und L2', () => {
+  try {
+    partie();
+    hknopf(7, true); hknopf(6, true); hbild();
+    G(`__pads = []`); hbild();
+    ok(G(`!held.has('PadFeuer') && !held.has('PadHaken')`), 'Codes bleiben nach dem Trennen');
+    eq([ich('fire'), ich('hookHeld')], [false, false]);
+  } finally { padEnde(); }
+});
+const mitte = () => G(`(() => { const me = players[myIdx]; cam.x = me.x; cam.y = me.y; })()`);
+test('Controller: rechter Stick zielt', () => {
+  try {
+    partie(); mitte(); G(`mouse.x = 0; mouse.y = H / 2`);
+    hachse(2, 1); hachse(3, 0); hbild();
+    ok(ich('ax') > 0.9, 'Stick rechts zielt nicht nach rechts');
+    hachse(2, 0); hachse(3, -1); hbild();
+    ok(ich('ay') < -0.9, 'Stick hoch zielt nicht nach oben');
+  } finally { padEnde(); }
+});
+test('Controller: losgelassener Stick behält die Richtung, auch wenn der Spieler sich bewegt', () => {
+  try {
+    partie(); mitte();
+    hachse(2, 1); hbild(); hachse(2, 0); hbild();
+    // Kamera bleibt stehen, der Spieler rückt weiter nach rechts als der Zielpunkt lag
+    G(`players[myIdx].x += 1.3 * 160 / ZOOM`); hbild();
+    ok(ich('ax') > 0.9, 'Richtung nach dem Loslassen verloren');
+  } finally { padEnde(); }
+});
+test('Controller: Maus übernimmt wieder (auch für den Online-Gast: gleicher Zielpunkt)', () => {
+  try {
+    partie(); mitte(); G(`mouse.x = 0; mouse.y = H / 2`);
+    hachse(2, 1); hbild(); hachse(2, 0);
+    // der virtuelle Zielpunkt liegt rechts vom Spieler: denselben Punkt nimmt der Online-Gast (clientTick)
+    ok(G(`(() => { const [sx] = toScreen(players[myIdx].x, players[myIdx].y); return mouse.x > sx + 100; })()`), 'Zielpunkt nicht gesetzt');
+    G(`(() => { const r = cv.getBoundingClientRect(), [sx, sy] = toScreen(players[myIdx].x, players[myIdx].y);
+      dispatchEvent(new MouseEvent('mousemove', { clientX: r.left + (sx - 200) * scale, clientY: r.top + sy * scale })); })()`);
+    hbild();
+    ok(ich('ax') < -0.9, 'Maus übernimmt das Zielen nicht');
+  } finally { padEnde(); }
+});
+test('Controller: Pause und Ende fokussieren den Hauptknopf', () => {
+  try {
+    partie();
+    G(`document.activeElement && document.activeElement.blur()`);
+    htippe(9);
+    eq(G(`state`), 'pause');
+    eq(G(`document.activeElement && document.activeElement.id`), 'go', 'Pause: Fokus nicht auf Weiter');
+    G(`showCard('over')`);
+    eq(G(`document.activeElement && document.activeElement.id`), 'go', 'Ende: Fokus nicht auf Noch mal');
+    G(`document.activeElement.blur(); padZuletzt = false; showCard('over')`);
+    ok(G(`!document.activeElement || document.activeElement.id !== 'go'`), 'ohne Controller trotzdem fokussiert');
+    // Tastatur und Maus nehmen den Controller zurück
+    G(`padZuletzt = true; dispatchEvent(new MouseEvent('mousedown', { button: 0 }))`);
+    eq(G(`padZuletzt`), false, 'Maus setzt padZuletzt nicht zurück');
+  } finally { padEnde(); }
+});
+test('Controller: Tipps und Tabelle zeigen die Controller-Belegung', () => {
+  try {
+    G(`padZuletzt = true`);
+    let t = G(`keyTable()`);
+    ok(t.includes('rechter Stick') && t.includes('R2') && !t.includes('Maustaste'), 'Tabelle mit Controller: ' + t.replace(/\s+/g, ' ').slice(0, 200));
+    ok(G(`hinweisText(HINTS[0])`).includes('L2'), 'Haken-Tipp ohne L2');
+    ok(G(`HINTS.every(h => !/Maustaste|Mausrad|Leertaste/.test(hinweisText(h)))`), 'Tipps nennen mit Controller noch Maus oder Tasten');
+    G(`padZuletzt = false`);
+    t = G(`keyTable()`);
+    ok(t.includes('Maustaste') && !t.includes('R2'), 'Tabelle ohne Controller verändert');
+    eq(G(`hinweisText(HINTS[0])`), G(`HINTS[0].txt`));
+  } finally { padEnde(); }
+});
+test('Controller: Online-Gast schickt Laufen, Feuer und Haken vom Controller', () => {
+  try {
+    partie();
+    G(`window.__sent = []; net = { role: 'client', connected: true, conn: { open: true, send: m => __sent.push(m) }, seq: 0, sent: [],
+      lastIn: 0, lastPing: performance.now() + 1e9, jc: 0, hc: 0, fc: 0, wc: 0, w: null, clients: [], hist: [], vox: 0, voy: 0 }`);
+    hachse(0, -1); hknopf(7, true); hknopf(6, true); G(`padTick(${ht += 16})`);
+    G(`netTick(performance.now() + 100000)`);
+    const m = G(`__sent.filter(m => m.t === 'in').pop()`);
+    ok(m, 'kein Eingabe-Paket gesendet');
+    eq([m.l, m.f, m.h], [true, true, true], 'Gast schickt den Controller nicht: ' + JSON.stringify(m));
+    G(`(() => { const p = players[myIdx]; p.left = false; predictMe(0); })()`);
+    eq(G(`players[myIdx].left`), true, 'Vorhersage des Gasts kennt den Stick nicht');
+  } finally { G(`net = null`); padEnde(); }
+});
+test('Controller: A kurz nach Rundenende startet nicht gleich neu', () => {
+  try {
+    partie();
+    G(`padZuletzt = true; state = 'over'; showCard('over')`);
+    G(`document.getElementById('go').click()`);
+    eq(G(`state`), 'over', 'Noch mal sofort nach dem Ende');
+    G(`overAt = performance.now() - 1000; document.getElementById('go').click()`);
+    ok(G(`state === 'count' || state === 'play'`), 'Noch mal nach der Sperre geht nicht: ' + G(`state`));
+  } finally { padEnde(); }
+});
+test('Controller: Online-Blatt „Kurz raus?“ fokussiert Weiter', () => {
+  try {
+    partie();
+    G(`net = { role: 'client', connected: true, conn: { open: false, send() {} }, clients: [] }; padZuletzt = true;
+      document.activeElement && document.activeElement.blur(); showCard('netmenu')`);
+    eq(G(`document.activeElement && document.activeElement.id`), 'resume');
+  } finally { G(`net = null; ov.hidden = true`); padEnde(); }
+});
+test('Controller: Zielrichtung bleibt am Bildschirmrand gerade', () => {
+  try {
+    partie();
+    // Spieler 50 px unter dem oberen Rand, Stick nach links oben
+    G(`(() => { const me = players[myIdx]; cam.x = me.x; cam.y = me.y + (H / 2 - 50) / ZOOM; })()`);
+    hachse(2, -0.7071); hachse(3, -0.7071); hbild();
+    const a = G(`(() => { const me = players[myIdx]; readHuman(me); return [me.ax, me.ay]; })()`);
+    ok(Math.abs(a[0] - a[1]) < 0.05 && a[0] < -0.6, 'Richtung verbogen: ' + a.map(v => v.toFixed(2)));
+  } finally { padEnde(); }
+});
