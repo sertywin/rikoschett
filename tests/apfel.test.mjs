@@ -161,6 +161,26 @@ test('Apfel: Farbflächen hinter dem Glas, die größte in der Profilfarbe', () 
   assert.ok(css.includes('.a-mehr-kontrast body::before'), 'Flächen bei a-mehr-kontrast');
 });
 
+test('Apfel: kräftigere Lichtkante am Glas, Text darauf bleibt lesbar', () => {
+  const css = lies('apfel/apfel.css');
+  const wert = (block, name) => { const m = block.match(new RegExp(name + ':([^;]+);')); return m && m[1]; };
+  const hell = css.slice(css.indexOf(':root:root{'), css.indexOf(':root:root[data-theme="dark"]{'));
+  assert.match(wert(hell, '--a-glas-schatten') || '', /inset 0 1\.5px 0/, 'keine kräftige Lichtkante oben');
+  assert.match(wert(hell, '--a-glas-schatten') || '', /inset 0 0 0 1px/, 'kein heller Innenrand');
+  assert.match(wert(hell, '--a-glas-glanz') || '', /linear-gradient\(160deg/, 'Glanz nicht schräg');
+  // Lesbarkeit: Glas (Deckkraft wie bisher) über der kräftigsten Fläche, für jede Profilfarbe, hell und dunkel
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const misch = (a, b, t) => a.map((v, i) => v * (1 - t) + b[i] * t);
+  const lum = c => { const l = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
+  const kontrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  for (const [th, grund, glas, glasA, text, staerke] of [['light', '#F2F2F7', '#FFFFFF', 0.62, '#000000', 0.30], ['dark', '#1C1C1E', '#2C2C2E', 0.55, '#FFFFFF', 0.34]]) {
+    for (const farbe of A.REIHE) {
+      const unten = misch(rgb(grund), rgb(A.FARBEN[th][farbe]), staerke), oben = misch(unten, rgb(glas), glasA);
+      assert.ok(kontrast(oben, rgb(text)) >= 4.5, th + ' ' + farbe + ': ' + kontrast(oben, rgb(text)).toFixed(2));
+    }
+  }
+});
+
 test('Figuren: eine pro Profilfarbe, in der Farbe des Themas, eigene Form, scharf in jeder Größe', () => {
   const formen = new Set();
   for (const k of A.REIHE) {

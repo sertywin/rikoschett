@@ -58,6 +58,14 @@ weicher Schatten. Wer „Transparenz reduzieren“ eingestellt hat oder einen Br
 bekommt eine feste Fläche. Auf Zeichenflächen zeichnet `Apfel.glas()` dasselbe ohne Unschärfe, etwas dichter, und
 bei „Transparenz reduzieren“ ebenfalls fest. Dann verschwinden auch Tönung, Schein und Leuchtrand von Los und Zurück.
 
+**Farbflächen hinter dem Glas:** Glas braucht etwas zum Brechen, über einem einfarbigen Grund wirkt es wie ein getöntes
+Rechteck. Hinter allen Seiten liegen deshalb vier weiche Farbflächen (`--a-flaechen`, über `body::before`, fest am
+Bildschirm), die größte oben links in der Profilfarbe (`Apfel.akzent(farbe)` setzt `--a-akzent`, ohne Profil Blau),
+dazu Lila (bei Profilfarbe Lila: Blau), Orange und Grün. Der Grund liegt auf `html`, `body` ist durchsichtig. Seiten mit
+einer deckenden Menü-Ebene über dem Spielfeld legen `var(--a-flaechen)` selbst darauf (Hakenschlag, Rauswurf). Bei
+„Transparenz reduzieren“ und „Kontrast erhöhen“ gibt es keine Flächen. Das Glas hat eine kräftige Lichtkante oben,
+einen feinen hellen Innenrand und einen schrägen Glanz; seine Deckkraft ist gleich geblieben.
+
 **Kein Glas auf Glas:** Was auf Glas liegt, ist flach. Ein Glasknopf (`.a-knopf.glas`, `.plan-go.zweit`) im Sheet wird
 grau gefüllt; der Los-Bereich hat selbst kein Glas, Los und Zweitknöpfe sind je eigenes Glas nebeneinander.
 
