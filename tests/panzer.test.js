@@ -155,11 +155,13 @@ test('Panzer schieben sich alle gegenseitig weg (Plätze 3 und 4)', () => {
 // Statistische KI-Tests: fester Zufall (Mulberry32) und Spielzeit 0, Aufbau und Simulation in einem Schritt. So hängt
 // das Ergebnis weder von der Rechnerlast noch von vorherigen Tests ab (vorher gelegentlich rot auf GitHub, z. B. 8:8).
 // Mehrere Partien werden zusammengezählt, damit eine einzelne Ausreißerpartie nicht entscheidet. Liefert je Partie die Punkte.
-const partien = (setup, sekunden, saaten) => saaten.map(saat => G(`(() => {
+// mitSaat führt Code im Spiel mit festem Zufall aus und stellt Math.random danach wieder her (auch für ki.test.js).
+const mitSaat = (saat, code) => G(`(() => {
   const mr = Math.random; let s = ${saat} >>> 0;
   Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  try { time = 0; ${setup}; for (let k = 0, n = Math.round(${sekunden} * 60); k < n; k++) { time += 1 / 60; update(1 / 60); } return players.map(p => p.score); }
-  finally { Math.random = mr; } })()`));
+  try { ${code} } finally { Math.random = mr; } })()`);
+const partien = (setup, sekunden, saaten) => saaten.map(saat => mitSaat(saat,
+  `time = 0; ${setup}; for (let k = 0, n = Math.round(${sekunden} * 60); k < n; k++) { time += 1 / 60; update(1 / 60); } return players.map(p => p.score);`));
 const summe = r => r[0].map((_, i) => r.reduce((a, p) => a + p[i], 0));
 test('KI zielt nicht nur auf Menschen: 4 KI, 3 × 90 s, Abschüsse verteilt', () => {
   const s = summe(partien(`modeKey='hunt'; target=999; tankCount=4; newGame(true); aiCtl=players.map((p,i)=>aiNew(i,1))`, 90, [1, 2, 3]));
