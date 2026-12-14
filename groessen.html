@@ -70,6 +70,8 @@
 
   /* ---------- Start (wie die Einstellungen) ---------- */
   #start{width:min(960px,100%);margin:0 auto;padding-bottom:var(--a-los-platz)}   /* unten Platz für das schwebende Los */
+  /* große Bildschirme: alles etwas größer und breiter, weniger leere Fläche */
+  @media (min-width:1360px){#start{width:min(1080px,100%);zoom:1.12}}
   .g-spalten .a-kopf:first-child,.online > .a-kopf:first-child{margin-top:28px}
   #start .lead{margin:4px 0 0;max-width:60ch}
   .pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0}

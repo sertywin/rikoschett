@@ -294,9 +294,14 @@ function fitDPR() {
   return px > MAX_PIXELS ? dpr * Math.sqrt(MAX_PIXELS / px) : dpr;
 }
 const canvasW = () => Math.round(innerWidth * fitDPR());
+// Höchstens so groß wie gebaut (Menü) bzw. 1,25-fach (Spiel): auf großen Bildschirmen wurde sonst alles riesig wie ein
+// Fernsehprogramm. Kleinere Fenster verkleinern weiter wie bisher; der Rand drumherum ist Blatt.
+const kMax = () => state === 'title' ? 1 : 1.25;
+let kMaxIst = 0;
 function resize() {
   DPR = fitDPR();
-  K = Math.min(innerWidth / W, innerHeight / H);
+  kMaxIst = kMax();
+  K = Math.min(innerWidth / W, innerHeight / H, kMaxIst);
   VX = (innerWidth - W * K) / 2; VY = (innerHeight - H * K) / 2;
   cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
   cv.width = Math.round(innerWidth * DPR); cv.height = Math.round(innerHeight * DPR);
@@ -4028,7 +4033,7 @@ function frame(now) {
   step(now, true);
 }
 function step(now, draw) {
-  if (draw && cv.width !== canvasW()) resize(); // auch wenn sich die Monitor-Skalierung ändert
+  if (draw && (cv.width !== canvasW() || kMax() !== kMaxIst)) resize(); // auch bei neuer Monitor-Skalierung oder Menü/Spiel
   // rAF- und performance.now()-Zeitstempel können sich beim Tab-Wechsel überholen → dt nie negativ
   const dt = clamp((now - last) / 1000, 0, 0.033); last = Math.max(last, now); time += dt;
   pollPads();

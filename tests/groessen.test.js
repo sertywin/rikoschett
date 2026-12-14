@@ -167,4 +167,14 @@ test('Touch: Plus gedrückt halten wiederholt, ein Tipp zählt einmal', () => {
     G(`window.__k0 = k; document.getElementById('plus').click()`); eq(faktor(), 1, 'Klick ohne Zeiger');
   } finally { G(`halten = null`); }
 });
+test('Großer Bildschirm: Menü größer und breiter, weniger leere Fläche', () => {
+  const alt = [frame.style.width, frame.style.height];
+  try {
+    frame.style.width = '1600px'; frame.style.height = '1000px';
+    G(`toStart()`);   // vorher lief im Test ein Spiel: zurück ins Startmenü
+    const r = G(`(() => { const c = document.getElementById('start'), cs = getComputedStyle(c); return { zoom: +cs.zoom, breite: c.getBoundingClientRect().width * (+cs.zoom || 1) }; })()`);
+    ok(r.zoom >= 1.1, 'Menü nicht größer: zoom ' + r.zoom);
+    ok(r.breite >= 1100, 'Menü schmal: ' + Math.round(r.breite));
+  } finally { frame.style.width = alt[0]; frame.style.height = alt[1]; }
+});
 test('aufräumen', () => { G(`net = null; mode = 1`); speicherLeeren(); });

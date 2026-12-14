@@ -129,11 +129,13 @@ test('Hakenschlag: Apple-Look statt Rummel (Menü, Fußleiste, Steuerung, Anzeig
     // Menü: nicht abgedunkelt, sondern der Grund der Seite mit den Farbflächen (sie verdecken das Spielfeld dahinter)
     eq(G(`getComputedStyle(ov).backgroundColor`), G(`getComputedStyle(document.documentElement).backgroundColor`), 'Menü liegt nicht auf dem Grund');
     ok(G(`getComputedStyle(ov).backgroundImage.includes('radial-gradient')`), 'Menü ohne Farbflächen');
-    ok(G(`document.getElementById('online').matches('.a-knopf.zweit')`), 'Online ist kein grauer Zweitknopf');
+    // Online sitzt als eigene Zeile im Menü, nicht mehr neben Los
+    ok(G(`document.getElementById('online').matches('.a-zeile.mehr') && !document.getElementById('online').closest('.a-los')`), 'Online nicht als Zeile im Menü');
+    eq(G(`[...document.querySelectorAll('#card .a-los button')].map(b => b.id)`), ['go'], 'neben Los steht noch etwas');
     // kein Glas auf Glas: die Fußleiste ordnet nur an, Los und Online sind je eigenes Glas
     eq(G(`getComputedStyle(document.querySelector('#card .plan-fuss')).backdropFilter`), 'none', 'Fußleiste hat eigenes Glas (Glas auf Glas)');
     ok(G(`/blur/.test(getComputedStyle(document.getElementById('go')).backdropFilter)`), 'Los ist kein Glas');
-    ok(G(`/blur/.test(getComputedStyle(document.getElementById('online')).backdropFilter)`), 'Online ist kein Glas');
+
     eq(G(`getComputedStyle(document.querySelector('#card .plan-fuss')).position`), 'fixed', 'Fußleiste schwebt nicht');
     ok(G(`document.querySelector('#card details.more > summary').matches('.a-zeile.mehr')`), 'Steuerung und Waffen ist keine Listenzeile mit Chevron');
     G(`window.__n = 0; window.__g = Apfel.glas; Apfel.glas = function () { __n++; return __g.apply(this, arguments); };
@@ -380,3 +382,31 @@ test('Farbflächen: body behält seinen Grund (die Spielfläche löscht damit), 
   eq(G(`getComputedStyle(document.body).isolation`), 'isolate', 'Flächen lägen unter dem body-Grund');
   eq(G(`getComputedStyle(document.body, '::before').position`), 'fixed');
 })
+
+test('Online öffnet sich über dem Menü, nicht über dem Spielfeld', () => {
+  try {
+    G(`net = null; state = 'menu'; showCard('menu'); document.getElementById('online').click()`);
+    eq(G(`state`), 'lobby');
+    ok(G(`!!document.getElementById('nameIn')`), 'Online-Sheet nicht offen');
+    const h = G(`(() => { const h = document.getElementById('menuHinter'); return h && { sichtbar: !h.hidden, inert: h.inert, titel: (h.querySelector('h2,h1') || {}).textContent, ids: h.querySelectorAll('[id]').length, flaechen: getComputedStyle(h).backgroundImage.includes('radial-gradient') }; })()`);
+    ok(h && h.sichtbar, 'Menü liegt nicht unter dem Online-Sheet');
+    eq([h.inert, h.titel, h.ids], [true, 'Hakenschlag', 0], 'Menü dahinter nicht still oder mit doppelten IDs');
+    ok(h.flaechen, 'Menü dahinter ohne den Grund mit Farbflächen');
+    G(`document.getElementById('back').click()`);
+    ok(G(`document.getElementById('menuHinter').hidden`), 'Menü-Kopie bleibt nach Zurück');
+    eq(G(`state`), 'menu');
+    // im Spiel (Kurz raus?) bleibt das Blatt über dem Spielfeld
+    G(`net = { role: 'host', connected: true, clients: [] }; state = 'play'; showCard('netmenu')`);
+    ok(G(`document.getElementById('menuHinter').hidden`), 'Menü-Kopie mitten im Spiel');
+  } finally { G(`net = null; ov.hidden = false; state = 'menu'; showCard('menu')`); }
+});
+test('Großer Bildschirm: Menü größer und breiter, weniger leere Fläche', () => {
+  const alt = [frame.style.width, frame.style.height];
+  try {
+    frame.style.width = '1600px'; frame.style.height = '1000px';
+    G(`state = 'menu'; showCard('menu')`);
+    const r = G(`(() => { const c = document.getElementById('card'), cs = getComputedStyle(c); return { zoom: +cs.zoom, breite: c.getBoundingClientRect().width * (+cs.zoom || 1) }; })()`);
+    ok(r.zoom >= 1.1, 'Menü nicht größer: zoom ' + r.zoom);
+    ok(r.breite >= 1000, 'Menü schmal: ' + Math.round(r.breite));
+  } finally { frame.style.width = alt[0]; frame.style.height = alt[1]; }
+});
