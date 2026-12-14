@@ -268,7 +268,7 @@ test('Lobby-Farben: Apple-Töne aus Apfel.TOENE, lesbar, unterscheidbar', () => 
 test('Apfel statt Rummel: Systemfarben, kein Rummel geladen, kein Himmel', () => {
   G(`Thema.anwenden('light')`);
   eq(G(`getComputedStyle(document.documentElement).getPropertyValue('--a-blau').trim()`), '#007AFF');
-  eq(G(`getComputedStyle(document.body).backgroundColor`), 'rgb(242, 242, 247)');
+  eq(G(`getComputedStyle(document.documentElement).backgroundColor`), 'rgb(242, 242, 247)');
   eq(G(`document.querySelector('link[href*="rummel"]')`), null);
   eq(G(`document.querySelector('script[src*="rummel"]')`), null);
   eq(G(`document.querySelector('.r-himmel, .r-lichter')`), null);
@@ -276,7 +276,7 @@ test('Apfel statt Rummel: Systemfarben, kein Rummel geladen, kein Himmel', () =>
   eq(G(`document.querySelector('h1').textContent`), 'Spieleabend');
   eq(G(`document.querySelectorAll('a.sheet.a-karte').length`), 4, 'Spiele als App-Store-Karten');
   G(`Thema.anwenden('dark')`);
-  eq(G(`getComputedStyle(document.body).backgroundColor`), 'rgb(28, 28, 30)');   // dunkel anthrazit (#1C1C1E)
+  eq(G(`getComputedStyle(document.documentElement).backgroundColor`), 'rgb(28, 28, 30)');   // dunkel anthrazit (#1C1C1E)
   G(`Thema.anwenden(Thema.bevorzugt())`);
 });
 
