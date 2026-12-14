@@ -1593,3 +1593,19 @@ test('Controller Menü: verbrauchtes A gilt im selben Bild für niemanden mehr (
     eq(G(`pollPads(); padMenue(${pt += 16}); [pressed.has('Escape'), pads[0].edge(0), readInput(HUMAN, pads[0]).fire]`), [true, false, false]);
   } finally { padAufraeumen(); }
 });
+test('Skalierung: Menü höchstens in Originalgröße, Spiel höchstens 1,25-fach (kein Fernseher)', () => {
+  const alt = [frame.style.width, frame.style.height];
+  try {
+    frame.style.width = '1920px'; frame.style.height = '1080px';
+    G(`state = 'title'; menu = null; resize()`);
+    eq(G(`K`), 1, 'Menü größer als 1280 × 720');
+    G(`newGame(); state = 'play'; paused = false; step(performance.now() + 50, true)`);
+    eq(G(`K`), 1.25, 'Spiel nicht auf 1,25 begrenzt');
+    G(`state = 'title'; step(performance.now() + 100, true)`);
+    eq(G(`K`), 1, 'zurück im Menü nicht wieder Originalgröße');
+    // kleines Fenster: weiter verkleinern wie bisher
+    frame.style.width = '960px'; frame.style.height = '540px';
+    G(`resize()`);
+    eq(G(`K`), 0.75);
+  } finally { frame.style.width = alt[0]; frame.style.height = alt[1]; G(`state = 'title'; resize(); genMaze()`); }
+});

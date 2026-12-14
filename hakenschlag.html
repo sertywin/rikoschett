@@ -124,6 +124,14 @@
 
   /* ---------- Menü: wie die Einstellungen (Large Title, Abschnitte, Gruppen auf grauem Grund) ---------- */
   .card.plan-karte{width:min(820px,100%);margin:0 auto;padding:0}
+  /* große Bildschirme: alles etwas größer und breiter, weniger leere Fläche */
+  @media (min-width:1360px){.card.plan-karte{width:min(1000px,100%);zoom:1.12}}
+  /* Online als eigene Zeile im Menü (Symbol im blauen Quadrat wie in den Einstellungen) */
+  .online-zeile .a-symbol{color:#fff;background:var(--a-blau);border-radius:7px;padding:4px}
+  /* stille Kopie des Menüs unter den Online-Sheets: man bleibt sichtbar im Menü, das Sheet liegt darüber */
+  #menuHinter{position:fixed;inset:0;z-index:4;overflow:hidden;display:flex;justify-content:center;align-items:flex-start;
+    padding:var(--a-leiste-platz) 16px 0;box-sizing:border-box;background:var(--a-flaechen),var(--a-bg);pointer-events:none}
+  #menuHinter[hidden]{display:none}
   .plan-karte h2.a-titel{margin:0 16px;font:700 34px/41px var(--a-schrift);letter-spacing:.37px}
   .plan-karte .menu-intro{margin:4px 16px 0;color:var(--a-label2)}
   .plan-karte p.notice{margin:20px 0 0}
@@ -193,6 +201,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="menuHinter" hidden inert aria-hidden="true"></div>
 <div id="ov">
   <div class="card" id="card"></div>
 </div>
@@ -2821,15 +2830,29 @@ function planMenu(go) {
       <div class="weapons">Hammer und Pistole hast du immer. <b>Schrotflinte</b>, <b>Granatwerfer</b> und <b>Laser</b> liegen auf der Karte, dazu <b>Herzen</b> und <b>Rüstung</b>. In der Mitte jeder Karte liegt ein <b>Scharfschützengewehr</b> mit 5 Schuss: Der erste Treffer zeichnet den Gegner (roter Ring), der zweite ist sofort tödlich. Die eigene Granate schubst dich hoch, damit kommst du überall hin. Am gestreiften Klebeband rutscht der Haken ab, Rotstift ist tödlich.</div>
       <label class="a-zeile tipps">Tipps im Spiel<input type="checkbox" class="a-schalter" role="switch" id="tipps"${hintsOn ? ' checked' : ''}></label>
     </details>
-    <div class="plan-fuss a-los"><button id="online" class="a-knopf zweit">${Apfel.symbol('globus', 20)}Online</button><button id="go" class="plan-go">${go}</button></div>`;
+    <div class="a-liste online-liste"><button type="button" class="a-zeile mehr online-zeile" id="online">${Apfel.symbol('globus', 20)}<span>Online mit Freunden</span><span class="a-wert">bis zu sechs</span></button></div>
+    <div class="plan-fuss a-los"><button id="go" class="plan-go">${go}</button></div>`;
 }
 let moreOpen = false;   // „Steuerung und Waffen“ bleibt beim Umschalten der Auswahl so, wie man es gelassen hat
+const menuHinter = document.getElementById('menuHinter');
+function menuHinterZeigen(an) {
+  if (an) {
+    // Kopie ohne IDs (sonst doppelt im Dokument), still (inert) und für Vorleseprogramme verborgen
+    menuHinter.innerHTML = `<div class="card plan-karte">${planMenu('Los geht’s').replace(/\sid="[^"]*"/g, '')}</div>`;
+    menuHinter.hidden = false;
+  } else if (!menuHinter.hidden) { menuHinter.hidden = true; menuHinter.innerHTML = ''; }
+}
+// Spiel startet (Ebene verschwindet): Kopie weg
+new MutationObserver(() => { if (ov.hidden) menuHinterZeigen(false); }).observe(ov, { attributes: true, attributeFilter: ['hidden'] });
 function showCard(kind) {
   card.classList.toggle('plan-karte', kind === 'menu');   // Menü: ganze Seite wie die Einstellungen, sonst ein Sheet
   card.classList.toggle('a-sheet', kind !== 'menu');
   ov.classList.toggle('a-abdunkeln', kind !== 'menu');
   card.classList.toggle('pause', kind === 'pause');
   ov.classList.toggle('menue', kind === 'menu');
+  // Online vor dem Spiel (Erstellen, Beitreten, Warten): das Sheet liegt über einer stillen Kopie des Menüs, nicht über
+  // dem Spielfeld. Mitten im Spiel („Kurz raus?“) bleibt es über dem Spielfeld.
+  menuHinterZeigen(['online', 'wait', 'joined'].includes(kind));
   if (ONLINE_CARDS.includes(kind)) return showOnlineCard(kind);
   if (kind === 'over') overAt = performance.now();
   const client = !!net && net.role === 'client';

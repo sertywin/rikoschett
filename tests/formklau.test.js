@@ -111,3 +111,6 @@ test('Formklau: Ende als Sheet, Hell/Dunkel-Knopf im Spiel weg', () => {
   ok(G(`!themaKnopf.classList.contains('away') && !$('leiste').classList.contains('away')`), 'Leiste im Menü weg');
 });
 test('aufräumen', () => { G(`net = null; state = 'menu'`); speicherLeeren(); });
+test('Formklau: Menü liegt auf dem Grund mit den Farbflächen', () => {
+  ok(G(`getComputedStyle(document.getElementById('menu')).backgroundImage.includes('radial-gradient')`), 'Menü ohne Farbflächen');
+});
