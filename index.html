@@ -252,7 +252,7 @@ let leisteSync = () => {};
   leisteSync = () => {
     // Während einer laufenden Runde ausblenden, sonst decken sie die Anzeigen oben zu; in der Pause sind sie wieder da
     // Den Controller liest Rikoschett selbst (pollPads): die Menübedienung von apfel.js nur in der Online-Lobby (HTML)
-    if (window.Apfel && Apfel.controller) Apfel.controller.menue(lobbyOpen());
+    if (window.Apfel && Apfel.controller) Apfel.controller.menue(lobbyOpen() || leisteFokus);
     const away = state === 'play' && !paused && !lobbyOpen();
     b.classList.toggle('away', away); sb.classList.toggle('away', away); zurueck.classList.toggle('away', away);
     menue.classList.toggle('away', state !== 'title' || !!menu || lobbyOpen() || !!(net && net.role === 'client'));
@@ -327,6 +327,7 @@ document.addEventListener('fullscreenchange', resize);
 const keys = new Set(), pressed = new Set();
 const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter']);
 addEventListener('keydown', e => {
+  if (e.isTrusted) { padZuletzt = false; leisteFokus = false; }   // Tastatur: kein Controller-Ring, Leiste wieder normal
   // Enter oder Leertaste auf einem Knopf der Leiste lösen den Knopf aus, nicht das Spiel
   if ((e.code === 'Enter' || e.code === 'Space') && e.target.closest && e.target.closest('.a-leiste, .theme-toggle')) return;
   if (!lobbyOpen()) firstGesture();
@@ -386,8 +387,9 @@ function readInput(defs, gp) {
   }
   return { thr, rot, fire };
 }
+// Start am Controller = Los (A drückt im Menü die markierte Fläche, siehe padMenue)
 const startPressed = () => pressed.has('Space') || pressed.has('Enter') || pressed.has('NumpadEnter') ||
-  pads.some(p => p.edge(0) || p.edge(9));
+  pads.some(p => p.edge(9));
 
 // ================== Audio ==================
 let AC = null, master = null, muted = false;
@@ -2854,9 +2856,12 @@ function keyHints(items, cx, y, size = 14, color = TEXT2, weight = 500, align = 
   return parts; // Positionen, damit das Menü Mausklicks zuordnen kann
 }
 // Maße einer keyHints-Reihe (ohne zu zeichnen): Breite je Eintrag und gesamt
+// Einträge dürfen pad (Controller-Tasten) und padLabel tragen: gilt, solange zuletzt der Controller benutzt wurde
+const hinweis = it => padZuletzt && it.pad ? { ...it, keys: it.pad, label: it.padLabel || it.label } : it;
 function hintMass(items, size = 14, weight = 500) {
   const ks = size >= 16 ? 13 : size >= 14 ? 12 : 11, gap = 32;
-  const parts = items.map(it => {
+  const parts = items.map(roh => {
+    const it = hinweis(roh);
     const s = it.size || size, wt = it.weight || weight;
     const caps = (it.keys || []).map(k => capW(k, ks));
     const lw = it.label ? textW(it.label, s, wt) : 0;
@@ -2934,6 +2939,102 @@ function drawSandbox() {
 // Hotspots tragen Aktionscodes; ein Klick legt den Code in `pressed`, handleMeta wertet ihn aus.
 let hotspots = [], hoverCode = null, menu = null; // menu: null | 'controls' | 'pups'
 function hot(x, y, w, h, code) { hotspots.push({ x, y, w, h, code }); }
+
+// ================== Controller im Menü ==================
+// Im Titel, in den Fenstern, in der Pause und im Ende markiert der Controller eine Klickfläche (Code in padFokus):
+// Steuerkreuz oder Stick wandert räumlich (Apfel.naechstes), A drückt sie wie ein Mausklick, B ist zurück, Start Los.
+// Im Spiel bleibt alles wie gehabt (readInput). Den blauen Ring gibt es nur, solange zuletzt der Controller benutzt wurde.
+let padFokus = null, padZuletzt = false, padZustand = '', padHalten = null;
+// Leiste oben (HTML): ganz oben noch einmal hoch gibt den Fokus an apfel.js, runter aus der Leiste holt ihn zurück
+let leisteFokus = false;
+const inLeiste = el => !!el && (!!el.closest('#leiste') || el.matches('body > .theme-toggle'));
+function padZurLeiste() {
+  const kn = [document.getElementById('zurueck'), ...document.querySelectorAll('#rkMenue button, body > .theme-toggle')]
+    .filter(b => b && b.getClientRects().length && !b.closest('.away, [hidden]') && getComputedStyle(b).visibility !== 'hidden');
+  if (!kn.length) return;
+  leisteFokus = true; padHalten = null;
+  if (window.Apfel && Apfel.controller) Apfel.controller.menue(true);
+  document.documentElement.classList.add('a-controller-fokus');
+  kn[0].focus({ preventScroll: true });
+}
+function padZurueck() {
+  leisteFokus = false;
+  if (inLeiste(document.activeElement)) document.activeElement.blur();
+  if (window.Apfel && Apfel.controller) Apfel.controller.menue(lobbyOpen());
+  padFokus = padStandard();
+  padHalten = { r: 'runter', naechste: Infinity };   // die gehaltene Richtung wirkt erst nach dem Loslassen wieder
+}
+if (window.Apfel && Apfel.controller) Apfel.controller.amRand = r => { if (leisteFokus && r === 'runter') padZurueck(); };
+const PAD_RICHTUNG = [[12, 'hoch'], [13, 'runter'], [14, 'links'], [15, 'rechts']];
+function padZiele() {
+  const client = net && net.role === 'client';
+  if (!((state === 'title' && !client) || state === 'over' || (state === 'play' && paused))) return [];
+  // ohne Leerflächen und ohne die Fläche „Klick daneben schließt“, die den ganzen Schirm deckt
+  return hotspots.filter(h => h.code !== 'Noop' && h.code !== 'SbField' && !(h.w >= W * 0.9 && h.h >= H * 0.9));
+}
+function padStandard() {
+  if (menu) return 'Close';
+  if (state === 'title') return 'Go';
+  if (state === 'play' && paused) return 'Escape';
+  if (state === 'over') return 'Space';
+  return null;
+}
+function padRichtung() {
+  for (const [i, r] of PAD_RICHTUNG) if (pads.some(p => p.now[i])) return r;
+  for (const p of pads) {
+    const ax = p.ax[0] || 0, ay = p.ax[1] || 0;
+    if (Math.max(Math.abs(ax), Math.abs(ay)) > 0.5) return Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'rechts' : 'links') : (ay > 0 ? 'runter' : 'hoch');
+  }
+  return null;
+}
+// einmal pro Bild nach pollPads und vor handleMeta; ms für die Wiederholung beim Halten (sofort, 400 ms, dann alle 120 ms)
+function padMenue(ms) {
+  // Knopf der Leiste gedrückt (er nimmt sich den Fokus) oder das Spiel läuft: zurück aufs Canvas
+  if (leisteFokus && (!inLeiste(document.activeElement) || (state === 'play' && !paused))) padZurueck();
+  // jede Taste oder Richtung am Controller (auch im Spiel) zählt: Pause und Ende zeigen dann Ring und Controller-Tasten
+  if (pads.some(p => p.now.some(Boolean) || p.ax.some(a => Math.abs(a) > 0.5))) padZuletzt = true;
+  if (lobbyOpen() || leisteFokus) { padHalten = null; return; }
+  const ziele = padZiele();
+  if (!ziele.length) { padFokus = null; padHalten = null; return; }
+  const zustand = state + '|' + paused + '|' + menu;
+  if (zustand !== padZustand) { padZustand = zustand; padFokus = padStandard(); }
+  if (!ziele.some(h => h.code === padFokus)) { const s = padStandard(); padFokus = ziele.some(h => h.code === s) ? s : ziele[0].code; }
+  const r = padRichtung();
+  if (r) {
+    const neu = !padHalten || padHalten.r !== r;
+    if (neu || ms >= padHalten.naechste) {
+      padHalten = { r, naechste: ms + (neu ? 400 : 120) };
+      padZuletzt = true;
+      const i = Apfel.naechstes(ziele.find(h => h.code === padFokus), r, ziele);
+      if (i >= 0) padFokus = ziele[i].code;
+      else if (r === 'hoch' && !menu) { padZurLeiste(); return; }   // aus einem offenen Fenster nicht in die Leiste
+    }
+  } else padHalten = null;
+  if (pads.some(p => p.edge(0))) {
+    padZuletzt = true; pressed.add(padFokus);
+    // dieses A ist verbraucht: im selben Bild (z. B. „Weiter“ aus der Pause) nicht auch noch schießen oder senden
+    for (const p of pads) { const e = p.edge; p.edge = i => i !== 0 && e(i); }
+  }
+  if (pads.some(p => p.edge(1))) {
+    padZuletzt = true;
+    const zurueck = menu ? 'Close' : (state === 'play' && paused) || state === 'over' ? 'Escape' : null;
+    if (zurueck) pressed.add(zurueck);
+  }
+  if (pads.some(p => p.edge(9))) padZuletzt = true;
+}
+// blauer Fokusring um die markierte Fläche (über allem, nach render); gibt das Rechteck zurück oder null
+function zeichnePadFokus() {
+  if (!padZuletzt || !padFokus || lobbyOpen() || leisteFokus) return null;
+  const h = padZiele().find(z => z.code === padFokus);
+  if (!h) return null;
+  const r = { x: h.x - 3, y: h.y - 3, w: h.w + 6, h: h.h + 6 };
+  ctx.save();
+  ctx.setTransform(K * DPR, 0, 0, K * DPR, VX * DPR, VY * DPR);
+  kapsel(r.x, r.y, r.w, r.h, Math.min(22, r.h / 2));
+  ctx.lineWidth = 4; ctx.strokeStyle = AF.blau + '80'; ctx.stroke();
+  ctx.restore();
+  return r;
+}
 // Aufklappfenster über dem Menü; Klick daneben oder Esc schließt
 function drawMenu() {
   hotspots = [];
@@ -3150,9 +3251,9 @@ function planGo(bx, cy, bw, label) {
   kapsel(ix + 0.6, iy + 0.6, iw - 1.2, ih - 1.2, ih / 2 - 0.6); ctx.lineWidth = 1.2; ctx.strokeStyle = rand; ctx.stroke();
   const r = ih / 2 - 1, rx = ix + 1 + r;
   Apfel.ring(ctx, rx, cy, r, { symbol: 'spielen', dunkel: themeName === 'dark' });
-  const cw = capW('Leertaste', 11);
+  const kt = padZuletzt ? 'Start' : 'Leertaste', cw = capW(kt, 11);   // mit Controller: Start ist Los
   text(label, rx + r + 12, cy + 0.5, 17, INK, 600, 'left');
-  keycap('Leertaste', ix + iw - 14 - cw / 2, cy, cw, 24, 11, false);
+  keycap(kt, ix + iw - 14 - cw / 2, cy, cw, 24, 11, false);
   ctx.restore();
   hot(bx, y, bw, h, 'Go');
 }
@@ -3235,7 +3336,8 @@ function drawPlan() {
   planGo(bx, gy, bw, goLabel);
   ctx.restore();
 
-  keyHints([{ keys: ['↑', '↓'], label: 'Spielart' }, { keys: ['Leertaste'], label: 'los' }], PLAN_X + 16, 672, 13, TEXT2, 400, 'left');
+  keyHints([{ keys: ['↑', '↓'], pad: ['A'], padLabel: 'wählen', label: 'Spielart' }, { keys: ['Leertaste'], pad: ['Start'], label: 'los' }],
+    PLAN_X + 16, 672, 13, TEXT2, 400, 'left');
 }
 // Klicks im Gefechtsplan (Codes aus drawPlan); true = Spiel startet
 function planInput() {
@@ -3420,7 +3522,7 @@ function render() {
     }
     if (paused) {
       overlay(0.55);
-      const top = H / 2 - 120, tasten = [{ keys: ['Esc', 'P'], label: demo ? 'Weiter' : 'weiter' }, { keys: ['Q'], label: net ? 'Spiel verlassen' : 'zum Menü' }];
+      const top = H / 2 - 120, tasten = [{ keys: ['Esc', 'P'], pad: ['B'], label: demo ? 'Weiter' : 'weiter' }, { keys: ['Q'], pad: [], label: net ? 'Spiel verlassen' : 'zum Menü' }];
       const pw = Math.max(560, hintMass(tasten, 16).total + 72);
       sheetGlas(W / 2 - pw / 2, top, pw, 240);
       display('Pause', W / 2, top + 66, 40, INK);
@@ -3434,8 +3536,9 @@ function render() {
     const p = players[winner].def, multi = players.length > 2;
     // Endbildschirm als Sheet: Siegername groß in seiner Farbe, darunter „gewinnt“, Punkte bzw. Rangliste, dann die Tasten
     // online: weiterspielen (Revanche) oder zusammen zurück in die Lobby
-    const lobbyHint = net && net.connected ? [{ keys: ['L'], label: 'Zur Lobby', color: INK, weight: 600 }] : [];
-    const tasten = [{ keys: ['Leertaste'], label: demo ? 'Noch mal' : 'Revanche', color: INK, weight: 600 }, ...lobbyHint, { keys: ['Esc'], label: net ? 'Verlassen' : 'Menü' }];
+    const lobbyHint = net && net.connected ? [{ keys: ['L'], pad: [], label: 'Zur Lobby', color: INK, weight: 600 }] : [];
+    const tasten = [{ keys: ['Leertaste'], pad: ['Start'], label: demo ? 'Noch mal' : 'Revanche', color: INK, weight: 600 }, ...lobbyHint,
+      { keys: ['Esc'], pad: ['B'], label: net ? 'Verlassen' : 'Menü' }];
     const per = players.length / 2, sw = Math.max(teamMode && multi ? 780 : multi ? 560 : Math.max(560, textW(p.name, 64, 700) + 120), hintMass(tasten, 16).total + 72);
     const sh = teamMode && multi ? 260 + per * 30 + 76 : multi ? 196 + players.length * 32 + 92 : 330;
     const top = Math.round(H / 2 - sh / 2);
@@ -3558,8 +3661,8 @@ function handleMeta() {
     if (planInput()) return;
     // Tastatur nur fürs Wesentliche: Spielart wählen und starten
     const n = MENU_OPTS.length;
-    if (key('ArrowUp', 'KeyW') || pads.some(p => p.edge(12))) { selectOpt((menuSel + n - 1) % n); SFX.click(); }
-    if (key('ArrowDown', 'KeyS') || pads.some(p => p.edge(13))) { selectOpt((menuSel + 1) % n); SFX.click(); }
+    if (key('ArrowUp', 'KeyW')) { selectOpt((menuSel + n - 1) % n); SFX.click(); }
+    if (key('ArrowDown', 'KeyS')) { selectOpt((menuSel + 1) % n); SFX.click(); }
     for (let i = 0; i < n; i++) if (pressed.has('Opt' + i)) return runOpt(i);
     if (startPressed()) return runOpt(menuSel);
   } else if (state === 'play') {
@@ -3929,6 +4032,7 @@ function step(now, draw) {
   // rAF- und performance.now()-Zeitstempel können sich beim Tab-Wechsel überholen → dt nie negativ
   const dt = clamp((now - last) / 1000, 0, 0.033); last = Math.max(last, now); time += dt;
   pollPads();
+  padMenue(now);
   handleMeta();
   if (net && net.role === 'client') {
     // Client simuliert nicht selbst – er zeigt nur den Zustand des Hosts an
@@ -3939,7 +4043,7 @@ function step(now, draw) {
   else ambient(dt);
   if (notice) notice.t -= dt;
   netTick(dt, now);
-  if (draw) render();
+  if (draw) { render(); zeichnePadFokus(); }
   pressed.clear();
 }
 addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) netSend({ t: 'bye' }); });
@@ -3955,9 +4059,9 @@ function hotspotAt(e) {
   const [x, y] = canvasPos(e);
   return hotspots.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
 }
-cv.addEventListener('mousemove', e => { mouseXY = canvasPos(e); const h = hotspotAt(e), live = h && h.code !== 'Noop'; hoverCode = live ? h.code : null; cv.style.cursor = live ? 'pointer' : ''; });
+cv.addEventListener('mousemove', e => { padZuletzt = false; mouseXY = canvasPos(e); const h = hotspotAt(e), live = h && h.code !== 'Noop'; hoverCode = live ? h.code : null; cv.style.cursor = live ? 'pointer' : ''; });
 cv.addEventListener('mouseleave', () => { mouseXY = null; hoverCode = null; pressCode = null; cv.style.cursor = ''; });
-cv.addEventListener('mousedown', e => { const h = hotspotAt(e); pressCode = h ? h.code : null; });   // Demo-Menü: Kachel eindrücken
+cv.addEventListener('mousedown', e => { padZuletzt = false; leisteFokus = false; const h = hotspotAt(e); pressCode = h ? h.code : null; });   // Demo-Menü: Kachel eindrücken
 addEventListener('mouseup', () => { pressCode = null; });
 cv.addEventListener('click', e => { const h = hotspotAt(e); if (h) { audioInit(); lastClick = canvasPos(e); pressed.add(h.code); } });
 // Canvas lädt Webfonts nicht von selbst nach, also explizit anfordern

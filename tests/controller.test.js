@@ -178,6 +178,14 @@ test('Controller: Klasse wird nicht ständig neu gesetzt', () => {
   G(`document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
   eq(zaehleKlasse(`for (let i = 0; i < 5; i++) document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`), 0, 'Zeiger schreibt die Klasse neu');
 });
+test('Controller: am Rand meldet die Richtung', () => {
+  G(`(() => { const d = document.createElement('div'); d.setAttribute('role', 'dialog'); d.id = 'trand';
+    d.style.cssText = 'position:fixed;left:40px;top:40px;z-index:99;background:#fff';
+    d.innerHTML = '<button id="tr1">x</button>'; document.body.appendChild(d); document.getElementById('tr1').focus();
+    window.__rand = []; Apfel.controller.amRand = (r, v) => __rand.push(r + ':' + (v && v.id)); })()`);
+  try { druecke(15); eq(G('__rand'), ['rechts:tr1']); }
+  finally { G(`Apfel.controller.amRand = null; document.getElementById('trand').remove()`); }
+});
 test('Controller: aufräumen', () => {
   G(`document.getElementById('tk') && document.getElementById('tk').remove(); __pads = []`);
   schritt();

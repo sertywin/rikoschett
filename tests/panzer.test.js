@@ -1414,3 +1414,182 @@ test('Demo-Knopf in der Leiste nur mit ?demo in der Adresse', () => {
   G(`leisteSync()`);
   ok(G(`document.getElementById('btnDemo').hidden`), 'Demo-Knopf ohne ?demo sichtbar');
 });
+
+// ---------- Controller im Menü (Canvas): Fokus auf den Klickflächen ----------
+const PADS = n => G(`window.__pads = Array.from({ length: ${n} }, (_, j) => ({ id: 'Pad ' + j, connected: true,
+  buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }));
+  Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => window.__pads })`);
+let pt = 9000;
+const bild = () => G(`pollPads(); padMenue(${pt += 16}); handleMeta(); render(); pressed.clear()`);
+const knopf = (i, an, pad = 0) => G(`__pads[${pad}].buttons[${i}].pressed = ${an}`);
+const tippe = (i, pad = 0) => { knopf(i, true, pad); bild(); knopf(i, false, pad); bild(); };
+const padAufraeumen = () => G(`__pads = []; pollPads(); net = null; state = 'title'; paused = false; menu = null; padFokus = null; padZuletzt = false; pressed.clear(); genMaze()`);
+const padStart = () => { PADS(1); G(`state = 'title'; paused = false; menu = null; net = null; padFokus = null; padZuletzt = false; pressed.clear(); render()`); bild(); };
+
+test('Controller Menü: Titel startet auf Los, Steuerkreuz wandert, A drückt die Fläche', () => {
+  try {
+    padStart();
+    eq(G(`padFokus`), 'Go');
+    tippe(12);
+    ok(G(`padFokus !== 'Go'`), 'Steuerkreuz hoch bewegt nicht');
+    ok(G(`padZuletzt`), 'padZuletzt nicht gesetzt');
+    const r = G(`(() => { const h = hotspots.find(h => h.code === padFokus), z = zeichnePadFokus(); return !!h && !!z && z.x <= h.x && z.y <= h.y && z.x + z.w >= h.x + h.w; })()`);
+    ok(r, 'Ring nicht um die markierte Fläche');
+    for (let i = 0; i < 12 && !G(`String(padFokus).startsWith('Mode:')`); i++) tippe(12);
+    const code = G(`padFokus`);
+    ok(code.startsWith('Mode:'), 'keine Modus-Kachel erreicht: ' + code);
+    // eine andere Kachel als die gewählte ansteuern, damit A etwas ändert
+    if (code.slice(5) === G(`modeKey`)) tippe(15);
+    const ziel = G(`padFokus`);
+    ok(ziel.startsWith('Mode:'), 'rechts keine Modus-Kachel: ' + ziel);
+    tippe(0);
+    eq(G(`modeKey`), ziel.slice(5), 'A drückt die markierte Kachel nicht');
+  } finally { padAufraeumen(); }
+});
+test('Controller Menü: Start ist Los, B im Titel tut nichts', () => {
+  try {
+    padStart();
+    tippe(1);
+    eq(G(`state`), 'title', 'B im Titel');
+    tippe(9);
+    eq(G(`state`), 'play', 'Start startet nicht');
+  } finally { padAufraeumen(); }
+});
+test('Controller Menü: Fenster Steuerung, B schließt', () => {
+  try {
+    padStart();
+    G(`menu = 'controls'`); bild(); bild();
+    eq(G(`padFokus`), 'Close');
+    tippe(1);
+    eq(G(`menu`), null, 'B schließt das Fenster nicht');
+  } finally { padAufraeumen(); }
+});
+test('Controller Menü: Pause mit Fokus auf Weiter, B spielt weiter', () => {
+  try {
+    padStart();
+    G(`newGame(); state = 'play'; paused = false`); bild();
+    tippe(9);
+    ok(G(`paused`), 'Start pausiert nicht');
+    bild();
+    eq(G(`padFokus`), 'Escape', 'Fokus nicht auf Weiter');
+    tippe(1);
+    ok(!G(`paused`), 'B spielt nicht weiter');
+  } finally { padAufraeumen(); }
+});
+test('Controller Menü: Ende startet nicht mit gehaltenem A', () => {
+  try {
+    padStart();
+    G(`newGame(); state = 'play'`);
+    knopf(0, true); bild();
+    G(`players[0].score = target; winner = 0; state = 'over'`);
+    bild(); bild();
+    eq(G(`state`), 'over', 'gehaltenes A startet die Revanche');
+    eq(G(`padFokus`), 'Space', 'Fokus nicht auf Revanche');
+    knopf(0, false); bild();
+    tippe(0);
+    eq(G(`state`), 'play', 'neues A startet die Revanche nicht');
+  } finally { padAufraeumen(); }
+});
+test('Controller Menü: Online-Gast im Titel hat keinen Fokus', () => {
+  try {
+    padStart();
+    G(`net = { role: 'client' }`); bild(); tippe(13);
+    eq(G(`padFokus`), null);
+    eq(G(`zeichnePadFokus()`), null);
+  } finally { padAufraeumen(); }
+});
+test('Controller Menü: zweiter Controller bedient auch', () => {
+  try {
+    padStart(); PADS(2); bild();
+    tippe(12, 1);
+    ok(G(`padFokus !== 'Go'`), 'zweiter Controller bewegt nicht');
+  } finally { padAufraeumen(); }
+});
+test('Controller Menü: Maus und Tastatur danach wie früher', () => {
+  try {
+    padStart();
+    tippe(12);
+    G(`cv.dispatchEvent(new MouseEvent('mousemove'))`);
+    ok(!G(`padZuletzt`), 'Maus nimmt den Controller nicht weg');
+    eq(G(`zeichnePadFokus()`), null, 'Ring bleibt nach der Maus');
+    G(`menuSel = 0; pressed.add('ArrowDown'); handleMeta(); pressed.clear()`);
+    eq(G(`menuSel`), 1, 'Pfeiltaste wählt die Spielart nicht mehr');
+  } finally { padAufraeumen(); G(`menuSel = 0`); }
+});
+test('Controller Menü: hoch aus dem Titel in die Leiste und wieder zurück', () => {
+  try {
+    padStart();
+    for (let i = 0; i < 15 && !G(`leisteFokus`); i++) tippe(12);
+    ok(G(`leisteFokus`), 'Leiste nicht erreicht');
+    eq(G(`document.activeElement.id`), 'zurueck', 'Fokus nicht auf „Alle Spiele“');
+    ok(G(`document.documentElement.classList.contains('a-controller-fokus')`), 'kein Fokusring in der Leiste');
+    eq(G(`zeichnePadFokus()`), null, 'Ring auf dem Canvas bleibt, obwohl die Leiste den Fokus hat');
+    // in der Leiste bedient apfel.js; runter findet dort nichts mehr und gibt an Rikoschett zurück
+    // erst ein leeres Bild (wie im echten Ablauf zwischen zwei Drücken), dann runter
+    G(`leisteSync(); Apfel.controller.schritt(${pt += 16}); __pads[0].buttons[13].pressed = true; Apfel.controller.schritt(${pt += 16})`);
+    G(`__pads[0].buttons[13].pressed = false; Apfel.controller.schritt(${pt += 16})`);
+    ok(!G(`leisteFokus`), 'runter holt den Fokus nicht zurück');
+    eq(G(`padFokus`), 'Go');
+    ok(G(`document.activeElement !== document.getElementById('zurueck')`), 'Fokus bleibt auf „Alle Spiele“');
+  } finally { G(`leisteFokus = false; Apfel.controller.menue(false)`); padAufraeumen(); }
+});
+test('Controller Menü: Titel, Pause und Ende zeigen Controller-Tasten', () => {
+  G(`window.__caps = []; window.__kc = keycap; keycap = function (l) { __caps.push(l); return __kc.apply(this, arguments); }`);
+  const caps = code => { G(`__caps = []; ${code}; render()`); return G(`__caps`); };
+  try {
+    let c = caps(`state = 'title'; menu = null; padZuletzt = true`);
+    ok(c.includes('Start') && !c.includes('Leertaste'), 'Titel mit Controller: ' + c);
+    c = caps(`padZuletzt = false`);
+    ok(c.includes('Leertaste'), 'Titel ohne Controller: ' + c);
+    G(`newGame(); state = 'play'`);
+    c = caps(`paused = true; padZuletzt = true`);
+    ok(c.includes('B') && !c.includes('Esc'), 'Pause mit Controller: ' + c);
+    c = caps(`padZuletzt = false`);
+    ok(c.includes('Esc'), 'Pause ohne Controller: ' + c);
+    c = caps(`paused = false; players[0].score = target; winner = 0; state = 'over'; padZuletzt = true`);
+    ok(c.includes('Start') && c.includes('B') && !c.includes('Esc'), 'Ende mit Controller: ' + c);
+  } finally { G(`keycap = __kc`); padAufraeumen(); }
+});
+// echte Bilder (step), damit auch update() läuft: A darf nicht im selben Bild weiterspielen und schießen
+const schritt2 = () => G(`step(${pt += 16}, true)`);
+const tippeEcht = i => { knopf(i, true); schritt2(); knopf(i, false); schritt2(); };
+test('Controller Menü: A auf Weiter spielt weiter, ohne zu schießen', () => {
+  try {
+    padStart();
+    G(`newGame(); state = 'play'; paused = false; freezeT = 0; bullets.length = 0`); schritt2(); schritt2();
+    tippeEcht(9);
+    ok(G(`paused`), 'Start pausiert nicht');
+    eq(G(`padFokus`), 'Escape');
+    G(`bullets.length = 0`);
+    tippeEcht(0);
+    ok(!G(`paused`), 'A auf Weiter spielt nicht weiter');
+    eq(G(`bullets.length`), 0, 'A hat beim Weiterspielen geschossen');
+  } finally { padAufraeumen(); }
+});
+test('Controller Menü: Start im Spiel zeigt danach Controller-Tasten und Ring', () => {
+  try {
+    padStart();
+    G(`newGame(); state = 'play'; paused = false; padZuletzt = false`); schritt2();
+    tippeEcht(9);
+    ok(G(`paused`));
+    ok(G(`padZuletzt`), 'Controller im Spiel zählt nicht als zuletzt benutzt');
+  } finally { padAufraeumen(); }
+});
+test('Controller Menü: hoch im offenen Fenster bleibt im Fenster', () => {
+  try {
+    padStart();
+    G(`menu = 'controls'`); bild(); bild();
+    eq(G(`padFokus`), 'Close');
+    tippe(12); tippe(12);
+    ok(!G(`leisteFokus`), 'hoch verlässt das offene Fenster in die Leiste');
+    eq(G(`padFokus`), 'Close');
+  } finally { G(`leisteFokus = false; Apfel.controller.menue(false)`); padAufraeumen(); }
+});
+test('Controller Menü: verbrauchtes A gilt im selben Bild für niemanden mehr (auch nicht für den Online-Gast)', () => {
+  try {
+    padStart();
+    G(`newGame(); state = 'play'; paused = true; render()`); bild();
+    knopf(0, true);
+    eq(G(`pollPads(); padMenue(${pt += 16}); [pressed.has('Escape'), pads[0].edge(0), readInput(HUMAN, pads[0]).fire]`), [true, false, false]);
+  } finally { padAufraeumen(); }
+});
