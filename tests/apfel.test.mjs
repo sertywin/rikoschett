@@ -153,7 +153,27 @@ test('Apfel: Farbflächen hinter dem Glas, die größte in der Profilfarbe', () 
   assert.match(css, /html\.apfel body::before\{[^}]*position:fixed[^}]*\}/, 'Farbflächen nicht fest am Bildschirm');
   assert.match(css, /html\.apfel\{--a-flaechen:[^}]*var\(--a-akzent\)/, 'Profilfarbe fehlt in den Flächen');
   assert.match(css, /body::before\{[^}]*background:var\(--a-flaechen\)/, 'body::before ohne die Flächen');
-  assert.match(css, /html\.apfel body\{background:transparent\}/, 'body deckt die Flächen zu');
+  assert.match(css, /html\.apfel body\{isolation:isolate\}/, 'Flächen lägen unter einem gefärbten body');
+  assert.ok(!/html\.apfel body\{background:transparent\}/.test(css), 'body darf seinen Grund behalten (Seiten lesen ihn)');
+  // Transparenz reduzieren / Kontrast erhöhen: auch im Dunkelmodus ohne Flächen (sonst gewinnt die dunkle Regel)
+  for (const mq of ['prefers-reduced-transparency:reduce', 'prefers-contrast:more']) {
+    const i = css.indexOf('@media (' + mq + '){html.apfel body::before');
+    assert.ok(i >= 0 && css.slice(i, css.indexOf('}}', i)).includes('html.apfel[data-theme="dark"]'), mq + ' im Dunkelmodus mit Flächen');
+  }
+  // Zweittext direkt auf dem Grund bleibt lesbar: dunkel mindestens 4,5:1, hell nicht deutlich unter Apples 3,3:1
+  const staerke = th => { const m = css.match(new RegExp((th === 'dark' ? 'html\\.apfel\\[data-theme="dark"\\]' : 'html\\.apfel') + '\\{--a-flaechen:[^}]*?var\\(--a-akzent\\) (\\d+)%')); return m && +m[1] / 100; };
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const misch = (a, b, t) => a.map((v, i) => v * (1 - t) + b[i] * t);
+  const lum = c => { const l = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]; };
+  const kontrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  for (const [th, grund, label, mindest] of [['dark', '#1C1C1E', [235, 235, 245], 4.5], ['light', '#F2F2F7', [60, 60, 67], 2.9]]) {
+    const s = staerke(th);
+    assert.ok(s, th + ': Stärke der Profilfläche nicht gefunden');
+    for (const farbe of A.REIHE) {
+      const bg = misch(rgb(grund), rgb(A.FARBEN[th][farbe]), s), text = misch(bg, label, 0.6);
+      assert.ok(kontrast(text, bg) >= mindest, th + ' ' + farbe + ' bei ' + s + ': ' + kontrast(text, bg).toFixed(2));
+    }
+  }
   // ruhiger Grund bei weniger Transparenz und mehr Kontrast
   assert.match(css, /prefers-reduced-transparency:reduce\)\{[^@]*body::before\{display:none\}/, 'Flächen bei Transparenz reduzieren');
   assert.match(css, /prefers-contrast:more\)\{[^@]*body::before\{display:none\}/, 'Flächen bei Kontrast erhöhen');

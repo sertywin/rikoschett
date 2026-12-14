@@ -375,8 +375,8 @@ test('Controller: Zielrichtung bleibt am Bildschirmrand gerade', () => {
     ok(Math.abs(a[0] - a[1]) < 0.05 && a[0] < -0.6, 'Richtung verbogen: ' + a.map(v => v.toFixed(2)));
   } finally { padEnde(); }
 });
-test('Farbflächen: body ist durchsichtig, der Grund liegt auf html (sonst deckt body die Flächen zu)', () => {
-  eq(G(`getComputedStyle(document.body).backgroundColor`), 'rgba(0, 0, 0, 0)', 'body deckt die Farbflächen zu');
-  ok(G(`getComputedStyle(document.documentElement).backgroundColor !== 'rgba(0, 0, 0, 0)'`), 'html ohne Grund');
+test('Farbflächen: body behält seinen Grund (die Spielfläche löscht damit), die Flächen liegen darüber', () => {
+  ok(G(`getComputedStyle(document.body).backgroundColor !== 'rgba(0, 0, 0, 0)'`), 'body ohne Grund: die Spielfläche löscht nicht mehr zwischen zwei Bildern');
+  eq(G(`getComputedStyle(document.body).isolation`), 'isolate', 'Flächen lägen unter dem body-Grund');
   eq(G(`getComputedStyle(document.body, '::before').position`), 'fixed');
-});
+})

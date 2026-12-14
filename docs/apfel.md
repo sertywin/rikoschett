@@ -61,7 +61,8 @@ bei „Transparenz reduzieren“ ebenfalls fest. Dann verschwinden auch Tönung,
 **Farbflächen hinter dem Glas:** Glas braucht etwas zum Brechen, über einem einfarbigen Grund wirkt es wie ein getöntes
 Rechteck. Hinter allen Seiten liegen deshalb vier weiche Farbflächen (`--a-flaechen`, über `body::before`, fest am
 Bildschirm), die größte oben links in der Profilfarbe (`Apfel.akzent(farbe)` setzt `--a-akzent`, ohne Profil Blau),
-dazu Lila (bei Profilfarbe Lila: Blau), Orange und Grün. Der Grund liegt auf `html`, `body` ist durchsichtig. Seiten mit
+dazu Lila (bei Profilfarbe Lila: Blau), Orange und Grün, so schwach, dass Zweittext auf dem Grund lesbar bleibt.
+`body` ist ein eigener Stapel (`isolation:isolate`), so liegen die Flächen über seinem Grund und unter dem Inhalt. Seiten mit
 einer deckenden Menü-Ebene über dem Spielfeld legen `var(--a-flaechen)` selbst darauf (Hakenschlag, Rauswurf). Bei
 „Transparenz reduzieren“ und „Kontrast erhöhen“ gibt es keine Flächen. Das Glas hat eine kräftige Lichtkante oben,
 einen feinen hellen Innenrand und einen schrägen Glanz; seine Deckkraft ist gleich geblieben.
