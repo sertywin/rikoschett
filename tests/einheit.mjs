@@ -11,11 +11,15 @@ const URLS = process.argv.slice(2);
 if (!URLS.length) { console.error('Aufruf: node tests/einheit.mjs <URL> [<URL> …]'); process.exit(2); }
 // Browser: Edge unter Windows, sonst über EDGE einen Chrome/Chromium angeben (z. B. EDGE=/usr/bin/google-chrome auf GitHub)
 const EDGE = process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const port = 9100 + Math.floor(Math.random() * 300);
 const profile = mkdtempSync(join(tmpdir(), 'einheit-'));
+let port, proc;
 // --no-sandbox nur außerhalb von Windows: auf den Linux-Rechnern von GitHub startet Chrome sonst nicht
-const proc = spawn(EDGE, ['--headless=new', '--disable-gpu', '--window-size=1280,900', ...(process.platform === 'win32' ? [] : ['--no-sandbox']),
-  `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+function starte() {
+  port = 9100 + Math.floor(Math.random() * 300);
+  proc = spawn(EDGE, ['--headless=new', '--disable-gpu', '--window-size=1280,900', ...(process.platform === 'win32' ? [] : ['--no-sandbox']),
+    `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+}
+starte();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function cleanup() {
   if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
@@ -24,9 +28,22 @@ function cleanup() {
 }
 process.on('exit', cleanup);
 
+// Debug-Schnittstelle des Browsers: auf langsamen Rechnern (GitHub) braucht Chrome manchmal länger als 15 s. Bis zu 60 s
+// warten; kommt nach 20 s nichts, Chrome einmal auf einem neuen Port neu starten (der alte Port war evtl. belegt).
+async function tab() {
+  let neu = false;
+  for (let i = 0; i < 120; i++) {
+    try {
+      const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
+      if (t && t.webSocketDebuggerUrl) return t;
+    } catch (e) {}
+    if (i === 40 && !neu) { neu = true; try { proc.kill(); } catch (e) {} starte(); }
+    await sleep(500);
+  }
+  throw new Error('Browser antwortet nicht (Debug-Port ' + port + ')');
+}
 async function lauf(u) {
-  let t;
-  for (let i = 0; i < 60 && !t; i++) { try { t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json(); } catch { await sleep(250); } }
+  const t = await tab();
   const ws = new WebSocket(t.webSocketDebuggerUrl); let id = 0; const pend = new Map();
   ws.onmessage = e => { const m = JSON.parse(e.data); if (pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } };
   await new Promise(r => ws.onopen = r);
