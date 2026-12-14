@@ -143,7 +143,8 @@ test('Touch: Tastenhinweis auf Touch-Geräten aus, Hover nur mit Mauszeiger', ()
 });
 const zeigerK = (typ, x = 0) => G(`document.getElementById('plus').dispatchEvent(new PointerEvent('${typ}', { pointerId: 7, bubbles: true, pointerType: 'touch', clientX: ${x} }))`);
 test('Touch: Plus gedrückt halten wiederholt, ein Tipp zählt einmal', () => {
-  G(`document.querySelector('input[name=mode][value="1"]').checked = true; startGame(); window.__k0 = k`);
+  // Spielraum nach oben: das Motiv ist zufällig, nahe am größten erlaubten Maß würde setK den Schritt kappen
+  G(`document.querySelector('input[name=mode][value="1"]').checked = true; startGame(); cur.kMax = k * 100; window.__k0 = k`);
   const faktor = () => Math.round(Math.log(G(`k / __k0`)) / Math.log(1.02) * 100) / 100;
   try {
     G(`window.__t0 = performance.now()`);
