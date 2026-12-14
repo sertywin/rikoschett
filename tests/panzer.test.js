@@ -932,6 +932,18 @@ test('Hauptmenü Gefechtsplan (ohne Demo): Klicks wählen Spielart, Stufe, Modus
     CLICK('Go'); eq(G(`[state, vsAI]`), ['play', true]);
   } finally { G(`demo = false; state = 'title'; menu = null; modeKey = 'classic'; mapKind = 'maze'; tankCount = 2; teamMode = false; target = 5; aiLevel = 1; menuSel = 0; genMaze()`); }
 });
+test('Hauptmenü: Los-Knopf gleich groß und an derselben Stelle in allen Spielarten, ohne Leertaste', () => {
+  G(`window.__caps = []; window.__kc = keycap; keycap = function (l) { __caps.push(l); return __kc.apply(this, arguments); }`);
+  try {
+    const go = [0, 1, 2].map(k => G(`__caps = []; demo = false; state = 'title'; menu = null; menuSel = ${k}; render();
+      const h = hotspots.find(h => h.code === 'Go'); [h.x, h.y, h.w, h.h, __caps.join(',')]`));
+    eq(go[1].slice(0, 4), go[0].slice(0, 4), 'Gegen den Computer');
+    eq(go[2].slice(0, 4), go[0].slice(0, 4), 'Online');
+    // die längste Beschriftung passt hinein (Ring links, Text daneben)
+    ok(G(`textW('Spiel erstellen', 17, 600) + 6 + 44 + 12 + 16 <= ${go[0][2]}`), 'Spiel erstellen passt nicht: ' + go[0][2]);
+    for (const g of go) ok(!/Leertaste/.test(g[4]), 'Leertaste noch zu sehen: ' + g[4]);
+  } finally { G(`keycap = __kc; menuSel = 0; render()`); }
+});
 test('Leiste oben (DOM wie auf den anderen Seiten): Zurück, Demo, Steuerung, Power-ups, Ton und Hell/Dunkel; im Spiel weg', () => {
   try {
     G(`demo = false; state = 'title'; menu = null; paused = false; leisteSync()`);
@@ -1537,10 +1549,11 @@ test('Controller Menü: Titel, Pause und Ende zeigen Controller-Tasten', () => {
   G(`window.__caps = []; window.__kc = keycap; keycap = function (l) { __caps.push(l); return __kc.apply(this, arguments); }`);
   const caps = code => { G(`__caps = []; ${code}; render()`); return G(`__caps`); };
   try {
+    // im Titel keine Kappe für Los (weder auf dem Knopf noch im Hinweis darunter)
     let c = caps(`state = 'title'; menu = null; padZuletzt = true`);
-    ok(c.includes('Start') && !c.includes('Leertaste'), 'Titel mit Controller: ' + c);
+    ok(!c.includes('Start') && !c.includes('Leertaste'), 'Titel mit Controller: ' + c);
     c = caps(`padZuletzt = false`);
-    ok(c.includes('Leertaste'), 'Titel ohne Controller: ' + c);
+    ok(!c.includes('Leertaste') && !c.includes('Start'), 'Titel ohne Controller: ' + c);
     G(`newGame(); state = 'play'`);
     c = caps(`paused = true; padZuletzt = true`);
     ok(c.includes('B') && !c.includes('Esc'), 'Pause mit Controller: ' + c);
