@@ -88,3 +88,39 @@ test('Touch: Ende mit gehaltenem Finger', () => {
     eq(touchCodes(), [], 'Siegkarte lässt Touch-Codes hängen');
   } finally { ende(); }
 });
+test('Touch: Pause-Knopf im Spiel auf allen Geräten', () => {
+  try {
+    partie(false);
+    ok(G(`!document.getElementById('touchPause').hidden && getComputedStyle(document.getElementById('touchPause')).display !== 'none'`), 'Pause-Knopf ohne Touch unsichtbar');
+    G(`document.getElementById('touchPause').click()`);
+    eq(G(`state`), 'pause');
+    G(`touchSync()`);
+    ok(G(`document.getElementById('touchPause').hidden`), 'Pause-Knopf in der Pause sichtbar');
+  } finally { ende(); }
+});
+test('Touch: Pause-Knopf beim Online-Gast schickt Pause', () => {
+  try {
+    partie();
+    G(`window.__sent = []; net = { role: 'client', connected: true, conn: { send: m => __sent.push(m) }, jc: 0, dc: 0 }`);
+    G(`document.getElementById('touchPause').click()`);
+    ok(G(`__sent.some(m => m.t === 'pause')`), 'keine Pause geschickt');
+    eq(G(`state`), 'play', 'Gast pausiert lokal');
+  } finally { ende(); }
+});
+test('Touch: zu zweit am Touch-Gerät Hinweis auf die Tastatur', () => {
+  try {
+    G(`net = null; opp = 'mensch'; touchGeraet = () => true; state = 'menu'; showCard('menu')`);
+    ok(G(`!!document.getElementById('zweitTastatur')`), 'Hinweis fehlt');
+    G(`touchGeraet = () => false; showCard('menu')`);
+    ok(G(`!document.getElementById('zweitTastatur')`), 'Hinweis ohne Touch');
+  } finally { G(`opp = 'leicht'`); ende(); }
+});
+test('Touch: Tabelle zeigt die Bildschirmsteuerung', () => {
+  try {
+    G(`touchGeraet = () => true`);
+    const t = G(`keyTable()`);
+    ok(t.includes('Steuerfeld') && !t.includes('<kbd>'), 'Tabelle mit Touch: ' + t.replace(/\s+/g, ' ').slice(0, 160));
+    G(`touchGeraet = () => false`);
+    ok(G(`keyTable()`).includes('<kbd>'), 'Tabelle ohne Touch verändert');
+  } finally { ende(); }
+});

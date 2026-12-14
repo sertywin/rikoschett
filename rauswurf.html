@@ -35,6 +35,9 @@
     box-shadow:var(--a-glas-schatten);opacity:.9;transition:transform .3s var(--a-sprung)}
   .rw-knopf.an{transform:scale(1.08);background:var(--a-glas-glanz),color-mix(in srgb,var(--a-blau) 28%,var(--a-glas))}
   .rw-knopf.feuer{right:max(24px,env(safe-area-inset-right));bottom:max(120px,calc(env(safe-area-inset-bottom) + 100px))}
+  /* Pause im Spiel (alle Geräte, ohne Tastatur sonst nicht erreichbar): Glas-Kreis 44 oben links */
+  :root:root .rw-pause{position:fixed;z-index:6;left:max(16px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top))}
+  :root:root .rw-pause[hidden]{display:none}
   .rw-knopf.sprung{right:max(124px,calc(env(safe-area-inset-right) + 100px));bottom:max(24px,env(safe-area-inset-bottom))}
   /* Hell/Dunkel oben rechts, im Spiel weg (.away): Lage und Aussehen aus apfel.css */
 
@@ -135,6 +138,7 @@
   <button type="button" id="touchSprung" class="rw-knopf sprung" aria-label="Springen">Springen</button>
   <button type="button" id="touchFeuer" class="rw-knopf feuer" aria-label="Schießen">Schießen</button>
 </div>
+<button type="button" id="touchPause" class="a-rund rw-pause" aria-label="Pause" title="Pause (Esc)" hidden><svg class="a-symbol" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/></svg></button>
 <div id="ov">
   <div class="card" id="card"></div>
 </div>
@@ -374,10 +378,18 @@ function touchLoslassen() {
   feldId = null; touchStick.hidden = true;
   touchUi.querySelectorAll('.rw-knopf').forEach(b => { b.classList.remove('an'); delete b.dataset.zeiger; });
 }
+const touchPause = document.getElementById('touchPause');
 function touchSync() {
-  const an = touchGeraet() && (state === 'play' || state === 'count') && ov.hidden;
+  const spielt = (state === 'play' || state === 'count') && ov.hidden, an = touchGeraet() && spielt;
   if (touchUi.hidden === an) { touchUi.hidden = !an; if (!an) touchLoslassen(); }
+  if (touchPause.hidden === spielt) touchPause.hidden = !spielt;
 }
+// wie Esc: offline Pause, als Online-Gast die Bitte um Pause an den Gastgeber
+touchPause.addEventListener('click', () => {
+  audioInit(); touchPause.blur();
+  if (state !== 'play' && state !== 'count') return;
+  if (net && net.role === 'client') netSend({ t: 'pause' }); else pause();
+});
 touchFeld.addEventListener('pointerdown', e => {
   if (feldId !== null) return;
   e.preventDefault(); audioInit(); fang(touchFeld, e);
@@ -1247,6 +1259,14 @@ function copyText(t, okMsg) {
 
 // ================== Karten (Menü, Pause, Sieg) ==================
 const keyTable = () => {
+  // Touch-Gerät: die Bildschirmsteuerung statt Tasten
+  if (touchGeraet()) return `
+  <ul class="a-liste touch-tabelle">
+    <li class="a-zeile"><span>Laufen und Durchfallen</span><span class="a-wert">Steuerfeld links: Daumen zur Seite, nach unten</span></li>
+    <li class="a-zeile"><span>Springen (2×)</span><span class="a-wert">Knopf Springen, halten springt höher</span></li>
+    <li class="a-zeile"><span>Schießen</span><span class="a-wert">Knopf Schießen halten, mit Daumen unten schräg</span></li>
+    <li class="a-zeile"><span>Pause</span><span class="a-wert">Knopf oben links</span></li>
+  </ul>`;
   // allein (gegen den Computer oder online): eine Spalte „Du“, beide Tastensätze gehen
   const solo = vsAI() || !!net, me = myIdx(), or = solo ? 'oder ' : '';
   return `
@@ -1329,6 +1349,7 @@ function showCard(kind) {
       ${OPPS.map(k => `<button class="opt a-kachel" data-opp="${k}" aria-pressed="${k === opp}">
         <span class="top">${k === 'mensch' ? 'Mensch' : AI_LEVELS[k].name}</span><small>${k === 'mensch' ? 'zu zweit' : 'Computer'}</small></button>`).join('')}
     </div>
+    ${opp === 'mensch' && touchGeraet() ? '<p class="a-kopf-fuss" id="zweitTastatur">Auf dem Touchscreen steuerst du Blau. Rot braucht eine Tastatur.</p>' : ''}
     ${UI_NEU ? `<details class="more"><summary>Steuerung und Waffen</summary>${keyTable()}</details>` : `<div class="a-kopf">Steuerung</div><div class="rw-steuerung">${keyTable()}</div>`}
     <div class="a-los">
       <button id="online" class="a-knopf zweit">${Apfel.symbol('globus', 20)}${UI_NEU ? 'Online' : 'Online <kbd>O</kbd>'}</button>
