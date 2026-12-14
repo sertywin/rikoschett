@@ -525,8 +525,8 @@ function profilAbbruch() {
 }
 // aus der Lobby des Startmenüs gekommen: „Zur Spiele-Lobby“ statt „Alle Spiele“; der Gastgeber nimmt alle mit
 const ausLobby = () => !!(PF && net && net.code && PF.ausLobby(net.code));
-const lobbyZiel = () => 'spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : '');
-const heimLink = () => ausLobby() ? `<a class="home" href="${lobbyZiel()}" id="heim">Zur Spiele-Lobby</a>` : '<a class="home" href="spiele.html">Alle Spiele</a>';
+const lobbyZiel = () => 'index.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : '');
+const heimLink = () => ausLobby() ? `<a class="home" href="${lobbyZiel()}" id="heim">Zur Spiele-Lobby</a>` : '<a class="home" href="index.html">Alle Spiele</a>';
 function zurSpieleLobby() {
   if (!net) return;
   const host = net.role === 'host', z = lobbyZiel();
@@ -2806,7 +2806,7 @@ const planChips = (list, cur, attr) => list.map(([k, label, tip]) =>
   `<button class="plan-chip" data-${attr}="${k}" aria-pressed="${String(k) === String(cur)}"${tip ? ` title="${esc(tip)}"` : ''}>${label}</button>`).join('');
 function planMenu(go) {
   return `
-    <div class="a-leiste"><a class="home a-zurueck" href="spiele.html">Alle Spiele</a></div>
+    <div class="a-leiste"><a class="home a-zurueck" href="index.html">Alle Spiele</a></div>
     <h2 class="a-titel">Hakenschlag</h2>
     <p class="menu-intro a-sub">Enterhaken, sechs Waffen und Höhlen. Allein gegen den Computer oder online mit Freunden.</p>
     ${notice ? `<p class="notice" role="status">${Apfel.symbol('info', 22)}<span>${esc(notice)}</span></p>` : ''}
@@ -2960,7 +2960,7 @@ function tick(now, drawIt = true) {
 function frame(now) { padTick(now); tick(now); requestAnimationFrame(frame); }
 showCard('menu');
 // Einladungslink: ?join=CODE tritt direkt bei (mit dem zuletzt benutzten Namen, wartet bis zu 5 Minuten auf den Gastgeber).
-// Lobby des Startmenüs (spiele.html): ?host=CODE eröffnet das Spiel mit genau dem Code, den der Freund schon hat, und startet, sobald er da ist.
+// Lobby des Startmenüs (index.html): ?host=CODE eröffnet das Spiel mit genau dem Code, den der Freund schon hat, und startet, sobald er da ist.
 (() => {
   const q = new URLSearchParams(location.search), j = q.get('join'), h = q.get('host');
   if (!j && !h) return;

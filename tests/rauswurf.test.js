@@ -150,3 +150,21 @@ test('Farbflächen: das Menü liegt auf dem Grund mit Farbflächen', () => {
   G(`state = 'menu'; showCard('menu')`);
   ok(G(`getComputedStyle(document.getElementById('ov')).backgroundImage.includes('radial-gradient')`), 'Menü ohne Farbflächen');
 });
+test('Online: eigene Zeile im Menü, nicht neben Los', () => {
+  G(`net = null; state = 'menu'; showCard('menu')`);
+  ok(G(`document.getElementById('online').matches('.a-zeile.mehr') && !document.getElementById('online').closest('.a-los')`), 'Online nicht als Zeile im Menü');
+  eq(G(`[...document.querySelectorAll('#card .a-los button')].map(b => b.id)`), ['go'], 'neben Los steht noch etwas');
+});
+test('Online öffnet sich über dem Menü, nicht über dem Spielfeld', () => {
+  try {
+    G(`net = null; state = 'menu'; showCard('menu'); document.getElementById('online').click()`);
+    eq(G(`state`), 'lobby');
+    const h = G(`(() => { const h = document.getElementById('menuHinter'); return h && { sichtbar: !h.hidden, inert: h.inert, titel: (h.querySelector('h1,h2') || {}).textContent, ids: h.querySelectorAll('[id]').length, flaechen: getComputedStyle(h).backgroundImage.includes('radial-gradient') }; })()`);
+    ok(h && h.sichtbar, 'Menü liegt nicht unter dem Online-Sheet');
+    eq([h.inert, h.titel, h.ids], [true, 'Rauswurf', 0], 'Menü dahinter nicht still oder mit doppelten IDs');
+    ok(h.flaechen, 'Menü dahinter ohne den Grund mit Farbflächen');
+    G(`document.getElementById('back').click()`);
+    ok(G(`document.getElementById('menuHinter').hidden`), 'Menü-Kopie bleibt nach Zurück');
+    eq(G(`state`), 'menu');
+  } finally { G(`net = null; state = 'menu'; showCard('menu')`); }
+});

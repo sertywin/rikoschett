@@ -1,4 +1,4 @@
-// Tests für profil.js und das Startmenü/die Lobby (spiele.html?demo)
+// Tests für profil.js und das Startmenü/die Lobby (index.html?demo)
 test('Speicher leeren', () => { speicherLeeren(); ok(!localStorage.getItem('spiele-profil')); });
 test('Profil: Name gesäubert und gekürzt', () => {
   eq(G(`Profil.name('  Ro\\u0000bin \\n  der   Große  ')`), 'Robin der Gr');
@@ -55,6 +55,12 @@ test('Startmenü: Avatar oben rechts ist die Figur der Profilfarbe', () => {
   eq(G(`document.getElementById('kontoName').textContent`), 'Robin', 'Name unter dem Avatar');
   ok(G(`getComputedStyle(document.getElementById('kontoName')).display !== 'none'`), 'Name unter dem Avatar unsichtbar');
   eq(G(`document.querySelectorAll('#profil .farben button svg.a-figur').length`), 8, 'Farbwahl zeigt die acht Figuren');
+});
+test('Startmenü: Avatar oben rechts groß genug, Name gut lesbar', () => {
+  const r = G(`(() => { const a = document.getElementById('avatar'), f = a.querySelector('svg.a-figur'), n = document.getElementById('kontoName');
+    return { avatar: a.getBoundingClientRect().width, figur: f ? f.getBoundingClientRect().width : 0, schrift: parseFloat(getComputedStyle(n).fontSize) }; })()`);
+  ok(r.avatar >= 56 && r.figur >= 56, 'Avatar zu klein: ' + JSON.stringify(r));
+  ok(r.schrift >= 15, 'Name zu klein: ' + r.schrift);
 });
 test('Startmenü: Avatar öffnet das Menü mit Figur, Name und Einstellungen', () => {
   G(`document.getElementById('avatar').click()`);
@@ -234,7 +240,7 @@ test('Startmenü: Profil im Editor ändern, Name nur als Text', () => {
 test('Startmenü: Tippen im Namensfeld startet kein Spiel', () => {
   G(`profilEditor(); window.__weg = false; const f=document.querySelector('.profil input[type=text]'); f.focus();
      f.dispatchEvent(new KeyboardEvent('keydown', {key:'r', bubbles:true}))`);
-  ok(G(`location.pathname.endsWith('spiele.html')`)); ok(G(`document.activeElement === document.querySelector('.profil input[type=text]')`));
+  ok(G(`location.pathname.endsWith('/index.html')`)); ok(G(`document.activeElement === document.querySelector('.profil input[type=text]')`));
   G(`document.querySelector('.profil form').dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}))`);
   ok(G(`!document.querySelector('.profil form')`), 'Escape schließt den Editor');
 });
@@ -480,7 +486,7 @@ test('Schild: Name ändern beim Verlassen des Feldes, leerer Name wird nicht ges
 });
 test('Schild: Tippen startet kein Spiel', () => {
   G(`const i = document.querySelector('#profil .schild input'); i.focus(); i.dispatchEvent(new KeyboardEvent('keydown', {key:'r', bubbles:true}))`);
-  ok(G(`location.pathname.endsWith('spiele.html')`));
+  ok(G(`location.pathname.endsWith('/index.html')`));
 });
 test('Blatt: zuletzt gespielt liegt obenauf, Marken mit Spielerzahl', () => {
   G(`localStorage.setItem('spiele-zuletzt','rikoschett'); renderProfil()`);

@@ -273,7 +273,7 @@ async function playToEnd(host, guest) {
   }
   await until(host, `!document.getElementById('end').hidden`, 5000, 'round'); await until(guest, `!document.getElementById('end').hidden`, 5000, 'round');
 }
-const IN_LOBBY = `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && lobby && lobby.connected && document.querySelector('.invite').dataset.view === 'vote'`;
+const IN_LOBBY = `location.pathname.endsWith('/index.html') && typeof lobby !== 'undefined' && lobby && lobby.connected && document.querySelector('.invite').dataset.view === 'vote'`;
 
 test('Zur Lobby nur online', async () => {
   const t = await tab();
@@ -308,7 +308,7 @@ test('Nochmal geht weiter wie bisher', async () => {
 test('Lobby-Wunsch kommt auch nach Nochmal an', async () => {
   const { host, guest } = await pair();
   await host.ev(`onHostData(net.guests.get(1), { t: 'lobby' }); 0`); // mitten im Spiel, z. B. nach einem Neustart
-  await until(host, `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && lobby && lobby.role === 'host'`, 15000, 'location.pathname');
+  await until(host, `location.pathname.endsWith('/index.html') && typeof lobby !== 'undefined' && lobby && lobby.role === 'host'`, 15000, 'location.pathname');
   await host.close(); await guest.close();
 });
 
@@ -390,7 +390,7 @@ test('Einer geht, die anderen spielen weiter', async () => {
 test('Zur Lobby nimmt alle mit', async () => {
   const { all } = await trio();
   await all[1].ev(`toLobby(); 0`); // ein Freund wählt die Lobby: der Gastgeber gibt es an alle weiter
-  for (const t of all) { await t.call('Page.bringToFront'); await until(t, `location.pathname.endsWith('/spiele.html')`, 15000, 'location.pathname'); }
+  for (const t of all) { await t.call('Page.bringToFront'); await until(t, `location.pathname.endsWith('/index.html')`, 15000, 'location.pathname'); }
   await all[0].call('Page.bringToFront');
   await until(all[0], `typeof lobby !== 'undefined' && lobby && lobby.role === 'host' && lobby.players.length === 3`, 40000, `lobby && lobby.players`);
   for (const t of all) await t.close();

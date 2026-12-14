@@ -46,6 +46,13 @@
   #ov{position:fixed;inset:0;display:flex;justify-content:center;font-family:var(--a-schrift);color:var(--a-label);z-index:5;
     padding:16px;box-sizing:border-box;overflow:auto;-webkit-overflow-scrolling:touch}
   #ov[hidden]{display:none}
+  /* Online als eigene Zeile im Menü (Symbol im blauen Quadrat wie in den Einstellungen) */
+  .online-liste{margin-top:24px}
+  .online-zeile .a-symbol{color:#fff;background:var(--a-blau);border-radius:7px;padding:4px}
+  /* stille Kopie des Menüs unter den Online-Sheets: man bleibt sichtbar im Menü, das Sheet liegt darüber */
+  #menuHinter{position:fixed;inset:0;z-index:4;overflow:hidden;display:flex;justify-content:center;align-items:flex-start;
+    padding:var(--a-leiste-platz) 16px 0;box-sizing:border-box;background:var(--a-flaechen),var(--a-bg);pointer-events:none}
+  #menuHinter[hidden]{display:none}
   #ov.menue{background:var(--a-flaechen),var(--a-bg);padding:var(--a-leiste-platz) 16px 0;align-items:flex-start}   /* Karte so hoch wie ihr Inhalt, sonst reicht der Platz über dem Los nicht */
   /* Dialog: #ov dunkelt ab (.a-abdunkeln, nur rückwärts gefüllt, damit das Glas des Sheets das Spiel unscharf sieht) */
   #ov.dialog{align-items:center}
@@ -140,6 +147,7 @@
   <button type="button" id="touchFeuer" class="rw-knopf feuer" aria-label="Schießen">Schießen</button>
 </div>
 <button type="button" id="touchPause" class="a-rund rw-pause" aria-label="Pause" title="Pause (Esc)" hidden><svg class="a-symbol" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/></svg></button>
+<div id="menuHinter" hidden inert aria-hidden="true"></div>
 <div id="ov">
   <div class="card" id="card"></div>
 </div>
@@ -1097,7 +1105,7 @@ function draw() {
 // ================== Online (PeerJS / WebRTC) ==================
 // Wie in Rikoschett: Der Gastgeber spielt Blau und rechnet alles; etwa 60-mal pro Sekunde schickt er einen
 // Schnappschuss (Spieler, Kugeln, Waffenkarten, Effekt-Ereignisse). Der Freund spielt Rot, schickt nur seine Tasten
-// und zeigt an, was kommt. Aus dem Startmenü (spiele.html) kommen beide mit ?host=CODE bzw. ?join=CODE.
+// und zeigt an, was kommt. Aus dem Startmenü (index.html) kommen beide mit ?host=CODE bzw. ?join=CODE.
 const PEER_PREFIX = 'rauswurf-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 let net = null, notice = '', joinPatience = 0, netEvents = [];
 const myIdx = () => net && net.role === 'client' ? 1 : 0;
@@ -1124,7 +1132,7 @@ function toLobby(fromFriend = false) {
   if (!net || net.toLobby || !net.connected) return;
   net.toLobby = true;
   if (!fromFriend) netSend({ t: 'lobby' });
-  const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
+  const href = new URL('index.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
   setTimeout(() => { location.href = href; }, fromFriend ? 0 : 250);   // kurz warten, damit die Nachricht noch rausgeht
 }
 function wireConn(c) {
@@ -1338,14 +1346,27 @@ function showOnlineCard(kind) {
   on('copy', () => copyText(net.code, 'Code kopiert – warte auf deinen Freund…'));
   on('link', () => copyText(location.origin + location.pathname + '?join=' + net.code, 'Link kopiert – schick ihn deinem Freund, er landet direkt im Spiel.'));
 }
+// Online vor dem Spiel (Erstellen, Beitreten, Warten): das Sheet liegt über einer stillen Kopie des Menüs, nicht über
+// dem Spielfeld. Kopie ohne IDs (sonst doppelt im Dokument), still (inert) und für Vorleseprogramme verborgen.
+const menuHinter = document.getElementById('menuHinter');
+let letztesMenu = '';
+function menuHinterZeigen(an) {
+  if (an && letztesMenu) {
+    menuHinter.innerHTML = `<div class="card menue">${letztesMenu.replace(/\sid="[^"]*"/g, '')}</div>`;
+    menuHinter.hidden = false;
+  } else if (!an && !menuHinter.hidden) { menuHinter.hidden = true; menuHinter.innerHTML = ''; }
+}
+// Spiel startet (Ebene verschwindet): Kopie weg
+new MutationObserver(() => { if (ov.hidden) menuHinterZeigen(false); }).observe(ov, { attributes: true, attributeFilter: ['hidden'] });
 function showCard(kind) {
   touchLoslassen();   // Karte über dem Spiel: kein Finger bleibt auf Laufen oder Schießen hängen
+  menuHinterZeigen(kind === 'online' || kind === 'wait' || kind === 'joined');
   if (kind === 'online' || kind === 'wait' || kind === 'joined') return showOnlineCard(kind);
   if (kind === 'over') overAt = performance.now();
   const client = net && net.role === 'client';
   const go = kind === 'pause' ? 'Weiter <kbd>Esc</kbd>' : kind === 'menu' ? 'Los geht’s <kbd>Leertaste</kbd>' : 'Noch mal <kbd>Leertaste</kbd>';
   if (kind === 'menu') card.innerHTML = `
-    <div class="a-leiste"><a class="a-zurueck" href="spiele.html">Alle Spiele</a></div>
+    <div class="a-leiste"><a class="a-zurueck" href="index.html">Alle Spiele</a></div>
     <h1 class="a-titel">Rauswurf</h1>
     <p class="a-sub">Schieß den anderen vom Blatt. Treffer tun nicht weh, aber je öfter du getroffen wirst, desto weiter fliegst du. Drei Leben.</p>
     ${notice ? `<p class="notice" role="status">${esc(notice)}</p>` : ''}
@@ -1357,8 +1378,8 @@ function showCard(kind) {
     </div>
     ${opp === 'mensch' && touchGeraet() ? '<p class="a-kopf-fuss" id="zweitTastatur">Auf dem Touchscreen steuerst du Blau. Rot braucht eine Tastatur.</p>' : ''}
     ${UI_NEU ? `<details class="more"><summary>Steuerung und Waffen</summary>${keyTable()}</details>` : `<div class="a-kopf">Steuerung</div><div class="rw-steuerung">${keyTable()}</div>`}
+    <div class="a-liste online-liste"><button type="button" class="a-zeile mehr online-zeile" id="online">${Apfel.symbol('globus', 20)}<span>Online mit Freunden${UI_NEU ? '' : ' <kbd>O</kbd>'}</span><span class="a-wert">jeder am eigenen Gerät</span></button></div>
     <div class="a-los">
-      <button id="online" class="a-knopf zweit">${Apfel.symbol('globus', 20)}${UI_NEU ? 'Online' : 'Online <kbd>O</kbd>'}</button>
       <button id="go" class="a-knopf">${go}</button>
     </div>`;
   else if (kind === 'pause') card.innerHTML = `
@@ -1367,7 +1388,7 @@ function showCard(kind) {
     ${keyTable()}
     <button id="go" class="a-knopf breit" style="margin-top:20px">${go}</button>
     <div class="a-liste wege">${net ? '<a class="a-zeile" href="#" id="tolobby">Zur Lobby</a><a class="a-zeile rot" href="#" id="leave">Spiel verlassen</a>'
-      : '<a class="a-zeile" href="#" id="restart">Neu starten</a><a class="a-zeile mehr nav" href="#" id="tomenu">Arena oder Gegner wechseln</a><a class="a-zeile rot" href="spiele.html">Spiel verlassen</a>'}</div>`;
+      : '<a class="a-zeile" href="#" id="restart">Neu starten</a><a class="a-zeile mehr nav" href="#" id="tomenu">Arena oder Gegner wechseln</a><a class="a-zeile rot" href="index.html">Spiel verlassen</a>'}</div>`;
   else if (net) card.innerHTML = `
     <h2 class="a-titel2">${winner === myIdx() ? `<span class="p${winner + 1}">Du</span> gewinnst!` : `<span class="p${winner + 1}">Dein Freund</span> gewinnt!`}</h2>
     <p>${winner === myIdx() ? 'Dein Freund ist' : 'Du bist'} vom Blatt geflogen.</p>
@@ -1378,9 +1399,10 @@ function showCard(kind) {
     <h2 class="a-titel2">${!vsAI() ? `<span class="p${winner + 1}">${NAMES[winner]}</span> gewinnt!` : winner === 0 ? '<span class="p1">Du</span> gewinnst!' : 'Der <span class="p2">Computer</span> gewinnt!'}</h2>
     <p>${!vsAI() ? NAMES[1 - winner] + ' ist' : winner === 0 ? 'Der Computer (' + AI_LEVELS[opp].name + ') ist' : 'Du bist'} vom Blatt geflogen.</p>
     <button id="go" class="a-knopf breit">${go}</button>
-    <div class="a-liste wege"><a class="a-zeile mehr nav" href="#" id="tomenu">Arena oder Gegner wechseln</a><a class="a-zeile mehr nav" href="spiele.html">Alle Spiele</a></div>`;
+    <div class="a-liste wege"><a class="a-zeile mehr nav" href="#" id="tomenu">Arena oder Gegner wechseln</a><a class="a-zeile mehr nav" href="index.html">Alle Spiele</a></div>`;
   if (UI_NEU) { const h = card.querySelector('h2'); if (h) h.innerHTML = h.innerHTML.replace(/!(\s*)$/, '$1'); }
   zeigen(kind === 'menu');
+  if (kind === 'menu') letztesMenu = card.innerHTML;   // für die stille Kopie unter den Online-Sheets
   ov.hidden = false;
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
   // Online beim Freund: Weiter und Noch mal gehen als Bitte an den Gastgeber, der rechnet
@@ -1433,7 +1455,7 @@ let lastFrame = 0;
 function frame(now) { lastFrame = performance.now(); touchSync(); tick(now); requestAnimationFrame(frame); }
 showCard('menu');
 // Einladungslink: ?join=CODE tritt automatisch bei (wartet bis zu 5 Minuten auf den Gastgeber).
-// Startmenü (spiele.html): ?host=CODE eröffnet das Spiel mit genau dem Code, den der Freund schon hat.
+// Startmenü (index.html): ?host=CODE eröffnet das Spiel mit genau dem Code, den der Freund schon hat.
 (() => {
   const q = new URLSearchParams(location.search), j = q.get('join'), h = q.get('host');
   if (!j && !h) return;

@@ -1,8 +1,8 @@
-// Lobby mit Abstimmung (spiele.html): Ende-zu-Ende-Test mit echten Browser-Tabs.
+// Lobby mit Abstimmung (Startmenü, index.html): Ende-zu-Ende-Test mit echten Browser-Tabs.
 // Startet Microsoft Edge headless und steuert ihn über das DevTools-Protokoll (Node 24, ohne Pakete).
-// Aufruf: node tests/lobby-e2e.mjs <URL von spiele.html> [Name-Filter]
-//   lokal:  node tests/lobby-e2e.mjs "file:///D:/%23Claude.Code.Projekte/Rikoschett/spiele.html"
-//   live:   node tests/lobby-e2e.mjs "https://sertywin.github.io/rikoschett/spiele.html"
+// Aufruf: node tests/lobby-e2e.mjs <URL des Startmenüs> [Name-Filter]
+//   lokal:  node tests/lobby-e2e.mjs "file:///D:/%23Claude.Code.Projekte/Rikoschett/index.html"
+//   live:   node tests/lobby-e2e.mjs "https://sertywin.github.io/rikoschett/"
 // Braucht Internet (PeerJS-Server). Endet mit Code 1, wenn ein Fall scheitert.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const BASE = process.argv[2], FILTER = process.argv[3] || '';
-if (!BASE) { console.error('Aufruf: node tests/lobby-e2e.mjs <URL von spiele.html> [Filter]'); process.exit(2); }
+if (!BASE) { console.error('Aufruf: node tests/lobby-e2e.mjs <URL des Startmenüs> [Filter]'); process.exit(2); }
 const EDGE = process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const port = 9500 + Math.floor(Math.random() * 400);
 const profile = mkdtempSync(join(tmpdir(), 'lobby-e2e-'));
@@ -227,7 +227,7 @@ test('decideResult Zufall', async () => {
 
 test('gleiches Ziel', async () => {
   const { host, guest } = await pair();
-  // Gastgeber würfelt so, dass die Stimme des Freundes (Rikoschett) gewinnt – lokal gibt es nur Rikoschett neben spiele.html
+  // Gastgeber würfelt so, dass die Stimme des Freundes (Rikoschett) gewinnt – lokal gibt es nur Rikoschett neben dem Startmenü
   await host.ev(`lobbyRnd = () => 0.9; 0`);
   await host.ev(`castVote('formklau')`);
   await until(guest, `lobby.otherVoted === true`, 5000, 'lobby.otherVoted');
@@ -296,7 +296,7 @@ test('Verlassen während des Auslosens räumt auf', async () => {
   await until(host, `${VIEW} === 'wait'`, 5000, STATUS);
   await sleep(4000); // länger als die ganze Animation
   const left = await host.ev(`[document.querySelectorAll('a.sheet.pick, a.sheet.winner').length, document.getElementById('voteTitle').textContent, location.pathname]`);
-  if (left[0] !== 0 || left[1].includes('startet') || !left[2].endsWith('spiele.html')) throw new Error('Reste des Auslosens: ' + JSON.stringify(left));
+  if (left[0] !== 0 || left[1].includes('startet') || !left[2].endsWith('/index.html')) throw new Error('Reste des Auslosens: ' + JSON.stringify(left));
   await host.close();
 });
 
@@ -367,7 +367,7 @@ test('aus Rikoschett zurück in die Lobby', async () => {
   await until(guest, `state === 'over'`, 5000, `[state, net && net.gotSnap]`);
   await guest.call('Page.bringToFront');
   for (const type of ['keyDown', 'keyUp']) await guest.call('Input.dispatchKeyEvent', { type, key: 'l', code: 'KeyL', windowsVirtualKeyCode: 76, text: type === 'keyDown' ? 'l' : undefined });
-  const BACK = `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && ${CONNECTED} && ${VIEW} === 'vote'`;
+  const BACK = `location.pathname.endsWith('/index.html') && typeof lobby !== 'undefined' && ${CONNECTED} && ${VIEW} === 'vote'`;
   await until(guest, BACK, 40000, `[location.pathname, typeof lobby !== 'undefined' && lobby && lobby.role]`);
   await host.call('Page.bringToFront');
   await until(host, BACK, 10000, `[location.pathname, typeof lobby !== 'undefined' && lobby && lobby.role]`);
@@ -388,7 +388,7 @@ test('aus Formklau zurück in die Lobby', async () => {
   await guest.call('Page.bringToFront');
   await sleep(300);
   for (const type of ['keyDown', 'keyUp']) await guest.call('Input.dispatchKeyEvent', { type, key: 'l', code: 'KeyL', windowsVirtualKeyCode: 76, text: type === 'keyDown' ? 'l' : undefined });
-  const BACK = `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && ${CONNECTED} && ${VIEW} === 'vote'`;
+  const BACK = `location.pathname.endsWith('/index.html') && typeof lobby !== 'undefined' && ${CONNECTED} && ${VIEW} === 'vote'`;
   await until(guest, BACK, 40000, `[location.pathname, typeof lobby !== 'undefined' && lobby && lobby.role]`);
   await host.call('Page.bringToFront');
   await until(host, BACK, 10000, `[location.pathname, typeof lobby !== 'undefined' && lobby && lobby.role]`);
@@ -398,12 +398,12 @@ test('aus Formklau zurück in die Lobby', async () => {
 
 // Der Freund wählt die Lobby, während man selbst schon die Revanche gestartet hat: man folgt trotzdem
 test('Lobby-Wunsch kommt auch nach dem Neustart an (Rikoschett)', async () => {
-  const code = randomCode(), host = await tab(), guest = await tab(), rk = new URL('index.html', BASE).href;
+  const code = randomCode(), host = await tab(), guest = await tab(), rk = new URL('rikoschett.html', BASE).href;
   await host.go(rk + '?host=' + code); await sleep(1500); await guest.go(rk + '?join=' + code);
   await until(guest, `net && net.connected`, 30000, 'location.pathname'); await until(host, `net && net.connected`, 10000, 'location.pathname');
   await host.call('Page.bringToFront');
   await host.ev(`newGame(); state = 'play'; onNetData({ t: 'lobby' }); 0`);
-  await until(host, `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && lobby && lobby.role === 'host' && lobby.code === ${JSON.stringify(code)}`, 15000, 'location.pathname');
+  await until(host, `location.pathname.endsWith('/index.html') && typeof lobby !== 'undefined' && lobby && lobby.role === 'host' && lobby.code === ${JSON.stringify(code)}`, 15000, 'location.pathname');
   await host.close(); await guest.close();
 });
 
@@ -414,7 +414,7 @@ test('Lobby-Wunsch kommt auch nach dem Neustart an (Formklau)', async () => {
   await host.call('Page.bringToFront');
   await until(host, `state === 'play' || state === 'count'`, 10000, 'state');
   await host.ev(`onNetData({ t: 'lobby' }); 0`);
-  await until(host, `location.pathname.endsWith('/spiele.html') && typeof lobby !== 'undefined' && lobby && lobby.role === 'host' && lobby.code === ${JSON.stringify(code)}`, 15000, 'location.pathname');
+  await until(host, `location.pathname.endsWith('/index.html') && typeof lobby !== 'undefined' && lobby && lobby.role === 'host' && lobby.code === ${JSON.stringify(code)}`, 15000, 'location.pathname');
   await host.close(); await guest.close();
 });
 
@@ -511,7 +511,7 @@ test('Gastgeber folgt, auch wenn die Freunde schon unterwegs sind', async () => 
   // der Freund hat sein Gerät vorn, das des Gastgebers liegt im Hintergrund (Zeitgeber gebremst)
   await guest.call('Page.bringToFront');
   await guest.ev(`castVote('rikoschett')`);
-  await until(guest, `location.pathname.endsWith('/index.html')`, 15000, 'location.pathname'); // Freund ist schon im Spiel
+  await until(guest, `location.pathname.endsWith('/rikoschett.html')`, 15000, 'location.pathname'); // Freund ist schon im Spiel
   await host.call('Page.bringToFront');
   await until(host, `window.__went && window.__went.includes('host=')`, 10000, `[window.__went, document.querySelector('.invite').dataset.view, document.getElementById('lobbyStatus').textContent]`);
   await host.close(); await guest.close();
@@ -564,7 +564,7 @@ test('decideResult mit mehr Stimmen', async () => {
 
 // ---------- Rikoschett mit mehr als zwei (aus der Lobby mit ?n=) ----------
 async function rkTrio() {
-  const rk = new URL('index.html', BASE).href, code = randomCode(), host = await tab(), a = await tab(), b = await tab();
+  const rk = new URL('rikoschett.html', BASE).href, code = randomCode(), host = await tab(), a = await tab(), b = await tab();
   await host.go(rk + '?host=' + code + '&n=3'); await sleep(1500);
   await a.go(rk + '?join=' + code); await b.go(rk + '?join=' + code);
   await host.call('Page.bringToFront');
@@ -595,7 +595,7 @@ test('Rikoschett: einer geht, der Computer übernimmt', async () => {
 });
 
 test('Rikoschett wartet auf alle, kann aber früher starten', async () => {
-  const rk = new URL('index.html', BASE).href, code = randomCode(), host = await tab(), a = await tab();
+  const rk = new URL('rikoschett.html', BASE).href, code = randomCode(), host = await tab(), a = await tab();
   await host.go(rk + '?host=' + code + '&n=3'); await sleep(1500);
   await a.go(rk + '?join=' + code);
   await host.call('Page.bringToFront');
@@ -680,18 +680,18 @@ test('Profil: Gastgeber ohne Demo – Namen und offene Stimmen trotzdem, Spiel o
   await until(b, `[...document.querySelectorAll('a.sheet.rikoschett .stamp.on')].some(s => s.textContent === 'Robin')`, 8000,
     `[...document.querySelectorAll('.stamp.on')].map(s => s.textContent)`);
   await b.ev(`castVote('rikoschett')`);
-  for (const t of [a, b]) await until(t, `location.pathname.endsWith('/index.html')`, 25000, 'location.href');
+  for (const t of [a, b]) await until(t, `location.pathname.endsWith('/rikoschett.html')`, 25000, 'location.href');
   for (const t of [a, b]) if (await t.ev(`new URL(performance.getEntriesByType('navigation')[0].name).searchParams.has('demo')`)) throw new Error('Spiel mit ?demo geöffnet');
   for (const t of [a, b]) await t.close();
 });
 
 const ABEND = `(document.getElementById('abend') ? document.getElementById('abend').textContent : '')`;
-// Partien im Abend als „Spiel / Sieger“, neueste zuerst (spiele.html: #abend .partien li mit .spiel und .sieger)
+// Partien im Abend als „Spiel / Sieger“, neueste zuerst (Startmenü: #abend .partien li mit .spiel und .sieger)
 const PARTIEN = `[...document.querySelectorAll('#abend .partien li')].map(li => li.querySelector('.spiel').textContent + ' / ' + li.querySelector('.sieger').textContent)`;
 test('Abend: Rikoschett-Sieg zählt nach der Rückkehr einmal', async () => {
   const { ts: [a, b] } = await demoLobby([ROBIN, { ...MAX, farbe: 'lila' }]);
   for (const t of [a, b]) await t.ev(`castVote('rikoschett')`);
-  const IM_SPIEL = `location.pathname.endsWith('/index.html') && typeof state !== 'undefined' && state === 'play' && net && net.connected`;
+  const IM_SPIEL = `location.pathname.endsWith('/rikoschett.html') && typeof state !== 'undefined' && state === 'play' && net && net.connected`;
   await until(a, IM_SPIEL + ' && net.pf', 30000, 'location.href'); await until(b, IM_SPIEL + ' && net.pf', 30000, 'location.href');
   // Namen und Farben je Platz: bei beiden gleich, Farben verschieden
   await until(b, `players.map(p => p.def.name).join() === 'Robin,Max'`, 5000, `players.map(p => p.def.name).join()`);
@@ -702,7 +702,7 @@ test('Abend: Rikoschett-Sieg zählt nach der Rückkehr einmal', async () => {
   await a.ev(`players[0].score = target; finishRound(); 0`);
   if (await a.ev(`state`) !== 'over') throw new Error('Partie nicht beendet');
   await a.ev(`toLobby(); 0`);
-  for (const t of [a, b]) await until(t, `location.pathname.endsWith('/spiele.html') && ${ABEND}.includes('Robin 1') && ${PARTIEN}.includes('Rikoschett / Robin')`, 40000, ABEND + ` + ' / ' + location.href`);
+  for (const t of [a, b]) await until(t, `location.pathname.endsWith('/index.html') && ${ABEND}.includes('Robin 1') && ${PARTIEN}.includes('Rikoschett / Robin')`, 40000, ABEND + ` + ' / ' + location.href`);
   if (!(await a.ev(`${ABEND}.includes('Max 0')`))) throw new Error('Max fehlt im Stand: ' + await a.ev(ABEND));
   // Gastgeber lädt die Lobby neu: der Sieg zählt nicht doppelt
   const code = await a.ev('lobby.code');   // die Lobby läuft jetzt unter dem Spiel-Code
@@ -726,7 +726,7 @@ test('Abend: drei Spiele hintereinander', async () => {
   if (await a.ev(`new Set(net.pf.map(x => x.farbe)).size`) !== 3) throw new Error('Größen: Farben im Spiel doppelt');
   await until(b, `[0, 1, 2].map(p => who(p).name).sort().join() === 'Du,Lisa,Robin'`, 8000, `[0,1,2].map(p => who(p).name).join()`);   // Plätze nach Verbindungsreihenfolge
   await a.ev(`totals = [800, 100, 100]; profilErgebnis(); toLobby(); 0`);
-  const LOBBY = `location.pathname.endsWith('/spiele.html') && lobby && lobby.connected`;
+  const LOBBY = `location.pathname.endsWith('/index.html') && lobby && lobby.connected`;
   for (const t of ts) await until(t, `${LOBBY} && ${PARTIEN}.includes('Größen schätzen / Robin')`, 40000, ABEND + ` + ' / ' + location.href`);
   await until(a, `lobby.players.length === 3`, 20000, 'lobby.players.length');
   // 2) Hakenschlag: abgebrochen über „Zur Spiele-Lobby“

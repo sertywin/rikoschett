@@ -251,7 +251,7 @@ test('Lobby mit drei: „Jetzt starten“, sobald zwei da sind', () => {
 test('Einheitliche Oberfläche (Demo): Leiste mit „‹ Alle Spiele“, Leertaste startet', () => {
   G(`T = null; zeigeStart('allein')`);
   ok(G(`document.documentElement.classList.contains('ui-neu')`), 'mit ?demo an');
-  ok(G(`!!document.querySelector('.a-leiste a.a-zurueck[href="spiele.html"]')`), '‹ Alle Spiele in der Leiste');
+  ok(G(`!!document.querySelector('.a-leiste a.a-zurueck[href="index.html"]')`), '‹ Alle Spiele in der Leiste');
   eq(G(`document.querySelector('#los kbd').textContent`), 'Leertaste');
   G(`dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))`);
   ok(G(`!!T && document.getElementById('start').hidden`), 'Leertaste startet');

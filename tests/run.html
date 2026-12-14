@@ -9,6 +9,6 @@
 <script>
   const o = document.getElementById('out'); o.textContent = '';
   const v = new URLSearchParams(location.search).get('v') || Date.now();
-  runAll('../index.html?v=' + v, s => { o.textContent += s + '\n'; })
+  runAll('../rikoschett.html?v=' + v, s => { o.textContent += s + '\n'; })
     .catch(e => { o.textContent += 'FEHLER: ' + e.message + '\n'; });
 </script></body></html>

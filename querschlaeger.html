@@ -210,7 +210,7 @@
 </head>
 <body>
 <div class="a-leiste">
-  <a class="a-zurueck" href="spiele.html">Alle Spiele</a>
+  <a class="a-zurueck" href="index.html">Alle Spiele</a>
   <div class="rechts"><div class="stand a-glas" id="stand" aria-live="polite"></div></div>
 </div>
 <main class="sheet">
@@ -932,7 +932,7 @@ function toLobby(fromFriend = false) {
   if (net.role === 'host' || !fromFriend) netSend({ t: 'lobby' });
   $('toLobby').disabled = true; $('again').disabled = true;
   if (net.role === 'host') profilAbbruch();
-  const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : ''), location.href).href;
+  const href = new URL('index.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : ''), location.href).href;
   setTimeout(() => { location.href = href; }, fromFriend && net.role !== 'host' ? 0 : 250);
 }
 // Abend-Wertung (nur Gastgeber, nur aus einer Demo-Lobby): Bots und übernommene Plätze zählen niemandem
