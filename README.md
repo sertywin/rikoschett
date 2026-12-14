@@ -2,7 +2,7 @@
 
 Spiele für den Abend im Browser: an einem Gerät, gegen den Computer oder online mit Freunden. Die Sammlung sieht aus wie eine Apple-App (iOS 26, Liquid Glass), in Hell und Dunkel.
 
-**Startmenü:** https://sertywin.github.io/rikoschett/spiele.html · mit Demo-Spielen und -Funktionen: https://sertywin.github.io/rikoschett/spiele.html?demo
+**Startmenü:** https://sertywin.github.io/rikoschett/ · mit Demo-Spielen und -Funktionen: https://sertywin.github.io/rikoschett/?demo
 
 ## Spiele
 Alle Spiele teilen das Aussehen **Apfel** ([docs/apfel.md](docs/apfel.md)): iOS-Systemfarben, SF Pro (sonst Inter), Menüs wie die Einstellungen, Spiele als Karten wie im App Store, die Wahl mit blauem Häkchen, „Los“ als blaue Kapsel. Glas nur auf dem, was über dem Inhalt schwebt (Leiste, Los, Anzeigen im Spiel, Dialoge). Der Menü-Aufbau bleibt: Schritte von oben nach unten, alles auf einen Blick, „Los“ unten rechts.

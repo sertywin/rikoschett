@@ -278,7 +278,7 @@
 <body>
 <main class="sheet">
   <div class="top a-leiste">
-    <a class="a-zurueck" href="spiele.html" aria-label="Alle Spiele">Alle Spiele</a>
+    <a class="a-zurueck" href="index.html" aria-label="Alle Spiele">Alle Spiele</a>
     <div class="score a-glas" id="score" aria-live="polite"></div>
   </div>
 
@@ -1134,7 +1134,7 @@ function toLobby(fromFriend = false) {
   $('toLobby').disabled = true; $('again').disabled = true;
   $('endNote').textContent = fromFriend && !many() ? 'Dein Freund geht zurück in die Lobby…' : 'Zurück in die Lobby…';
   if (net.role === 'host') profilAbbruch();
-  const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : ''), location.href).href;
+  const href = new URL('index.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code + (DEMO ? '&demo' : ''), location.href).href;
   setTimeout(() => { location.href = href; }, fromFriend && net.role !== 'host' ? 0 : 250); // kurz warten, damit die Nachricht noch rausgeht
 }
 // Gastgeber: Plätze durchnummerieren, Runden mischen, an alle schicken, selbst anfangen

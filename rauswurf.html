@@ -1105,7 +1105,7 @@ function draw() {
 // ================== Online (PeerJS / WebRTC) ==================
 // Wie in Rikoschett: Der Gastgeber spielt Blau und rechnet alles; etwa 60-mal pro Sekunde schickt er einen
 // Schnappschuss (Spieler, Kugeln, Waffenkarten, Effekt-Ereignisse). Der Freund spielt Rot, schickt nur seine Tasten
-// und zeigt an, was kommt. Aus dem Startmenü (spiele.html) kommen beide mit ?host=CODE bzw. ?join=CODE.
+// und zeigt an, was kommt. Aus dem Startmenü (index.html) kommen beide mit ?host=CODE bzw. ?join=CODE.
 const PEER_PREFIX = 'rauswurf-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 let net = null, notice = '', joinPatience = 0, netEvents = [];
 const myIdx = () => net && net.role === 'client' ? 1 : 0;
@@ -1132,7 +1132,7 @@ function toLobby(fromFriend = false) {
   if (!net || net.toLobby || !net.connected) return;
   net.toLobby = true;
   if (!fromFriend) netSend({ t: 'lobby' });
-  const href = new URL('spiele.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
+  const href = new URL('index.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
   setTimeout(() => { location.href = href; }, fromFriend ? 0 : 250);   // kurz warten, damit die Nachricht noch rausgeht
 }
 function wireConn(c) {
@@ -1366,7 +1366,7 @@ function showCard(kind) {
   const client = net && net.role === 'client';
   const go = kind === 'pause' ? 'Weiter <kbd>Esc</kbd>' : kind === 'menu' ? 'Los geht’s <kbd>Leertaste</kbd>' : 'Noch mal <kbd>Leertaste</kbd>';
   if (kind === 'menu') card.innerHTML = `
-    <div class="a-leiste"><a class="a-zurueck" href="spiele.html">Alle Spiele</a></div>
+    <div class="a-leiste"><a class="a-zurueck" href="index.html">Alle Spiele</a></div>
     <h1 class="a-titel">Rauswurf</h1>
     <p class="a-sub">Schieß den anderen vom Blatt. Treffer tun nicht weh, aber je öfter du getroffen wirst, desto weiter fliegst du. Drei Leben.</p>
     ${notice ? `<p class="notice" role="status">${esc(notice)}</p>` : ''}
@@ -1388,7 +1388,7 @@ function showCard(kind) {
     ${keyTable()}
     <button id="go" class="a-knopf breit" style="margin-top:20px">${go}</button>
     <div class="a-liste wege">${net ? '<a class="a-zeile" href="#" id="tolobby">Zur Lobby</a><a class="a-zeile rot" href="#" id="leave">Spiel verlassen</a>'
-      : '<a class="a-zeile" href="#" id="restart">Neu starten</a><a class="a-zeile mehr nav" href="#" id="tomenu">Arena oder Gegner wechseln</a><a class="a-zeile rot" href="spiele.html">Spiel verlassen</a>'}</div>`;
+      : '<a class="a-zeile" href="#" id="restart">Neu starten</a><a class="a-zeile mehr nav" href="#" id="tomenu">Arena oder Gegner wechseln</a><a class="a-zeile rot" href="index.html">Spiel verlassen</a>'}</div>`;
   else if (net) card.innerHTML = `
     <h2 class="a-titel2">${winner === myIdx() ? `<span class="p${winner + 1}">Du</span> gewinnst!` : `<span class="p${winner + 1}">Dein Freund</span> gewinnt!`}</h2>
     <p>${winner === myIdx() ? 'Dein Freund ist' : 'Du bist'} vom Blatt geflogen.</p>
@@ -1399,7 +1399,7 @@ function showCard(kind) {
     <h2 class="a-titel2">${!vsAI() ? `<span class="p${winner + 1}">${NAMES[winner]}</span> gewinnt!` : winner === 0 ? '<span class="p1">Du</span> gewinnst!' : 'Der <span class="p2">Computer</span> gewinnt!'}</h2>
     <p>${!vsAI() ? NAMES[1 - winner] + ' ist' : winner === 0 ? 'Der Computer (' + AI_LEVELS[opp].name + ') ist' : 'Du bist'} vom Blatt geflogen.</p>
     <button id="go" class="a-knopf breit">${go}</button>
-    <div class="a-liste wege"><a class="a-zeile mehr nav" href="#" id="tomenu">Arena oder Gegner wechseln</a><a class="a-zeile mehr nav" href="spiele.html">Alle Spiele</a></div>`;
+    <div class="a-liste wege"><a class="a-zeile mehr nav" href="#" id="tomenu">Arena oder Gegner wechseln</a><a class="a-zeile mehr nav" href="index.html">Alle Spiele</a></div>`;
   if (UI_NEU) { const h = card.querySelector('h2'); if (h) h.innerHTML = h.innerHTML.replace(/!(\s*)$/, '$1'); }
   zeigen(kind === 'menu');
   if (kind === 'menu') letztesMenu = card.innerHTML;   // für die stille Kopie unter den Online-Sheets
@@ -1455,7 +1455,7 @@ let lastFrame = 0;
 function frame(now) { lastFrame = performance.now(); touchSync(); tick(now); requestAnimationFrame(frame); }
 showCard('menu');
 // Einladungslink: ?join=CODE tritt automatisch bei (wartet bis zu 5 Minuten auf den Gastgeber).
-// Startmenü (spiele.html): ?host=CODE eröffnet das Spiel mit genau dem Code, den der Freund schon hat.
+// Startmenü (index.html): ?host=CODE eröffnet das Spiel mit genau dem Code, den der Freund schon hat.
 (() => {
   const q = new URLSearchParams(location.search), j = q.get('join'), h = q.get('host');
   if (!j && !h) return;

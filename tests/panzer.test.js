@@ -949,7 +949,7 @@ test('Hauptmenü: Los-Knopf gleich groß und an derselben Stelle in allen Spiela
 test('Leiste oben (DOM wie auf den anderen Seiten): Zurück, Demo, Steuerung, Power-ups, Ton und Hell/Dunkel; im Spiel weg', () => {
   try {
     G(`demo = false; state = 'title'; menu = null; paused = false; leisteSync()`);
-    ok(G(`!!document.querySelector('.a-leiste a.a-zurueck[href="spiele.html"]')`), 'kein „‹ Alle Spiele“ in der Leiste');
+    ok(G(`!!document.querySelector('.a-leiste a.a-zurueck[href="index.html"]')`), 'kein „‹ Alle Spiele“ in der Leiste');
     eq(G(`[...document.querySelectorAll('#rkMenue .a-kapsel')].map(b => b.textContent)`), ['Demo aus', 'Steuerung', 'Power-ups']);
     eq(G(`Math.round(document.getElementById('btnSteuerung').getBoundingClientRect().height)`), 44, 'Kapsel nicht 44 hoch');
     ok(G(`!!document.querySelector('body > .sound-toggle svg') && getComputedStyle(document.querySelector('body > .sound-toggle')).display !== 'none'`), 'Ton-Knopf fehlt ohne Demo');

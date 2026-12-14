@@ -83,7 +83,7 @@ test('Größen: Apfel-Look statt Rummel (Large Title, Ränge als Liste, So geht�
   eq(G(`[...document.querySelectorAll('link[rel=stylesheet]')].map(l => l.getAttribute('href')).filter(h => /rummel|mali/.test(h)).length`), 0, 'Rummel-CSS oder Mali geladen:');
   eq(G(`document.querySelectorAll('.lukas, .massband, .r-lichter, .r-wegweiser').length`), 0, 'Rummel-Teile übrig:');
   ok(G(`document.querySelector('#start h1').classList.contains('a-titel')`), 'Titel ist kein Large Title');
-  ok(G(`!!document.querySelector('.a-leiste .a-zurueck[href="spiele.html"]')`), 'kein Zurück in der Leiste');
+  ok(G(`!!document.querySelector('.a-leiste .a-zurueck[href="index.html"]')`), 'kein Zurück in der Leiste');
   eq(G(`[...document.querySelectorAll('#raenge .a-zeile .g-rang')].map(e => e.textContent)`), G(`RANKS.map(r => r[2])`));
   ok(G(`document.querySelector('#start .how').classList.contains('a-liste')`), '„So geht’s“ ist keine Liste');
   eq(G(`getComputedStyle(document.body).fontFamily.includes('Mali')`), false);

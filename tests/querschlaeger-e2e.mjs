@@ -205,8 +205,8 @@ test('ganzes Spiel mit Abend-Wertung und zur Lobby', async () => {
   if (!e.sieger.every(id => ['aaaaaaaaaaaa', 'bbbbbbbbbbbb'].includes(id))) throw new Error('Sieger-IDs: ' + JSON.stringify(e.sieger));
   if (await host.ev(`document.getElementById('toLobby').hidden`)) throw new Error('„Zur Lobby“ fehlt');
   await host.ev(`document.getElementById('toLobby').click(); 0`);
-  await until(guest, `location.pathname.endsWith('spiele.html')`, 8000, `location.href`);
-  await until(host, `location.pathname.endsWith('spiele.html')`, 8000, `location.href`);
+  await until(guest, `location.pathname.endsWith('/index.html')`, 8000, `location.href`);
+  await until(host, `location.pathname.endsWith('/index.html')`, 8000, `location.href`);
   await host.close(); await guest.close();
 });
 
