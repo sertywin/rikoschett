@@ -115,7 +115,8 @@ test('Extrem 3 Panzer: Kugel eines Dritten wird ebenfalls abgefangen', () => {
 test('aiTrace erkennt echte Eigentreffer (feste Karten, ≥ 75 % von 120)', () => {
   // Echter Schuss aus zufälliger Lage; trifft er den stehenden Schützen binnen 1 s, muss aiTrace das melden.
   // Früher zählte nur der Eintritt nach 60 px – Kugeln, die früher eintreten und nach der Schutzzeit noch drin sind, fehlten.
-  const r = G(`(() => {
+  // Fester Zufall (mitSaat aus panzer.test.js): die Lagen sind bei jedem Lauf dieselben, die Quote hängt nicht vom Glück ab.
+  const r = mitSaat(1, `
     let found = 0, seen = 0;
     for (const map of ['rooms', 'pillars', 'fort']) {
       mapKind = map; tankCount = 2; newGame(false); aiCtl = [null, null]; freezeT = 0; pupT = 999; pups = []; navSync();
@@ -133,8 +134,7 @@ test('aiTrace erkennt echte Eigentreffer (feste Karten, ≥ 75 % von 120)', () =
         if (aiTrace({ x, y }, a, { x: 5000, y: 5000, a: 0, v: 0 }, { segs: 4, len: 1500, spd: 360, lead: 0, hitR: 12 }).hit === -1) seen++;
       }
     }
-    bullets = []; return { found, seen };
-  })()`);
+    bullets = []; return { found, seen };`);
   eq(r.found, 120, 'zu wenige Eigentreffer gefunden');
   ok(r.seen / r.found >= 0.75, `nur ${r.seen} von ${r.found} erkannt`);
 });
@@ -242,8 +242,9 @@ test('Extrem fängt nicht ab, solange ein sicheres Ausweichmanöver bleibt', () 
 
 // ---- Modusziele (Demo): Hügel und Fahnenraub ----
 // 2 Panzer, Spieler 0 Mensch (tut nichts), Spieler 1 Computer; demo nur für diesen Test an
-const modeDuel = (mode, lvl = 2, tg = 99) => G(`demo=true; modeKey='${mode}'; mapKind='pillars'; teamMode=false; target=${tg}; tankCount=2;
-  newGame(true); aiCtl=[null, aiNew(1, ${lvl})]; freezeT=0; keys.clear()`);
+const duelCode = (mode, lvl = 2, tg = 99) => `demo=true; modeKey='${mode}'; mapKind='pillars'; teamMode=false; target=${tg}; tankCount=2;
+  newGame(true); aiCtl=[null, aiNew(1, ${lvl})]; freezeT=0; keys.clear()`;
+const modeDuel = (...a) => G(duelCode(...a));
 const demoAus = () => G(`demo=false`);
 const goalOf = (i = 1) => G(`(() => { const c = aiCtl[${i}]; c.objT = time + 99; c.objOn = true; c.sense = 0; aiThink(c, 1/60); return c.bb.goal && { kind: c.bb.goal.kind, x: c.bb.goal.x, y: c.bb.goal.y, rush: !!c.bb.goal.rush }; })()`);
 test('Demo Hügel: Computer fährt in die Zone, bleibt dort stehen und punktet', () => {
@@ -253,13 +254,18 @@ test('Demo Hügel: Computer fährt in die Zone, bleibt dort stehen und punktet',
     place(1, G(`ZONE.x`), G(`ZONE.y`)); place(0, 100, 150);
     const gl = goalOf(); eq(gl.kind, 'halten', 'in der Zone: halten');
     eq(G(`aiFollow(aiCtl[1], players[1], 1/60).thr`), 0, 'beim Halten fährt er nicht');
-    modeDuel('koth'); sim(40);
-    ok(G(`players[1].score`) > 0, 'nach 40 s kein Punkt für den Computer');
+    // Fester Zufall und Spielzeit 0 (partien aus panzer.test.js): Labyrinth und KI hängen nicht von vorherigen Tests ab
+    const r = partien(duelCode('koth'), 40, [1, 2, 3]).map(p => p[1]);
+    ok(Math.min(...r) > 0, 'nach 40 s kein Punkt für den Computer (je Partie ' + r.join(', ') + ')');
   } finally { demoAus(); }
 });
-test('Demo Fahnenraub: Computer holt die Fahne und bringt sie heim', () => {
-  try { modeDuel('ctf'); sim(60); ok(G(`players[1].score`) >= 1, 'nach 60 s keine Fahne erobert'); }
-  finally { demoAus(); }
+// Früher ein einzelnes Spiel mit freiem Zufall: selten (gemessen etwa eine von 500 Partien) holt der Computer in 60 s keine Fahne,
+// so war der Test auf GitHub mal grün, mal rot. Jetzt drei feste Partien, im Schnitt mindestens eine Fahne je Partie.
+test('Demo Fahnenraub: Computer holt die Fahne und bringt sie heim (3 × 60 s)', () => {
+  try {
+    const r = partien(duelCode('ctf'), 60, [1, 2, 3]).map(p => p[1]);
+    ok(r.reduce((a, b) => a + b, 0) >= 3, 'zu wenige Fahnen erobert (je Partie ' + r.join(', ') + ')');
+  } finally { demoAus(); }
 });
 test('Demo Fahnenraub: mit Beute heim, eigene liegende Fahne zuerst zurückholen, Dieb jagen', () => {
   try {
