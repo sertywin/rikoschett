@@ -794,7 +794,7 @@ function padTick(ms) {
   if (aktiv && rl > 0.3) { padZiel = { x: rx / rl, y: ry / rl }; zielGeraet = 'pad'; }
   if (aktiv && zielGeraet === 'pad' && padZiel) {
     const [sx, sy] = toScreen(me.x, me.y);
-    mouse.x = clamp(sx + padZiel.x * 160, 0, W); mouse.y = clamp(sy + padZiel.y * 160, 0, H);
+    mouse.x = sx + padZiel.x * 160; mouse.y = sy + padZiel.y * 160;   // nicht begrenzen: das verbiegt die Richtung am Rand
   }
   // Select halten zeigt den Punktestand (wie Tab)
   if (aktiv && an(8)) { showBoard = true; padBoard = true; } else if (padBoard) { showBoard = false; padBoard = false; }
@@ -1033,11 +1033,18 @@ function stepPlayer(p, dt) {
   stepHook(p, dt);
 }
 
+// gehaltene Eingaben aus Tastatur, Maus und Controller an einer Stelle (auch der Online-Gast sendet sie so)
+const haelt = {
+  links: () => held.has('KeyA') || held.has('ArrowLeft') || held.has('PadLinks'),
+  rechts: () => held.has('KeyD') || held.has('ArrowRight') || held.has('PadRechts'),
+  feuer: () => held.has('Mouse0') || held.has('PadFeuer'),
+  haken: () => held.has('Mouse2') || held.has('KeyE') || held.has('PadHaken')
+};
 function readHuman(p) {
-  p.left = held.has('KeyA') || held.has('ArrowLeft') || held.has('PadLinks');
-  p.right = held.has('KeyD') || held.has('ArrowRight') || held.has('PadRechts');
-  p.fire = held.has('Mouse0') || held.has('PadFeuer');
-  p.hookHeld = held.has('Mouse2') || held.has('KeyE') || held.has('PadHaken');
+  p.left = haelt.links();
+  p.right = haelt.rechts();
+  p.fire = haelt.feuer();
+  p.hookHeld = haelt.haken();
   const [wx, wy] = toWorld(mouse.x, mouse.y);
   const dx = wx - p.x, dy = wy - p.y, d = Math.hypot(dx, dy);
   if (d > 4) { p.ax = dx / d; p.ay = dy / d; }
@@ -2526,7 +2533,7 @@ function predictMe(gd) {
   const p = players[myIdx];
   if (!p || p.dead) return;
   const free = ov.hidden;
-  p.left = free && (held.has('KeyA') || held.has('ArrowLeft')); p.right = free && (held.has('KeyD') || held.has('ArrowRight'));
+  p.left = free && haelt.links(); p.right = free && haelt.rechts();
   for (let rest = gd; rest > 1e-6; rest -= DT) {
     const dt = Math.min(rest, DT);
     const grounded = onGround(p);
@@ -2635,8 +2642,8 @@ function netTick(now) {
     let a = null;
     if (me) { const [wx, wy] = toWorld(mouse.x, mouse.y); a = Math.round(Math.atan2(wy - me.y, wx - me.x) * 1000) / 1000; }
     net.sent[++net.seq & 255] = performance.now();
-    send(net.conn, { t: 'in', q: net.seq, l: free && (held.has('KeyA') || held.has('ArrowLeft')), r: free && (held.has('KeyD') || held.has('ArrowRight')),
-      f: free && held.has('Mouse0'), h: free && (held.has('Mouse2') || held.has('KeyE')), a, jc: net.jc, hc: net.hc, fc: net.fc, wc: net.wc, w: net.w });
+    send(net.conn, { t: 'in', q: net.seq, l: free && haelt.links(), r: free && haelt.rechts(),
+      f: free && haelt.feuer(), h: free && haelt.haken(), a, jc: net.jc, hc: net.hc, fc: net.fc, wc: net.wc, w: net.w });
   }
 }
 function copyText(t, okMsg) {
@@ -2710,6 +2717,9 @@ function showOnlineCard(kind) {
   on('leave', () => leaveOnline());
   on('host', () => { keepName(); hostGame(); });
   on('resume', () => { ov.hidden = true; });
+  // „Kurz raus?“ ist online die Pause: mit dem Controller liegt der Fokus gleich auf „Weiter“ (A, A verließe sonst das Spiel)
+  const weiter = card.querySelector('#resume');
+  if (weiter && padZuletzt) { weiter.focus({ preventScroll: true }); document.documentElement.classList.add('a-controller-fokus'); }
   on('tolobby', () => toLobby());
   on('heim', zurSpieleLobby);
   on('start', () => { audioInit(); startMatch(); });
@@ -2852,7 +2862,11 @@ function showCard(kind) {
   ov.hidden = false;
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
   const goBtn = card.querySelector('#go');
-  if (goBtn) goBtn.addEventListener('click', e => { e.currentTarget.blur(); audioInit(); kind === 'pause' ? resume() : startMatch(); });
+  if (goBtn) goBtn.addEventListener('click', e => {
+    // wie bei der Leertaste: kurz nach dem Ende zählt ein Druck noch als Spieleingabe (z. B. A zum Springen), nicht als „Noch mal“
+    if (kind === 'over' && performance.now() - overAt < 900) return;
+    e.currentTarget.blur(); audioInit(); kind === 'pause' ? resume() : startMatch();
+  });
   // mit dem Controller liegt der Fokus gleich auf „Weiter“ bzw. „Noch mal“: A drückt ihn, B ist Esc
   if (goBtn && padZuletzt && (kind === 'pause' || kind === 'over')) {
     goBtn.focus({ preventScroll: true });

@@ -331,3 +331,45 @@ test('Controller: Tipps und Tabelle zeigen die Controller-Belegung', () => {
     eq(G(`hinweisText(HINTS[0])`), G(`HINTS[0].txt`));
   } finally { padEnde(); }
 });
+test('Controller: Online-Gast schickt Laufen, Feuer und Haken vom Controller', () => {
+  try {
+    partie();
+    G(`window.__sent = []; net = { role: 'client', connected: true, conn: { open: true, send: m => __sent.push(m) }, seq: 0, sent: [],
+      lastIn: 0, lastPing: performance.now() + 1e9, jc: 0, hc: 0, fc: 0, wc: 0, w: null, clients: [], hist: [], vox: 0, voy: 0 }`);
+    hachse(0, -1); hknopf(7, true); hknopf(6, true); G(`padTick(${ht += 16})`);
+    G(`netTick(performance.now() + 100000)`);
+    const m = G(`__sent.filter(m => m.t === 'in').pop()`);
+    ok(m, 'kein Eingabe-Paket gesendet');
+    eq([m.l, m.f, m.h], [true, true, true], 'Gast schickt den Controller nicht: ' + JSON.stringify(m));
+    G(`(() => { const p = players[myIdx]; p.left = false; predictMe(0); })()`);
+    eq(G(`players[myIdx].left`), true, 'Vorhersage des Gasts kennt den Stick nicht');
+  } finally { G(`net = null`); padEnde(); }
+});
+test('Controller: A kurz nach Rundenende startet nicht gleich neu', () => {
+  try {
+    partie();
+    G(`padZuletzt = true; state = 'over'; showCard('over')`);
+    G(`document.getElementById('go').click()`);
+    eq(G(`state`), 'over', 'Noch mal sofort nach dem Ende');
+    G(`overAt = performance.now() - 1000; document.getElementById('go').click()`);
+    ok(G(`state === 'count' || state === 'play'`), 'Noch mal nach der Sperre geht nicht: ' + G(`state`));
+  } finally { padEnde(); }
+});
+test('Controller: Online-Blatt „Kurz raus?“ fokussiert Weiter', () => {
+  try {
+    partie();
+    G(`net = { role: 'client', connected: true, conn: { open: false, send() {} }, clients: [] }; padZuletzt = true;
+      document.activeElement && document.activeElement.blur(); showCard('netmenu')`);
+    eq(G(`document.activeElement && document.activeElement.id`), 'resume');
+  } finally { G(`net = null; ov.hidden = true`); padEnde(); }
+});
+test('Controller: Zielrichtung bleibt am Bildschirmrand gerade', () => {
+  try {
+    partie();
+    // Spieler 50 px unter dem oberen Rand, Stick nach links oben
+    G(`(() => { const me = players[myIdx]; cam.x = me.x; cam.y = me.y + (H / 2 - 50) / ZOOM; })()`);
+    hachse(2, -0.7071); hachse(3, -0.7071); hbild();
+    const a = G(`(() => { const me = players[myIdx]; readHuman(me); return [me.ax, me.ay]; })()`);
+    ok(Math.abs(a[0] - a[1]) < 0.05 && a[0] < -0.6, 'Richtung verbogen: ' + a.map(v => v.toFixed(2)));
+  } finally { padEnde(); }
+});
