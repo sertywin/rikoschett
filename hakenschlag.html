@@ -400,15 +400,20 @@ const practice = () => players.length === 1;
 // Sind alle durch, bleiben sie aus; im Menü unter „Steuerung und Waffen“ kann man sie wieder einschalten. H blendet sie aus.
 const HINTS = [
   { txt: 'Halte die rechte Maustaste (oder E) und ziele auf einen grauen Felsblock: Der Haken zieht dich hin.', max: 60,
+    pad: 'Halte L2 und ziele mit dem rechten Stick auf einen grauen Felsblock: Der Haken zieht dich hin.',
     done: (me, h, dt) => { if (me.hook.st === 'grab' && !me.hook.tgt) h.acc += dt; return h.acc > 0.35; } },
   { txt: 'Lass los, solange du Schwung hast. In der Luft kannst du einmal nachspringen (Leertaste).', max: 30,
+    pad: 'Lass los, solange du Schwung hast. In der Luft kannst du einmal nachspringen (A).',
     done: me => me.airJumps === 0 && !onGround(me) },
   { txt: 'Am gestreiften Klebeband rutscht der Haken ab. Rotstift ist tödlich.', max: 7, done: () => false },
   { txt: 'Waffen liegen auf der Karte: drüberlaufen, dann mit 1–6 oder dem Mausrad wechseln.', max: 30,
+    pad: 'Waffen liegen auf der Karte: drüberlaufen, dann mit R1 oder Y wechseln, X nimmt die letzte.',
     done: me => me.wpn !== 'pistol' && me.wpn !== 'hammer' },
   { txt: 'Triffst du mit dem Haken einen Gegner, ziehst du ihn zu dir heran.', max: 20, needsEnemy: true,
     done: me => me.hook.st === 'grab' && !!me.hook.tgt },
 ];
+// mit dem Controller (zuletzt benutzt) der Text mit Controller-Tasten, sonst der mit Maus und Tastatur
+const hinweisText = h => padZuletzt && h.pad ? h.pad : h.txt;
 let hintsOn = load('hakenschlag-tipps', v => v === 'aus', 'an') !== 'aus';
 let hintNr = +load('hakenschlag-tipp-nr', v => /^\d$/.test(v || ''), '0');   // bis hierhin schon gesehen (bleibt über Runden und Neuladen)
 let hint = null;   // { i, t, acc, okT, wait }
@@ -2018,7 +2023,7 @@ function drawHud() {
 
   // Unten Mitte: der aktuelle Tipp
   if (hintsOn && hint && !hint.wait && HINTS[hint.i] && !me.ai) {
-    const ok = hint.okT > 0, txt = HINTS[hint.i].txt, maxW = 560;
+    const ok = hint.okT > 0, txt = hinweisText(HINTS[hint.i]), maxW = 560;
     g.font = '500 16px ' + SF;
     const lines = []; let line = '';
     for (const word of txt.split(' ')) {
@@ -2730,7 +2735,17 @@ function showOnlineCard(kind) {
 
 // ================== Karten (Menü, Pause, Ende) ==================
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const keyTable = () => `
+const keyTable = () => padZuletzt ? `
+  <ul class="keys">
+    <li><span>Laufen</span><span>linker Stick</span></li>
+    <li><span>Springen (2×)</span><span><kbd>A</kbd> oder <kbd>L1</kbd></span></li>
+    <li><span>Zielen</span><span>rechter Stick</span></li>
+    <li><span>Schießen</span><span><kbd>R2</kbd></span></li>
+    <li><span>Haken</span><span><kbd>L2</kbd> halten</span></li>
+    <li><span>Waffe</span><span><kbd>R1</kbd> oder <kbd>Y</kbd>, <kbd>X</kbd> letzte</span></li>
+    <li><span>Punktestand</span><span><kbd>Select</kbd> halten</span></li>
+    <li><span>Pause</span><span><kbd>Start</kbd></span></li>
+  </ul>` : `
   <ul class="keys">
     <li><span>Laufen</span><span><kbd>A</kbd> <kbd>D</kbd></span></li>
     <li><span>Springen (2×)</span><span><kbd>Leertaste</kbd> oder <kbd>W</kbd></span></li>

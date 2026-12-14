@@ -38,6 +38,17 @@ Im Menü (oder Taste `T`): **Gemütlich** (70 %), **Ruhig** (85 %, voreingestell
 | Punktestand | Tab halten |
 | Ton an / leise / aus | M (oder der Lautsprecher-Knopf oben rechts) |
 
+## Controller
+Ein Controller (Xbox, PlayStation, MFi): linker Stick oder Steuerkreuz läuft, A oder L1 springt, der rechte Stick
+zielt (losgelassen bleibt die Richtung), R2 schießt, L2 hält den Haken, R1 oder Y nimmt die nächste Waffe, X die
+letzte, Select halten zeigt den Punktestand, Start pausiert (online öffnet es das Blatt wie Esc). Technisch setzt der
+rechte Stick einen unsichtbaren Mauszeiger, deshalb zielen Kamera, Fadenkreuz und der Online-Gast wie mit der Maus.
+Bewegt man die Maus, zielt wieder die Maus.
+
+Menü, Pause und Ende bedient die gemeinsame Controller-Steuerung aus `apfel.js` (Steuerkreuz wählt, A drückt, B ist
+zurück, Start ist Los); in der Pause spielt Start weiter. Öffnen sich Pause oder Ende nach dem Controller, liegt der
+Fokus gleich auf „Weiter“ bzw. „Noch mal“. Tipps und die Tastentabelle zeigen dann die Controller-Tasten.
+
 ## Haken
 Fliegt bis 430 px. Hängt er an einem schwarzen Block, zieht er dich hin (und du kannst schwingen); am grauen Klebeband rutscht er ab. Trifft er einen Gegner, ziehst du ihn 1,25 s lang zu dir heran.
 

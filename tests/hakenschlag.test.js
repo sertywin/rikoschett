@@ -318,3 +318,16 @@ test('Controller: Pause und Ende fokussieren den Hauptknopf', () => {
     eq(G(`padZuletzt`), false, 'Maus setzt padZuletzt nicht zurück');
   } finally { padEnde(); }
 });
+test('Controller: Tipps und Tabelle zeigen die Controller-Belegung', () => {
+  try {
+    G(`padZuletzt = true`);
+    let t = G(`keyTable()`);
+    ok(t.includes('rechter Stick') && t.includes('R2') && !t.includes('Maustaste'), 'Tabelle mit Controller: ' + t.replace(/\s+/g, ' ').slice(0, 200));
+    ok(G(`hinweisText(HINTS[0])`).includes('L2'), 'Haken-Tipp ohne L2');
+    ok(G(`HINTS.every(h => !/Maustaste|Mausrad|Leertaste/.test(hinweisText(h)))`), 'Tipps nennen mit Controller noch Maus oder Tasten');
+    G(`padZuletzt = false`);
+    t = G(`keyTable()`);
+    ok(t.includes('Maustaste') && !t.includes('R2'), 'Tabelle ohne Controller verändert');
+    eq(G(`hinweisText(HINTS[0])`), G(`HINTS[0].txt`));
+  } finally { padEnde(); }
+});
