@@ -2,7 +2,7 @@
 //
 // Blackjack gegen einen Bot-Dealer; nach dem Ziehen schießt jeder gleichzeitig und verdeckt
 // einem Mitspieler seine niedrigste Karte zu. Regelwerk: Robins „Querschläger Regelwerk“,
-// Entwurf: docs/superpowers/specs/2026-12-06-querschlaeger-simulation-design.md
+// Beschreibung: docs/querschlaeger-simulation.md
 //
 // - Läuft im Browser (<script>) und in Node (Simulation, Tests): hängt `Querschlaeger` an globalThis.
 // - Der Zustand ist ein reines, JSON-taugliches Objekt. Jede Phase bekommt Zustand und die
