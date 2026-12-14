@@ -43,7 +43,6 @@
   .popup{position:relative;margin-left:auto;display:inline-flex;align-items:center}
   .popup select{appearance:none;-webkit-appearance:none;height:34px;padding:0 34px 0 14px;border:0;border-radius:999px;cursor:pointer;
     background:var(--a-fuell3);color:var(--a-blau);font:500 17px/22px var(--a-schrift);letter-spacing:-.43px;transition:background-color .2s}
-  .popup select:hover{background:var(--a-fuell2)}
   .popup::after{content:"";position:absolute;right:12px;top:50%;width:12px;height:12px;margin-top:-6px;pointer-events:none;background:var(--a-blau);
     -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9.5 12 3.8l6 5.7M6 14.5l6 5.7 6-5.7' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
     mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9.5 12 3.8l6 5.7M6 14.5l6 5.7 6-5.7' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
@@ -109,10 +108,8 @@
   .chip{font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;height:36px;min-width:44px;padding:0 14px;border-radius:999px;cursor:pointer;border:0;
     color:var(--a-blau);background:var(--a-fuell3);font-variant-numeric:tabular-nums;
     transition:transform .4s var(--a-druck),background-color .2s,box-shadow .2s}
-  .chip:hover{background:var(--a-fuell2)}
   .chip:active{transform:scale(.95)}
   .chip.voll{background:var(--a-blau);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 12px color-mix(in srgb,var(--a-blau) 30%,transparent)}
-  .chip.voll:hover{filter:brightness(1.06);background:var(--a-blau)}
   .chip.stehen,.chip.passen{color:var(--a-label)}
   /* Einsätze: Kapseln mit der Zahl, der gewählte in Blau */
   .chip[data-einsatz]{min-width:42px;padding:0 10px;color:var(--a-label)}
@@ -121,7 +118,16 @@
   /* Zielknopf: graue Kapsel, „trifft“ in Rot, gewählt in Blau */
   .ziel{font:500 15px/20px var(--a-schrift);letter-spacing:-.24px;height:34px;padding:0 14px;border-radius:999px;cursor:pointer;border:0;color:var(--a-label);background:var(--a-fuell3);
     transition:transform .4s var(--a-druck),background-color .2s}
-  .ziel:hover{background:var(--a-fuell2)}
+  /* Trefffläche 44 hoch (gezeichnet 36 bzw. 34), Hover nur mit Mauszeiger (auf dem iPad bliebe er nach dem Tippen hängen) */
+  .chip,.ziel{position:relative}
+  .chip::before,.ziel::before{content:"";position:absolute;inset:-4px -1px}
+  .ziel::before{inset:-5px -1px}
+  @media (hover:hover){
+    .popup select:hover{background:var(--a-fuell2)}
+    .chip:hover{background:var(--a-fuell2)}
+    .chip.voll:hover{filter:brightness(1.06);background:var(--a-blau)}
+    .ziel:hover{background:var(--a-fuell2)}
+  }
   .ziel:active{transform:scale(.95)}
   .ziel.trifft{color:var(--hot)}
   .ziel.gewaehlt{background:var(--a-blau);color:#fff}

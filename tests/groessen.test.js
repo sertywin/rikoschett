@@ -128,4 +128,41 @@ test('Größen online: Sieg meldet den Namen, Gleichstand –, nur mit Sitz', ()
   G(`net.gemeldet = false; profilAbbruch(); profilAbbruch()`);
   eq(G(`Profil.ergebnisseHolen('ABCDE').map(x => x.text)`), ['–']);
 });
+test('Touch: Tastenhinweis auf Touch-Geräten aus, Hover nur mit Mauszeiger', () => {
+  const r = G(`(() => { let keys = false; const raus = [];
+    const geh = (regeln, media) => { for (const x of regeln) {
+      if (x.media) geh(x.cssRules, media + ' ' + (x.conditionText || x.media.mediaText));
+      else if (x.selectorText) {
+        if (/pointer:\\s*coarse/.test(media) && /hover:\\s*none/.test(media) && x.selectorText.includes('.keys') && x.style.display === 'none') keys = true;
+        if (x.selectorText.includes(':hover') && !/hover:\\s*hover/.test(media)) raus.push(x.selectorText);
+      } } };
+    for (const sh of document.styleSheets) if (!sh.href) geh(sh.cssRules, '');
+    return { keys, raus }; })()`);
+  ok(r.keys, 'Tastenhinweis bleibt auf Touch-Geräten');
+  eq(r.raus, [], 'Hover außerhalb von (hover: hover)');
+});
+const zeigerK = (typ, x = 0) => G(`document.getElementById('plus').dispatchEvent(new PointerEvent('${typ}', { pointerId: 7, bubbles: true, pointerType: 'touch', clientX: ${x} }))`);
+test('Touch: Plus gedrückt halten wiederholt, ein Tipp zählt einmal', () => {
+  G(`document.querySelector('input[name=mode][value="1"]').checked = true; startGame(); window.__k0 = k`);
+  const faktor = () => Math.round(Math.log(G(`k / __k0`)) / Math.log(1.02) * 100) / 100;
+  try {
+    G(`window.__t0 = performance.now()`);
+    zeigerK('pointerdown');
+    eq(faktor(), 1, 'Druck macht nicht genau einen Schritt');
+    // erste Wiederholung 400 ms nach dem Druck (der Druck liegt Bruchteile einer Millisekunde nach __t0)
+    ok(G(`halten.naechste - __t0 >= 400 && halten.naechste - __t0 < 420`), 'Wiederholung nicht nach 400 ms geplant');
+    G(`window.__n = halten.naechste; halteSchritt(__n - 100)`); eq(faktor(), 1, 'vor 400 ms schon wiederholt');
+    G(`halteSchritt(__n)`); eq(faktor(), 2, 'nach 400 ms nicht wiederholt');
+    G(`halteSchritt(__n + 80)`); eq(faktor(), 3, 'nicht alle 80 ms');
+    zeigerK('pointerup');
+    G(`halteSchritt(__n + 1000)`); eq(faktor(), 3, 'nach dem Loslassen weiter');
+    G(`document.getElementById('plus').click()`); eq(faktor(), 3, 'Klick nach dem Tipp zählt doppelt');
+    // Finger rutscht vom Knopf: Wiederholung hört auf
+    G(`window.__t0 = performance.now(); window.__k0 = k`);
+    zeigerK('pointerdown'); zeigerK('pointerleave');
+    G(`halteSchritt(__t0 + 1000)`); eq(faktor(), 1, 'nach dem Verlassen weiter');
+    // Tastatur (Klick ohne Zeiger davor): genau ein Schritt
+    G(`window.__k0 = k; halteGetippt = -Infinity; document.getElementById('plus').click()`); eq(faktor(), 1, 'Klick ohne Zeiger');
+  } finally { G(`halten = null`); }
+});
 test('aufräumen', () => { G(`net = null; mode = 1`); speicherLeeren(); });

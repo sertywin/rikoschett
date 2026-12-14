@@ -300,4 +300,27 @@ test('Apfel: Einsatzphase ohne Karten behält die Spalten (Aktion bleibt breit)'
   G(`starte({ modus: 'allein', bots: 1, staerke: 'einfach', seed: 2 })`);
   ok(G(`document.querySelector('.zeile.ich .aktion').getBoundingClientRect().width > 200`), 'Aktion in der breiten Spalte');
 });
+test('Touch: Chips und Ziele mit 44 px Trefffläche, ohne Doppeltipp-Zoom', () => {
+  G(`(() => { const d = document.createElement('div'); d.id = 'tchips'; d.className = 'aktion';
+    d.style.cssText = 'position:fixed;left:40px;top:200px;z-index:99';
+    d.innerHTML = '<button class="chip" id="tc1">5</button><button class="chip" id="tc2">10</button><button class="ziel" id="tz">Ziel</button>';
+    document.body.appendChild(d); })()`);
+  try {
+    const treffer = (id, dy) => G(`(() => { const r = document.getElementById('${id}').getBoundingClientRect();
+      const el = document.elementFromPoint(r.left + r.width / 2, ${dy < 0 ? 'r.top' : 'r.bottom'} + (${dy})); return el && el.id; })()`);
+    eq(treffer('tc1', -4), 'tc1', 'Chip: 4 px über der Kante kein Treffer');
+    eq(treffer('tz', 4), 'tz', 'Ziel: 4 px unter der Kante kein Treffer');
+    // die größere Fläche des linken Chips nimmt dem rechten nicht dessen Mitte
+    eq(G(`(() => { const r = document.getElementById('tc2').getBoundingClientRect(); return document.elementFromPoint(r.left + 3, r.top + r.height / 2).id; })()`), 'tc2');
+    eq(G(`getComputedStyle(document.getElementById('tc1')).touchAction`), 'manipulation');
+  } finally { G(`document.getElementById('tchips').remove()`); }
+});
+test('Touch: Hover nur mit Mauszeiger', () => {
+  const draussen = G(`(() => { const raus = []; const geh = (regeln, imHover) => { for (const r of regeln) {
+      if (r.media) geh(r.cssRules, imHover || /hover:\\s*hover/.test(r.conditionText || r.media.mediaText));
+      else if (r.selectorText && r.selectorText.includes(':hover') && !imHover) raus.push(r.selectorText); } };
+    for (const sh of document.styleSheets) if (!sh.href) geh(sh.cssRules, false);
+    return raus; })()`);
+  eq(draussen, [], 'Hover außerhalb von (hover: hover)');
+});
 test('aufräumen', () => { G(`T = null`); speicherLeeren(); });
