@@ -11,7 +11,8 @@
      Das Spielfeld füllt den Bildschirm: Hintergrund wie die Zeichenfläche, damit bei abweichendem
      Seitenverhältnis kein Rand sichtbar ist */
   html,body{margin:0;height:100%;background:var(--a-bg);overflow:hidden}
-  canvas{position:absolute;inset:0;margin:auto;display:block}
+  /* touch-action: das Wischen im Menü (Hochformat) scrollt das Canvas selbst */
+  canvas{position:absolute;inset:0;margin:auto;display:block;touch-action:none}
   /* Online-Lobby: dunkelt das Spiel ab (.a-abdunkeln aus apfel.css), das Sheet liegt in der Mitte */
   #lobby{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
     font-family:var(--a-schrift);color:var(--a-label);z-index:5;padding:16px;box-sizing:border-box}
@@ -2302,7 +2303,10 @@ function simulate(dt) {
 // ================== Zeichnen ==================
 // Das Canvas skaliert mit dem Fenster (K); Text soll auf dem Bildschirm nie unter 11 px fallen
 const MIN_TEXT_PX = 11;
-function fontStr(size, weight, font) { return `${weight} ${Math.max(size, MIN_TEXT_PX / K)}px ${font}`; }
+// Zeichenmaßstab, falls gerade nicht in Spielkoordinaten gezeichnet wird (Menü im Hochformat); 0 = K
+let KZ = 0;
+const kz = () => KZ || K;
+function fontStr(size, weight, font) { return `${weight} ${Math.max(size, MIN_TEXT_PX / kz())}px ${font}`; }
 function text(t, x, y, size, color, weight = 500, align = 'center', font = UI) {
   ctx.font = fontStr(size, weight, font); ctx.textAlign = align; ctx.textBaseline = 'middle';
   ctx.fillStyle = color; ctx.fillText(t, x, y);
@@ -2312,7 +2316,7 @@ function display(t, x, y, size, color, align = 'center') { text(t, x, y, size, c
 function textW(t, size, weight = 500, font = UI) { ctx.font = fontStr(size, weight, font); return ctx.measureText(t).width; }
 // ---- Apfel: Flächen, Glas, Häkchen ----
 // Schatten zählen auf der Zeichenfläche in Bildpunkten, nicht in Spielkoordinaten: px rechnet um
-const px = v => v * K * DPR;
+const px = v => v * kz() * DPR;
 function kapsel(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))); }
 // Fläche (Kachel, Karte im Sheet): flach, ohne Rand, ohne Schatten
 function flaeche(x, y, w, h, r, fill = SHEET) { kapsel(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); }
@@ -3090,7 +3094,7 @@ function drawTitle() {
   // statt des Labyrinths der graue Grund der Einstellungen (systemGroupedBackground)
   const v = view();
   ctx.fillStyle = PAPER; ctx.fillRect(v.x, v.y, v.w, v.h);
-  drawPlan();
+  if (planHoch()) drawPlanHoch(); else drawPlan();
   titleOverlays();
 }
 // über dem Hauptmenü: Aufklappfenster, Gast wartet auf den Host
@@ -3161,8 +3165,10 @@ function planWahl(x, y, w, h, group) {
 }
 // Segmented Control in Kapselform: graue Spur, die Wahl als weiße (dunkel graue) Kapsel mit weichem Schatten.
 // items: [{ label, on, code, off }]; gibt die Breite zurück. Jedes Segment ist eine eigene Klickfläche.
-function planSegment(x, y, items, h = 32, size = 13) {
-  const ws = items.map(it => Math.max(h + 12, Math.ceil(textW(it.label, size, 600)) + (h > 28 ? 28 : 18)));
+// breit: feste Gesamtbreite, die Segmente teilen sie gleich auf (Hochformat)
+function planSegment(x, y, items, h = 32, size = 13, breit = 0) {
+  const ws = breit ? items.map(() => (breit - 4) / items.length)
+    : items.map(it => Math.max(h + 12, Math.ceil(textW(it.label, size, 600)) + (h > 28 ? 28 : 18)));
   const total = ws.reduce((a, b) => a + b, 0) + 4;
   kapsel(x, y - h / 2, total, h, h / 2); ctx.fillStyle = AF.fuell3; ctx.fill();
   let sx = x + 2;
@@ -3341,6 +3347,149 @@ function drawPlan() {
   planGo(bx, gy, bw, goLabel);
   ctx.restore();
 }
+// ---- Gefechtsplan im Hochformat (schmale Fenster, Handy) ----
+// Unter HOCH_AB Pixel Breite würde das 1280 breite Menü so klein, dass die Mindestschrift die Kacheln sprengt. Dann
+// zeichnet es in Bildschirmpixeln (Maßstab höchstens 1): „Wer spielt?“ untereinander, Modi und Karten in drei Spalten,
+// der Inhalt scrollt (Wischen, Mausrad), Los bleibt unten fest. Die Klickflächen werden am Ende in Spielkoordinaten
+// umgerechnet: Maus, Controller und Tests sehen dieselben Codes wie im Querformat.
+const HOCH_AB = 700;
+const planHoch = () => state === 'title' && innerWidth < HOCH_AB;
+const hochK = () => Math.min(1, innerWidth / 360);
+const hoch = { scroll: 0, max: 0, oben: 0, unten: 0 };
+function zeilen(t, size, weight, maxW) {
+  const out = []; let z = '';
+  for (const w of t.split(' ')) { const n = z ? z + ' ' + w : w; if (z && textW(n, size, weight) > maxW) { out.push(z); z = w; } else z = n; }
+  if (z) out.push(z);
+  return out;
+}
+function drawPlanHoch() {
+  planBegin();
+  planTrack('art', menuSel); planTrack('mode', modeKey); planTrack('map', mapKind);
+  // Inhalt höchstens 520 breit und mittig, sonst werden die Kacheln auf Tablets lang gezogen
+  const KH = hochK(), LW = innerWidth / KH, LH = innerHeight / KH, CW = Math.min(LW - 32, 520), M = (LW - CW) / 2;
+  // unter der Leiste beginnen; in schmalen Fenstern bricht sie um (Steuerung und Power-ups in einer zweiten Zeile)
+  const leisteUnten = Math.max(64, ...[...document.querySelectorAll('#leiste, #leiste > *, #rkMenue > *, body > .theme-toggle')]
+    .filter(e => e.getClientRects().length && !e.closest('.away, [hidden]')).map(e => e.getBoundingClientRect().bottom));
+  const oben = leisteUnten / KH + 4, unten = LH - 16 - 56 - 12;
+  hoch.oben = oben; hoch.unten = unten;
+  hoch.scroll = clamp(hoch.scroll, 0, hoch.max);
+  const n0 = hotspots.length;
+  ctx.save(); ctx.setTransform(KH * DPR, 0, 0, KH * DPR, 0, 0); KZ = KH;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, oben, LW, unten - oben); ctx.clip();
+  let y = oben + 12 - hoch.scroll;
+  const schritt = (label, note) => {
+    const t = label.toUpperCase();
+    text(t, M + 16, y + 8, 13, TEXT2, 400, 'left');
+    if (note) text('· ' + note.toUpperCase(), M + 22 + textW(t, 13, 400), y + 8, 13, TEXT2, 400, 'left');
+    y += 26;
+  };
+  text('Rikoschett', M, y + 17, 30, INK, 700, 'left'); y += 42;
+  for (const z of zeilen('Jede Kugel prallt bis zu dreimal ab. Pass auf dich selbst auf.', 15, 400, CW)) { text(z, M, y + 9, 15, TEXT2, 400, 'left'); y += 20; }
+  y += 18;
+
+  // Wer spielt? Untereinander; die Stufen des Computers als eigene Zeile über die ganze Kachel
+  schritt('Wer spielt?', '');
+  MENU_OPTS.forEach((o, i) => {
+    const on = i === menuSel, ah = i === 1 ? 112 : 72;
+    planMove('Art' + i, i, M + CW / 2, y + ah / 2);
+    planTile(M, y, CW, ah, 'Art' + i, on);
+    planArtIcon(i, M + 12, y + 10);
+    const room = CW - 108 - 40;
+    if (i === 1) {
+      textFit(o.label, M + 108, y + 36, 17, INK, 600, 'left', UI, room);
+      planSegment(M + 12, y + 86, [0, 1, 2, 3].map(j => ({ label: AI_LEVELS[j].name, on: j === aiLevel, code: 'Ai:' + j })), 32, 13, CW - 24);
+    } else {
+      textFit(o.label, M + 108, y + 26, 17, INK, 600, 'left', UI, room);
+      textFit(o.sub(), M + 108, y + 47, 13, TEXT2, 400, 'left', UI, room);
+    }
+    hot(M, y, CW, ah, 'Art' + i);
+    if (on) planWahl(M, y, CW, ah, 'art');
+    ctx.restore();
+    y += ah + 10;
+  });
+  y += 14;
+
+  // Was? und Wo? in drei Spalten
+  const tw = (CW - 20) / 3;
+  schritt('Was?', 'Modus');
+  MODE_KEYS.forEach((k, i) => {
+    const x = M + (i % 3) * (tw + 10), ty = y + (i / 3 | 0) * 82, on = k === modeKey;
+    planMove('Mode:' + k, i, x + tw / 2, ty + 36);
+    planTile(x, ty, tw, 72, 'Mode:' + k, on);
+    planModeIcon(k, x + tw / 2, ty + 27);
+    textFit(MODES[k].name, x + tw / 2, ty + 56, 15, INK, 600, 'center', UI, tw - 12);
+    hot(x, ty, tw, 72, 'Mode:' + k);
+    if (on) planWahl(x, ty, tw, 72, 'mode');
+    ctx.restore();
+  });
+  y += Math.ceil(MODE_KEYS.length / 3) * 82 + 4;
+  for (const z of zeilen(modeDesc(), 13, 400, CW - 16)) { text(z, M + 16, y + 8, 13, TEXT2, 400, 'left'); y += 18; }
+  y += 22;
+  schritt('Wo?', 'Karte');
+  const thW = Math.min(tw - 28, 84), ph = 14 + thW / 2 + 36;
+  MAP_KEYS.forEach((k, i) => {
+    const x = M + (i % 3) * (tw + 10), ty = y + (i / 3 | 0) * (ph + 10), on = k === mapKind;
+    planMove('Map:' + k, i, x + tw / 2, ty + ph / 2);
+    planTile(x, ty, tw, ph, 'Map:' + k, on);
+    planMapThumb(k, x + (tw - thW) / 2, ty + 14, thW);
+    textFit(MAPS[k].name, x + tw / 2, ty + ph - 16, 13, INK, 600, 'center', UI, tw - 12);
+    hot(x, ty, tw, ph, 'Map:' + k);
+    if (on) planWahl(x, ty, tw, ph, 'map');
+    ctx.restore();
+  });
+  y += Math.ceil(MAP_KEYS.length / 3) * (ph + 10) + 14;
+
+  // Ziel und Panzer: Beschriftung links in einer Spalte, die Panzer in zwei Zeilen (einzeln, Teams)
+  const lw = Math.max(textW('Bis', 15, 400), textW('Panzer', 15, 400)) + 12, sx = M + 16 + lw;
+  const goals = PLAN_GOALS[modeKey].includes(target) ? PLAN_GOALS[modeKey] : [...PLAN_GOALS[modeKey], target].sort((a, b) => a - b);
+  text('Bis', M + 16, y + 16.5, 15, TEXT2, 400, 'left');
+  const gw = planSegment(sx, y + 16, goals.map(g => ({ label: String(g), on: g === target, code: 'Goal:' + g })));
+  text(MODE().unit, sx + gw + 10, y + 16.5, 15, TEXT2, 400, 'left');
+  y += 44;
+  const tank = j => { const [n, t] = TANK_OPTS[j]; return { label: t ? n / 2 + ' gegen ' + n / 2 : String(n), on: n === tankCount && t === teamMode,
+    code: 'Tank:' + j, off: modeKey === 'ctf' && !(n === 2 || t) }; };
+  text('Panzer', M + 16, y + 16.5, 15, TEXT2, 400, 'left');
+  planSegment(sx, y + 16, [0, 1, 2, 3, 4].map(tank));
+  y += 40;
+  planSegment(sx, y + 16, [5, 6].map(tank));
+  y += 32 + 16;
+  ctx.restore();   // Ende des Ausschnitts
+  hoch.max = Math.max(0, y + hoch.scroll - unten);
+  const nInhalt = hotspots.length;
+
+  // Los fest unten, über die ganze Breite
+  const gy = LH - 16 - 28;
+  planMove('Go', 0, LW / 2, gy);
+  planGo(M, gy, CW, menuSel === 2 ? 'Spiel erstellen' : 'Los');
+  ctx.restore();
+  KZ = 0; ctx.restore();
+
+  // Controller: liegt die markierte Kachel außerhalb, im nächsten Bild dorthin scrollen
+  if (padZuletzt && padFokus) {
+    const h = hotspots.slice(n0, nInhalt).find(h => h.code === padFokus);
+    if (h && h.y < oben) hoch.scroll -= oben + 8 - h.y;
+    else if (h && h.y + h.h > unten) hoch.scroll += h.y + h.h + 8 - unten;
+  }
+  // Los vorn, davor Leerflächen über und unter dem Ausschnitt: dort weggescrollte Kacheln nehmen keinen Klick an
+  const go = hotspots.splice(nInhalt), inhalt = hotspots.splice(n0);
+  hotspots.push(...go, { x: 0, y: 0, w: LW, h: oben, code: 'Noop' }, { x: 0, y: unten, w: LW, h: LH - unten, code: 'Noop' }, ...inhalt);
+  for (let i = n0; i < hotspots.length; i++) {
+    const h = hotspots[i];
+    h.x = (h.x * KH - VX) / K; h.y = (h.y * KH - VY) / K; h.w = h.w * KH / K; h.h = h.h * KH / K;
+  }
+}
+// Wischen und Mausrad im Hochformat-Menü; ein Wisch löst danach keinen Klick aus
+let hochZug = null, hochGewischt = false;
+cv.addEventListener('wheel', e => { if (planHoch() && !menu) { hoch.scroll = clamp(hoch.scroll + e.deltaY / hochK(), 0, hoch.max); e.preventDefault(); } }, { passive: false });
+cv.addEventListener('pointerdown', e => { hochGewischt = false; if (planHoch() && !menu && e.pointerType !== 'mouse') hochZug = { y: e.clientY, s: hoch.scroll, id: e.pointerId }; });
+addEventListener('pointermove', e => {
+  if (!hochZug || e.pointerId !== hochZug.id) return;
+  const d = (hochZug.y - e.clientY) / hochK();
+  if (Math.abs(d) > 8) hochGewischt = true;
+  if (hochGewischt) hoch.scroll = clamp(hochZug.s + d, 0, hoch.max);
+});
+addEventListener('pointerup', () => { hochZug = null; });
+addEventListener('pointercancel', () => { hochZug = null; });
 // Klicks im Gefechtsplan (Codes aus drawPlan); true = Spiel startet
 function planInput() {
   for (const c of pressed) {
@@ -4065,7 +4214,7 @@ cv.addEventListener('mousemove', e => { padZuletzt = false; mouseXY = canvasPos(
 cv.addEventListener('mouseleave', () => { mouseXY = null; hoverCode = null; pressCode = null; cv.style.cursor = ''; });
 cv.addEventListener('mousedown', e => { padZuletzt = false; leisteFokus = false; const h = hotspotAt(e); pressCode = h ? h.code : null; });   // Demo-Menü: Kachel eindrücken
 addEventListener('mouseup', () => { pressCode = null; });
-cv.addEventListener('click', e => { const h = hotspotAt(e); if (h) { audioInit(); lastClick = canvasPos(e); pressed.add(h.code); } });
+cv.addEventListener('click', e => { if (hochGewischt) { hochGewischt = false; return; } const h = hotspotAt(e); if (h) { audioInit(); lastClick = canvasPos(e); pressed.add(h.code); } });
 // Canvas lädt Webfonts nicht von selbst nach, also explizit anfordern
 if (document.fonts) Promise.all([`400 16px ${UI}`, `500 16px ${UI}`, `600 16px ${UI}`, `700 16px ${UI}`, `500 16px ${MONO}`]
   .map(f => document.fonts.load(f).catch(() => {}))).then(() => renderWalls());
