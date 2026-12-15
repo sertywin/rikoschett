@@ -266,14 +266,14 @@ const T = {
   jump: 790, airJump: 720, maxFall: 1250, coyote: 0.08, buffer: 0.12,
   fireBuffer: 0.2,     // ein Klick kurz vor Ende der Nachladezeit zählt noch
   switchWait: 0.22,    // nach dem Waffenwechsel höchstens so lange warten, auch wenn die alte Waffe noch nachlädt
-  hookSpeed: 2700, hookLen: 430, hookAcc: 3300, hookDrag: 860, hookBack: 4400, hookHold: 1.25,
-  hookPullOther: 2700, hookDragOther: 760, hookPullSelf: 900, hookDragSelf: 300,
+  hookSpeed: 2700, hookLen: 430, hookAcc: 4500, hookDrag: 1150, hookBack: 4400, hookHold: 1.25,
+  hookPullOther: 3700, hookDragOther: 1030, hookPullSelf: 1200, hookDragSelf: 400,
   hp: 10, armor: 10, respawn: 1.1, frags: 10, timeLimit: 300,
 };
 
 // Waffen. Hammer und Pistole hat man immer; die anderen liegen an festen Stellen und wachsen nach.
 const WPN = {
-  hammer:  { name: 'Hammer', cd: 0.32, dmg: 3, kb: 760, reach: 58 },
+  hammer:  { name: 'Hammer', cd: 0.32, dmg: 4, kb: 760, reach: 58 },
   // Pistole: wird nie leer. Jeder Schuss zählt doppelt (5 Treffer statt 10 bis zum Rauswurf), dafür feuert sie langsamer –
   // unterm Strich rund ein Fünftel mehr Schaden pro Sekunde als vorher (1 Schaden alle 0,17 s), und sie fühlt sich nicht mehr schwach an.
   pistol:  { name: 'Pistole', cd: 0.28, spd: 2200, life: 0.65, grav: 200, r: 5, dmg: 2, kb: 260 },
