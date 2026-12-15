@@ -410,3 +410,144 @@ test('Großer Bildschirm: Menü größer und breiter, weniger leere Fläche', ()
     ok(r.breite >= 1000, 'Menü schmal: ' + Math.round(r.breite));
   } finally { frame.style.width = alt[0]; frame.style.height = alt[1]; }
 });
+
+// ---------- Finger (Bildschirmsteuerung) ----------
+// Finger.aktiv ist hier festgelegt: nachgestellte Berührungen wechseln das Gerät absichtlich nicht
+const zeiger = (id, typ, pid, x, y) => G(`(() => { const e = document.getElementById('${id}') || document.querySelector('${id}'), r = e.getBoundingClientRect();
+  e.dispatchEvent(new PointerEvent('${typ}', { pointerId: ${pid}, clientX: r.left + r.width / 2 + ${x}, clientY: r.top + r.height / 2 + ${y}, bubbles: true, pointerType: 'touch' })); })()`);
+const fbild = (dt = 0) => G(`touchTick(performance.now() + ${dt})`);
+const tcodes = () => G(`[...held].filter(c => c.startsWith('Touch')).sort()`);
+const fpartie = (b = 844, h = 390) => {
+  frame.style.width = b + 'px'; frame.style.height = h + 'px';
+  G(`window.__aktiv = window.__aktiv || Finger.aktiv; Finger.aktiv = () => true; net = null; setMode('dm'); setBots(3); setMap('block'); resize(); startMatch();
+    state = 'play'; countT = -1; held.clear(); Object.assign(players[0], { buf: 0, fireBuf: 0, hookReq: false, want: null })`);
+  fbild();
+};
+const fende = () => {
+  frame.style.width = '1280px'; frame.style.height = '720px';
+  G(`Finger.loslassen(); Finger.aktiv = __aktiv; zielGeraet = 'maus'; net = null; held.clear(); hakenBis = tafel.bis = 0; showBoard = tafel.ist = false; resize(); setMap('hoehle'); state = 'menu'; showCard('menu'); touchTick(0)`);
+};
+test('Finger: Steuerung nur im laufenden Spiel und nur mit dem Finger, ohne ihn bleibt das Bild 1280 × 720', () => {
+  try {
+    fpartie();
+    ok(!G(`touchUi.hidden`), 'im Spiel unsichtbar');
+    G(`pause()`); fbild(); ok(G(`touchUi.hidden`), 'in der Pause sichtbar');
+    G(`resume()`); fbild(); ok(!G(`touchUi.hidden`), 'nach der Pause weg');
+    G(`net = { role: 'host', connected: true, clients: [] }; showCard('netmenu')`); fbild(); ok(G(`touchUi.hidden`), 'unter „Kurz raus?“ sichtbar');
+    G(`net = null; ov.hidden = true; Finger.aktiv = () => false; resize()`); fbild();
+    ok(G(`touchUi.hidden`), 'mit der Maus sichtbar');
+    eq(G(`[W, H, TL, blickY]`), [1280, 720, null, 360], 'Bild mit der Maus verändert');
+  } finally { fende(); }
+});
+test('Finger: nichts überlappt, nichts ragt heraus, alles mindestens 44 groß', () => {
+  try {
+    for (const [b, h] of [[844, 390], [667, 375], [390, 844], [320, 568], [1024, 768], [768, 1024]]) {
+      fpartie(b, h);
+      const f = G(`(() => { const o = [], k = ['touchPause', 'touchPunkte', 'touchWaffen', 'touchSchuss', 'touchHaken', 'touchSprung'].map(i => [i, document.getElementById(i).getBoundingClientRect()]);
+        k.push(['leben', { left: TL.leben.x, top: TL.leben.y, right: TL.leben.x + TL.leben.b, bottom: TL.leben.y + TL.leben.h, width: TL.leben.b, height: 44 }]);
+        const rund = { touchSchuss: 1, touchHaken: 1, touchSprung: 1 };
+        for (const [i, p] of k) {
+          if (p.left < 0 || p.top < 0 || p.right > innerWidth || p.bottom > innerHeight) o.push(i + ' ragt heraus');
+          if (p.width < 44 || p.height < 44) o.push(i + ' zu klein');
+          for (const [j, q] of k) if (i < j) {
+            const d = Math.hypot((p.left + p.right - q.left - q.right) / 2, (p.top + p.bottom - q.top - q.bottom) / 2);
+            if (rund[i] && rund[j] ? d < (p.width + q.width) / 2 + 6 : p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) o.push(i + ' auf ' + j);
+          }
+        }
+        if (document.querySelector('[data-waffe]').getBoundingClientRect().width < 44) o.push('Waffen zu schmal');
+        return o; })()`);
+      eq(f, [], b + ' × ' + h);
+      ok(G(`Math.abs(W * scale - innerWidth) < 1 && Math.abs(H * scale - innerHeight) < 1`), 'Bild füllt das Fenster nicht');
+    }
+  } finally { fende(); }
+});
+test('Finger: links laufen, hochziehen springt, erst zurück und wieder hoch springt noch einmal', () => {
+  try {
+    fpartie();
+    zeiger('touchFeld', 'pointerdown', 1, -60, 40); zeiger('touchFeld', 'pointermove', 1, -100, 40); fbild();
+    eq(tcodes(), ['TouchLinks']); eq(ich('left'), true);
+    zeiger('touchFeld', 'pointermove', 1, -20, 40); fbild(); eq(tcodes(), ['TouchRechts']);
+    const hoch = y => { G(`players[0].buf = 0`); zeiger('touchFeld', 'pointermove', 1, -20, 40 + y); return G(`players[0].buf > 0`); };
+    eq([hoch(-10), hoch(-70), hoch(-60), hoch(-30), hoch(-5), hoch(-70)], [false, true, false, false, false, true]);
+    zeiger('touchFeld', 'pointerup', 1, 0, 0); fbild(); eq(tcodes(), []);
+    G(`players[0].buf = 0`); zeiger('touchSprung', 'pointerdown', 2, 0, 0); ok(G(`players[0].buf > 0`), 'Sprungknopf'); zeiger('touchSprung', 'pointerup', 2, 0, 0);
+  } finally { fende(); }
+});
+test('Finger: Schießen zielt beim Ziehen, schießt ab halber Auslenkung; ein Tipp schießt in die letzte Richtung', () => {
+  try {
+    fpartie();
+    zeiger('touchSchuss', 'pointerdown', 1, 25, 20);   // neben der Mitte aufgesetzt: gezogen wird vom Finger aus
+    zeiger('touchSchuss', 'pointermove', 1, 25, 5); fbild();
+    eq(tcodes(), [], 'wenig gezogen schießt schon'); ok(ich('ay') < -0.99, 'zielt nicht nach oben');
+    zeiger('touchSchuss', 'pointermove', 1, 25, -30); fbild();
+    eq(tcodes(), ['TouchFeuer']); eq(ich('fire'), true); ok(G(`players[0].fireBuf > 0`), 'kein Druckpunkt');
+    zeiger('touchSchuss', 'pointermove', 1, 300, -30); zeiger('touchSchuss', 'pointermove', 1, 220, -30); fbild();
+    ok(ich('ax') < -0.95, 'Gegenrichtung nach weitem Ziehen nicht sofort da');
+    zeiger('touchSchuss', 'pointerup', 1, 220, -30); fbild(); eq(tcodes(), []);
+    G(`players[0].fireBuf = 0`); zeiger('touchSchuss', 'pointerdown', 2, 10, 10); zeiger('touchSchuss', 'pointerup', 2, 10, 10); fbild();
+    ok(G(`players[0].fireBuf > 0`), 'Tipp schießt nicht'); ok(ich('ax') < -0.95, 'Tipp verliert die letzte Richtung');
+  } finally { fende(); }
+});
+test('Finger: Haken wirft erst mit klarer Richtung, hält beim Laufen und lässt beim Loslassen los', () => {
+  try {
+    fpartie();
+    zeiger('touchFeld', 'pointerdown', 1, -60, 40); zeiger('touchFeld', 'pointermove', 1, -20, 40);
+    zeiger('touchHaken', 'pointerdown', 2, 0, 0); zeiger('touchHaken', 'pointermove', 2, 8, -8); fbild();
+    eq(G(`players[0].hookReq`), false, 'wirft zu früh');
+    zeiger('touchHaken', 'pointermove', 2, 25, -25); fbild();
+    eq(G(`players[0].hookReq`), true); eq(tcodes(), ['TouchHaken', 'TouchRechts']);
+    const a = [ich('ax'), ich('ay')]; ok(Math.abs(a[0] - 0.707) < 0.02 && Math.abs(a[1] + 0.707) < 0.02, 'Richtung ' + a);
+    zeiger('touchHaken', 'pointerup', 2, 25, -25); fbild(); eq(tcodes(), ['TouchRechts'], 'Haken hängt oder Laufen weg');
+    // ohne Ziehen: noch nie gezielt heißt schräg nach oben, dahin, wohin man läuft
+    G(`touchZiel = null; players[0].hookReq = false`);
+    zeiger('touchHaken', 'pointerdown', 3, 0, 0); fbild(); eq(tcodes(), ['TouchRechts']); fbild(300);
+    eq(tcodes(), ['TouchHaken', 'TouchRechts'], 'Halten ohne Ziehen wirft nicht'); ok(ich('ax') > 0.7 && ich('ay') < -0.7, 'nicht schräg nach oben');
+    zeiger('touchHaken', 'pointerup', 3, 0, 0); fbild(); eq(tcodes(), ['TouchRechts']);
+  } finally { fende(); }
+});
+test('Finger: Waffenleiste, Punktestand halten und antippen', () => {
+  try {
+    fpartie();
+    const tipp = w => { G(`players[0].want = null`); zeiger('[data-waffe=' + w + ']', 'pointerdown', 4, 0, 0); zeiger('[data-waffe=' + w + ']', 'pointerup', 4, 0, 0); return G(`players[0].want`); };
+    eq([tipp('hammer'), tipp('laser')], ['hammer', null], 'fehlende Waffe gewählt');
+    G(`players[0].has.laser = true; players[0].ammo.laser = 3`); eq(tipp('laser'), 'laser');
+    zeiger('touchPunkte', 'pointerdown', 5, 0, 0); fbild(); eq(G(`showBoard`), true); zeiger('touchPunkte', 'pointerup', 5, 0, 0); fbild(); eq(G(`showBoard`), true, 'nach dem Tipp gleich weg');
+    fbild(3500); eq(G(`showBoard`), false, 'bleibt für immer');
+  } finally { fende(); }
+});
+test('Finger: nichts bleibt hängen (Pause, Abbruch, Drehen)', () => {
+  try {
+    const druck = () => { zeiger('touchFeld', 'pointerdown', 1, -60, 40); zeiger('touchFeld', 'pointermove', 1, -20, 40); zeiger('touchHaken', 'pointerdown', 2, 0, 0); zeiger('touchHaken', 'pointermove', 2, 30, -30); fbild(); eq(tcodes(), ['TouchHaken', 'TouchRechts']); };
+    fpartie(); druck();
+    G(`pause()`); eq(tcodes(), [], 'Pause'); fbild(); G(`resume()`); fbild(); eq(tcodes(), [], 'nach der Pause');
+    druck(); zeiger('touchHaken', 'pointercancel', 2, 0, 0); zeiger('touchFeld', 'pointercancel', 1, 0, 0); fbild(); eq(tcodes(), [], 'Abbruch');
+    druck(); frame.style.width = '390px'; frame.style.height = '844px'; G(`resize()`); fbild(); eq(tcodes(), [], 'Drehen');
+  } finally { fende(); }
+});
+test('Finger: Online-Gast schickt Ziel, Feuer und Haken im selben Paket', () => {
+  try {
+    fpartie();
+    G(`window.__sent = []; net = { role: 'client', connected: true, conn: { open: true, send: m => __sent.push(m) }, seq: 0, sent: [],
+      lastIn: 0, lastPing: performance.now() + 1e9, jc: 0, hc: 0, fc: 0, wc: 0, w: null, clients: [], hist: [], vox: 0, voy: 0 }`);
+    zeiger('touchHaken', 'pointerdown', 2, 0, 0); zeiger('touchHaken', 'pointermove', 2, 0, -30); fbild(); G(`netTick(performance.now() + 100000)`);
+    let m = G(`__sent.pop()`); eq([m.h, m.hc, m.f], [true, 1, false]); ok(Math.abs(m.a + Math.PI / 2) < 0.03, 'Ziel ' + m.a);
+    zeiger('touchHaken', 'pointerup', 2, 0, -30); zeiger('touchSchuss', 'pointerdown', 3, 0, 0); zeiger('touchSchuss', 'pointermove', 3, 40, 0); fbild(); G(`netTick(performance.now() + 200000)`);
+    m = G(`__sent.pop()`); eq([m.h, m.f, m.fc], [false, true, 1]); ok(Math.abs(m.a) < 0.03, 'Ziel ' + m.a);
+  } finally { G(`net = null`); fende(); }
+});
+test('Finger: „Noch mal“ geht, während der andere Daumen liegt, aber nicht gleich nach dem Ende', () => {
+  try {
+    fpartie(); G(`state = 'over'; showCard('over')`);
+    const tipp = () => { zeiger('go', 'pointerdown', 7, 0, 0); zeiger('go', 'pointerup', 7, 0, 0); };   // ohne Klick, wie mit einem zweiten Finger
+    tipp(); eq(G(`state`), 'over', 'gleich nach dem Ende');
+    G(`overAt = performance.now() - 1000`); tipp(); eq(G(`state`), 'count');
+    G(`pause()`); tipp(); eq(G(`state`), 'count', 'Weiter');
+  } finally { fende(); }
+});
+test('Finger: Tipps und Tabelle erklären die Bildschirmsteuerung', () => {
+  try {
+    G(`window.__aktiv = window.__aktiv || Finger.aktiv; Finger.aktiv = () => true`);
+    ok(G(`HINTS.every(h => !/Maus|Leertaste|taste|rechten Stick|R1/.test(hinweisText(h)))`), 'Tipps nennen Tasten');
+    const t = G(`keyTable()`); ok(t.includes('Daumen') && !/<kbd>|Maus|Stick/.test(t), t);
+  } finally { G(`Finger.aktiv = __aktiv`); }
+});

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover">
 <title>Hakenschlag</title>
 <script src="thema.js"></script>
 <link rel="stylesheet" href="schriften/schriften.css">
@@ -13,6 +13,7 @@
 <!-- Menü-Bausteine (Schritte, Kacheln, Wahlknöpfe) und darüber das Apple-Aussehen der Sammlung -->
 <link rel="stylesheet" href="plan.css">
 <link rel="stylesheet" href="apfel/apfel.css">
+<link rel="stylesheet" href="apfel/touch.css">
 <style>
   /* Apfel: die gemeinsamen Farben (--sheet, --ink, --p1…--p4, --a-…) und Bausteine kommen aus apfel/apfel.css.
      Hier steht nur, was Hakenschlag selbst braucht: zwei Spielerfarben mehr, Klebeband, die Höhle (--hk-…),
@@ -33,12 +34,29 @@
   html,body{margin:0;height:100%;background:var(--a-bg);overflow:hidden;font-family:var(--a-schrift);color:var(--a-label)}
   canvas{position:absolute;inset:0;margin:auto;display:block}
   body.playing canvas{cursor:none}
+  body.playing{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  /* Bildschirmsteuerung (apfel/touch.js): Lage und Größe setzt touchLage(), die Anzeigen auf der Zeichenfläche nehmen dieselben
+     Maße. Punkte und Waffen sind unsichtbare Flächen über diesen Anzeigen, das × schließt die Tipps */
+  #touch .a-touch-knopf svg{width:30px;height:30px}
+  #touch .a-touch-knopf{align-content:center;gap:1px}
+  #touch .a-touch-knopf > span{font:600 11px/13px var(--a-schrift);letter-spacing:.06px}
+  #touch .a-touch-knopf::before{content:"";position:absolute;inset:-6px;border-radius:50%}   /* knapp daneben zählt noch */
+  /* zeigt, wo der linke Daumen hingehört, solange keiner liegt */
+  #touchRuhe{position:absolute;width:120px;height:120px;color:var(--a-label);opacity:.42;pointer-events:none}
+  #touchFeld.an #touchRuhe{display:none}
+  #touchWaffen{position:absolute;display:flex}
+  #touchWaffen button,#touchPunkte{flex:1;pointer-events:auto;touch-action:none;min-width:0;padding:0;border:0;border-radius:14px;background:none}
+  #touchPunkte{position:absolute;border-radius:22px}
+  #touchWaffen button.an,#touchPunkte.an{background:color-mix(in srgb,var(--a-blau) 28%,transparent)}
+  #touchTippWeg{position:absolute;pointer-events:auto;touch-action:manipulation;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;
+    display:grid;place-items:center;color:var(--a-label2)}
+  #touchTippWeg svg{width:16px;height:16px}
 
   /* Ebene über dem Spiel: hinter den Sheets dunkelt sie das Spiel ab (.a-abdunkeln aus apfel.css), im Menü ist sie der graue Grund */
   #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
-    color:var(--a-label);z-index:5;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));box-sizing:border-box;overflow:auto}
+    color:var(--a-label);z-index:5;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));box-sizing:border-box;overflow:auto}
   #ov[hidden]{display:none}
-  #ov.menue{padding:var(--a-leiste-platz) 16px var(--a-los-platz);background:var(--a-flaechen),var(--a-bg);align-items:flex-start}
+  #ov.menue{padding-top:var(--a-leiste-platz);padding-bottom:var(--a-los-platz);background:var(--a-flaechen),var(--a-bg);align-items:flex-start}
 
   /* ---------- Sheet (Pause, Ende, Online, Lobby, verbunden): .a-sheet aus apfel.css, hier nur Breite und Rand ---------- */
   .card{position:relative;box-sizing:border-box;color:var(--a-label)}
@@ -130,7 +148,7 @@
   .online-zeile .a-symbol{color:#fff;background:var(--a-blau);border-radius:7px;padding:4px}
   /* stille Kopie des Menüs unter den Online-Sheets: man bleibt sichtbar im Menü, das Sheet liegt darüber */
   #menuHinter{position:fixed;inset:0;z-index:4;overflow:hidden;display:flex;justify-content:center;align-items:flex-start;
-    padding:var(--a-leiste-platz) 16px 0;box-sizing:border-box;background:var(--a-flaechen),var(--a-bg);pointer-events:none}
+    padding:var(--a-leiste-platz) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));box-sizing:border-box;background:var(--a-flaechen),var(--a-bg);pointer-events:none}
   #menuHinter[hidden]{display:none}
   .plan-karte h2.a-titel{margin:0 16px;font:700 34px/41px var(--a-schrift);letter-spacing:.37px}
   .plan-karte .menu-intro{margin:4px 16px 0;color:var(--a-label2)}
@@ -182,6 +200,12 @@
     .plan-karte .wahl .a-zeile{padding-top:12px;padding-bottom:12px}
     .optrow{flex-wrap:wrap}
   }
+  .a-touch-aktiv #ov.menue{scroll-padding:var(--a-leiste-platz) 0 var(--a-los-platz)}   /* Herangescrolltes nicht unter die Glasleisten */
+  /* Handy quer: Los steht oben neben Ton und Hell/Dunkel, unten läge es über den Zeilen des Menüs */
+  @media (min-width:601px) and (max-height:500px){
+    :root:root.a-touch-aktiv .plan-karte .a-los{top:max(6px,env(safe-area-inset-top));bottom:auto;left:auto;right:calc(max(16px,env(safe-area-inset-right)) + 112px)}
+    :root:root.a-touch-aktiv #ov.menue{padding-bottom:max(20px,env(safe-area-inset-bottom))}
+  }
   /* Pause in flachen Fenstern (Querformat): „Weiter“ gleich unter den Titel, die Tasten darunter */
   .card.pause{display:flex;flex-direction:column}
   .card.pause > *{flex:none}
@@ -189,7 +213,14 @@
   @media (max-height:560px){
     .card.pause .keys{order:2;margin:16px 0 0}
     .card.pause .wege{order:3}
+    /* Ende am Handy quer: „Noch mal“ gleich unter den Titel, die Rangliste darunter */
+    .a-touch-aktiv .card.ende{display:flex;flex-direction:column}
+    .a-touch-aktiv .card.ende > *{flex:none}
+    .a-touch-aktiv .card.ende a.home{align-self:flex-start}
+    .a-touch-aktiv .card.ende .board{order:2;margin:16px 0 0}
+    .a-touch-aktiv .card.ende .wege{order:3}
   }
+  @media (max-width:360px){.roster{columns:1}}
   @media (prefers-reduced-motion:reduce){
     .more > summary.a-zeile.mehr::after{transition:none}
   }
@@ -198,9 +229,21 @@
 <script src="profil.js"></script>
 <script src="plan.js"></script>
 <script src="apfel/apfel.js"></script>
+<script src="apfel/touch.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
+<!-- Bildschirmsteuerung (apfel/touch.js): links laufen und hochziehen zum Springen, rechts Haken und Schießen zum Ziehen -->
+<div class="a-touch" id="touch" hidden>
+  <div class="a-touch-feld" id="touchFeld"><svg id="touchRuhe" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="60" cy="60" r="56" stroke-width="1.6" opacity=".5"/><circle cx="60" cy="60" r="18" stroke-width="1.6" opacity=".5"/><path d="M24 50 14 60l10 10M96 50l10 10-10 10M50 26l10-10 10 10"/></svg></div>
+  <button type="button" class="a-touch-knopf" id="touchSchuss" aria-label="Schießen: ziehen zielt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg><span>Schießen</span></button>
+  <button type="button" class="a-touch-knopf" id="touchHaken" aria-label="Haken: ziehen wirft, halten hält"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 14 10"/><path d="M10.2 5.6A6 6 0 1 1 18.4 13.8"/></svg><span>Haken</span></button>
+  <button type="button" class="a-touch-knopf" id="touchSprung" aria-label="Springen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 14.5 12 7.5l7 7"/></svg></button>
+  <button type="button" id="touchPunkte" aria-label="Punktestand"></button>
+  <div id="touchWaffen" role="group" aria-label="Waffen"></div>
+  <button type="button" id="touchTippWeg" aria-label="Tipps ausblenden" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+  <button type="button" class="a-touch-pause" id="touchPause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.4"/><rect x="14" y="5" width="4" height="14" rx="1.4"/></svg></button>
+</div>
 <div id="menuHinter" hidden inert aria-hidden="true"></div>
 <div id="ov">
   <div class="card" id="card"></div>
@@ -211,7 +254,8 @@
 // Jeder gegen jeden auf Punktrasterpapier. Mit der Maus zielen, mit dem Haken an Blöcke (oder Gegner) hängen
 // und sich heranziehen, fünf Waffen, Leben und Rüstung zum Aufsammeln. Wer zuerst 10 Punkte hat, gewinnt.
 
-const W = 1280, H = 720, ZOOM = 1.2;    // Bildschirm in Spielpixeln; die Kamera ist nah dran und zeigt rund 1070 × 600 der Karte
+const ZOOM = 1.2;    // die Kamera ist nah dran und zeigt rund 1070 × 600 der Karte
+let W = 1280, H = 720;                  // Bildschirm in Spielpixeln; mit dem Finger so breit und hoch wie das Fenster (resize)
 const TS = 32;                          // Kästchengröße
 const cv = document.getElementById('c'), g = cv.getContext('2d');
 const ov = document.getElementById('ov'), card = document.getElementById('card');
@@ -410,19 +454,22 @@ const practice = () => players.length === 1;
 const HINTS = [
   { txt: 'Halte die rechte Maustaste (oder E) und ziele auf einen grauen Felsblock: Der Haken zieht dich hin.', max: 60,
     pad: 'Halte L2 und ziele mit dem rechten Stick auf einen grauen Felsblock: Der Haken zieht dich hin.',
+    finger: 'Zieh den Haken-Knopf zu einem grauen Felsblock und halte ihn: Der Haken zieht dich hin.',
     done: (me, h, dt) => { if (me.hook.st === 'grab' && !me.hook.tgt) h.acc += dt; return h.acc > 0.35; } },
   { txt: 'Lass los, solange du Schwung hast. In der Luft kannst du einmal nachspringen (Leertaste).', max: 30,
     pad: 'Lass los, solange du Schwung hast. In der Luft kannst du einmal nachspringen (A).',
+    finger: 'Lass los, solange du Schwung hast. In der Luft kannst du einmal nachspringen: links hochziehen oder Pfeil antippen.',
     done: me => me.airJumps === 0 && !onGround(me) },
   { txt: 'Am gestreiften Klebeband rutscht der Haken ab. Rotstift ist tödlich.', max: 7, done: () => false },
   { txt: 'Waffen liegen auf der Karte: drüberlaufen, dann mit 1–6 oder dem Mausrad wechseln.', max: 30,
     pad: 'Waffen liegen auf der Karte: drüberlaufen, dann mit R1 oder Y wechseln, X nimmt die letzte.',
+    finger: 'Waffen liegen auf der Karte: drüberlaufen, dann oben in der Leiste antippen.',
     done: me => me.wpn !== 'pistol' && me.wpn !== 'hammer' },
   { txt: 'Triffst du mit dem Haken einen Gegner, ziehst du ihn zu dir heran.', max: 20, needsEnemy: true,
     done: me => me.hook.st === 'grab' && !!me.hook.tgt },
 ];
-// mit dem Controller (zuletzt benutzt) der Text mit Controller-Tasten, sonst der mit Maus und Tastatur
-const hinweisText = h => padZuletzt && h.pad ? h.pad : h.txt;
+// mit dem Finger oder dem Controller (zuletzt benutzt) der Text dazu, sonst der mit Maus und Tastatur
+const hinweisText = h => Finger.aktiv() ? h.finger || h.txt : padZuletzt && h.pad ? h.pad : h.txt;
 let hintsOn = load('hakenschlag-tipps', v => v === 'aus', 'an') !== 'aus';
 let hintNr = +load('hakenschlag-tipp-nr', v => /^\d$/.test(v || ''), '0');   // bis hierhin schon gesehen (bleibt über Runden und Neuladen)
 let hint = null;   // { i, t, acc, okT, wait }
@@ -582,13 +629,78 @@ readColors();
 })();
 
 // ================== Größe ==================
-let scale = 1, dpr = 1;
+let scale = 1, dpr = 1, VW = W / ZOOM, VH = H / ZOOM;   // VW × VH: Ausschnitt der Karte
+// Mit dem Finger füllt das Spiel das ganze Fenster, quer wie hochkant. Zu sehen ist dabei gleich viel Karte wie sonst (gleiche
+// Fläche, andere Form), auf sehr kleinen Handys etwas weniger, damit die Figuren nicht winzig werden.
+let touchBild = false, fenster = '';
+const fensterJetzt = () => innerWidth + 'x' + innerHeight;
 function resize() {
-  dpr = window.devicePixelRatio || 1;
+  const gedreht = touchBild && fenster && parseInt(fenster) !== innerWidth;
+  dpr = window.devicePixelRatio || 1; fenster = fensterJetzt(); touchBild = Finger.aktiv();
+  if (gedreht) Finger.loslassen();   // die Knöpfe liegen woanders als die Finger
+  W = 1280; H = 720;
   scale = Math.min(innerWidth / W, innerHeight / H);
+  if (touchBild) {
+    dpr = Math.min(dpr, 2);   // dreifache Auflösung kostet am Handy nur Strom
+    scale = Math.max(0.5, Math.sqrt(innerWidth * innerHeight / (W * H)));
+    W = innerWidth / scale; H = innerHeight / scale;
+  }
+  VW = W / ZOOM; VH = H / ZOOM;
+  touchLage();
   cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px';
   cv.width = Math.round(W * scale * dpr); cv.height = Math.round(H * scale * dpr);
   mapCv = null;
+}
+// Ränder, die Notch und Home-Balken verdecken (CSS-Pixel)
+function sicherLesen() {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+  document.body.appendChild(d); const c = getComputedStyle(d), v = k => parseFloat(c[k]) || 0;
+  const s = { l: v('paddingLeft'), r: v('paddingRight'), o: v('paddingTop'), u: v('paddingBottom') }; d.remove();
+  return s;
+}
+// Lage der Bedienelemente und Anzeigen in CSS-Pixeln, jeweils { x, y, b, h }: die Elemente in #touch bekommen sie als Stil, drawHudTouch
+// zeichnet Leben, Punkte und Waffen an dieselben Stellen. Oben: Pause, Leben, Punkte, Waffen (hochkant die Waffen in einer zweiten Zeile).
+// Unten rechts Schießen, daneben (hochkant darüber) der Haken, dazwischen Springen. Links das Steuerfeld.
+// unten = Unterkante der Anzeigen, zoneX/zoneY = ab hier liegen die Knöpfe. null ohne Finger.
+let TL = null;
+let blickY = H / 2, kamRand = { l: 40, r: 40, o: 40, u: 40 };   // wo die Figur stehen soll, wie weit die Kamera über die Karte hinaus darf
+function touchLage() {
+  TL = null; blickY = H / 2; kamRand = { l: 40, r: 40, o: 40, u: 40 };
+  if (!touchBild) return;
+  const s = sicherLesen(), b = innerWidth, h = innerHeight, hoch = h > b, gross = Math.min(b, h) >= 600;
+  const l = Math.max(12, s.l), r = b - Math.max(12, s.r), o = Math.max(hoch ? 12 : 8, s.o), u = h - Math.max(12, s.u);
+  const z = hoch ? Math.min(56, Math.floor((r - l) / 6)) : gross ? 52 : 44;
+  const herz = gross ? 19 : hoch ? Math.min(17, Math.floor((r - l - 174) / 10)) : b < 760 ? 15 : 17;   // Abstand der Herzen
+  const S = gross ? 132 : 116, K = gross ? 108 : 92, J = gross ? 80 : 68, D = { hoch, l, r, o, u, herz };
+  D.pause = { x: l, y: o, b: 44, h: 44 };
+  D.leben = { x: l + 52, y: o, b: herz * 10 + 22, h: 44 };
+  D.waffen = hoch ? { x: (b - 6 * z) / 2, y: o + 52, b: 6 * z, h: 44 } : { x: r - 6 * z, y: o, b: 6 * z, h: 44 };
+  const p0 = D.leben.x + D.leben.b + 8, p1 = hoch ? r : D.waffen.x - 8;
+  D.punkte = { x: p0, y: o, b: p1 - p0, h: 44 };
+  D.unten = hoch ? D.waffen.y + 44 : o + 44;
+  D.schuss = { x: r - S - 4, y: u - S - 4, b: S, h: S };
+  if (hoch) {
+    D.haken = { x: D.schuss.x + (S - K) / 2, y: D.schuss.y - 14 - K, b: K, h: K };
+    D.sprung = { x: D.haken.x - 14 - J, y: D.haken.y + K - J, b: J, h: J };
+    const oben = Math.max(D.unten + 8, D.haken.y - 40);
+    D.feld = { x: 0, y: oben, b: Math.min(b * 0.6, D.schuss.x - 10), h: h - oben };
+  } else {
+    D.haken = { x: D.schuss.x - 14 - K, y: u - K, b: K, h: K };
+    D.sprung = { x: D.haken.x + K / 2 + 34 - J / 2, y: D.haken.y - J - 4, b: J, h: J };
+    D.feld = { x: 0, y: D.unten + 8, b: Math.min(b * 0.5, D.haken.x - 12), h: h - D.unten - 8 };
+  }
+  D.zoneX = Math.min(D.haken.x, D.sprung.x); D.zoneY = Math.min(D.haken.y, D.sprung.y);
+  for (const k of ['pause', 'punkte', 'waffen', 'feld', 'schuss', 'haken', 'sprung']) {
+    const e = document.getElementById('touch' + k[0].toUpperCase() + k.slice(1)), q = D[k];
+    Object.assign(e.style, { left: q.x + 'px', top: q.y + 'px', width: q.b + 'px', height: q.h + 'px' });
+  }
+  Object.assign(document.getElementById('touchRuhe').style, { left: l + 16 + 'px', top: D.schuss.y + S / 2 - 60 - D.feld.y + 'px' });
+  TL = D;
+  // Die Figur steht in der Mitte des freien Felds. Am Rand der Karte fährt die Kamera weiter hinaus, sonst stünde man unten unter den Daumen
+  const welt = 1 / (scale * ZOOM);
+  if (hoch) blickY = (D.unten + D.zoneY) / 2 / scale;
+  kamRand = { l: (hoch ? 24 : 110 + s.l) * welt, r: (hoch ? 24 : (b - D.zoneX) * 0.8) * welt, o: (D.unten + 8) * welt, u: (hoch ? h - D.zoneY : h * 0.3) * welt };
 }
 addEventListener('resize', resize); resize();
 
@@ -733,12 +845,15 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { held.delete(e.code); if (e.code === 'Tab') showBoard = false; });
 addEventListener('blur', () => { held.clear(); showBoard = false; });
+// Nach einem Tipp schickt der Browser auch Mausereignisse; mit dem Finger gelten sie nicht (eine echte Maus schaltet Finger vorher um)
 addEventListener('mousemove', e => {
+  if (Finger.aktiv()) return;
   zielGeraet = 'maus'; padZuletzt = false;
   const r = cv.getBoundingClientRect();
   mouse.x = (e.clientX - r.left) / scale; mouse.y = (e.clientY - r.top) / scale;
 });
 addEventListener('mousedown', e => {
+  if (Finger.aktiv()) return;
   padZuletzt = false;
   if (!ov.hidden) return;
   audioInit();
@@ -766,7 +881,7 @@ addEventListener('wheel', e => {
 // Einmal pro Bild (frame): übersetzt den Controller in das, was Tastatur und Maus liefern. Gehaltenes als Codes in
 // held (readHuman liest sie), Drücke über act(). Nur Flanken zählen, und die Knöpfe werden in jedem Bild gemerkt (auch
 // im Menü): ein A auf „Los“ springt danach nicht. Außerhalb des Spiels bedient apfel.js die Menüs.
-let padZuletzt = false, padVorher = [], padBoard = false;
+let padZuletzt = false, padVorher = [], padBoard = false, padLage = '';
 // Zielen: der rechte Stick setzt einen virtuellen Mauszeiger (Spieler auf dem Schirm + Richtung × 160). So zielen
 // readHuman, Kamera, Fadenkreuz und der Online-Gast wie mit der Maus. Losgelassen bleibt die Richtung; bewegt man die
 // Maus, zielt wieder die Maus (zuletzt benutzt gewinnt).
@@ -787,7 +902,12 @@ function padTick(ms) {
   const alt = padVorher, neu = i => jetzt.some((b, j) => b[i] && !(alt[j] && alt[j][i]));
   padVorher = jetzt;
   const ax = i => ps.reduce((m, p) => Math.abs(p.axes[i] || 0) > Math.abs(m) ? p.axes[i] || 0 : m, 0);
-  if (jetzt.some(b => b.some(Boolean)) || [0, 1, 2, 3].some(i => Math.abs(ax(i)) > 0.5)) padZuletzt = true;
+  // Nach dem Finger zählt nur, was sich am Controller ändert (manche Achsen stehen in Ruhe auf ±1)
+  const lage = JSON.stringify([jetzt, [0, 1, 2, 3].map(i => Math.round(ax(i) * 2))]), anders = lage !== padLage; padLage = lage;
+  if (jetzt.some(b => b.some(Boolean)) || [0, 1, 2, 3].some(i => Math.abs(ax(i)) > 0.5)) {
+    if (Finger.aktiv() && anders) Finger.anders();
+    padZuletzt = !Finger.aktiv();
+  }
   // Start: Pause (online wie Esc das Blatt), in der Pause weiter
   if (neu(9)) {
     if (state === 'pause') resume();
@@ -813,6 +933,134 @@ function padTick(ms) {
   if (neu(6)) act('hook');
   if (neu(5) || neu(3)) act('want', cycleWeapon(me, 1));
   if (neu(2)) act('want', me.lastWpn);
+}
+
+// ================== Finger ==================
+// Wie der Controller: Gehaltenes als Codes in held, Drücke über act(), Zielen über den virtuellen Mauszeiger. So rechnen Spiel, Kamera
+// und Online-Gast mit denselben Werten wie bei Maus und Tastatur. touchTick setzt held in jedem Bild neu aus dem, was gerade
+// wirklich gedrückt ist; nach Pause oder Ende kann nichts hängen bleiben.
+const touchUi = document.getElementById('touch'), touchTippWeg = document.getElementById('touchTippWeg');
+const TOUCH_HALTE = ['TouchLinks', 'TouchRechts', 'TouchFeuer', 'TouchHaken'];
+const TOUCH_ZIEL = 0.22, TOUCH_WURF = 0.4, TOUCH_FEUER = 0.5;   // Auslenkung: ab hier zielt, wirft und schießt der Knopf
+let touchZiel = null, touchBlick = 1, hakenBis = 0;             // Zielrichtung, zuletzt gelaufen nach (−1, 1), kurzer Hakenwurf bis (ms)
+const touchSpielt = () => Finger.aktiv() && ov.hidden && (state === 'play' || state === 'count') && !!players[myIdx] && !players[myIdx].ai;
+function touchMaus() {
+  const me = players[myIdx], z = touchZiel || { x: touchBlick, y: 0 };
+  if (!me || zielGeraet !== 'touch') return;
+  const [sx, sy] = toScreen(me.x, me.y);
+  mouse.x = sx + z.x * 160; mouse.y = sy + z.y * 160;
+}
+function touchZielen(x, y) { const l = Math.hypot(x, y) || 1; touchZiel = { x: x / l, y: y / l }; touchMaus(); }
+
+// Zielknopf: gezogen wird vom Aufsetzpunkt aus, nicht von der Knopfmitte; ein etwas daneben gesetzter Tipp verbiegt die Richtung so
+// nicht. Zieht man weiter als R, kommt der Nullpunkt nach, damit die Gegenrichtung gleich wieder da ist.
+function zielKnopf(el, o) {
+  const R = 46, s = { an: false, x: 0, y: 0, len: 0, weit: 0, seit: 0, los: false };
+  el.insertAdjacentHTML('beforeend', '<div class="a-stick fest" aria-hidden="true"><i></i></div>');
+  const griff = el.lastElementChild.firstElementChild;
+  let id = null, x0 = 0, y0 = 0;
+  el.addEventListener('pointerdown', e => { if (!s.an) { id = e.pointerId; x0 = e.clientX; y0 = e.clientY; } });
+  el.addEventListener('pointermove', e => {
+    if (!s.an || e.pointerId !== id) return;
+    let dx = e.clientX - x0, dy = e.clientY - y0; const l = Math.hypot(dx, dy);
+    if (l > R) { x0 += dx * (1 - R / l); y0 += dy * (1 - R / l); dx *= R / l; dy *= R / l; }
+    s.x = dx / R; s.y = dy / R; s.len = Math.min(1, l / R); s.weit = Math.max(s.weit, s.len);
+    griff.style.transform = `translate(${dx}px,${dy}px)`;
+    if (s.len > TOUCH_ZIEL) touchZielen(s.x, s.y);
+    o.zug(s);
+  });
+  Finger.knopf(el, {
+    an: () => { audioInit(); Object.assign(s, { an: true, x: 0, y: 0, len: 0, weit: 0, seit: performance.now(), los: false }); },
+    aus: () => { s.an = false; griff.style.transform = ''; if (touchSpielt() && !document.hidden) o.ende(s); s.los = false; },
+  });
+  return s;
+}
+// Schießen: weit ziehen schießt, solange man zieht; ein Tipp ohne Ziehen schießt einmal in die letzte Richtung
+const tSchuss = zielKnopf(document.getElementById('touchSchuss'), {
+  zug: s => {
+    if (!s.los && s.len >= TOUCH_FEUER) { s.los = true; if (state === 'play' && touchSpielt()) act('fire'); }
+    else if (s.los && s.len < TOUCH_FEUER - 0.15) s.los = false;
+  },
+  ende: s => { if (s.weit < TOUCH_ZIEL && state === 'play') { touchMaus(); act('fire'); } },
+});
+// Haken: ab TOUCH_WURF Auslenkung fliegt er, dann ist die Richtung klar; Loslassen lässt los. Ging er daneben, wirft neues Ziehen
+// aus der Mitte noch einmal. Ohne Ziehen fliegt er in die letzte Richtung (Halten nach kurzem Warten, Tippen beim Loslassen).
+function hakenWurf(s) {
+  s.los = true;
+  if (!touchZiel) touchZielen(touchBlick, -1);
+  touchMaus();
+  if (touchSpielt()) act('hook');
+}
+const tHaken = zielKnopf(document.getElementById('touchHaken'), {
+  zug: s => {
+    if (!s.los && s.len >= TOUCH_WURF) hakenWurf(s);
+    else if (s.los && s.len < TOUCH_ZIEL && ['idle', 'back'].includes(players[myIdx] ? players[myIdx].hook.st : 'idle')) { s.los = false; s.seit = Infinity; }
+  },
+  ende: s => { if (!s.los && s.seit < Infinity) { hakenWurf(s); hakenBis = performance.now() + 350; } },   // Tipp: ein kurzer Ruck
+});
+// Laufen: links und rechts; hochziehen springt, zurück zur Mitte und wieder hoch ist der Doppelsprung
+let touchHoch = false;
+const tLauf = Finger.stick(document.getElementById('touchFeld'), {
+  start: s => { audioInit(); touchHoch = s.y < -0.35; },
+  zug: s => {
+    if (!touchHoch && s.y < -0.6) { touchHoch = true; if (touchSpielt()) act('jump'); }
+    else if (s.y > -0.35) touchHoch = false;
+  },
+});
+Finger.knopf(document.getElementById('touchSprung'), { an: () => { audioInit(); if (touchSpielt()) act('jump'); } });
+// Waffenleiste: sechs feste Flächen über der gezeichneten Leiste
+const waffeGeht = (p, w) => p.has[w] && (w === 'hammer' || p.ammo[w] > 0);
+for (const w of ORDER) {
+  const b = document.createElement('button'); b.type = 'button'; b.dataset.waffe = w; b.setAttribute('aria-label', WPN[w].name);
+  document.getElementById('touchWaffen').appendChild(b);
+  Finger.knopf(b, { an: () => { audioInit(); const me = players[myIdx]; if (!touchSpielt() || me.dead) return; if (waffeGeht(me, w)) act('want', w); else SFX.empty(); } });
+}
+// Punkte oben: halten zeigt den Punktestand, antippen lässt ihn kurz stehen
+const tafel = { an: false, zu: false, seit: 0, bis: 0, ist: false };
+Finger.knopf(document.getElementById('touchPunkte'), {
+  an: () => { tafel.seit = performance.now(); tafel.zu = tafel.seit < tafel.bis; tafel.bis = 0; tafel.an = !tafel.zu; },
+  aus: () => { if (tafel.an && performance.now() - tafel.seit < 350) tafel.bis = performance.now() + 3000; tafel.an = false; },
+});
+Finger.tipp(document.getElementById('touchPause'), () => { audioInit(); if (!touchSpielt()) return; if (!net) pause(); else showCard('netmenu'); });
+touchUi.addEventListener('pointerup', audioInit);   // iPhones geben den Ton erst beim Loslassen frei
+Finger.tipp(touchTippWeg, () => setHints(false));
+Finger.beiWechsel(an => {
+  if (an) padZuletzt = false; else if (zielGeraet === 'touch') zielGeraet = 'maus';
+  resize();
+  const t = card.querySelector('.keys'); if (t) t.outerHTML = keyTable();   // Steuerung im offenen Blatt passend zum Gerät
+});
+// Knöpfe und Links auf den Blättern über dem Spiel: gehen auch, solange der andere Daumen noch liegt (Finger.tipp). Der Klick, den der
+// Browser danach schickt, träfe schon das nächste Blatt, darum unterbleibt er. Wer am Rundenende noch tippt, trifft kurz keinen Knopf.
+const nochImSpiel = () => Finger.aktiv() && state === 'over' && performance.now() - overAt < 900;
+function tippe(el, fn) {
+  if (!el) return;
+  el.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); });
+  if (el.tagName === 'A') el.addEventListener('click', e => { if (el.getAttribute('href') === '#' || nochImSpiel()) e.preventDefault(); });
+  Finger.tipp(el, e => { if (!nochImSpiel()) fn(e); });
+}
+// „Alle Spiele“ ist ein echter Link: den Klick macht der Browser selbst
+const tippeHeim = el => { if (el && !el.id) tippe(el, e => { if (e.type !== 'click') location.href = el.href; }); };
+// einmal pro Bild (frame)
+function touchTick(ms) {
+  if (touchBild && fenster !== fensterJetzt()) resize();   // iPhones melden die neue Größe nach dem Drehen manchmal zu früh
+  const spielt = touchSpielt(), me = players[myIdx];
+  if (touchUi.hidden === spielt) {
+    touchUi.hidden = !spielt;
+    if (!spielt) { Finger.loslassen(); hakenBis = tafel.bis = 0; }
+  }
+  if (spielt && tHaken.an && !tHaken.los && tHaken.weit < TOUCH_ZIEL && ms - tHaken.seit > 220) hakenWurf(tHaken);
+  const setze = (c, v) => { if (v) held.add(c); else held.delete(c); };
+  setze('TouchLinks', spielt && tLauf.an && tLauf.x < -0.3);
+  setze('TouchRechts', spielt && tLauf.an && tLauf.x > 0.3);
+  setze('TouchFeuer', spielt && tSchuss.an && tSchuss.los);
+  setze('TouchHaken', spielt && (tHaken.an && tHaken.los || ms < hakenBis));
+  const zeigen = spielt && (tafel.an || ms < tafel.bis);
+  if (zeigen !== tafel.ist) { tafel.ist = showBoard = zeigen; }
+  if (!spielt) return;
+  zielGeraet = 'touch';
+  if (held.has('TouchLinks')) touchBlick = -1; else if (held.has('TouchRechts')) touchBlick = 1;
+  touchMaus();
+  for (const b of touchUi.querySelectorAll('[data-waffe]')) { const an = String(me.wpn === b.dataset.waffe); if (b.getAttribute('aria-pressed') !== an) b.setAttribute('aria-pressed', an); }
 }
 
 // ================== Spielzustand ==================
@@ -850,13 +1098,13 @@ function startMatch() {
   const order = M.spawns.map((s, k) => k).sort(() => R() - 0.5);
   players.forEach((p, k) => spawn(p, ctf() ? null : M.spawns[order[k % order.length]]));
   shake = 0; winner = null; matchT = T.timeLimit; time = 0;
-  state = 'count'; countT = 2.4; ov.hidden = true;
+  state = 'count'; countT = 2.4; ov.hidden = true; touchZiel = null;
   if (net) { netStart(); roomChanged(); }
   updateCam(1, true);
 }
-function pause() { state = 'pause'; showCard('pause'); held.delete('Mouse0'); held.delete('Mouse2'); }
+function pause() { state = 'pause'; showCard('pause'); held.delete('Mouse0'); held.delete('Mouse2'); TOUCH_HALTE.forEach(c => held.delete(c)); }
 function resume() { state = countT > 0 ? 'count' : 'play'; ov.hidden = true; }
-function backToMenu() { if (net) teardown(); state = 'menu'; showCard('menu'); }
+function backToMenu() { if (net) teardown(); Finger.drehbar(); state = 'menu'; showCard('menu'); }
 
 // Startplatz: möglichst weit weg von allen, die gerade leben (zufällig unter den drei besten)
 function pickSpawn(p) {
@@ -908,18 +1156,19 @@ function los(x1, y1, x2, y2) {
 
 // ================== Kamera ==================
 // Folgt dir und schaut ein Stück in die Richtung, in die du zielst
-const VW = W / ZOOM, VH = H / ZOOM;
 function updateCam(dt, snap = false) {
   const me = players[myIdx];
   let tx = M.w / 2, ty = M.h / 2;
   if (me) {
     // Mit dem Scharfschützengewehr schaut die Kamera viel weiter in Zielrichtung (Zielfernrohr)
     const look = me.wpn === 'sniper' && !me.dead ? 0.6 : 0.18;
-    tx = me.x + (mouse.x - W / 2) / ZOOM * look; ty = me.y + (mouse.y - H / 2) / ZOOM * look;
+    tx = me.x + (mouse.x - W / 2) / ZOOM * look; ty = me.y + (mouse.y - blickY) / ZOOM * look;
     if (me.ai) { tx = me.x; ty = me.y; }
   }
-  tx = VW >= M.w ? M.w / 2 : clamp(tx, VW / 2 - 40, M.w - VW / 2 + 40);
-  ty = VH >= M.h ? M.h / 2 : clamp(ty, VH / 2 - 40, M.h - VH / 2 + 40);
+  ty += (H / 2 - blickY) / ZOOM;   // hochkant steht die Figur über den Knöpfen, nicht in der Bildmitte
+  const grenze = (v, halb, lang, a, b) => halb * 2 >= lang + a + b ? (lang + b - a) / 2 : clamp(v, halb - a, lang - halb + b);
+  tx = grenze(tx, VW / 2, M.w, kamRand.l, kamRand.r);
+  ty = grenze(ty, VH / 2, M.h, kamRand.o, kamRand.u);
   const k = snap ? 1 : Math.min(1, dt * 5);
   cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
 }
@@ -1042,12 +1291,12 @@ function stepPlayer(p, dt) {
   stepHook(p, dt);
 }
 
-// gehaltene Eingaben aus Tastatur, Maus und Controller an einer Stelle (auch der Online-Gast sendet sie so)
+// gehaltene Eingaben aus Tastatur, Maus, Controller und Finger an einer Stelle (auch der Online-Gast sendet sie so)
 const haelt = {
-  links: () => held.has('KeyA') || held.has('ArrowLeft') || held.has('PadLinks'),
-  rechts: () => held.has('KeyD') || held.has('ArrowRight') || held.has('PadRechts'),
-  feuer: () => held.has('Mouse0') || held.has('PadFeuer'),
-  haken: () => held.has('Mouse2') || held.has('KeyE') || held.has('PadHaken')
+  links: () => held.has('KeyA') || held.has('ArrowLeft') || held.has('PadLinks') || held.has('TouchLinks'),
+  rechts: () => held.has('KeyD') || held.has('ArrowRight') || held.has('PadRechts') || held.has('TouchRechts'),
+  feuer: () => held.has('Mouse0') || held.has('PadFeuer') || held.has('TouchFeuer'),
+  haken: () => held.has('Mouse2') || held.has('KeyE') || held.has('PadHaken') || held.has('TouchHaken')
 };
 function readHuman(p) {
   p.left = haelt.links();
@@ -1776,7 +2025,7 @@ function drawFlagArrows() {
     const [sx, sy] = toScreen(fl.st === 'carried' && fl.by ? fl.by.x : fl.x, fl.st === 'carried' && fl.by ? fl.by.y : fl.y), m = 26;
     if (sx > 0 && sx < W && sy > 0 && sy < H) continue;
     const [x, y] = hudRaus(clamp(sx, m, W - m), clamp(sy, m + 60, H - m), 18), a = Math.atan2(sy - y, sx - x);
-    g.save(); g.translate(x, y);
+    g.save(); g.translate(x, y); g.scale(zeichenK(), zeichenK());
     Apfel.glas(g, -16, -16, 32, 32, 16);
     g.strokeStyle = C.ink; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(-4, 8); g.lineTo(-4, -8); g.stroke();
     g.fillStyle = C.pc[fl.team]; g.beginPath(); g.moveTo(-4, -8); g.lineTo(8, -4); g.lineTo(-4, 0); g.closePath(); g.fill();
@@ -1925,14 +2174,22 @@ function drawOffscreen(p) {
   const [sx, sy] = toScreen(p.x, p.y), m = 18;
   if (sx > -p.r && sx < W + p.r && sy > -p.r && sy < H + p.r) return;
   const [x, y] = hudRaus(clamp(sx, m, W - m), clamp(sy, m + 50, H - m), 12), a = Math.atan2(sy - y, sx - x);
-  g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = 0.8;
+  g.save(); g.translate(x, y); g.rotate(a); g.scale(zeichenK(), zeichenK()); g.globalAlpha = 0.8;
   g.fillStyle = pcol(p.i); g.lineJoin = 'round'; g.strokeStyle = C.luft; g.lineWidth = 2;
   g.beginPath(); g.moveTo(10, 0); g.lineTo(-6, -8); g.lineTo(-6, 8); g.closePath(); g.stroke(); g.fill();
   g.restore();
 }
 
+// Auf dem Handy ist ein Spielpixel klein: Pfeile und Fadenkreuz etwa so groß wie sonst zeichnen
+const zeichenK = () => TL ? Math.max(1, 0.9 / scale) : 1;
 // Pfeile am Rand: aus den festen Anzeigen links (Leben oben, Rangliste unten) herausschieben, r = halbe Pfeilgröße
 function hudRaus(x, y, r) {
+  if (TL) {   // mit dem Finger: Anzeigen oben über die ganze Breite, Knöpfe unten rechts, Notch links und rechts
+    r *= zeichenK();
+    y = Math.max(y, (TL.unten + 8) / scale + r); x = clamp(x, TL.l / scale + r, TL.r / scale - r);
+    if (x > (TL.zoneX - 8) / scale - r && y > (TL.zoneY - 8) / scale - r) y = (TL.zoneY - 8) / scale - r;
+    return [x, y];
+  }
   if (x < 262 + r && y < 136 + r) y = 136 + r;   // Leben, Rüstung, Waffen oben links
   if (!practice()) {   // Rangliste unten links (Höhe wie in drawHud)
     const me = players[myIdx], ranked = [...players].sort((a, b) => b.score - a.score || a.deaths - b.deaths);
@@ -1946,7 +2203,7 @@ function drawCrosshair() {
   if (showBoard || (winner !== null && state === 'play')) return;   // über dem Punktestand kein Fadenkreuz
   const me = players[myIdx];
   if (!me || me.ai) return;
-  g.save(); g.translate(mouse.x, mouse.y);
+  g.save(); g.translate(mouse.x, mouse.y); g.scale(zeichenK(), zeichenK());
   g.strokeStyle = C.ink; g.lineWidth = 2; g.lineCap = 'round';
   g.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(dx * 5, dy * 5); g.lineTo(dx * 12, dy * 12); } g.stroke();
   g.fillStyle = pcol(myIdx); g.beginPath(); g.arc(0, 0, 2.2, 0, 7); g.fill();
@@ -1967,7 +2224,7 @@ function drawCrosshair() {
   // Leer geschossen: kleiner Hinweis am Fadenkreuz statt automatischem Wechsel
   if (!me.dead && me.wpn !== 'hammer' && me.ammo[me.wpn] <= 0) {
     g.font = '600 13px ' + SF; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = C.hot;
-    g.fillText('leer, Waffe mit 1 bis 6', 0, 16);
+    g.fillText(TL ? 'leer, oben andere Waffe' : 'leer, Waffe mit 1 bis 6', 0, 16);
   }
   g.restore();
 }
@@ -1975,6 +2232,7 @@ function drawCrosshair() {
 function drawHud() {
   const me = players[myIdx];
   if (!me) return;
+  if (TL) return drawHudTouch(me);
   // Glas hinter den Anzeigen (Apfel.glas: halbdurchsichtige Kapsel mit Lichtkante), damit sie über jeder Stelle der Höhle lesbar sind
   const note = (x, y, w, h, r = Math.min(h / 2, 22)) => Apfel.glas(g, x, y, w, h, r);
   // Leben, Rüstung und Waffen oben links
@@ -2038,46 +2296,11 @@ function drawHud() {
   }
 
   // Unten Mitte: der aktuelle Tipp
-  if (hintsOn && hint && !hint.wait && HINTS[hint.i] && !me.ai) {
-    const ok = hint.okT > 0, txt = hinweisText(HINTS[hint.i]), maxW = 560;
-    g.font = '500 16px ' + SF;
-    const lines = []; let line = '';
-    for (const word of txt.split(' ')) {
-      if (line && g.measureText(line + ' ' + word).width > maxW) { lines.push(line); line = word; } else line = line ? line + ' ' + word : word;
-    }
-    lines.push(line);
-    const bw = Math.max(...lines.map(l => g.measureText(l).width)) + 64, bh = lines.length * 22 + 44, bx = W / 2 - bw / 2, by = H - 24 - bh;
-    g.save(); g.globalAlpha = Math.min(1, hint.t * 3 + (ok ? 1 : 0));
-    note(bx, by, bw, bh, 24);
-    g.textAlign = 'center'; g.textBaseline = 'top';
-    g.font = '500 12px ' + SF; g.fillStyle = C.text2;
-    g.fillText('Tipp ' + (hint.i + 1) + ' von ' + HINTS.length + ' · H blendet die Tipps aus', W / 2, by + 12);
-    g.font = '500 16px ' + SF; g.fillStyle = ok ? C.F.gruen : C.ink;
-    lines.forEach((l, k) => g.fillText(l, W / 2, by + 32 + k * 22));
-    if (ok) {   // geschafft: grünes Häkchen
-      g.strokeStyle = C.F.gruen; g.lineWidth = 3.5; g.lineCap = 'round'; g.lineJoin = 'round';
-      g.beginPath(); g.moveTo(bx + 16, by + bh / 2 + 2); g.lineTo(bx + 22, by + bh / 2 + 8); g.lineTo(bx + 33, by + bh / 2 - 5); g.stroke();
-    }
-    g.restore();
-  }
+  drawTipp(me, W / 2, H - 24, 560, true);
 
   // Oben rechts: wer wen erwischt hat
   g.textBaseline = 'middle';
-  feed.forEach((f, k) => {
-    const y = 30 + k * 34, a = Math.min(1, (7 - f.t) * 2);
-    g.globalAlpha = a; g.font = '600 14px ' + SF; g.textAlign = 'right';
-    const vName = nameOf(players[f.v]), kName = f.k !== null ? nameOf(players[f.k]) : null;
-    let x = W - 28;
-    const fw = g.measureText(vName).width + 38 + (kName ? g.measureText(kName).width : 0) + 32;
-    note(W - 12 - fw, y - 14, fw, 28);
-    g.globalAlpha = a;
-    g.fillStyle = pcol(f.v); g.fillText(vName, x, y); x -= g.measureText(vName).width + 10;
-    if (f.w === 'death') { g.strokeStyle = C.hot; g.lineWidth = 2; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - 16, y + 4); g.lineTo(x - 11, y - 4); g.lineTo(x - 6, y + 4); g.lineTo(x - 1, y - 4); g.stroke(); }
-    else if (f.w === 'hook') { g.strokeStyle = C.ink; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.arc(x - 8, y, 6, -Math.PI * 0.6, Math.PI * 0.6); g.stroke(); }
-    else wpnGlyph(f.w, x - 9, y, 0.8, C.ink);
-    x -= 28;
-    if (kName) { g.fillStyle = pcol(f.k); g.fillText(kName, x, y); }
-  });
+  feed.forEach((f, k) => feedZeile(f, W - 12, 30 + k * 34));
   g.globalAlpha = 1;
 
   // Unten links: die drei Besten der Runde (bei Gleichstand vorn, wer seltener raus war).
@@ -2113,6 +2336,126 @@ function drawHud() {
   if (showBoard || (winner !== null && state === 'play')) drawBoard();
 }
 
+// Tipp: Glasblatt mittig um cx, oben oder (unten = true) unten an y. Liefert seine Lage oder null
+function drawTipp(me, cx, y, maxW, unten) {
+  if (!hintsOn || !hint || hint.wait || !HINTS[hint.i] || me.ai) return null;
+  const ok = hint.okT > 0, txt = hinweisText(HINTS[hint.i]);
+  g.font = '500 16px ' + SF;
+  const lines = []; let line = '';
+  for (const word of txt.split(' ')) {
+    if (line && g.measureText(line + ' ' + word).width > maxW) { lines.push(line); line = word; } else line = line ? line + ' ' + word : word;
+  }
+  lines.push(line);
+  const bw = Math.max(...lines.map(l => g.measureText(l).width)) + 64, bh = lines.length * 22 + 44, bx = cx - bw / 2, by = unten ? y - bh : y;
+  g.save(); g.globalAlpha = Math.min(1, hint.t * 3 + (ok ? 1 : 0));
+  Apfel.glas(g, bx, by, bw, bh, 24);
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  g.font = '500 12px ' + SF; g.fillStyle = C.text2;
+  g.fillText('Tipp ' + (hint.i + 1) + ' von ' + HINTS.length + (TL ? '' : ' · H blendet die Tipps aus'), cx, by + 12);
+  g.font = '500 16px ' + SF; g.fillStyle = ok ? C.F.gruen : C.ink;
+  lines.forEach((l, k) => g.fillText(l, cx, by + 32 + k * 22));
+  if (ok) {   // geschafft: grünes Häkchen
+    g.strokeStyle = C.F.gruen; g.lineWidth = 3.5; g.lineCap = 'round'; g.lineJoin = 'round';
+    const hx = bx - (TL ? 5 : 0);
+    g.beginPath(); g.moveTo(hx + 16, by + bh / 2 + 2); g.lineTo(hx + 22, by + bh / 2 + 8); g.lineTo(hx + 33, by + bh / 2 - 5); g.stroke();
+  }
+  g.restore();
+  return { x: bx, y: by, b: bw, h: bh };
+}
+// Eine Zeile „wer wen erwischt hat“, Mitte auf y: rechtsbündig an xr, mit links = true linksbündig an xr
+function feedZeile(f, xr, y, links) {
+  g.globalAlpha = Math.min(1, (7 - f.t) * 2); g.font = '600 14px ' + SF; g.textAlign = 'right'; g.textBaseline = 'middle';
+  const vName = nameOf(players[f.v]), kName = f.k !== null ? nameOf(players[f.k]) : null;
+  const fw = g.measureText(vName).width + 38 + (kName ? g.measureText(kName).width : 0) + 32;
+  if (links) xr += fw;
+  let x = xr - 16;
+  const a = g.globalAlpha;
+  Apfel.glas(g, xr - fw, y - 14, fw, 28, 14);
+  g.globalAlpha = a;
+  g.fillStyle = pcol(f.v); g.fillText(vName, x, y); x -= g.measureText(vName).width + 10;
+  if (f.w === 'death') { g.strokeStyle = C.hot; g.lineWidth = 2; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - 16, y + 4); g.lineTo(x - 11, y - 4); g.lineTo(x - 6, y + 4); g.lineTo(x - 1, y - 4); g.stroke(); }
+  else if (f.w === 'hook') { g.strokeStyle = C.ink; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.arc(x - 8, y, 6, -Math.PI * 0.6, Math.PI * 0.6); g.stroke(); }
+  else wpnGlyph(f.w, x - 9, y, 0.8, C.ink);
+  x -= 28;
+  if (kName) { g.fillStyle = pcol(f.k); g.fillText(kName, x, y); }
+}
+
+// Anzeigen mit dem Finger: in CSS-Pixeln an den Stellen aus touchLage(), über den Anzeigen liegen die Flächen zum Antippen
+function drawHudTouch(me) {
+  const bB = innerWidth, bH = innerHeight, mitte = (txt, x, y) => g.fillText(txt, x, y);
+  const note = (q, r = 22) => Apfel.glas(g, q.x, q.y, q.b, q.h, r);
+  g.save(); g.scale(1 / scale, 1 / scale);
+  // Leben und Rüstung
+  const L = TL.leben, hs = TL.herz / 19;
+  note(L);
+  for (let k = 0; k < T.hp; k++) { heartPath(L.x + 11 + (k + 0.5) * TL.herz, L.y + 15, hs); g.fillStyle = k < me.hp ? C.hot : C.F.fuell; g.fill(); }
+  for (let k = 0; k < T.armor; k++) { shieldPath(L.x + 11 + (k + 0.5) * TL.herz, L.y + 31, hs * 0.95); g.fillStyle = k < me.armor ? C.tape : C.F.fuell; g.fill(); }
+  // Waffen: die aktuelle auf grauer Kapsel, fehlende gedämpft; unten klein, wie viel Schuss noch drin sind
+  const wq = TL.waffen, z = wq.b / ORDER.length;
+  note(wq);
+  g.textAlign = 'center';
+  ORDER.forEach((w, k) => {
+    const cx = wq.x + (k + 0.5) * z, cy = wq.y + wq.h / 2, has = me.has[w], cur = me.wpn === w, zahl = has && w in me.ammo && w !== 'pistol';
+    if (cur) { g.fillStyle = C.F.fuell2; g.beginPath(); g.roundRect(cx - z / 2 + 3, cy - 19, z - 6, 38, 19); g.fill(); }
+    g.globalAlpha = has ? 1 : 0.35;
+    wpnGlyph(w, cx, cy - (zahl ? 5 : 0), 1.05, cur ? pcol(myIdx) : C.ink);
+    g.globalAlpha = 1;
+    if (zahl) { g.font = '600 11px ' + SF; g.textBaseline = 'middle'; g.fillStyle = me.ammo[w] ? C.ink : C.hot; mitte(String(me.ammo[w]), cx, cy + 12); }
+  });
+  // Zeit und Stand: die längste Fassung, die passt
+  const pq = TL.punkte, sorted = [...players].sort((a, b) => b.score - a.score || a.deaths - b.deaths), rank = sorted.indexOf(me) + 1;
+  const passt = (list, f) => { g.font = f; return list.find(t => g.measureText(t).width <= pq.b - 24) || list[list.length - 1]; };
+  const stand = passt(practice() ? ['ohne Gegner, ohne Zeit', 'ohne Zeit'] : ctf() ? [`Blau ${caps[0]} : ${caps[1]} Rot · bis ${CAPS}`, `Blau ${caps[0]} : ${caps[1]} Rot`, `${caps[0]} : ${caps[1]}`]
+    : [`Du: ${me.score} von ${T.frags} · Platz ${rank}`, `${me.score} von ${T.frags} · Platz ${rank}`, `${me.score} · Platz ${rank}`], '500 12px ' + SF);
+  const sek = Math.ceil(matchT), uhr = practice() ? 'Üben' : Math.floor(sek / 60) + ':' + String(sek % 60).padStart(2, '0');
+  const ping = net && net.role === 'client' && net.gotPong ? Math.round(net.rtt) + ' ms' : '';
+  const sw = g.measureText(stand).width;
+  g.font = '500 11px ' + MONO; let pw = ping ? g.measureText(ping).width + 8 : 0;
+  g.font = '600 17px ' + MONO; const uw = g.measureText(uhr).width;
+  if (uw + pw > pq.b - 24) pw = 0;
+  const kb = Math.min(pq.b, Math.max(84, sw + 28, uw + pw + 28)), kx = TL.hoch ? pq.x + pq.b - kb : clamp(bB / 2 - kb / 2, pq.x, pq.x + pq.b - kb), km = kx + kb / 2;
+  note({ x: kx, y: pq.y, b: kb, h: pq.h });
+  g.textBaseline = 'middle'; g.fillStyle = matchT < 30 && !practice() ? C.hot : C.ink; mitte(uhr, km - pw / 2, pq.y + 15);
+  if (pw) { g.font = '500 11px ' + MONO; g.fillStyle = net.rtt > 150 ? C.hot : C.text2; mitte(ping, km + uw / 2 + 4, pq.y + 16); }
+  g.font = '500 12px ' + SF; g.fillStyle = C.text2; mitte(stand, km, pq.y + 32);
+
+  // Darunter der Reihe nach: was mit den Flaggen ist, dann der Tipp
+  let y = TL.unten + 8;
+  const zeile = (txt, yy, f = '500 14px ' + SF) => { g.font = f; const b = g.measureText(txt).width + 32; note({ x: bB / 2 - b / 2, y: yy, b, h: 32 }, 16); g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'middle'; mitte(txt, bB / 2, yy + 16); };
+  if (flags.length && !showBoard) {
+    const mein = flags[teamOf(me)], fremd = flags[1 - teamOf(me)];
+    const txt = fremd.by === me ? 'Du trägst die Flagge, bring sie heim!' : mein.st === 'carried' ? 'Eure Flagge ist weg!' : fremd.st === 'carried' ? 'Dein Team trägt die Flagge' : state === 'count' || matchT > T.timeLimit - 4 ? 'Du bist ' + TEAMS[teamOf(me)] : '';
+    if (txt) { zeile(txt, y); y += 40; }
+  }
+  let tipp = null;
+  if (state === 'play' && !showBoard && winner === null) {
+    const k = 0.84, q = (g.save(), g.translate(bB / 2, y), g.scale(k, k), drawTipp(me, 0, 0, Math.min((bB - 24) / k - 64, 420)));
+    g.restore();
+    if (q) tipp = { x: bB / 2 + q.x * k, b: q.b * k, h: q.h * k };
+  }
+  touchTippWeg.hidden = !tipp;
+  if (tipp) {
+    Object.assign(touchTippWeg.style, { left: tipp.x + tipp.b - 41 + 'px', top: y - 3 + 'px' });
+    y += tipp.h + 8;
+  }
+  // Links oben: wer wen erwischt hat, die letzten drei; hochkant unter einem Tipp nur der letzte, auf kleinen Handys keiner
+  const wieviel = !(tipp && TL.hoch) ? 3 : bH < 640 ? 0 : 1;
+  const fy = TL.hoch || tipp && tipp.x < TL.l + 230 ? y : TL.unten + 8;
+  g.save(); g.translate(TL.l, fy); g.scale(0.86, 0.86);
+  feed.slice(Math.max(0, feed.length - wieviel)).forEach((f, k) => feedZeile(f, 0, 14 + k * 33, true));
+  g.restore(); g.globalAlpha = 1;
+
+  if (me.dead && winner === null) zeile('Erwischt, gleich geht’s weiter', blickY * scale + 56, '600 16px ' + SF);
+  else if (TL.hoch && state === 'count') zeile('Quer ist mehr Platz für die Daumen', blickY * scale + 56);
+  if (showBoard || (winner !== null && state === 'play')) {
+    // quer neben die Knöpfe rücken, wenn es eng ist; hochkant zwischen Anzeigen und Knöpfe
+    const ph = 84 + players.length * 40, k = Math.min(0.9, (TL.hoch ? bB - 24 : TL.zoneX - TL.l - 12) / 440, (TL.hoch ? TL.zoneY - TL.unten - 16 : bH - 24) / ph);
+    g.translate(TL.hoch ? bB / 2 : Math.min(bB / 2, TL.zoneX - 8 - 220 * k), TL.hoch ? (TL.unten + TL.zoneY) / 2 : bH / 2);
+    g.scale(k, k); g.translate(-W / 2, -H / 2); drawBoard();
+  }
+  g.restore();
+}
+
 // Punktestand (Tab halten, kurz vor dem Ende): Glasblatt wie ein Sheet, Rangliste wie im Game Center
 function drawBoard() {
   const rows = [...players].sort((a, b) => b.score - a.score || a.deaths - b.deaths);
@@ -2142,7 +2485,8 @@ function drawCount() {
   const n = Math.ceil(countT / 0.8), txt = countT > 0 ? String(n) : 'Los!';
   const f = countT > 0 ? (countT % 0.8) / 0.8 : 1 + countT / 0.6;
   g.save(); g.globalAlpha = Math.min(1, f * 2.5);
-  g.translate(W / 2, H / 2 - 140);
+  if (TL) { const k = 0.8 / scale; g.translate(W / 2, Math.max(TL.unten / scale + 74 * k, blickY - 130 * k)); g.scale(k, k); }
+  else g.translate(W / 2, H / 2 - 140);
   // Zoom nur ohne „Bewegung reduzieren“
   if (!(window.Apfel && Apfel.ruhig && Apfel.ruhig())) g.scale(0.85 + f * 0.15, 0.85 + f * 0.15);
   g.font = '700 76px ' + SF; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -2158,7 +2502,7 @@ function draw() {
   const wk = window.Apfel && Apfel.ruhig && Apfel.ruhig() ? 0 : shake;
   const sx = wk ? (R() - 0.5) * wk : 0, sy = wk ? (R() - 0.5) * wk : 0;
   g.setTransform(base, 0, 0, base, 0, 0);
-  g.fillStyle = getComputedStyle(document.body).backgroundColor; g.fillRect(0, 0, W, H);
+  g.fillStyle = TL ? C.tief : getComputedStyle(document.body).backgroundColor; g.fillRect(0, 0, W, H);   // mit dem Finger ist um die Karte Fels
   if (!mapCv) renderMap();
   g.save();
   g.translate(W / 2 + sx, H / 2 + sy); g.scale(ZOOM, ZOOM); g.translate(-cam.x, -cam.y);
@@ -2242,7 +2586,7 @@ function teardown() {
 }
 function leaveOnline(msg = '') {
   if (net) { netAll({ t: 'bye' }); if (net.conn) send(net.conn, { t: 'bye' }); }
-  teardown(); notice = msg; players = []; shots = [];
+  teardown(); Finger.drehbar(); notice = msg; players = []; shots = [];
   state = 'menu'; showCard('menu');
 }
 function openOnline() {
@@ -2477,7 +2821,7 @@ function beginClient(d) {
   });
   resetRound();
   shake = 0; winner = null; matchT = T.timeLimit; time = 0; net.snapAt = 0; Object.assign(net, { hist: [], vox: 0, voy: 0, base: Infinity, late: 0, ackAt: 0, errSince: 0, sent: net.sent || [], seq: net.seq || 0 });   // Abgleich der eigenen Figur von vorn
-  state = 'count'; countT = 2.4; ov.hidden = true;
+  state = 'count'; countT = 2.4; ov.hidden = true; touchZiel = null;
 }
 function applySnap(d) {
   if (!Array.isArray(d.p) || d.p.length !== players.length) return;
@@ -2723,20 +3067,23 @@ function showOnlineCard(kind) {
     myName = v; store('hakenschlag-name', myName);
   };
   on('back', () => leaveOnline());
-  on('leave', () => leaveOnline());
+  const imSpiel = (id, f) => tippe(card.querySelector('#' + id), e => { e.preventDefault(); f(); });   // mitten in der Runde
+  imSpiel('leave', () => leaveOnline());
   on('host', () => { keepName(); hostGame(); });
-  on('resume', () => { ov.hidden = true; });
+  imSpiel('resume', () => { ov.hidden = true; });
   // „Kurz raus?“ ist online die Pause: mit dem Controller liegt der Fokus gleich auf „Weiter“ (A, A verließe sonst das Spiel)
   const weiter = card.querySelector('#resume');
   if (weiter && padZuletzt) { weiter.focus({ preventScroll: true }); document.documentElement.classList.add('a-controller-fokus'); }
-  on('tolobby', () => toLobby());
-  on('heim', zurSpieleLobby);
-  on('start', () => { audioInit(); startMatch(); });
+  imSpiel('tolobby', () => toLobby());
+  imSpiel('heim', zurSpieleLobby);
+  if (kind === 'netmenu') tippeHeim(card.querySelector('a.home'));
+  on('start', () => { audioInit(); startMatch(); if (Finger.aktiv()) Finger.vollbild(); });
   const codeIn = card.querySelector('#codeIn');
   if (codeIn) {
     codeIn.addEventListener('input', () => { codeIn.value = codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
     codeIn.addEventListener('keydown', e => { if (e.key === 'Enter') { keepName(); joinGame(codeIn.value); } else if (e.key === 'Escape') leaveOnline(); });
-    on('join', () => { keepName(); joinGame(codeIn.value); });
+    // beim Freund beginnt die Runde ohne sein Zutun: ins Vollbild geht es deshalb schon hier
+    on('join', () => { keepName(); joinGame(codeIn.value); if (net && Finger.aktiv()) Finger.vollbild(); });
   }
   const nameIn = card.querySelector('#nameIn');
   if (nameIn) nameIn.addEventListener('keydown', e => { if (e.key === 'Escape') leaveOnline(); });
@@ -2754,7 +3101,15 @@ function showOnlineCard(kind) {
 
 // ================== Karten (Menü, Pause, Ende) ==================
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const keyTable = () => padZuletzt ? `
+const keyTable = () => Finger.aktiv() ? `
+  <ul class="keys">
+    <li><span>Laufen</span><span>links den Daumen auflegen und ziehen</span></li>
+    <li><span>Springen (2×)</span><span>links hochziehen oder Pfeil antippen</span></li>
+    <li><span>Schießen</span><span>Fadenkreuz ziehen, Tippen schießt in die letzte Richtung</span></li>
+    <li><span>Haken</span><span>Haken-Knopf ziehen und halten, Loslassen lässt los</span></li>
+    <li><span>Waffe</span><span>oben in der Leiste antippen</span></li>
+    <li><span>Punktestand</span><span>oben auf die Zeit tippen oder halten</span></li>
+  </ul>` : padZuletzt ? `
   <ul class="keys">
     <li><span>Laufen</span><span>linker Stick</span></li>
     <li><span>Springen (2×)</span><span><kbd>A</kbd> oder <kbd>L1</kbd></span></li>
@@ -2844,11 +3199,13 @@ function menuHinterZeigen(an) {
 }
 // Spiel startet (Ebene verschwindet): Kopie weg
 new MutationObserver(() => { if (ov.hidden) menuHinterZeigen(false); }).observe(ov, { attributes: true, attributeFilter: ['hidden'] });
+let kartenArt = '';
 function showCard(kind) {
   card.classList.toggle('plan-karte', kind === 'menu');   // Menü: ganze Seite wie die Einstellungen, sonst ein Sheet
   card.classList.toggle('a-sheet', kind !== 'menu');
   ov.classList.toggle('a-abdunkeln', kind !== 'menu');
-  card.classList.toggle('pause', kind === 'pause');
+  card.classList.toggle('pause', kind === 'pause'); card.classList.toggle('ende', kind === 'over');
+  if (kind !== kartenArt) { kartenArt = kind; ov.scrollTop = 0; }   // ein neues Blatt beginnt oben
   ov.classList.toggle('menue', kind === 'menu');
   // Online vor dem Spiel (Erstellen, Beitreten, Warten): das Sheet liegt über einer stillen Kopie des Menüs, nicht über
   // dem Spielfeld. Mitten im Spiel („Kurz raus?“) bleibt es über dem Spielfeld.
@@ -2885,17 +3242,19 @@ function showCard(kind) {
   ov.hidden = false;
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
   const goBtn = card.querySelector('#go');
-  if (goBtn) goBtn.addEventListener('click', e => {
+  if (goBtn) tippe(goBtn, () => {
     // wie bei der Leertaste: kurz nach dem Ende zählt ein Druck noch als Spieleingabe (z. B. A zum Springen), nicht als „Noch mal“
     if (kind === 'over' && performance.now() - overAt < 900) return;
-    e.currentTarget.blur(); audioInit(); kind === 'pause' ? resume() : startMatch();
+    goBtn.blur(); audioInit(); kind === 'pause' ? resume() : startMatch();
+    if (kind !== 'pause' && Finger.aktiv()) Finger.vollbild();
   });
   // mit dem Controller liegt der Fokus gleich auf „Weiter“ bzw. „Noch mal“: A drückt ihn, B ist Esc
   if (goBtn && padZuletzt && (kind === 'pause' || kind === 'over')) {
     goBtn.focus({ preventScroll: true });
     document.documentElement.classList.add('a-controller-fokus');
   }
-  const link = (id, f) => { const a = card.querySelector('#' + id); if (a) a.addEventListener('click', e => { e.preventDefault(); f(); }); };
+  const link = (id, f) => tippe(card.querySelector('#' + id), e => { e.preventDefault(); f(); });
+  if (kind !== 'menu') tippeHeim(card.querySelector('a.home'));
   link('restart', startMatch);
   link('tomenu', backToMenu);
   link('online', openOnline);
@@ -2957,7 +3316,7 @@ function tick(now, drawIt = true) {
   draw();
   viewEnd();
 }
-function frame(now) { padTick(now); tick(now); requestAnimationFrame(frame); }
+function frame(now) { padTick(now); touchTick(now); tick(now); requestAnimationFrame(frame); }
 showCard('menu');
 // Einladungslink: ?join=CODE tritt direkt bei (mit dem zuletzt benutzten Namen, wartet bis zu 5 Minuten auf den Gastgeber).
 // Lobby des Startmenüs (index.html): ?host=CODE eröffnet das Spiel mit genau dem Code, den der Freund schon hat, und startet, sobald er da ist.

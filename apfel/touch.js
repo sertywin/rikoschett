@@ -10,8 +10,9 @@
 //   Finger.tipp(el, fn)         Knopf zum Antippen statt onclick: geht auch, während andere Finger liegen (dann schickt der
 //                              Browser keinen Klick); Maus, Tastatur und Vorlesehilfen lösen wie gewohnt über den Klick aus
 //   Finger.loslassen()          alles loslassen (Pause, Spielende): nichts bleibt hängen, alle ende/aus laufen einmal
-//   Finger.vollbild()           Vollbild und Querformat, soweit das Gerät es kann (nur direkt nach einer Eingabe: Loslassen oder
-//                              Klick, nicht Aufsetzen); ist das Vollbild schon da, nur Querformat (braucht keine Eingabe)
+//   Finger.vollbild({ quer })   Vollbild und Querformat, soweit das Gerät es kann (nur direkt nach einer Eingabe: Loslassen oder
+//                              Klick, nicht Aufsetzen); ist das Vollbild schon da, nur Querformat (braucht keine Eingabe).
+//                              quer: false = ohne Querformat, für Spiele, die auch hochkant gut gehen
 //   Finger.drehbar()            Querformat wieder freigeben (zurück im Menü)
 // Jeder Finger gehört genau einem Element, beliebig viele Finger gleichzeitig.
 (function () {
@@ -120,6 +121,15 @@
     return s;
   };
 
+  // Nach einem Tipp schickt der Browser noch einen Klick an dieselbe Stelle. Hat der Tipp die Seite schon verändert
+  // (Blatt zu, Leiste da), träfe er, was jetzt dort liegt: einmal schlucken
+  var nachklick = null;
+  addEventListener('pointerdown', function () { nachklick = null; }, true);
+  addEventListener('click', function (e) {
+    var n = nachklick; nachklick = null;
+    if (!n || !e.isTrusted || performance.now() - n.zeit > 700 || Math.hypot(e.clientX - n.x, e.clientY - n.y) > 30) return;
+    if (!n.el.contains(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
   Finger.tipp = function (el, fn) {
     var zeit = -Infinity, id = null;
     el.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') id = e.pointerId; });
@@ -129,7 +139,7 @@
       id = null;
       var r = el.getBoundingClientRect();   // weggezogen und woanders losgelassen: kein Tipp
       if (e.clientX < r.left - 12 || e.clientX > r.right + 12 || e.clientY < r.top - 12 || e.clientY > r.bottom + 12) return;
-      zeit = performance.now(); fn(e);
+      zeit = performance.now(); nachklick = { el: el, x: e.clientX, y: e.clientY, zeit: zeit }; fn(e);
     });
     // der Klick, den der Browser nach einem einzelnen Tipp noch schickt, zählt nicht noch einmal
     el.addEventListener('click', function (e) { if (performance.now() - zeit > 700) fn(e); });
@@ -142,8 +152,8 @@
   // Safari zoomt mit zwei Fingern trotz touch-action: auf der Bildschirmsteuerung nicht
   document.addEventListener('gesturestart', function (e) { if (document.querySelector('.a-touch:not([hidden])')) e.preventDefault(); });
 
-  Finger.vollbild = function () {
-    var quer = function () { try { var p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(function () {}); } catch (e) {} };
+  Finger.vollbild = function (o) {
+    var quer = function () { if (o && o.quer === false) return; try { var p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(function () {}); } catch (e) {} };
     if (document.fullscreenElement) { quer(); return; }
     if (!html.requestFullscreen) return;   // iPhone kann kein Vollbild
     try { html.requestFullscreen({ navigationUI: 'hide' }).then(quer, function () {}); } catch (e) {}

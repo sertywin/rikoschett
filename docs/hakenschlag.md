@@ -49,6 +49,32 @@ Menü, Pause und Ende bedient die gemeinsame Controller-Steuerung aus `apfel.js`
 zurück, Start ist Los); in der Pause spielt Start weiter. Öffnen sich Pause oder Ende nach dem Controller, liegt der
 Fokus gleich auf „Weiter“ bzw. „Noch mal“. Tipps und die Tastentabelle zeigen dann die Controller-Tasten.
 
+## Finger
+Auf Handy und Tablet liegt die Steuerung auf dem Bildschirm (Baustein `apfel/touch.js`, hier Abschnitt „Finger“). Sie erscheint
+nur im laufenden Spiel und nur, solange mit dem Finger gespielt wird.
+
+| | |
+|---|---|
+| Laufen | links den Daumen auflegen und nach links oder rechts ziehen |
+| Springen (2×) | links hochziehen (für den Doppelsprung zurück zur Mitte und wieder hoch) oder rechts den Pfeil antippen |
+| Schießen | Fadenkreuz ziehen: wenig ziehen zielt nur, ab halbem Weg wird geschossen. Antippen schießt einmal in die letzte Richtung |
+| Haken | Haken-Knopf ziehen: ab 40 % des Wegs fliegt er, halten hält, loslassen lässt los. Ohne Ziehen halten oder antippen: letzte Richtung, zu Beginn schräg nach oben in Laufrichtung |
+| Waffe | oben in der Leiste antippen |
+| Punktestand | oben auf die Zeit tippen (3 Sekunden) oder halten |
+| Pause | Knopf oben links, online öffnet er „Kurz raus?“ |
+| Tipps ausblenden | × am Tipp |
+
+- Gezogen wird vom Aufsetzpunkt aus, nicht von der Knopfmitte, und der Nullpunkt kommt bei weitem Ziehen nach. Deshalb rechnen die
+  beiden Zielknöpfe selbst (`zielKnopf`) und nehmen nicht `Finger.stick` mit `fest`.
+- Wie beim Controller setzt das Ziel einen unsichtbaren Mauszeiger, Gehaltenes steht als `Touch…` in `held`. `touchTick` setzt beides
+  in jedem Bild neu; so bleibt bei Pause, Ende und Drehen nichts hängen, und der Online-Gast schickt dieselben Nachrichten.
+- **Bild:** Das Spiel füllt das ganze Fenster, quer wie hochkant. Zu sehen ist gleich viel Karte wie sonst (gleiche Fläche, andere
+  Form). Am Kartenrand fährt die Kamera weiter hinaus, damit die Figur nie unter den Daumen steht; hochkant steht sie über den Knöpfen.
+- `touchLage()` legt alle Maße an einer Stelle fest (mit den Rändern für Notch und Home-Balken), `drawHudTouch` zeichnet danach.
+- Die Knöpfe auf Pause, Ende und „Kurz raus?“ gehen auch, während der andere Daumen noch liegt (`tippe`). In den ersten 0,9 Sekunden
+  nach dem Rundenende nimmt das Blatt keinen Tipp an.
+- „Los geht’s“ schaltet, wo es geht, auf Vollbild im Querformat.
+
 ## Haken
 Fliegt bis 430 px. Hängt er an einem schwarzen Block, zieht er dich hin (und du kannst schwingen); am grauen Klebeband rutscht er ab. Trifft er einen Gegner, ziehst du ihn 1,25 s lang zu dir heran.
 
@@ -100,6 +126,8 @@ Im Menü „Online“ (Taste `O`): Namen eingeben, dann **Spiel erstellen** oder
 
 ## Tests
 `node tests/hakenschlag-e2e.mjs "file:///…/hakenschlag.html" [Filter]` – 34 Fälle in Edge headless: Karten, Waffen, Haken, Tempo, Üben, Tipps, Rangliste, Menü, Ton, Flagge erobern, Computer gegen Computer und elf Online-Fälle, davon zwei mit künstlicher Verzögerung mit echten Verbindungen (brauchen Internet).
+
+Bildschirmsteuerung, Profil und Controller: `node tests/alle.mjs hakenschlag`.
 
 ## Noch nicht drin
 - Teams frei wählen (bisher wechseln sie sich nach Platz ab)
