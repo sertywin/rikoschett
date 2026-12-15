@@ -5,7 +5,7 @@
 **Frage, die der Prototyp beantworten soll:** Macht es Spaß, wenn Schüsse nicht verletzen, sondern schubsen – und man nur verliert, wenn man aus der Arena fliegt?
 
 ## Kern
-- Zwei Kreise an einer Tastatur, eine Arena: ein festes Hauptpodest und drei Plattformen, durch die man von unten springen und mit „runter“ durchfallen kann.
+- Zwei Kreise an einem Gerät (Tastatur oder Touchscreen), eine Arena: ein festes Hauptpodest und drei Plattformen, durch die man von unten springen und mit „runter“ durchfallen kann.
 - Jeder Treffer erhöht den **Prozentwert** des Getroffenen. Je höher er ist, desto weiter fliegt man beim nächsten Treffer.
 - Raus ist, wer den Rand des Blatts verlässt. Jeder hat 3 Leben.
 - Eine Waffe, der **Schubser**: 6 Schuss pro Magazin, dann kurz nachladen. Rückstoß schiebt einen selbst ein Stück zurück.
@@ -22,14 +22,19 @@
 Gegen den Computer und online gehen beide Tastensätze für den einen Menschen. Auf der Siegkarte startet die Leertaste erst nach knapp einer Sekunde eine neue Runde, damit ein letzter Sprung nicht aus Versehen neu startet.
 
 ## Touch
-Auf Touch-Geräten (iPad, Handy) erscheint im laufenden Spiel eine Bildschirmsteuerung für den Menschen an diesem Gerät
-(offline Blau, online als Gast Rot): links ein Steuerfeld, das unter dem Daumen erscheint (zur Seite laufen, nach
-unten durchfallen und schräg nach unten schießen), rechts die runden Knöpfe Springen (halten springt höher,
-Doppelsprung) und Schießen (halten). Mehrere Finger gleichzeitig gehen. Intern legt sie eigene Codes in `held`
-(Tastensatz `TOUCH`), Springen und Durchfallen laufen über `spielDruck()` wie die Tasten, auch beim Online-Gast.
-Oben links gibt es im Spiel auf allen Geräten einen Pause-Knopf (wie Esc). Zu zweit an einem Touch-Gerät steuert
-der Touchscreen Blau; Rot braucht eine Tastatur, das Menü sagt das dazu. Die Tabelle „Steuerung“ zeigt auf
-Touch-Geräten die Bildschirmsteuerung statt der Tasten.
+Wer mit dem Finger spielt (`touchGeraet()` = `Finger.aktiv()` aus `apfel/touch.js`: zuletzt benutzt gewinnt, also auch am
+Notebook mit Touchscreen), bekommt im laufenden Spiel eine Bildschirmsteuerung:
+- **Allein und online:** Die linke Hälfte ist das Steuerfeld. Der Stick erscheint, wo der Daumen aufsetzt (ein leiser Ring
+  zeigt die Ruhelage): zur Seite laufen, nach unten durchfallen und schräg nach unten schießen. Rechts unten die Knöpfe
+  Pfeil (Springen, halten springt höher, Doppelsprung) und Fadenkreuz (Schießen, halten).
+- **Zu zweit an einem Gerät:** Blau hat die linke, Rot die rechte Bildschirmhälfte, außen das Steuerfeld, innen die Knöpfe in
+  der Spielerfarbe. Quer liegen sie nebeneinander unter dem Podest, hochkant übereinander unter dem Spielfeld.
+
+Beliebig viele Finger gleichzeitig. Intern sind es zwei weitere Tastensätze (`TOUCH`, `TOUCH2`), deren Codes in `held` stehen;
+Springen und Durchfallen laufen über `spielDruck()` wie die Tasten, auch beim Online-Gast. Der Punktestand liegt mit dem Finger
+oben statt unten, hochkant rückt das Spielfeld nach oben. Oben links gibt es im Spiel auf allen Geräten einen Pause-Knopf (wie
+Esc). In der Pause stehen die Knöpfe vor der Erklärung, und gleich nach dem Ende (0,6 s) zählt ein Tipp noch nicht. Die Tabelle
+„Steuerung“ zeigt mit dem Finger die Bildschirmsteuerung statt der Tasten.
 
 ## Waffen
 Der **Schubser** ist immer dabei. Alle 6–9 s fällt eine Waffenkarte auf eine zufällige Fläche (höchstens 2 gleichzeitig); drüberlaufen hebt sie auf, leer geht's zurück zum Schubser.

@@ -2,12 +2,13 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover">
 <title>Querschläger</title>
 <meta name="description" content="Blackjack mit Messer im Rücken: Alle spielen gegen den Dealer, aber jeder darf einem anderen seine niedrigste Karte zuschießen.">
 <script src="thema.js"></script>
 <link rel="stylesheet" href="schriften/schriften.css">
 <link rel="stylesheet" href="apfel/apfel.css">
+<link rel="stylesheet" href="apfel/touch.css">
 <script>
   // Demo: einheitliche Bedienung aller Spiele (nur mit ?demo im Link): Leertaste startet, „Noch mal“, Ansagen ohne Ausrufezeichen
   if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
@@ -24,7 +25,7 @@
   body{color:var(--a-label);font:400 17px/22px var(--a-schrift);letter-spacing:-.43px;min-height:100vh;background:var(--a-bg)}
   [hidden]{display:none !important}
 
-  .sheet{display:flex;flex-direction:column;width:100%;min-height:100vh;min-height:100dvh;padding:var(--a-leiste-platz) 20px 28px}
+  .sheet{display:flex;flex-direction:column;width:100%;min-height:100vh;min-height:100dvh;padding:var(--a-leiste-platz) max(20px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
   #start,#tisch{width:min(900px,100%);margin:0 auto}
   #start{width:min(640px,100%)}
   /* Leiste oben (apfel.css): Zurück links, rechts die Runde (Glas), daneben Hell/Dunkel */
@@ -148,7 +149,7 @@
   .online .code{display:inline-block;margin:4px 0 14px;padding:10px 22px;border-radius:16px;background:var(--a-fuell3);
     font:600 36px/44px var(--a-mono);letter-spacing:.2em;text-indent:.2em}
   .online .code:empty{display:none}
-  #link{display:block;width:100%;margin-bottom:4px;font:400 14px/20px var(--a-mono);letter-spacing:0}
+  #link{display:block;width:100%;margin-bottom:4px;font:400 16px/20px var(--a-mono);letter-spacing:0}   /* unter 16 px zoomt das iPhone beim Antippen hinein */
   .net-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
   .net-status{margin:0 !important;min-height:20px;font:400 15px/20px var(--a-schrift);color:var(--a-label2)}
   .net-status:empty{display:none}
@@ -181,10 +182,10 @@
   .actions .a-knopf{flex:1 1 auto}
 
   @media (max-width:720px){
-    .sheet{padding:var(--a-leiste-platz) 12px 20px}
+    .sheet{padding:var(--a-leiste-platz) max(12px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
     .block{padding:0 4px 4px}
     .block .kopf{padding:14px 10px 8px}
-    .zeile{grid-template-columns:minmax(0,1fr) 56px;grid-template-areas:"wer summe" "karten summe" "aktion aktion";gap:4px 8px;min-height:0;padding:12px 10px}
+    .zeile{grid-template-columns:minmax(0,1fr) 68px;grid-template-areas:"wer summe" "karten summe" "aktion aktion";gap:4px 8px;min-height:0;padding:12px 10px}
     .zeile .wer{grid-area:wer} .zeile .karten{grid-area:karten} .zeile .summe{grid-area:summe} .zeile .aktion{grid-area:aktion}
     .zeile.getroffen::after{left:10px;right:72px}
     .k{width:38px;height:54px;font-size:17px;margin-right:-6px;border-radius:9px}
@@ -196,6 +197,39 @@
     .hide-sm{display:none}
     .stand{padding:0 13px}
   }
+  /* ---------- Mit dem Finger ---------- */
+  #tisch{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  /* Auswahllisten: gezeichnet 34 hoch, getroffen 44 */
+  .a-touch-aktiv .popup{margin:-5px -5px -5px auto}
+  .a-touch-aktiv .popup select{height:44px;border:5px solid transparent;background-clip:padding-box}
+  .a-touch-aktiv .popup::after{right:17px}
+  @media (max-width:360px){.a-segmente.breit label{flex:1 1 auto}}   /* „Allein gegen Bots“ braucht mehr Platz als „Online“ */
+  @media (max-width:380px){
+    /* am Tisch nur das Haus, sonst liegt die Runde unter Hell/Dunkel */
+    body:has(#start[hidden]) .a-zurueck{flex:none;width:44px;padding:0;justify-content:center;font-size:0;gap:0}
+    .block .kopf b{font-size:17px;line-height:22px;letter-spacing:-.43px}
+    .zeile.dealer .summe{font-size:17px}
+  }
+  .zeile{scroll-margin:calc(var(--a-leiste-platz) + 8px) 0 12px}
+  /* Handy quer: jeder Platz in einer flachen Zeile, drei Spieler und der Dealer passen ohne Scrollen */
+  @media (max-height:500px) and (min-width:640px){
+    .a-touch-aktiv .sheet{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+    .a-touch-aktiv .block{padding-bottom:0}
+    .a-touch-aktiv .block .kopf{padding:8px 12px 2px}
+    .a-touch-aktiv .block .kopf b{font-size:15px;line-height:20px;letter-spacing:-.24px}
+    .a-touch-aktiv .zeile{grid-template-columns:minmax(96px,150px) minmax(0,1fr) 56px 300px;grid-template-areas:"wer karten summe aktion";gap:8px;min-height:64px;padding:4px 10px}
+    .a-touch-aktiv .zeile .wer{grid-area:wer} .a-touch-aktiv .zeile .karten{grid-area:karten} .a-touch-aktiv .zeile .summe{grid-area:summe;font-size:22px} .a-touch-aktiv .zeile .aktion{grid-area:aktion;gap:4px}
+    .a-touch-aktiv .zeile.dealer .summe{font-size:17px}
+    .a-touch-aktiv .zeile.getroffen::after{left:120px;right:320px}
+    .a-touch-aktiv .karten{min-height:54px}
+    .a-touch-aktiv .k{width:38px;height:54px;font-size:17px;margin-right:-8px;border-radius:9px}
+    .a-touch-aktiv .karten:has(.k:nth-child(5)) .k{margin-right:-16px}
+    .a-touch-aktiv .chip[data-einsatz]{min-width:40px;padding:0 6px}
+    .a-touch-aktiv .chip[data-einsatz]::before{inset:-4px -2px}
+    .a-touch-aktiv .chip.setzen{padding:0 11px}
+    .a-touch-aktiv .munition{flex-basis:auto}
+  }
+
   @media (prefers-reduced-motion:reduce){
     .k.neu,.k.geflogen,.zeile.getroffen::after,#ende{animation:none}
     .chip,.ziel{transition:none}
@@ -207,6 +241,7 @@
 <script src="lib/peerjs.min.js"></script>
 <script src="netz.js"></script>
 <script src="apfel/apfel.js"></script>
+<script src="apfel/touch.js"></script>
 </head>
 <body>
 <div class="a-leiste">
@@ -246,7 +281,7 @@
           <h3>Code bekommen?</h3>
           <p>Gib den Code deines Freundes ein.</p>
           <form class="code-row" id="joinForm">
-            <input type="text" class="a-feld" id="codeIn" maxlength="5" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Code deines Freundes">
+            <input type="text" class="a-feld" id="codeIn" maxlength="5" placeholder="Code" autocapitalize="characters" enterkeyhint="go" autocomplete="off" spellcheck="false" aria-label="Code deines Freundes">
             <button class="a-knopf zweit">Beitreten</button>
           </form>
         </div>
@@ -624,10 +659,30 @@ function verdrahten() {
   b.querySelectorAll('.setzen').forEach(el => el.onclick = () => waehle(+el.dataset.p, T.auswahl.einsatz[+el.dataset.p]));
   b.querySelectorAll('.karte').forEach(el => el.onclick = () => waehle(+el.dataset.p, true));
   b.querySelectorAll('.stehen').forEach(el => el.onclick = () => waehle(+el.dataset.p, false));
-  b.querySelectorAll('.ziel').forEach(el => el.onclick = () => { T.auswahl.ziel = +el.dataset.ziel; render(); });
+  b.querySelectorAll('.ziel').forEach(el => el.onclick = () => {
+    T.auswahl.ziel = +el.dataset.ziel; render();
+    // Handy: „schießen“ steht in der eigenen Zeile, die kann gerade aus dem Bild gescrollt sein
+    if (Finger.aktiv()) { const z = b.querySelector('.zeile.ich'); if (z) z.scrollIntoView({ block: 'nearest' }); }
+  });
   b.querySelectorAll('.schiessen').forEach(el => el.onclick = () => { if (T.auswahl.ziel != null) waehle(+el.dataset.p, T.auswahl.ziel); });
   b.querySelectorAll('.passen').forEach(el => el.onclick = () => waehle(+el.dataset.p, null));
 }
+
+// An einem Gerät tippen mehrere gleichzeitig: liegen zwei Finger, schickt der Browser keinen Klick, und jede Wahl baut den
+// Tisch neu auf, auch unter dem Finger des anderen. Deshalb löst der Finger beim Loslassen aus, wenn er noch auf demselben
+// Knopf liegt (am Schlüssel erkannt, nicht am Element). Der Klick danach zählt nicht noch einmal; Maus und Tastatur wie gewohnt.
+const knopfKey = b => b && !b.disabled ? [b.dataset.p, b.dataset.einsatz || b.dataset.ziel, ...['setzen', 'karte', 'stehen', 'schiessen', 'passen', 'ziel'].filter(k => b.classList.contains(k))].join('|') : null;
+const getippt = new Map();
+let tippZeit = -Infinity;
+$('block').addEventListener('pointerdown', e => { const k = e.pointerType !== 'mouse' && knopfKey(e.target.closest('button')); if (k) getippt.set(e.pointerId, k); });
+addEventListener('pointercancel', e => getippt.delete(e.pointerId));   // wurde ein Scrollen daraus
+addEventListener('pointerup', e => {
+  const k = getippt.get(e.pointerId); getippt.delete(e.pointerId);
+  const unten = k && document.elementFromPoint(e.clientX, e.clientY), b = unten && unten.closest('#block button');
+  if (!b || knopfKey(b) !== k) return;
+  tippZeit = performance.now(); b.onclick();
+});
+$('block').addEventListener('click', e => { if (e.detail > 0 && performance.now() - tippZeit < 700) e.stopPropagation(); }, true);
 
 function zeigeEnde() {
   const s = T.s, sieger = Q.sieger(s);

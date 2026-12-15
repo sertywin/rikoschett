@@ -173,6 +173,51 @@ test('Touch: Plus gedrückt halten wiederholt, ein Tipp zählt einmal', () => {
     G(`window.__k0 = k; document.getElementById('plus').click()`); eq(faktor(), 1, 'Klick ohne Zeiger');
   } finally { G(`halten = null`); }
 });
+// Finger spielen: in der Seite gilt Finger.aktiv() als wahr und <html> trägt a-touch-aktiv, Fenster in Handygröße
+const mitFinger = (w, h, fn) => {
+  const alt = frame.style.cssText;
+  G(`window.__aktiv = Finger.aktiv; Finger.aktiv = () => true; document.documentElement.classList.add('a-touch-aktiv')`);
+  frame.style.width = w + 'px'; frame.style.height = h + 'px';
+  try { fn(); } finally {
+    frame.style.cssText = alt;
+    G(`Finger.aktiv = __aktiv; document.documentElement.classList.remove('a-touch-aktiv'); drag = null; toStart()`);
+  }
+};
+const runde = m => G(`document.querySelector('input[name=mode][value="${m}"]').checked = true; startGame(); relayout()`);
+for (const [w, h] of [[844, 390], [667, 375], [390, 844], [320, 568], [1024, 768], [768, 1024]])
+  test(`Touch: eine Runde passt ohne Scrollen auf ${w}×${h}`, () => mitFinger(w, h, () => {
+    runde(2);
+    const r = G(`(() => { const b = id => document.getElementById(id).getBoundingClientRect(); return { hoch: document.documentElement.scrollHeight, breit: document.documentElement.scrollWidth, lock: b('lock').bottom, plus: b('plus').height, buehne: [b('stage').width, b('stage').height] }; })()`);
+    ok(r.hoch <= h && r.breit <= w, 'Seite scrollt: ' + r.breit + '×' + r.hoch);
+    ok(r.lock <= h, 'Festlegen unter dem Rand'); ok(r.plus >= 44, 'Plus zu klein: ' + r.plus);
+    ok(r.buehne[0] >= 280 && r.buehne[1] >= 200, 'Spielfläche zu klein: ' + r.buehne);
+  }));
+for (const [w, h] of [[844, 390], [667, 375], [1024, 768]])
+  test(`Touch: das Ergebnis passt auf ${w}×${h}, Weiter ist sofort zu sehen`, () => mitFinger(w, h, () => {
+    runde(2); G(`lockIn(); lockIn(); relayout(); document.getAnimations().forEach(a => a.effect.getTiming().iterations === Infinity || a.finish())`);
+    const r = G(`(() => { const b = document.getElementById('next').getBoundingClientRect(); return { hoch: document.documentElement.scrollHeight, u: b.bottom, r: b.right, l: document.getElementById('lines').getBoundingClientRect().top - document.getElementById('revealUi').getBoundingClientRect().top }; })()`);
+    ok(r.hoch <= h, 'Seite scrollt: ' + r.hoch); ok(r.u <= h && r.r <= w, 'Weiter außerhalb'); ok(r.l >= 8, 'Ergebnis oben abgeschnitten');
+  }));
+test('Touch: neben dem Griff anfassen verändert die Größe nicht, ziehen schon; ein zweiter Finger stört nicht', () => mitFinger(667, 375, () => {
+  runde(1);
+  const zieh = (typ, id, x, y) => G(`(() => { const p = new DOMPoint(${x}, ${y}); (document.elementFromPoint(p.x, p.y) || stage).dispatchEvent(new PointerEvent('${typ}', { pointerId: ${id}, clientX: p.x, clientY: p.y, bubbles: true, pointerType: 'touch' })); })()`);
+  G(`window.__cap = stage.setPointerCapture; window.__has = stage.hasPointerCapture; window.__c = new Set(); stage.setPointerCapture = i => __c.add(i); stage.hasPointerCapture = i => __c.has(i)`);
+  try {
+    const g = G(`(() => { const r = document.querySelector('.knob').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`), k0 = G('k');
+    zieh('pointerdown', 1, g[0] + 22, g[1] - 22); eq(G('drag && drag.which'), 'size', 'Griff von außen nicht zu fassen');
+    zieh('pointermove', 1, g[0] + 22, g[1] - 22); ok(Math.abs(G('k') / k0 - 1) < 0.002, 'Größe springt beim Anfassen: ' + G('k') / k0);
+    zieh('pointermove', 1, g[0] + 2, g[1] + 2); const k1 = G('k'); ok(k1 < k0, 'Ziehen ohne Wirkung');
+    zieh('pointerdown', 2, g[0] - 5, g[1] + 10); zieh('pointermove', 2, 50, 300); eq(G('k'), k1, 'zweiter Finger zieht mit');
+    zieh('pointerup', 2, 50, 300); ok(G('!!drag'), 'zweiter Finger beendet das Ziehen');
+    zieh('pointerup', 1, g[0], g[1]); ok(!G('drag'), 'Ziehen endet nicht');
+  } finally { G(`stage.setPointerCapture = __cap; stage.hasPointerCapture = __has`); }
+}));
+test('Touch: Doppeltipp auf Festlegen legt nicht für beide fest', () => mitFinger(390, 844, () => {
+  runde(2); G(`letzterTipp = -Infinity`);
+  G(`$('lock').click(); $('lock').click()`); eq(G(`[cur.step, cur.phase]`), [1, 'guess']);
+  G(`letzterTipp -= 600; $('lock').click()`); eq(G(`cur.phase`), 'reveal');
+  G(`$('next').click()`); eq(G(`round`), 0, 'Ergebnis übersprungen');
+}));
 test('Großer Bildschirm: Menü größer und breiter, weniger leere Fläche', () => {
   const alt = [frame.style.width, frame.style.height];
   try {

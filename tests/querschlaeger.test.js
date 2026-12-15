@@ -323,4 +323,40 @@ test('Touch: Hover nur mit Mauszeiger', () => {
     return raus; })()`);
   eq(draussen, [], 'Hover außerhalb von (hover: hover)');
 });
+// Finger spielen: Finger.aktiv() gilt als wahr, <html> trägt a-touch-aktiv, Fenster in Handygröße
+const mitFinger = (w, h, fn) => {
+  const alt = frame.style.cssText;
+  G(`window.__aktiv = Finger.aktiv; Finger.aktiv = () => true; document.documentElement.classList.add('a-touch-aktiv')`);
+  frame.style.width = w + 'px'; frame.style.height = h + 'px';
+  try { fn(); } finally { frame.style.cssText = alt; G(`Finger.aktiv = __aktiv; document.documentElement.classList.remove('a-touch-aktiv')`); }
+};
+const tippQ = (typ, id, sel) => G(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('${typ}', { pointerId: ${id}, clientX: x, clientY: y, bubbles: true, pointerType: 'touch' })); })()`);
+test('Touch: zwei tippen an einem Gerät gleichzeitig, beide Wahlen zählen und keine doppelt', () => mitFinger(390, 844, () => {
+  G(`starte({ modus: 'geraet', menschen: 2, bots: 0, seed: 7 }); scrollTo(0, 0)`);
+  const A = '[data-einsatz="20"][data-p="0"]', B = '[data-einsatz="15"][data-p="1"]';
+  tippQ('pointerdown', 1, A); tippQ('pointerdown', 2, B);
+  tippQ('pointerup', 1, A);   // baut den Tisch neu auf, der andere Finger liegt noch
+  tippQ('pointerup', 2, B);
+  eq(G(`T.auswahl.einsatz.slice(0, 2)`), [20, 15]);
+  tippQ('pointerdown', 1, '.setzen[data-p="0"]'); tippQ('pointerup', 1, '.setzen[data-p="0"]');
+  eq(G(`!!T.gewaehlt[0] && !T.gewaehlt[1] && T.s.phase`), 'einsatz');
+  // der Klick, den der Browser nach einem einzelnen Tipp noch schickt, trifft jetzt etwas anderes und zählt nicht
+  G(`document.querySelector('.setzen[data-p="1"]').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))`);
+  ok(G(`!T.gewaehlt[1]`), 'Klick nach dem Tipp zählt noch einmal');
+  // weggezogen und auf einem anderen Knopf losgelassen: nichts
+  tippQ('pointerdown', 2, B); tippQ('pointerup', 2, '.setzen[data-p="1"]'); ok(G(`!T.gewaehlt[1]`), 'Loslassen auf einem anderen Knopf zählt');
+}));
+test('Touch: Handy quer zeigt Dealer und drei Spieler ohne Scrollen, Auswahllisten 44 hoch', () => {
+  for (const [w, h] of [[667, 375], [844, 390]]) mitFinger(w, h, () => {
+    G(`starte({ modus: 'geraet', menschen: 3, bots: 0, seed: 7 })`);
+    ok(G(`document.documentElement.scrollHeight`) <= h, w + '×' + h + ': ' + G(`document.documentElement.scrollHeight`));
+    ok(G(`[...document.querySelectorAll('.zeile')].every(z => z.scrollWidth <= z.clientWidth + 1)`), 'Zeile läuft über');
+  });
+  mitFinger(320, 568, () => {
+    G(`T = null; zeigeStart('allein')`);
+    ok(G(`document.getElementById('bots').getBoundingClientRect().height`) >= 44, 'Auswahlliste zu niedrig');
+    ok(G(`[...document.querySelectorAll('.a-segmente span')].every(s => s.scrollWidth <= s.clientWidth)`), 'Modus abgeschnitten');
+  });
+});
 test('aufräumen', () => { G(`T = null`); speicherLeeren(); });

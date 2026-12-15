@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover">
 <title>Spieleabend</title>
 <meta name="description" content="Spiele für den Abend: Formklau, Rikoschett, Größen schätzen und Hakenschlag. An einem Gerät oder online mit Freunden.">
 <script src="thema.js"></script>
@@ -37,7 +37,8 @@
   .konto-name:empty,.konto:has(> .avatar[hidden]) .konto-name{display:none}
   .konto:has(> .a-menue:not([hidden])) .konto-name{visibility:hidden}
   /* Einstellungen: Sheet mittig über abgedunkeltem Grund */
-  .einst{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;box-sizing:border-box}
+  .einst{position:fixed;inset:0;z-index:50;display:grid;place-items:center;box-sizing:border-box;
+    padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
   .einst[hidden]{display:none}
   .einst .a-sheet{width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:20px 20px 24px}
   .einst-kopf{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:0 0 16px}
@@ -99,7 +100,7 @@
   .go{margin-top:auto;padding-top:14px;display:flex;align-items:center;gap:8px}
   .sheet p.marken{flex:1;min-width:0;margin:0;font:400 12px/16px var(--a-schrift);letter-spacing:0;color:var(--a-label2)}
   .go .a-knopf.laden{flex:none;pointer-events:none}
-  .sheet:hover .go .a-knopf.laden{background:var(--a-fuell2)}
+  @media (hover:hover){.sheet:hover .go .a-knopf.laden{background:var(--a-fuell2)}}
   :root:root.ui-neu .karte-kopf kbd{display:none}
 
   /* ---------- Szenen (Spielfarben aus apfel.css) ---------- */
@@ -112,10 +113,10 @@
   .fk .hand{fill:none;stroke:var(--p1);stroke-width:1.75;stroke-linecap:round;stroke-dasharray:3 6;opacity:.8}
   .fk .grab{transition:transform .4s var(--a-feder)}
   .fk .grab .free{transition:fill .2s var(--a-feder) .2s,stroke .2s var(--a-feder) .2s}
-  .sheet:hover .fk .grab,.sheet.on .fk .grab{transform:translate(-84px,28px)}
-  .sheet:hover .fk .grab .free,.sheet.on .fk .grab .free{fill:var(--p1-soft);stroke:var(--p1)}
+  .sheet.on .fk .grab{transform:translate(-84px,28px)} @media (hover:hover){.sheet:hover .fk .grab{transform:translate(-84px,28px)}}
+  .sheet.on .fk .grab .free{fill:var(--p1-soft);stroke:var(--p1)} @media (hover:hover){.sheet:hover .fk .grab .free{fill:var(--p1-soft);stroke:var(--p1)}}
   .sheet .fk .hand{transition:opacity .2s var(--a-feder)}
-  .sheet:hover .fk .hand,.sheet.on .fk .hand{opacity:0}
+  .sheet.on .fk .hand{opacity:0} @media (hover:hover){.sheet:hover .fk .hand{opacity:0}}
 
   .rk .wall{fill:none;stroke:var(--a-label);stroke-width:3;stroke-linejoin:round}
   .rk .block{fill:var(--a-label)}
@@ -152,8 +153,8 @@
   .gs .knob{fill:var(--a-flaeche);stroke:var(--p2);stroke-width:2.5}
   .gs .grow{transform-origin:150px 180px;transform:scale(.6);transition:transform .4s var(--a-feder)}
   .gs .knob{transition:transform .4s var(--a-feder)}
-  .sheet:hover .gs .grow,.sheet.on .gs .grow{transform:scale(1)}
-  .sheet:hover .gs .knob,.sheet.on .gs .knob{transform:translate(40.9px,-56px)}
+  .sheet.on .gs .grow{transform:scale(1)} @media (hover:hover){.sheet:hover .gs .grow{transform:scale(1)}}
+  .sheet.on .gs .knob{transform:translate(40.9px,-56px)} @media (hover:hover){.sheet:hover .gs .knob{transform:translate(40.9px,-56px)}}
 
   .hk .earth{fill:color-mix(in srgb,var(--sz) 30%,var(--a-label))}
   :root[data-theme="dark"] .hk .earth{fill:color-mix(in srgb,var(--sz) 42%,var(--a-grau3))}
@@ -167,8 +168,8 @@
   .hk .heart{fill:var(--a-rot);stroke:var(--a-flaeche);stroke-width:1.5;stroke-linejoin:round}
   .hk .swing{transform-box:view-box;transform-origin:214px 44px;transition:transform .4s var(--a-feder)}
   .hk .upright{transform-box:fill-box;transform-origin:center;transition:transform .4s var(--a-feder)}
-  .sheet:hover .hk .swing,.sheet.on .hk .swing{transform:rotate(-38deg)}
-  .sheet:hover .hk .upright,.sheet.on .hk .upright{transform:rotate(38deg)}
+  .sheet.on .hk .swing{transform:rotate(-38deg)} @media (hover:hover){.sheet:hover .hk .swing{transform:rotate(-38deg)}}
+  .sheet.on .hk .upright{transform:rotate(38deg)} @media (hover:hover){.sheet:hover .hk .upright{transform:rotate(38deg)}}
 
   .plan-tasten{display:flex;align-items:center;gap:6px;margin:14px 16px 0;font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2)}
   .plan-tasten kbd + span{margin-right:12px}
@@ -302,7 +303,7 @@
   /* Farbwahl: die Figur jeder Farbe (eigene Form je Farbe), gewählt mit Ring in ihrer Farbe */
   .farben button{position:relative;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;display:grid;place-items:center;
     transition:transform .3s var(--a-druck),box-shadow .2s var(--a-feder)}
-  .farben button:hover{transform:scale(1.08)}
+  @media (hover:hover){.farben button:hover{transform:scale(1.08)}}
   .farben button:active{transform:scale(.92)}
   .farben button[aria-checked="true"]{box-shadow:0 0 0 3px var(--a-flaeche),0 0 0 5.5px var(--k,var(--c))}
   .farben button:focus-visible{outline:4px solid var(--a-fokus);outline-offset:4px}
@@ -340,14 +341,26 @@
     .inv-join .zeile-text{display:none}
     .invite #codeIn{max-width:none}
   }
+  /* ---------- Mit dem Finger: keine Tastenhinweise, Felder 44 hoch und ab 16 px Schrift (sonst zoomt das iPhone hinein) ---------- */
+  .a-touch-aktiv .plan-tasten,:root:root.a-touch-aktiv .karte-kopf kbd{display:none}
+  .a-touch-aktiv .invite #codeIn,.a-touch-aktiv .invite #link{height:44px}
+  .a-touch-aktiv .invite #link{font-size:16px}
+  /* Einstellungen: Titel und Fertig bleiben beim Scrollen stehen (am Handy quer läge Fertig sonst schnell außerhalb) */
+  .einst .a-sheet{overscroll-behavior:contain}
+  .a-touch-aktiv .einst .a-sheet{padding-top:0}
+  .a-touch-aktiv .einst-kopf{position:sticky;top:0;z-index:2;margin:0 -20px 8px;padding:12px 20px 8px;background:color-mix(in srgb,var(--a-bg) 94%,transparent)}
+  .einst #einstSpiele > .a-kopf{margin-top:28px}
+  @media (max-width:360px){.einst .a-segmente.breit label{flex:1 1 auto}}   /* „Automatisch“ braucht mehr Platz als „Hell“ */
 </style>
 <script src="lib/peerjs.min.js"></script>
 <script src="profil.js"></script>
 <!-- Menü-Bausteine (plan.css/plan.js), darüber das Apple-Aussehen (apfel/, nach plan.css/plan.js laden) -->
 <link rel="stylesheet" href="plan.css">
 <link rel="stylesheet" href="apfel/apfel.css">
+<link rel="stylesheet" href="apfel/touch.css">
 <script src="plan.js"></script>
 <script src="apfel/apfel.js"></script>
+<script src="apfel/touch.js"></script>
 </head>
 <body>
 <div class="a-leiste" id="leiste"></div>
@@ -522,7 +535,7 @@
           <span class="ikone" id="ikoneJoin" style="--c:var(--a-gruen)"></span>
           <form id="joinForm">
             <span class="zeile-text"><span class="a-headline">Code bekommen?</span></span>
-            <input class="a-feld" type="text" id="codeIn" maxlength="5" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Code deines Freundes">
+            <input class="a-feld" type="text" id="codeIn" maxlength="5" placeholder="Code" autocapitalize="characters" enterkeyhint="go" autocomplete="off" spellcheck="false" aria-label="Code deines Freundes">
             <button class="a-knopf klein zweit">Beitreten</button>
           </form>
         </div>
@@ -586,7 +599,7 @@
         <div class="a-zeile" id="einstController">Kein Controller verbunden</div>
         <button type="button" class="a-zeile mehr" id="einstBelegung">Tastenbelegung</button>
       </div>
-      <p class="a-kopf-fuss">Drück eine Taste am Controller, damit das iPad ihn erkennt.</p>
+      <p class="a-kopf-fuss">Drück eine Taste am Controller, damit er erkannt wird.</p>
     </div>
     <div class="einst-seite" id="einstBelegungSeite" hidden>
       <div class="einst-kopf"><button type="button" class="a-knopf text einst-zurueck" id="einstZurueck">Einstellungen</button></div>
@@ -1257,6 +1270,7 @@
     setTimeout(step, 600); // kurz alle Stempel zeigen, dann auslosen
   }
 
+  const tippWort = () => Finger.aktiv() ? 'Tipp' : 'Klick';
   function renderVotes() {
     const l = lobby, on = !!(l && l.connected);
     document.body.dataset.role = on ? l.role : '';
@@ -1282,13 +1296,14 @@
       : mine && profilAn() ? ['Deine Stimme: ' + GAMES[mine].name, 'Noch ' + open + (open === 1 ? ' überlegt' : ' überlegen') + '. Bis alle abgestimmt haben, kann jeder noch umstimmen.']
       : mine ? ['Deine Stimme: ' + GAMES[mine].name, many ? 'Noch ' + open + (open === 1 ? ' überlegt' : ' überlegen') + '. Bis alle abgestimmt haben, kannst du noch umstimmen.'
         : 'Dein Freund überlegt noch. Bis er abstimmt, kannst du noch umstimmen.']
-      : othersVoted ? [many ? voted + ' von ' + n + ' haben abgestimmt' : 'Dein Freund hat abgestimmt', 'Jetzt du: Klick oben auf das Spiel, das du spielen willst.']
-      : profilAn() ? ['Verbunden, stimmt ab', 'Klick oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme, und ihr seht gleich, wer wofür ist. Bis alle abgestimmt haben, kann jeder noch umstimmen. Die meisten Stimmen gewinnen, bei Gleichstand entscheidet der Zufall.']
-      : ['Verbunden, stimmt ab', many ? 'Klick oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme; was die anderen gewählt haben, seht ihr erst, wenn alle abgestimmt haben. Die meisten Stimmen gewinnen, bei Gleichstand entscheidet der Zufall.'
-        : 'Klick oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme, und was der andere gewählt hat, seht ihr erst, wenn beide abgestimmt haben.'];
+      : othersVoted ? [many ? voted + ' von ' + n + ' haben abgestimmt' : 'Dein Freund hat abgestimmt', 'Jetzt du: ' + tippWort() + ' oben auf das Spiel, das du spielen willst.']
+      : profilAn() ? ['Verbunden, stimmt ab', tippWort() + ' oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme, und ihr seht gleich, wer wofür ist. Bis alle abgestimmt haben, kann jeder noch umstimmen. Die meisten Stimmen gewinnen, bei Gleichstand entscheidet der Zufall.']
+      : ['Verbunden, stimmt ab', many ? tippWort() + ' oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme; was die anderen gewählt haben, seht ihr erst, wenn alle abgestimmt haben. Die meisten Stimmen gewinnen, bei Gleichstand entscheidet der Zufall.'
+        : tippWort() + ' oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme, und was der andere gewählt hat, seht ihr erst, wenn beide abgestimmt haben.'];
     $('voteTitle').textContent = title; $('voteHint').textContent = hint;
   }
 
+  Finger.beiWechsel(() => renderVotes());   // „Tipp“ statt „Klick“
   // Tastatur: F startet Formklau, R startet Rikoschett, G startet Größen schätzen, H startet Hakenschlag (in der Lobby: abstimmen), Pfeiltasten wechseln das Blatt
   const sheets = [...document.querySelectorAll('.sheet')];
   // Blätter, die gerade zu sehen sind (Spiele mit demo: true nur in der Demo)
@@ -1465,8 +1480,13 @@
     const box = $('profil'), p = Profil.laden();
     const farbe = p ? p.farbe : schildFarbe || LOBBY_REIHE.find(k => !belegteFarben().includes(k)) || 'blau';
     const alt = box.querySelector('.schild');
-    // tippt man gerade, nur Farben auffrischen – sonst ginge der Entwurf verloren
-    if (alt && alt.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') { schildFarben(alt, farbe); return; }
+    // Steht das Schild schon, wird es nur aufgefrischt: Tippt man nach dem Namen gleich auf eine Farbe, speichert das Feld den
+    // Namen beim Verlassen, und ein neu gebauter Farbknopf bekäme den Tipp nicht mehr. Ein Entwurf im Feld bleibt stehen.
+    if (alt) {
+      const feld = alt.querySelector('input');
+      if (feld !== document.activeElement) feld.value = p ? p.name : '';
+      schildFarben(alt, farbe); return;
+    }
     const sch = document.createElement('div'); sch.className = 'schild a-gruppe';
     const zeile = document.createElement('div'); zeile.className = 'zeile';
     const av = document.createElement('span'); av.className = 'avatar'; av.setAttribute('aria-hidden', 'true');
