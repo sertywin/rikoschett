@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover">
 <title>Rikoschett</title>
 <script src="thema.js"></script>
 <link rel="stylesheet" href="schriften/schriften.css">
@@ -11,6 +11,29 @@
      Das Spielfeld füllt den Bildschirm: Hintergrund wie die Zeichenfläche, damit bei abweichendem
      Seitenverhältnis kein Rand sichtbar ist */
   html,body{margin:0;height:100%;background:var(--a-bg);overflow:hidden}
+  /* Bildschirmsteuerung: Lage der Felder und Knöpfe. Allein gehört die ganze linke Hälfte dem Daumen, zu zweit je das
+     äußere Viertel; die Schussknöpfe liegen dort, wo der andere Daumen ist. .mitte: Pause unten, wenn oben kein Rand frei ist */
+  #touchFeld0{left:0;top:64px;bottom:0;width:50%}
+  #touchFeld1{right:0;top:64px;bottom:0;width:27%}
+  #touchFeuer0{right:max(28px,calc(env(safe-area-inset-right) + 12px));bottom:max(36px,calc(env(safe-area-inset-bottom) + 20px));width:96px;height:96px}
+  /* Trefferfläche größer als der Knopf: der Daumen rutscht im Eifer */
+  #touch .a-touch-knopf::after{content:"";position:absolute;inset:-32px;border-radius:50%}
+  #touch.zwei .a-touch-knopf::after{inset:-10px}
+  #touch.zwei #touchFeld0{width:27%}
+  #touch.zwei #touchFeuer0{right:auto;left:calc(27% + 12px)}
+  #touch.zwei #touchFeuer1{right:calc(27% + 12px);bottom:max(36px,calc(env(safe-area-inset-bottom) + 20px))}
+  #touch.zwei .a-touch-knopf{width:84px;height:84px}
+  #touch.zwei #touchFeuer0{color:var(--touch-p1)} #touch.zwei #touchFeuer1{color:var(--touch-p2)}
+  /* zu zweit hochkant: nebeneinander ist kein Platz. Jeder hat unten in seiner Hälfte das Steuerfeld, darüber das Fadenkreuz */
+  @media (orientation:portrait){
+    #touch.zwei #touchFeld0,#touch.zwei #touchFeld1{top:auto;width:50%;height:calc(20vh + env(safe-area-inset-bottom))}
+    #touch.zwei #touchFeuer0,#touch.zwei #touchFeuer1{bottom:calc(20vh + env(safe-area-inset-bottom) + 14px)}
+    #touch.zwei #touchFeuer0{left:calc(25% - 42px)}
+    #touch.zwei #touchFeuer1{right:calc(25% - 42px)}
+  }
+  #touchPause{left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top))}
+  #touchPause.mitte{left:calc(50% - 22px);top:auto;bottom:max(8px,env(safe-area-inset-bottom))}
+  .a-touch-aktiv .mit-tasten{display:none}
   /* touch-action: das Wischen im Menü (Hochformat) scrollt das Canvas selbst */
   canvas{position:absolute;inset:0;margin:auto;display:block;touch-action:none}
   /* Online-Lobby: dunkelt das Spiel ab (.a-abdunkeln aus apfel.css), das Sheet liegt in der Mitte */
@@ -61,11 +84,22 @@
 <script>if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');</script>
 <link rel="stylesheet" href="plan.css">
 <link rel="stylesheet" href="apfel/apfel.css">
+<link rel="stylesheet" href="apfel/touch.css">
 <script src="plan.js"></script>
 <script src="apfel/apfel.js"></script>
+<script src="apfel/touch.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
+<!-- Bildschirmsteuerung (apfel/touch.js): allein links Steuerfeld, rechts Schießen; zu zweit an einem Gerät je eine Hälfte -->
+<div class="a-touch" id="touch" hidden>
+  <div class="a-touch-feld" id="touchFeld0"></div>
+  <div class="a-touch-feld" id="touchFeld1"></div>
+  <button type="button" class="a-touch-knopf" id="touchFeuer0" aria-label="Schießen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg></button>
+  <button type="button" class="a-touch-knopf" id="touchFeuer1" aria-label="Schießen, Spieler 2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg></button>
+  <button type="button" class="a-touch-pause" id="touchPause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.4"/><rect x="14" y="5" width="4" height="14" rx="1.4"/></svg></button>
+</div>
+<div class="a-touch" id="touchKnoepfe" hidden><div class="a-touch-leiste"></div></div>
 <div class="a-leiste" id="leiste">
   <a class="a-zurueck" href="index.html" id="zurueck" aria-label="Alle Spiele">Alle Spiele</a>
   <div class="rk-menue" id="rkMenue">
@@ -98,7 +132,7 @@
     <p class="status a-fussnote" id="lobbyStatus" aria-live="polite"></p>
     <button id="btnBack" class="a-knopf text zurueck-esc">Zurück <kbd>Esc</kbd></button>
     <p class="hint a-fussnote">Dein Freund öffnet den Einladungslink oder gibt den Code im Spiel selbst ein.
-      Online steuert jeder mit WASD oder den Pfeiltasten und schießt mit Leertaste oder Enter.</p>
+      <span class="mit-tasten">Online steuert jeder mit WASD oder den Pfeiltasten und schießt mit Leertaste oder Enter.</span></p>
   </div>
 </div>
 <script>
@@ -295,15 +329,28 @@ function fitDPR() {
   return px > MAX_PIXELS ? dpr * Math.sqrt(MAX_PIXELS / px) : dpr;
 }
 const canvasW = () => Math.round(innerWidth * fitDPR());
+const canvasH = () => Math.round(innerHeight * fitDPR());
 // Höchstens so groß wie gebaut (Menü) bzw. 1,25-fach (Spiel): auf großen Bildschirmen wurde sonst alles riesig wie ein
 // Fernsehprogramm. Kleinere Fenster verkleinern weiter wie bisher; der Rand drumherum ist Blatt.
 const kMax = () => state === 'title' ? 1 : 1.25;
-let kMaxIst = 0;
+let kMaxIst = 0, obenIst = false;
+const HUD_HOCH = 18 + 2 * 40;   // Höhe der Spieler-Kopfzeile hochkant: zwei Reihen und eine Textzeile
+const feldOben = () => state !== 'title' && Finger.aktiv() && innerHeight > innerWidth;
+// Ränder, die Notch und Home-Balken verdecken (CSS-Pixel)
+const sicher = { l: 0, r: 0, o: 0, u: 0 };
+function sicherLesen() {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+  document.body.appendChild(d); const c = getComputedStyle(d), v = k => parseFloat(c[k]) || 0;
+  Object.assign(sicher, { l: v('paddingLeft'), r: v('paddingRight'), o: v('paddingTop'), u: v('paddingBottom') }); d.remove();
+}
 function resize() {
+  sicherLesen(); obenIst = feldOben();
   DPR = fitDPR();
   kMaxIst = kMax();
   K = Math.min(innerWidth / W, innerHeight / H, kMaxIst);
-  VX = (innerWidth - W * K) / 2; VY = (innerHeight - H * K) / 2;
+  VX = (innerWidth - W * K) / 2; VY = (innerHeight - H * K) * (obenIst ? 0.32 : 0.5);
+  if (obenIst) VY = Math.min(innerHeight - H * K, Math.max(VY, 60 + sicher.o + HUD_HOCH + 5 - (OY - T) * K));   // über dem Feld muss drawHudHoch passen
   cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
   cv.width = Math.round(innerWidth * DPR); cv.height = Math.round(innerHeight * DPR);
   renderWalls();
@@ -315,18 +362,23 @@ addEventListener('resize', resize);
 // ================== Vollbild ==================
 // Browser erlauben Vollbild nur direkt nach einer Eingabe: daher beim ersten Tastendruck/Klick
 // und bei jedem Spielstart. Wer es selbst verlässt, bleibt bis zum nächsten Spielstart im Fenster.
-let fsAsked = false;
+let fsAsked = false, fsGeklappt = false;
 function goFullscreen() {
   const el = document.documentElement;
   if (document.fullscreenElement || !el.requestFullscreen) return;
   if (innerWidth >= screen.width && innerHeight >= screen.height) return; // schon per F11 bildschirmfüllend
   el.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+    fsGeklappt = true;
     // Chrome/Edge: Esc bleibt Spieltaste (Pause), langes Halten verlässt das Vollbild
     if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).catch(() => {});
+    if (Finger.aktiv() && state === 'play') Finger.vollbild();   // schon im Vollbild: dreht Android ins Querformat
   }).catch(() => {});
 }
 function firstGesture() { if (!fsAsked) { fsAsked = true; goFullscreen(); } }
-addEventListener('pointerdown', firstGesture);
+// Mit dem Finger zählt erst das Loslassen als Eingabe, die Vollbild und Ton erlaubt. Dort bei jedem Tipp neu versuchen,
+// bis es einmal geklappt hat: Wer online nur dem Gastgeber folgt, drückt selbst nie auf Los.
+addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') firstGesture(); });
+addEventListener('pointerup', e => { if (e.pointerType === 'mouse') return; audioInit(); if (!fsGeklappt) { fsAsked = true; goFullscreen(); } });
 document.addEventListener('fullscreenchange', resize);
 
 // ================== Eingabe ==================
@@ -369,16 +421,67 @@ function getInput(i, dt) {
     if (r) {
       const f = r.fire > 0;
       if (f) r.fire--;
+      // Mitspieler am Touchscreen: er schickt die Richtung, gelenkt wird hier ohne die Verzögerung der Leitung
+      if (r.ziel !== null && r.ziel !== undefined) return { ...touchFahrt(players[i], r.ziel, r.zug), fire: f };
       return { thr: r.thr, rot: r.rot, fire: f };
     }
-    if (i === 0) return readInput(HUMAN, pads[0]);
+    if (i === 0) return readInput(HUMAN, pads[0], 0);
   }
   if (aiCtl[i]) return aiThink(aiCtl[i], dt);
   // gegen den Computer steuert der Mensch mit beiden Tastenbelegungen und dem ersten Gamepad
-  if (vsAI) return readInput(HUMAN, pads[0]);
-  return readInput([PDEF[i]], padFor(i));
+  if (vsAI) return readInput(HUMAN, pads[0], 0);
+  return readInput([PDEF[i]], padFor(i), i);
 }
-function readInput(defs, gp) {
+// Bildschirmsteuerung: touchStick[i] lenkt den Panzer auf Platz i (allein und online immer Stick 0). Der Panzer dreht
+// sich in die gezogene Richtung; bis TOUCH_FAHRT Auslenkung zielt man nur, darüber fährt er, sobald er ungefähr dorthin zeigt.
+const TOUCH_TOT = 0.16, TOUCH_FAHRT = 0.55;
+const touchStick = [], touchPlatz = i => net && net.role === 'client' ? net.me || 1 : i;
+function touchFahrt(p, ziel, zug, kraft = 6) {
+  if (!p) return { thr: 0, rot: 0 };
+  const d = angDiff(p.confT > 0 ? ziel + Math.PI : ziel, p.a);   // verwirrt: es geht genau verkehrt herum
+  const rot = clamp(d * kraft, -1, 1), thr = zug > TOUCH_FAHRT && Math.abs(d) < 1.05 ? clamp((zug - TOUCH_FAHRT) / 0.3, 0.35, 1) * Math.cos(d) : 0;
+  return p.confT > 0 ? { thr: -thr, rot: -rot } : { thr, rot };   // updatePlayer dreht bei Verwirrung beides um
+}
+const touchUi = document.getElementById('touch'), touchKnoepfe = document.getElementById('touchKnoepfe'), touchPause = document.getElementById('touchPause');
+for (const i of [0, 1]) {
+  touchStick[i] = Finger.stick(document.getElementById('touchFeld' + i), { start: audioInit });
+  Finger.knopf(document.getElementById('touchFeuer' + i), { an: () => { audioInit(); pressed.add('TouchFeuer' + i); } });
+}
+Finger.beiWechsel(an => { if (an) { padZuletzt = false; hoverCode = null; } });
+Finger.tipp(touchPause, () => { audioInit(); if (state === 'play' && !paused) pressed.add('Escape'); });
+// Knöpfe für Pause und Ende: [Aufschrift, Code, Hauptknopf]
+function touchLeiste() {
+  if (state === 'play' && paused) return [['Weiter', 'Escape', 1], [net ? 'Spiel verlassen' : 'Zum Menü', 'KeyQ']];
+  if (state === 'over' && !(net && net.toLobby)) return [['Noch mal', 'Space', 1], ...(net && net.connected ? [['Zur Lobby', 'KeyL']] : []), [net ? 'Verlassen' : 'Menü', 'Escape']];
+  return [];
+}
+let touchDabei = false, touchLeisteIst = '', touchLeisteSeit = 0;
+// einmal pro Bild (step): Bildschirmsteuerung nur im laufenden Spiel und nur, solange mit dem Finger gespielt wird
+function touchSync() {
+  if (padZuletzt) Finger.anders();
+  // zu zweit kann einer am Bildschirm und einer mit Tastatur oder Controller spielen: dann bleibt sie das ganze Spiel da
+  if (state === 'title') { if (touchDabei) Finger.drehbar(); touchDabei = false; } else if (Finger.aktiv()) touchDabei = true;
+  const an = Finger.aktiv() && !lobbyOpen(), spielt = (an || (touchDabei && !net && !vsAI)) && state === 'play' && !paused && !sb.open;
+  if (touchUi.hidden === spielt) { touchUi.hidden = !spielt; if (!spielt) Finger.loslassen(); else if (document.fullscreenElement) Finger.vollbild(); }
+  if (spielt) {
+    const zwei = !net && !vsAI;
+    touchUi.classList.toggle('zwei', zwei);
+    for (const id of ['touchFeld1', 'touchFeuer1']) document.getElementById(id).hidden = !zwei;
+    if (zwei) { touchUi.style.setProperty('--touch-p1', PDEF[0].ink); touchUi.style.setProperty('--touch-p2', PDEF[1].ink); }
+    // oben links läge der Knopf auf der Punktekapsel (sie beginnt bei Spielkoordinate 26, 4)
+    touchPause.classList.toggle('mitte', VX + 26 * K < Math.max(12, sicher.l) + 48 && VY + 4 * K < Math.max(12, sicher.o) + 48 && !(innerHeight > innerWidth));
+  }
+  const ks = an ? touchLeiste() : [], soll = JSON.stringify(ks);
+  if (soll === touchLeisteIst) return;
+  touchLeisteIst = soll; touchLeisteSeit = performance.now(); touchKnoepfe.hidden = !ks.length;
+  touchKnoepfe.firstElementChild.replaceChildren(...ks.map(([t, code, voll]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (voll) b.className = 'voll';
+    // wer am Rundenende noch schießt, soll nicht aus Versehen „Noch mal“ treffen
+    Finger.tipp(b, () => { if (performance.now() - touchLeisteSeit < 500) return; audioInit(); pressed.add(code); });
+    return b;
+  }));
+}
+function readInput(defs, gp, platz) {
   const k = n => defs.some(d => d[n].some(c => keys.has(c))), kp = n => defs.some(d => d[n].some(c => pressed.has(c)));
   let thr = (k('up') ? 1 : 0) - (k('down') ? 1 : 0);
   let rot = (k('right') ? 1 : 0) - (k('left') ? 1 : 0);
@@ -391,6 +494,9 @@ function readInput(defs, gp) {
     if (gp.now[14]) rot = -1; if (gp.now[15]) rot = 1;
     if (gp.edge(0) || gp.edge(7) || gp.edge(5)) fire = true;
   }
+  const ts = touchStick[platz];
+  if (pressed.has('TouchFeuer' + platz)) fire = true;
+  if (ts && ts.an && ts.len > TOUCH_TOT) return { ...touchFahrt(players[touchPlatz(platz)], ts.winkel, ts.len), fire, ziel: ts.winkel, zug: ts.len };
   return { thr, rot, fire };
 }
 // Start am Controller = Los (A drückt im Menü die markierte Fläche, siehe padMenue)
@@ -405,7 +511,7 @@ function audioInit() {
       AC = new (window.AudioContext || window.webkitAudioContext)();
       master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination);
     } catch (e) { AC = null; }
-  } else if (AC.state === 'suspended') AC.resume();
+  } else if (AC.state !== 'running') AC.resume().catch(() => {});   // iPhone meldet nach einem Anruf „interrupted“
 }
 function tone(f, dur, type = 'square', vol = 0.08, slide = 0, delay = 0) {
   if (!AC || muted) return;
@@ -2726,11 +2832,46 @@ function drawHudTeams() {
   }
   drawHudMid();
 }
+// Ab drei Panzern auf dem Handy hochkant: die breite Kopfzeile wäre unlesbar klein. Über dem Feld ist Platz, dort stehen
+// die Spieler in Bildschirmpixeln als Raster (Teams je eine Zeile). false = kein Platz oder Feld groß genug
+function drawHudHoch() {
+  if (K > 0.45) return false;
+  const n = players.length, reihen = teamMode ? [0, 1].map(t => players.filter(p => p.team === t)) : n <= 3 ? [players] : [players.slice(0, Math.ceil(n / 2)), players.slice(Math.ceil(n / 2))];
+  const rh = 34, unten = VY + (OY - T) * K - 4, hoehe = 18 + reihen.length * (rh + 6), top = unten - hoehe;
+  if (top < 60 + sicher.o) return false;
+  ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); KZ = 1;
+  const L = 12 + sicher.l, B = innerWidth - 24 - sicher.l - sicher.r;
+  reihen.forEach((ps, z) => {
+    const y = top + z * (rh + 6), kopf = teamMode ? 58 : 0;
+    if (teamMode) {   // Teampunkte (Kapitän) vorn
+      const c = captain(ps[0].team); glas(L, y, kopf - 6, rh, rh / 2);
+      textFit(c.score + '/' + target, L + (kopf - 6) / 2, y + rh / 2 + 0.5, 15, c.def.ink, 700, 'center', MONO, kopf - 14);
+    }
+    const bw = (B - kopf + 6) / ps.length;
+    ps.forEach((p, i) => {
+      const x = L + kopf + i * bw, w = bw - 6, cy = y + rh / 2, punkte = teamMode ? '' : target > 10 ? p.score + '/' + target : String(p.score);
+      glas(x, y, w, rh, rh / 2);
+      ctx.save(); if (!p.alive) ctx.globalAlpha = 0.5;
+      ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(x + 17, cy, 11, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = p.def.ink; ctx.beginPath(); ctx.arc(x + 17, cy, 8, 0, 6.2832); ctx.fill();
+      text(String(p.num), x + 17, cy + 0.5, 12, SHEET, 700, 'center', MONO);
+      const pw = punkte ? textW(punkte, 15, 700, MONO) + 6 : 0, warten = !p.alive && p.respawnT > 0, waffe = p.alive && p.weapon ? 22 : 0;
+      textFit(warten ? Math.ceil(p.respawnT) + ' s' : p.def.name, x + 32, cy + 0.5, 13, p.def.ink, 600, 'left', UI, Math.max(10, w - 32 - 12 - pw - waffe));
+      if (waffe) drawPupIcon(p.weapon, x + w - 12 - pw - 10, cy, 0.8);
+      if (punkte) text(punkte, x + w - 12, cy + 0.5, 15, INK, 700, 'right', MONO);
+      ctx.restore();
+    });
+  });
+  const t = (MODE().respawn ? MODE().name : 'Runde ' + round) + ' · Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name + crownInfo();
+  textFit(t, innerWidth / 2, unten - 8, 12, TEXT2, 500, 'center', UI, B);
+  KZ = 0; ctx.restore();
+  return true;
+}
 // Zwei Panzer: in der Mitte eine Glas-Fläche mit Runde, Ziel und Karte (online: Rolle und Ping, sonst die Computer-Stufe),
 // links und rechts je eine Glas-Kapsel mit Name und Punkten, daneben kleine Kapseln für Power-ups. Alles richtet sich nach
 // der Mitte: was neben der Kapsel keinen Platz hat, rückt in eine zweite Reihe darunter; nichts reicht über die obere Feldwand.
 function drawHud() {
-  if (players.length > 2) { if (teamMode) drawHudTeams(); else drawHudMulti(); return; }
+  if (players.length > 2) { if (drawHudHoch()) return; if (teamMode) drawHudTeams(); else drawHudMulti(); return; }
   const fs = v => Math.max(v, MIN_TEXT_PX / K), vw = view(), unten = OY - T / 2 - 4;   // Unterkante der Kopfzeile
   const t1 = MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round;
   const t2 = 'Erster bis ' + target + ' ' + MODE().unit + ' · ' + MAPS[curMap].name + crownInfo();
@@ -2953,7 +3094,7 @@ function hot(x, y, w, h, code) { hotspots.push({ x, y, w, h, code }); }
 // Im Titel, in den Fenstern, in der Pause und im Ende markiert der Controller eine Klickfläche (Code in padFokus):
 // Steuerkreuz oder Stick wandert räumlich (Apfel.naechstes), A drückt sie wie ein Mausklick, B ist zurück, Start Los.
 // Im Spiel bleibt alles wie gehabt (readInput). Den blauen Ring gibt es nur, solange zuletzt der Controller benutzt wurde.
-let padFokus = null, padZuletzt = false, padZustand = '', padHalten = null;
+let padStand = null, padFokus = null, padZuletzt = false, padZustand = '', padHalten = null;
 // Leiste oben (HTML): ganz oben noch einmal hoch gibt den Fokus an apfel.js, runter aus der Leiste holt ihn zurück
 let leisteFokus = false;
 const inLeiste = el => !!el && (!!el.closest('#leiste') || el.matches('body > .theme-toggle'));
@@ -3001,7 +3142,9 @@ function padMenue(ms) {
   // Knopf der Leiste gedrückt (er nimmt sich den Fokus) oder das Spiel läuft: zurück aufs Canvas
   if (leisteFokus && (!inLeiste(document.activeElement) || (state === 'play' && !paused))) padZurueck();
   // jede Taste oder Richtung am Controller (auch im Spiel) zählt: Pause und Ende zeigen dann Ring und Controller-Tasten
-  if (pads.some(p => p.now.some(Boolean) || p.ax.some(a => Math.abs(a) > 0.5))) padZuletzt = true;
+  // nur Änderungen: manche Controller melden Trigger als Achse, die in Ruhe auf ±1 steht
+  const padJetzt = pads.map(p => p.now.map(b => b ? 1 : 0).join('') + p.ax.map(a => Math.abs(a) > 0.5 ? (a > 0 ? '+' : '-') : '.').join('')).join('|');
+  if (padJetzt !== padStand) { if (/[1+-]/.test(padJetzt) && padStand !== null) padZuletzt = true; padStand = padJetzt; }
   if (lobbyOpen() || leisteFokus) { padHalten = null; return; }
   const ziele = padZiele();
   if (!ziele.length) { padFokus = null; padHalten = null; return; }
@@ -3016,7 +3159,7 @@ function padMenue(ms) {
       padZuletzt = true;
       const i = Apfel.naechstes(ziele.find(h => h.code === padFokus), r, ziele);
       if (i >= 0) padFokus = ziele[i].code;
-      else if (menu && planHoch()) hochRollen(r === 'runter' ? 60 : r === 'hoch' ? -60 : 0);
+      else if (fensterHochAn()) hochRollen(r === 'runter' ? 60 : r === 'hoch' ? -60 : 0);
       else if (r === 'hoch' && !menu) { padZurLeiste(); return; }   // aus einem offenen Fenster nicht in die Leiste
     }
   } else padHalten = null;
@@ -3049,7 +3192,7 @@ function zeichnePadFokus() {
 function drawMenu() {
   hotspots = [];
   abdunkeln();
-  if (planHoch()) { drawMenuHoch(); return; }
+  if (fensterHochAn()) { drawMenuHoch(); return; }
   // Power-up-Fenster: drei Spalten, so viele Zeilen wie nötig (im Demo-Modus kommen Einträge dazu), senkrecht mittig
   const keysShown = pupKeys(), hP = 152 + Math.ceil(keysShown.length / 3) * 64;
   const L = W / 2 - 416, top = menu === 'controls' ? 164 : (H - hP) / 2, w = 832, h = menu === 'controls' ? 392 : hP;
@@ -3084,7 +3227,7 @@ function drawMenu() {
 // Drei nummerierte Schritte – wer spielt, was, wo – mit allen Möglichkeiten auf einen Blick (drawPlan weiter unten).
 const REDUCED_MOTION = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
 const MENU_OPTS = [
-  { label: 'Zu zweit', sub: () => 'an einer Tastatur' },
+  { label: 'Zu zweit', sub: () => Finger.aktiv() ? 'an einem Gerät' : 'an einer Tastatur' },
   { label: 'Gegen den Computer', sub: () => 'Stufe: ' + AI_LEVELS[aiLevel].name },
   { label: 'Online', sub: () => 'mit einem Freund über einen Code' },
 ];
@@ -3096,6 +3239,7 @@ function drawTitle() {
   // statt des Labyrinths der graue Grund der Einstellungen (systemGroupedBackground)
   const v = view();
   ctx.fillStyle = PAPER; ctx.fillRect(v.x, v.y, v.w, v.h);
+  if (!menu) fensterHoch.menu = null;
   if (planHoch()) drawPlanHoch(); else drawPlan();
   titleOverlays();
 }
@@ -3355,7 +3499,9 @@ function drawPlan() {
 // der Inhalt scrollt (Wischen, Mausrad), Los bleibt unten fest. Die Klickflächen werden am Ende in Spielkoordinaten
 // umgerechnet: Maus, Controller und Tests sehen dieselben Codes wie im Querformat.
 const HOCH_AB = 700;
-const planHoch = () => state === 'title' && innerWidth < HOCH_AB;
+// mit dem Finger auch in breiteren Fenstern, in denen das große Menü verkleinert würde (Handy quer, kleines Tablet)
+const planHoch = () => state === 'title' && (innerWidth < HOCH_AB || (Finger.aktiv() && K < 0.85));
+const fensterHochAn = () => state === 'title' && !!menu && (planHoch() || Finger.aktiv());
 const hochK = () => Math.min(1, innerWidth / 360);
 const hoch = { scroll: 0, max: 0, oben: 0, unten: 0 };
 function zeilen(t, size, weight, maxW) {
@@ -3368,13 +3514,15 @@ function drawPlanHoch() {
   planBegin();
   planTrack('art', menuSel); planTrack('mode', modeKey); planTrack('map', mapKind);
   // Inhalt höchstens 520 breit und mittig, sonst werden die Kacheln auf Tablets lang gezogen
-  const KH = hochK(), LW = innerWidth / KH, LH = innerHeight / KH, CW = Math.min(LW - 32, 520), M = (LW - CW) / 2;
+  const KH = hochK(), LW = innerWidth / KH, LH = innerHeight / KH;
+  // Handy quer: Los rechts neben dem Inhalt, darunter bliebe kaum Platz
+  const quer = LW >= 620 && LH < 540, gb = quer ? 200 : 0, su = sicher.u / KH;
+  const CW = Math.min(LW - 32 - (sicher.l + sicher.r) / KH - (quer ? gb + 16 : 0), 520), M = (LW - CW - (quer ? gb + 16 : 0)) / 2;
   // unter der Leiste beginnen; in schmalen Fenstern bricht sie um (Steuerung und Power-ups in einer zweiten Zeile)
   const leisteUnten = Math.max(64, ...[...document.querySelectorAll('#leiste, #leiste > *, #rkMenue > *, body > .theme-toggle')]
     .filter(e => e.getClientRects().length && !e.closest('.away, [hidden]')).map(e => e.getBoundingClientRect().bottom));
   // ein offenes Fenster blendet diese Knöpfe aus: das Menü dahinter bleibt trotzdem stehen
-  const oben = menu && hoch.oben ? hoch.oben : leisteUnten / KH + 4, unten = LH - 16 - 56 - 12;
-  if (!menu) fensterHoch.menu = null;
+  const oben = menu && hoch.oben ? hoch.oben : leisteUnten / KH + 4, unten = quer ? LH - 4 : LH - su - 16 - 56 - 12;
   hoch.oben = oben; hoch.unten = unten;
   hoch.scroll = clamp(hoch.scroll, 0, hoch.max);
   const n0 = hotspots.length;
@@ -3462,9 +3610,9 @@ function drawPlanHoch() {
   const nInhalt = hotspots.length;
 
   // Los fest unten, über die ganze Breite
-  const gy = LH - 16 - 28;
-  planMove('Go', 0, LW / 2, gy);
-  planGo(M, gy, CW, menuSel === 2 ? 'Spiel erstellen' : 'Los');
+  const gy = LH - su - 16 - 28, gx = quer ? M + CW + 16 : M, gw2 = quer ? gb : CW;
+  planMove('Go', 0, gx + gw2 / 2, gy);
+  planGo(gx, gy, gw2, menuSel === 2 ? 'Spiel erstellen' : 'Los');
   ctx.restore();
   KZ = 0; ctx.restore();
 
@@ -3489,21 +3637,28 @@ function hochUmrechnen(n0, KH) {
 // Steuerung und Power-ups im Hochformat: Spieler untereinander, Power-ups als Liste (ab 420 Platz zwei Spalten).
 // Das Fenster liegt unter der Leiste; ist es zu hoch, scrollt der Inhalt unter der festen Titelzeile.
 const fensterHoch = { scroll: 0, max: 0, menu: null };
+const TOUCH_HILFE = [
+  ['Fahren und zielen', 'Linken Daumen auflegen und ziehen: Der Panzer dreht sich dorthin.', 'Wenig ziehen zielt nur, weit ziehen fährt.'],
+  ['Schießen', 'Rechts auf das Fadenkreuz tippen.'],
+  ['Zu zweit', 'Jeder hat eine Bildschirmhälfte: außen der Daumen zum Fahren, innen das Fadenkreuz.'],
+];
 function drawMenuHoch() {
   if (fensterHoch.menu !== menu) { fensterHoch.menu = menu; fensterHoch.scroll = 0; }
   const KH = hochK(), LW = innerWidth / KH, LH = innerHeight / KH, w = Math.min(LW - 32, 520), L = (LW - w) / 2, mitte = LW / 2;
   const leiste = document.getElementById('leiste');
-  const oben = (leiste ? leiste.getBoundingClientRect().bottom : 64) / KH + 4, platz = LH - 16 - oben;
+  const oben = (leiste ? leiste.getBoundingClientRect().bottom : 64) / KH + 4, platz = LH - 16 - sicher.u / KH - oben;
   const kopf = 64, innen = w - 32, steuerung = menu === 'controls';
   ctx.save(); ctx.setTransform(KH * DPR, 0, 0, KH * DPR, 0, 0); KZ = KH;
   // erst messen, dann zeichnen: die Höhe des Fensters hängt am Umbruch
-  const absaetze = (steuerung ? ['Gamepads gehen auch: linker Stick fährt, A schießt, Start pausiert',
+  const finger = Finger.aktiv(), karten = steuerung && finger ? TOUCH_HILFE.map(([t, ...z]) => [t, z.flatMap(x => zeilen(x, 14, 400, innen - 100))]) : [];
+  const karteH = z => Math.max(96, 46 + z.length * 19 + 12);
+  const absaetze = (steuerung && finger ? ['Am schönsten spielt es sich quer. Ein Gamepad oder eine Tastatur geht auch.'] : steuerung ? ['Gamepads gehen auch: linker Stick fährt, A schießt, Start pausiert',
     'Online steuert jeder mit WASD oder den Pfeilen und schießt mit Leertaste oder Enter']
     : ['Waffen gelten für ein paar Schüsse, Effekte für ein paar Sekunden. Sie erscheinen zufällig auf dem Feld.'])
     .map(t => zeilen(t, 13, 400, innen - 16));
   const textH = absaetze.reduce((a, z) => a + z.length * 18 + 8, 0);
   const pk = steuerung ? [] : pupKeys(), spalten = innen >= 420 ? 2 : 1;
-  const teilH = steuerung ? 2 * 168 + 12 + 54 : Math.ceil(pk.length / spalten) * 48 + 10;
+  const teilH = karten.length ? karten.reduce((a, [, z]) => a + karteH(z) + 12, 0) + 6 : steuerung ? 2 * 168 + 12 + 54 : Math.ceil(pk.length / spalten) * 48 + 10;
   const ganz = kopf + teilH + textH + 12, h = Math.min(ganz, platz), top = oben + (platz - h) / 2;
   fensterHoch.max = Math.max(0, ganz - h);
   fensterHoch.scroll = clamp(fensterHoch.scroll, 0, fensterHoch.max);
@@ -3517,7 +3672,22 @@ function drawMenuHoch() {
 
   ctx.save(); kapsel(L, top, w, h, 34); ctx.clip(); ctx.beginPath(); ctx.rect(L, top + kopf, w, h - kopf); ctx.clip();
   let y = top + kopf - fensterHoch.scroll;
-  if (steuerung) {
+  if (karten.length) {
+    let ky = y;
+    karten.forEach(([t, z], i) => {
+      const kh = karteH(z), ix = L + 16 + 42, iy = ky + kh / 2;
+      flaeche(L + 16, ky, innen, kh, 22, AF.fuell3);
+      ctx.save(); ctx.strokeStyle = AF.blau; ctx.fillStyle = AF.blau; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      if (i === 0) { ctx.beginPath(); ctx.arc(ix, iy, 22, 0, 6.2832); ctx.stroke(); ctx.beginPath(); ctx.arc(ix + 8, iy - 8, 9, 0, 6.2832); ctx.fill(); }
+      else if (i === 1) { ctx.beginPath(); ctx.arc(ix, iy, 13, 0, 6.2832); for (let k = 0; k < 4; k++) { const c = Math.cos(k * Math.PI / 2), n = Math.sin(k * Math.PI / 2); ctx.moveTo(ix + c * 9, iy + n * 9); ctx.lineTo(ix + c * 20, iy + n * 20); } ctx.stroke(); }
+      else { ctx.beginPath(); ctx.roundRect(ix - 24, iy - 15, 48, 30, 6); ctx.moveTo(ix, iy - 15); ctx.lineTo(ix, iy + 15); ctx.stroke(); }
+      ctx.restore();
+      const oy = ky + (kh - 22 - z.length * 19) / 2;
+      text(t, L + 100, oy + 10, 16, INK, 600, 'left');
+      z.forEach((x, k) => text(x, L + 100, oy + 33 + k * 19, 14, TEXT2, 400, 'left'));
+      ky += kh + 12;
+    });
+  } else if (steuerung) {
     drawControls(0, mitte, y, innen);
     drawControls(1, mitte, y + 180, innen);
     keyHints([{ keys: ['Esc', 'P'], label: 'Pause' }, { keys: ['M'], label: 'Ton' }], mitte, y + 348 + 26, 13);
@@ -3543,8 +3713,9 @@ function drawMenuHoch() {
 let hochZug = null, hochGewischt = false;
 const hochRolle = () => menu ? fensterHoch : hoch;
 function hochRollen(d) { const r = hochRolle(); r.scroll = clamp(r.scroll + d, 0, r.max); }
-cv.addEventListener('wheel', e => { if (planHoch()) { hochRollen(e.deltaY / hochK()); e.preventDefault(); } }, { passive: false });
-cv.addEventListener('pointerdown', e => { hochGewischt = false; if (planHoch() && e.pointerType !== 'mouse') hochZug = { y: e.clientY, r: hochRolle(), s: hochRolle().scroll, id: e.pointerId }; });
+const hochRollt = () => menu ? fensterHochAn() : planHoch();
+cv.addEventListener('wheel', e => { if (hochRollt()) { hochRollen(e.deltaY / hochK()); e.preventDefault(); } }, { passive: false });
+cv.addEventListener('pointerdown', e => { hochGewischt = false; if (hochRollt() && e.pointerType !== 'mouse') hochZug = { y: e.clientY, r: hochRolle(), s: hochRolle().scroll, id: e.pointerId }; });
 addEventListener('pointermove', e => {
   if (!hochZug || e.pointerId !== hochZug.id) return;
   const d = (hochZug.y - e.clientY) / hochK();
@@ -3570,6 +3741,51 @@ function planInput() {
   return false;
 }
 
+// ---- „Da bist du“: eigener Panzer nach jedem Einstieg (Rundenstart und Wiedereinstieg) ----
+// Zwei Ringe ziehen sich auf ihn zusammen, dann bleibt kurz ein Ring mit hüpfendem Schild. Rein örtlich: jedes Gerät merkt
+// selbst, wann sein Panzer wieder da ist, online sieht also jeder nur sich. Zu zweit an einem Gerät bekommen beide eins.
+const FUND_ZEIT = 1.9;
+let fund = {};   // Platz → { da: lebte im letzten Bild, rd: Runde, t: seit dem Einstieg, rest: noch so lange zu sehen }
+const meinePlaetze = () => { const v = viewerIdx(); return v >= 0 ? [v] : players.filter(p => !aiCtl[p.i]).map(p => p.i); };
+function fundSync(dt) {
+  if (state !== 'play') { fund = {}; return; }
+  if (paused) return;
+  for (const i of meinePlaetze()) {
+    const p = players[i], f = fund[i] = fund[i] || { da: false, rd: -1, t: 0, rest: 0 };
+    if (!p) continue;
+    if (p.alive && (!f.da || f.rd !== round)) { f.t = 0; f.rest = FUND_ZEIT + Math.max(0, freezeT); }
+    else { f.t += dt; f.rest = p.alive ? Math.max(0, f.rest - dt) : 0; }
+    f.da = p.alive; f.rd = round;
+  }
+}
+function drawFund() {
+  if (endT > 0) return;
+  const ruhig = !!(window.Apfel && Apfel.ruhig && Apfel.ruhig()), ich = meinePlaetze(), u = clamp(0.8 / K, 1, 2.2);   // kleines Fenster: größer zeichnen
+  for (const i of ich) {
+    const p = players[i], f = fund[i];
+    if (!p || !p.alive || !f || f.rest <= 0) continue;
+    if (freezeT > 0) drawTank(p);   // über dem Schleier des Rundenstarts noch einmal hell
+    const weg = Math.min(1, f.rest / 0.35), R = 30 * u, puls = ruhig ? 0 : Math.sin(f.t * 7);
+    ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = p.def.color;
+    if (!ruhig) for (const ab of [0, 0.28]) {
+      const k = (f.t - ab) / 0.6;
+      if (k <= 0 || k >= 1) continue;
+      ctx.globalAlpha = Math.min(1, k * 4) * 0.9; ctx.lineWidth = (3 + 5 * (1 - k)) * u;
+      ctx.beginPath(); ctx.arc(p.x, p.y, R + 270 * (1 - k) ** 2, 0, 6.2832); ctx.stroke();
+    }
+    ctx.globalAlpha = weg; ctx.lineWidth = 3.5 * u;
+    ctx.beginPath(); ctx.arc(p.x, p.y, R + puls * 2.5 * u, 0, 6.2832); ctx.stroke();
+    // Schild mit Spitze zum Panzer: darüber, an der oberen Wand darunter
+    const name = ich.length > 1 ? p.def.name : 'Du', gr = 17 * u, h = 30 * u, w = textW(name, gr, 700) + 26 * u, sp = 9 * u;
+    const unter = p.y - R - sp - h - 12 * u < OY, dir = unter ? 1 : -1, y = p.y + dir * (R + 6 * u + (puls + 1) * 3 * u);   // Spitze
+    const x = clamp(p.x - w / 2, OX - 20, W - OX + 20 - w), by = unter ? y + sp : y - sp - h;
+    ctx.fillStyle = p.def.ink;
+    ctx.beginPath(); ctx.moveTo(p.x, y); ctx.lineTo(p.x - sp, y + dir * (sp + 1)); ctx.lineTo(p.x + sp, y + dir * (sp + 1)); ctx.closePath(); ctx.fill();
+    kapsel(x, by, w, h, h / 2); ctx.fill();
+    text(name, x + w / 2, by + h / 2 + 0.5, gr, SHEET, 700);
+    ctx.restore();
+  }
+}
 function drawReload() {
   for (const p of players) {
     if (!p.alive || !(p.cd > 0) || p.ghostT > 0) continue;
@@ -3652,6 +3868,15 @@ function drawNotice() {
   text(notice.text, W / 2, 32.5, 15, INK, 500);
   ctx.restore();
 }
+// Mit dem Finger: Pause- und Endblatt (Mitte W/2, H/2, Maße w × h) so groß, wie es über die Knopfleiste passt. Danach blattEnde()
+function blattAnfang(w, h) {
+  ctx.save();
+  if (!Finger.aktiv()) return;
+  const frei = innerHeight - 84 - sicher.u - 12, k = Math.min(1, (innerWidth - 24 - sicher.l - sicher.r) / w, (frei - (innerWidth < 700 ? 64 : 0)) / h);
+  const my = innerWidth < 700 ? 64 + (frei - 64) / 2 : 12 + (frei - 12) / 2;
+  ctx.setTransform(k * DPR, 0, 0, k * DPR, (innerWidth / 2 - W / 2 * k) * DPR, (my - H / 2 * k) * DPR); KZ = k;
+}
+function blattEnde() { KZ = 0; ctx.restore(); }
 // Klickflächen für eine keyHints-Reihe: jeder Eintrag löst den angegebenen Tastencode aus
 function hintSpots(parts, y, codes) {
   parts.forEach((p, i) => { if (codes[i]) hot(p.x0 - 8, y - 18, p.x1 - p.x0 + 16, 36, codes[i]); });
@@ -3734,9 +3959,14 @@ function render() {
         ansage(MODE().respawn ? who + ' gewinnt' : 'Punkt für ' + who, p.ink);
       }
     }
+    if (!paused) drawFund();
     if (paused) {
       overlay(0.55);
       const top = H / 2 - 120, tasten = [{ keys: ['Esc', 'P'], pad: ['B'], label: demo ? 'Weiter' : 'weiter' }, { keys: ['Q'], pad: [], label: net ? 'Spiel verlassen' : 'zum Menü' }];
+      if (Finger.aktiv()) {   // die Knöpfe liegen als Leiste darunter (touchSync)
+        blattAnfang(360, 130); sheetGlas(W / 2 - 180, H / 2 - 65, 360, 130); display('Pause', W / 2, H / 2, 40, INK); blattEnde();
+        return;
+      }
       const pw = Math.max(560, hintMass(tasten, 16).total + 72);
       sheetGlas(W / 2 - pw / 2, top, pw, 240);
       display('Pause', W / 2, top + 66, 40, INK);
@@ -3753,8 +3983,10 @@ function render() {
     const lobbyHint = net && net.connected ? [{ keys: ['L'], pad: [], label: 'Zur Lobby', color: INK, weight: 600 }] : [];
     const tasten = [{ keys: ['Leertaste'], pad: ['Start'], label: demo ? 'Noch mal' : 'Revanche', color: INK, weight: 600 }, ...lobbyHint,
       { keys: ['Esc'], pad: ['B'], label: net ? 'Verlassen' : 'Menü' }];
-    const per = players.length / 2, sw = Math.max(teamMode && multi ? 780 : multi ? 560 : Math.max(560, textW(p.name, 64, 700) + 120), hintMass(tasten, 16).total + 72);
-    const sh = teamMode && multi ? 260 + per * 30 + 76 : multi ? 196 + players.length * 32 + 92 : 330;
+    const finger = Finger.aktiv(), weg = finger ? 76 : 0;   // mit dem Finger ohne Tastenzeile, die Knöpfe liegen darunter
+    const per = players.length / 2, sw = Math.max(teamMode && multi ? 780 : multi ? 560 : Math.max(560, textW(p.name, 64, 700) + 120), finger ? 0 : hintMass(tasten, 16).total + 72);
+    const sh = (teamMode && multi ? 260 + per * 30 + 76 : multi ? 196 + players.length * 32 + 92 : 330) - weg;
+    blattAnfang(sw, sh);
     const top = Math.round(H / 2 - sh / 2);
     sheetGlas(W / 2 - sw / 2, top, sw, sh);
     let hy;
@@ -3798,13 +4030,25 @@ function render() {
       });
       hy = top + 168 + players.length * 32 + 22;
     }
+    blattEnde();
+    if (finger) return;
     hintSpots(keyHints(tasten, W / 2, hy, 16), hy, ['Space', ...(lobbyHint.length ? ['KeyL'] : []), 'Escape']);
     alleSpiele(W / 2, hy + 46);
   }
 }
 // Ansage über dem Spiel (Runde, Punkt, Sieg): Glas-Fläche mit großem, fettem Text und optional einer Zeile darunter
 function ansage(t, color, sub) {
-  const size = 56, w = Math.max(textW(t, size, 700), sub ? textW(sub, 17, 400) : 0) + 96, h = sub ? 168 : 124;
+  const size = 56, platz = view().w - 24 / K;
+  // schmales Fenster (Handy hochkant): der Satz bricht um, statt an den Rändern abgeschnitten zu werden
+  if (sub && textW(sub, 17, 400) + 96 > platz) {
+    const zs = zeilen(sub, 17, 400, platz - 96), zh = Math.max(17, MIN_TEXT_PX / K) * 1.35, bh = 24 + 68 + zs.length * zh + 28, o = H / 2 - bh / 2;
+    const bw = Math.min(platz, Math.max(textW(t, size, 700), ...zs.map(z => textW(z, 17, 400))) + 96);
+    sheetGlas(W / 2 - bw / 2, o, bw, bh);
+    display(t, W / 2, o + 24 + 34, size, color);
+    zs.forEach((z, i) => text(z, W / 2, o + 24 + 68 + (i + 0.5) * zh, 17, TEXT2, 400));
+    return;
+  }
+  const w = Math.max(textW(t, size, 700), sub ? textW(sub, 17, 400) : 0) + 96, h = sub ? 168 : 124;
   sheetGlas(W / 2 - w / 2, H / 2 - h / 2, w, h);
   display(t, W / 2, sub ? H / 2 - 18 : H / 2 + 1, size, color);
   if (sub) text(sub, W / 2, H / 2 + 42, 17, TEXT2, 400);
@@ -3853,7 +4097,7 @@ function handleMeta() {
     if (client) return;
     if (menu) {
       if (pressed.has('Escape') || pressed.has('Close')) { menu = null; SFX.click(); }
-      else if (planHoch()) { if (pressed.has('ArrowDown')) hochRollen(60); if (pressed.has('ArrowUp')) hochRollen(-60); }
+      else if (fensterHochAn()) { if (pressed.has('ArrowDown')) hochRollen(60); if (pressed.has('ArrowUp')) hochRollen(-60); }
       return;
     }
     // Klicks (Einstellungen, Fenster, Ton)
@@ -4078,6 +4322,7 @@ function onNetData(m, c) {
       const r = host && c && net.remoteIns[c.slot];
       if (!r) break;
       r.thr = clamp(+m.thr || 0, -1, 1); r.rot = clamp(+m.rot || 0, -1, 1);
+      r.ziel = Number.isFinite(m.z) ? m.z : null; r.zug = clamp(+m.g || 0, 0, 1);   // Touch: Richtung und Auslenkung
       r.fire = Math.min(3, r.fire + (m.f ? 1 : 0));
       // Host-Tab im Hintergrund: requestAnimationFrame pausiert, also treiben die Client-Eingaben die Simulation
       if (document.hidden) step(performance.now(), false);
@@ -4194,8 +4439,8 @@ function netTick(dt, now) {
   if (net.role === 'host') {
     if (now - lastSnap >= 15) { lastSnap = now; sendSnap(); }
   } else {
-    const inp = readInput(HUMAN, pads[0]);
-    netSend({ t: 'in', thr: inp.thr, rot: inp.rot, f: inp.fire ? 1 : 0 });
+    const inp = readInput(HUMAN, pads[0], 0);
+    netSend({ t: 'in', thr: inp.thr, rot: inp.rot, f: inp.fire ? 1 : 0, ...(inp.ziel === undefined ? {} : { z: Math.round(inp.ziel * 1000) / 1000, g: Math.round(inp.zug * 100) / 100 }) });
   }
 }
 $('btnHost').onclick = () => hostGame();
@@ -4243,12 +4488,13 @@ function frame(now) {
   step(now, true);
 }
 function step(now, draw) {
-  if (draw && (cv.width !== canvasW() || kMax() !== kMaxIst)) resize(); // auch bei neuer Monitor-Skalierung oder Menü/Spiel
+  if (draw && (cv.width !== canvasW() || cv.height !== canvasH() || kMax() !== kMaxIst || feldOben() !== obenIst)) resize(); // auch bei neuer Monitor-Skalierung oder Menü/Spiel
   // rAF- und performance.now()-Zeitstempel können sich beim Tab-Wechsel überholen → dt nie negativ
   const dt = clamp((now - last) / 1000, 0, 0.033); last = Math.max(last, now); time += dt;
   pollPads();
   padMenue(now);
   handleMeta();
+  touchSync();
   if (net && net.role === 'client') {
     // Client simuliert nicht selbst – er zeigt nur den Zustand des Hosts an
     if (state === 'play') {
@@ -4258,6 +4504,7 @@ function step(now, draw) {
   else ambient(dt);
   if (notice) notice.t -= dt;
   netTick(dt, now);
+  fundSync(dt);
   if (draw) { render(); zeichnePadFokus(); }
   pressed.clear();
 }
@@ -4274,7 +4521,7 @@ function hotspotAt(e) {
   const [x, y] = canvasPos(e);
   return hotspots.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
 }
-cv.addEventListener('mousemove', e => { padZuletzt = false; mouseXY = canvasPos(e); const h = hotspotAt(e), live = h && h.code !== 'Noop'; hoverCode = live ? h.code : null; cv.style.cursor = live ? 'pointer' : ''; });
+cv.addEventListener('mousemove', e => { padZuletzt = false; mouseXY = canvasPos(e); const h = hotspotAt(e), live = h && h.code !== 'Noop'; hoverCode = live && !Finger.aktiv() ? h.code : null; cv.style.cursor = live ? 'pointer' : ''; });
 cv.addEventListener('mouseleave', () => { mouseXY = null; hoverCode = null; pressCode = null; cv.style.cursor = ''; });
 cv.addEventListener('mousedown', e => { padZuletzt = false; leisteFokus = false; const h = hotspotAt(e); pressCode = h ? h.code : null; });   // Demo-Menü: Kachel eindrücken
 addEventListener('mouseup', () => { pressCode = null; });

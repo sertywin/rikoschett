@@ -37,6 +37,28 @@ Controller-Tasten (B, Start) statt Tastatur-Tasten. Maus oder Tastatur nehmen de
 
 Mit mehr als zwei Panzern fährt alle Plätze über die Menschen hinaus der Computer, jeder gegen jeden (auch online). In Teams treffen sich Mitspieler nicht, Punkte zählen fürs Team, und wer abgeschossen wird, ist erst nach 6 Sekunden wieder dabei.
 
+## Eigener Panzer
+Nach jedem Einstieg (Rundenstart und Wiedereinstieg) ziehen sich zwei Ringe auf den eigenen Panzer zusammen, danach bleibt rund
+zwei Sekunden ein Ring mit dem Schild „Du“; am Rundenstart leuchtet er zusätzlich durch den Schleier (`fundSync`, `drawFund`). Online
+sieht jeder nur seine eigene Markierung, zu zweit an einem Gerät bekommen beide eine mit Namen. Auf kleinen Bildschirmen ist sie
+größer; bei „Bewegung reduzieren“ steht sie still.
+
+## Touch
+Auf Handy und Tablet (und auf Notebooks mit Touchscreen, sobald man ihn benutzt) liegt im Spiel eine Bildschirmsteuerung über
+dem Feld (`touchSync`, Baustein `apfel/touch.js`):
+
+- **Links** den Daumen irgendwo auflegen und ziehen: Der Panzer dreht sich in diese Richtung. Bis gut zur Hälfte gezogen zielt
+  man nur, weiter gezogen fährt er los, sobald er ungefähr dorthin zeigt (`touchFahrt`).
+- **Rechts** das Fadenkreuz: ein Tipp, ein Schuss.
+- **Zu zweit an einem Gerät** hat jeder eine Bildschirmhälfte, außen der Daumen zum Fahren, innen das Fadenkreuz (hochkant
+  darüber). Einer darf auch mit Tastatur oder Controller spielen.
+- **Online** schickt der Gast Richtung und Auslenkung (`z`, `g`), gelenkt wird beim Gastgeber. So schwingt der Panzer auch bei
+  langsamer Leitung nicht nach.
+
+Pause liegt oben links (unten in der Mitte, wenn neben dem Feld kein Platz ist). Pause und Ende haben große Knöpfe unten. Das Menü
+zeichnet auf dem Handy in Bildschirmgröße (`planHoch`), auch quer; dort liegt Los rechts. Hochkant rückt das Feld nach oben, darunter
+ist Platz für die Daumen, und ab drei Panzern stehen die Spieler als Raster über dem Feld (`drawHudHoch`).
+
 ## Power-ups
 Laser, 3-fach, Rakete, Minen, Schrot, Bohrer, Streubombe, Schild, Turbo, Geist, Verwirrung und der seltene **Tintenfresser**, der 30 Sekunden lang die Gegner jagt. Die Übersicht steht im Menü unter „Power-ups“.
 
