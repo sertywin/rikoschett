@@ -976,6 +976,37 @@ test('Hauptmenü in kleinen Fenstern: Stufen-Knöpfe bleiben in ihrer Kachel (Mi
   ok(drin(0.6), 'mittleres Fenster');
   ok(drin(0.45), 'kleines Fenster');
 });
+test('Hauptmenü im Hochformat (unter 700 px Breite): alle Klickflächen im Fenster, Stufen in ihrer Kachel, Inhalt scrollt, Los bleibt', () => {
+  const alt = [frame.style.width, frame.style.height];
+  try {
+    frame.style.width = '700px'; frame.style.height = '800px';
+    G(`demo = false; state = 'title'; menu = null; resize()`);
+    ok(!G(`planHoch()`), 'schon bei 700 px Hochformat');
+    frame.style.width = '375px'; frame.style.height = '812px';
+    G(`resize(); hoch.scroll = 0; render(); render()`);
+    ok(G(`planHoch()`), 'kein Hochformat bei 375 px');
+    const codes = G(`hotspots.map(h => h.code)`);
+    for (const c of ['Art0', 'Art1', 'Art2', 'Ai:0', 'Ai:3', 'Mode:classic', 'Mode:king', 'Map:maze', 'Map:random', 'Goal:5', 'Tank:0', 'Tank:6', 'Go'])
+      ok(codes.includes(c), 'Klickfläche fehlt: ' + c);
+    ok(G(`hotspots.every(h => h.x * K + VX >= -0.5 && (h.x + h.w) * K + VX <= innerWidth + 0.5)`), 'Klickfläche ragt seitlich aus dem Fenster');
+    ok(G(`(() => { const t = hotspots.find(h => h.code === 'Art1');
+      return hotspots.filter(h => h.code.startsWith('Ai:')).every(h => h.x >= t.x && h.x + h.w <= t.x + t.w && h.y >= t.y && h.y + h.h <= t.y + t.h); })()`), 'Stufen nicht in ihrer Kachel');
+    ok(G(`hoch.max > 0`), 'Inhalt passt angeblich ganz ins Handyfenster');
+    const go0 = G(`hotspots.find(h => h.code === 'Go').y`);
+    G(`hoch.scroll = 1e4; render()`);
+    eq(G(`Math.round(hoch.scroll)`), G(`Math.round(hoch.max)`), 'Scrollen nicht begrenzt');
+    eq(G(`hotspots.find(h => h.code === 'Go').y`), go0, 'Los wandert beim Scrollen');
+    ok(G(`(() => { const t = hotspots.find(h => h.code === 'Tank:6'), g = hotspots.find(h => h.code === 'Go'); return t.y + t.h <= g.y; })()`), 'ganz unten verdeckt Los die Panzer');
+    // unter der Leiste weggescrollte Kacheln nehmen keinen Klick an
+    eq(G(`hotspotAt({ clientX: 50, clientY: 30 }).code`), 'Noop', 'Klick oben trifft eine weggescrollte Kachel');
+    // Klicks wählen wie im Querformat
+    G(`pressed.add('Tank:5'); handleMeta(); pressed.clear()`);
+    eq(G(`[tankCount, teamMode]`), [4, true]);
+  } finally {
+    frame.style.width = alt[0]; frame.style.height = alt[1];
+    G(`tankCount = 2; teamMode = false; hoch.scroll = 0; state = 'title'; menu = null; resize(); render()`);
+  }
+});
 test('Demo-Geist: der Tintenfresser sieht ihn nicht und jagt einen anderen (ohne Demo jagt er ihn)', () => {
   try {
     const setup = `Object.assign(players[1],{x:500,y:360,ghostT:20}); Object.assign(players[2],{x:1100,y:600,ghostT:0}); Object.assign(players[0],{x:150,y:150});
