@@ -1621,6 +1621,38 @@ test('Controller Menü: Start im Spiel zeigt danach Controller-Tasten und Ring',
     ok(G(`padZuletzt`), 'Controller im Spiel zählt nicht als zuletzt benutzt');
   } finally { padAufraeumen(); }
 });
+test('Fenster im Hochformat: Steuerung und Power-ups bleiben im Schirm, Menü dahinter springt nicht, kleines Handy scrollt', () => {
+  const alt = [frame.style.width, frame.style.height];
+  const imSchirm = `hotspots.filter(h => h.code === 'Noop' || h === hotspots[0]).every(h => h.x * K + VX >= -0.5 && (h.x + h.w) * K + VX <= innerWidth + 0.5
+    && h.y * K + VY >= -0.5 && (h.y + h.h) * K + VY <= innerHeight + 0.5)`;
+  try {
+    padStart();
+    frame.style.width = '375px'; frame.style.height = '812px';
+    G(`demo = false; state = 'title'; menu = null; resize(); leisteSync(); render()`);
+    const oben = G(`hoch.oben`);
+    for (const m of ['controls', 'pups']) {
+      G(`menu = '${m}'; leisteSync(); render()`);
+      eq(G(`hotspots.map(h => h.code)`), ['Close', 'Noop', 'Close'], m);
+      ok(G(imSchirm), m + ': ragt aus dem Schirm');
+      eq(G(`fensterHoch.max`), 0, m + ': scrollt schon auf normalem Handy');
+      eq(G(`hoch.oben`), oben, m + ': Menü dahinter springt');
+    }
+    // kleines Handy: Inhalt länger als das Fenster, Steuerkreuz runter scrollt ihn (nicht das Menü dahinter)
+    frame.style.width = '320px'; frame.style.height = '568px';
+    G(`menu = 'pups'; resize()`); bild(); bild();
+    ok(G(imSchirm), 'kleines Handy: ragt aus dem Schirm');
+    ok(G(`fensterHoch.max > 0`), 'kleines Handy: nichts zu scrollen');
+    knopf(13, true); bild(); knopf(13, false); bild();
+    eq(G(`[fensterHoch.scroll > 0, hoch.scroll, menu, padFokus]`), [true, 0, 'pups', 'Close']);
+    G(`hochRollen(1e4); render()`); eq(G(`fensterHoch.scroll`), G(`fensterHoch.max`), 'Scrollen nicht begrenzt');
+    // anderes Fenster beginnt wieder oben; Kreuz schließt
+    G(`menu = 'controls'; render()`); eq(G(`fensterHoch.scroll`), 0, 'neues Fenster beginnt nicht oben');
+    eq(G(`(() => { const h = hotspots[0]; return hotspotAt({ clientX: (h.x + h.w / 2) * K + VX, clientY: (h.y + h.h / 2) * K + VY }).code; })()`), 'Close');
+  } finally {
+    frame.style.width = alt[0]; frame.style.height = alt[1];
+    G(`menu = null; state = 'title'; hoch.scroll = 0; resize(); leisteSync(); render()`); padAufraeumen();
+  }
+});
 test('Controller Menü: hoch im offenen Fenster bleibt im Fenster', () => {
   try {
     padStart();

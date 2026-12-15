@@ -2881,13 +2881,13 @@ function hintMass(items, size = 14, weight = 500) {
   return { parts, total };
 }
 // Steuerung eines Spielers als Gruppe im Sheet (graue Füllung, Radius 22)
-function drawControls(i, cx, top) {
-  const p = PDEF[i], L = cx - 184;
-  flaeche(L, top, 368, 168, 22, AF.fuell3);
+function drawControls(i, cx, top, b = 368) {
+  const p = PDEF[i], L = cx - b / 2;
+  flaeche(L, top, b, 168, 22, AF.fuell3);
   // die eigene Spielfigur neben dem Namen
   ctx.save(); ctx.translate(L + 40, top + 36); tankBody({ def: p, tread: 0, flash: 0, weapon: null }); ctx.restore();
   text(p.name, L + 80, top + 36, 17, p.ink, 600, 'left');
-  const kx = cx - 84, fx = cx + 92;
+  const kx = cx - 84 * b / 368, fx = cx + 92 * b / 368;
   const keysL = i === 0 ? ['W', 'A', 'S', 'D'] : ['↑', '←', '↓', '→'];
   keycap(keysL[0], kx, top + 84, 36, 32, 13);
   keycap(keysL[1], kx - 40, top + 120, 36, 32, 13);
@@ -3016,6 +3016,7 @@ function padMenue(ms) {
       padZuletzt = true;
       const i = Apfel.naechstes(ziele.find(h => h.code === padFokus), r, ziele);
       if (i >= 0) padFokus = ziele[i].code;
+      else if (menu && planHoch()) hochRollen(r === 'runter' ? 60 : r === 'hoch' ? -60 : 0);
       else if (r === 'hoch' && !menu) { padZurLeiste(); return; }   // aus einem offenen Fenster nicht in die Leiste
     }
   } else padHalten = null;
@@ -3048,6 +3049,7 @@ function zeichnePadFokus() {
 function drawMenu() {
   hotspots = [];
   abdunkeln();
+  if (planHoch()) { drawMenuHoch(); return; }
   // Power-up-Fenster: drei Spalten, so viele Zeilen wie nötig (im Demo-Modus kommen Einträge dazu), senkrecht mittig
   const keysShown = pupKeys(), hP = 152 + Math.ceil(keysShown.length / 3) * 64;
   const L = W / 2 - 416, top = menu === 'controls' ? 164 : (H - hP) / 2, w = 832, h = menu === 'controls' ? 392 : hP;
@@ -3370,7 +3372,9 @@ function drawPlanHoch() {
   // unter der Leiste beginnen; in schmalen Fenstern bricht sie um (Steuerung und Power-ups in einer zweiten Zeile)
   const leisteUnten = Math.max(64, ...[...document.querySelectorAll('#leiste, #leiste > *, #rkMenue > *, body > .theme-toggle')]
     .filter(e => e.getClientRects().length && !e.closest('.away, [hidden]')).map(e => e.getBoundingClientRect().bottom));
-  const oben = leisteUnten / KH + 4, unten = LH - 16 - 56 - 12;
+  // ein offenes Fenster blendet diese Knöpfe aus: das Menü dahinter bleibt trotzdem stehen
+  const oben = menu && hoch.oben ? hoch.oben : leisteUnten / KH + 4, unten = LH - 16 - 56 - 12;
+  if (!menu) fensterHoch.menu = null;
   hoch.oben = oben; hoch.unten = unten;
   hoch.scroll = clamp(hoch.scroll, 0, hoch.max);
   const n0 = hotspots.length;
@@ -3473,20 +3477,79 @@ function drawPlanHoch() {
   // Los vorn, davor Leerflächen über und unter dem Ausschnitt: dort weggescrollte Kacheln nehmen keinen Klick an
   const go = hotspots.splice(nInhalt), inhalt = hotspots.splice(n0);
   hotspots.push(...go, { x: 0, y: 0, w: LW, h: oben, code: 'Noop' }, { x: 0, y: unten, w: LW, h: LH - unten, code: 'Noop' }, ...inhalt);
+  hochUmrechnen(n0, KH);
+}
+// Klickflächen ab Nummer n0 aus dem Hochformat in Spielkoordinaten
+function hochUmrechnen(n0, KH) {
   for (let i = n0; i < hotspots.length; i++) {
     const h = hotspots[i];
     h.x = (h.x * KH - VX) / K; h.y = (h.y * KH - VY) / K; h.w = h.w * KH / K; h.h = h.h * KH / K;
   }
 }
-// Wischen und Mausrad im Hochformat-Menü; ein Wisch löst danach keinen Klick aus
+// Steuerung und Power-ups im Hochformat: Spieler untereinander, Power-ups als Liste (ab 420 Platz zwei Spalten).
+// Das Fenster liegt unter der Leiste; ist es zu hoch, scrollt der Inhalt unter der festen Titelzeile.
+const fensterHoch = { scroll: 0, max: 0, menu: null };
+function drawMenuHoch() {
+  if (fensterHoch.menu !== menu) { fensterHoch.menu = menu; fensterHoch.scroll = 0; }
+  const KH = hochK(), LW = innerWidth / KH, LH = innerHeight / KH, w = Math.min(LW - 32, 520), L = (LW - w) / 2, mitte = LW / 2;
+  const leiste = document.getElementById('leiste');
+  const oben = (leiste ? leiste.getBoundingClientRect().bottom : 64) / KH + 4, platz = LH - 16 - oben;
+  const kopf = 64, innen = w - 32, steuerung = menu === 'controls';
+  ctx.save(); ctx.setTransform(KH * DPR, 0, 0, KH * DPR, 0, 0); KZ = KH;
+  // erst messen, dann zeichnen: die Höhe des Fensters hängt am Umbruch
+  const absaetze = (steuerung ? ['Gamepads gehen auch: linker Stick fährt, A schießt, Start pausiert',
+    'Online steuert jeder mit WASD oder den Pfeilen und schießt mit Leertaste oder Enter']
+    : ['Waffen gelten für ein paar Schüsse, Effekte für ein paar Sekunden. Sie erscheinen zufällig auf dem Feld.'])
+    .map(t => zeilen(t, 13, 400, innen - 16));
+  const textH = absaetze.reduce((a, z) => a + z.length * 18 + 8, 0);
+  const pk = steuerung ? [] : pupKeys(), spalten = innen >= 420 ? 2 : 1;
+  const teilH = steuerung ? 2 * 168 + 12 + 54 : Math.ceil(pk.length / spalten) * 48 + 10;
+  const ganz = kopf + teilH + textH + 12, h = Math.min(ganz, platz), top = oben + (platz - h) / 2;
+  fensterHoch.max = Math.max(0, ganz - h);
+  fensterHoch.scroll = clamp(fensterHoch.scroll, 0, fensterHoch.max);
+  sheetGlas(L, top, w, h);
+  textFit(steuerung ? 'Steuerung' : 'Power-ups und Waffen', L + 20, top + 34, 22, INK, 700, 'left', UI, w - 84);
+  // Schließen-Knopf oben rechts: grauer Kreis mit Kreuz, die Klickfläche ist größer als der Kreis
+  const cx = L + w - 34, cy = top + 34;
+  ctx.fillStyle = hoverCode === 'Close' ? AF.fuell : AF.fuell2; ctx.beginPath(); ctx.arc(cx, cy, 16, 0, 6.2832); ctx.fill();
+  ctx.strokeStyle = TEXT2; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx - 5, cy - 5); ctx.lineTo(cx + 5, cy + 5); ctx.moveTo(cx + 5, cy - 5); ctx.lineTo(cx - 5, cy + 5); ctx.stroke();
+
+  ctx.save(); kapsel(L, top, w, h, 34); ctx.clip(); ctx.beginPath(); ctx.rect(L, top + kopf, w, h - kopf); ctx.clip();
+  let y = top + kopf - fensterHoch.scroll;
+  if (steuerung) {
+    drawControls(0, mitte, y, innen);
+    drawControls(1, mitte, y + 180, innen);
+    keyHints([{ keys: ['Esc', 'P'], label: 'Pause' }, { keys: ['M'], label: 'Ton' }], mitte, y + 348 + 26, 13);
+  } else {
+    pk.forEach((k, j) => {
+      const x = L + 20 + 15 + (j % spalten) * (innen / spalten), py = y + 20 + (j / spalten | 0) * 48, breit = innen / spalten - 50;
+      pupToken(k, x, py, 30);
+      textFit(PUPS[k].label, x + 28, py - 9, 15, PUPS[k].ink, 600, 'left', UI, breit);
+      textFit(pupDesc(k), x + 28, py + 10, 13, TEXT2, 400, 'left', UI, breit);
+    });
+  }
+  y += teilH;
+  for (const z of absaetze) { for (const t of z) { text(t, mitte, y + 9, 13, TEXT2, 400); y += 18; } y += 8; }
+  ctx.restore();
+  KZ = 0; ctx.restore();
+  // Kreuz vor dem Fenster, das Fenster (ohne Wirkung) vor „daneben schließt“
+  hot(cx - 24, cy - 24, 48, 48, 'Close');
+  hot(L, top, w, h, 'Noop');
+  hot(0, 0, LW, LH, 'Close');
+  hochUmrechnen(0, KH);
+}
+// Wischen und Mausrad im Hochformat: scrollt das offene Fenster, sonst das Menü; ein Wisch löst danach keinen Klick aus
 let hochZug = null, hochGewischt = false;
-cv.addEventListener('wheel', e => { if (planHoch() && !menu) { hoch.scroll = clamp(hoch.scroll + e.deltaY / hochK(), 0, hoch.max); e.preventDefault(); } }, { passive: false });
-cv.addEventListener('pointerdown', e => { hochGewischt = false; if (planHoch() && !menu && e.pointerType !== 'mouse') hochZug = { y: e.clientY, s: hoch.scroll, id: e.pointerId }; });
+const hochRolle = () => menu ? fensterHoch : hoch;
+function hochRollen(d) { const r = hochRolle(); r.scroll = clamp(r.scroll + d, 0, r.max); }
+cv.addEventListener('wheel', e => { if (planHoch()) { hochRollen(e.deltaY / hochK()); e.preventDefault(); } }, { passive: false });
+cv.addEventListener('pointerdown', e => { hochGewischt = false; if (planHoch() && e.pointerType !== 'mouse') hochZug = { y: e.clientY, r: hochRolle(), s: hochRolle().scroll, id: e.pointerId }; });
 addEventListener('pointermove', e => {
   if (!hochZug || e.pointerId !== hochZug.id) return;
   const d = (hochZug.y - e.clientY) / hochK();
   if (Math.abs(d) > 8) hochGewischt = true;
-  if (hochGewischt) hoch.scroll = clamp(hochZug.s + d, 0, hoch.max);
+  if (hochGewischt) hochZug.r.scroll = clamp(hochZug.s + d, 0, hochZug.r.max);
 });
 addEventListener('pointerup', () => { hochZug = null; });
 addEventListener('pointercancel', () => { hochZug = null; });
@@ -3790,6 +3853,7 @@ function handleMeta() {
     if (client) return;
     if (menu) {
       if (pressed.has('Escape') || pressed.has('Close')) { menu = null; SFX.click(); }
+      else if (planHoch()) { if (pressed.has('ArrowDown')) hochRollen(60); if (pressed.has('ArrowUp')) hochRollen(-60); }
       return;
     }
     // Klicks (Einstellungen, Fenster, Ton)
