@@ -2,7 +2,7 @@
 
 Panzerduell im Browser. Kugeln prallen bis zu dreimal von den Wänden ab – pass auf dich selbst auf.
 
-**Spielen:** https://sertywin.github.io/rikoschett/ · Tests: `tests/run.html` (Teil von `node tests/alle.mjs`)
+**Spielen:** https://sertywin.github.io/rikoschett/rikoschett.html · Tests: `tests/run.html` (Teil von `node tests/alle.mjs`)
 
 ## Starten
 Das Menü zeigt drei Schritte wie die iOS-Einstellungen ([apfel.md](apfel.md)), alles mit einem Klick wählbar; die Wahl bekommt einen blauen Rahmen mit Häkchen:
@@ -41,7 +41,7 @@ Mit mehr als zwei Panzern fährt alle Plätze über die Menschen hinaus der Comp
 Laser, 3-fach, Rakete, Minen, Schrot, Bohrer, Streubombe, Schild, Turbo, Geist, Verwirrung und der seltene **Tintenfresser**, der 30 Sekunden lang die Gegner jagt. Die Übersicht steht im Menü unter „Power-ups“.
 
 ## Demo-Modus
-Neues kommt zuerst in den Demo-Modus: unten rechts im Menü „Demo: an“ klicken oder https://sertywin.github.io/rikoschett/?demo öffnen. Online gilt die Einstellung dessen, der das Spiel eröffnet. Zurzeit in der Demo:
+Neues kommt zuerst in den Demo-Modus: unten rechts im Menü „Demo: an“ klicken oder https://sertywin.github.io/rikoschett/rikoschett.html?demo öffnen. Online gilt die Einstellung dessen, der das Spiel eröffnet. Zurzeit in der Demo:
 
 - **Geist:** ganz unsichtbar bis zum ersten Schuss (höchstens 30 s); auch der Tintenfresser sieht einen dann nicht.
 - **Tintenfresser:** jagt 20 s, frisst nur einen, Schüsse lähmen ihn länger, Verwirrung verwirrt ihn kurz mit.
