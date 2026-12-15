@@ -15,6 +15,8 @@ Alle Spiele teilen das Aussehen **Apfel** ([docs/apfel.md](docs/apfel.md)): iOS-
 | [Hakenschlag](https://sertywin.github.io/rikoschett/hakenschlag.html) | Jeder gegen jeden mit Enterhaken, auch Flagge erobern | gegen den Computer, online bis 6 | [docs/hakenschlag.md](docs/hakenschlag.md) |
 | [Formklau](https://sertywin.github.io/formklau/) | eigenes Projekt, im Startmenü mit dabei | 1–2 an einem Gerät, online zu zweit | – |
 
+Alle Spiele lassen sich auch **mit dem Finger** auf Handy und Tablet spielen, quer und hochkant.
+
 Nur per Link, nicht im Startmenü:
 
 | Spiel | Worum es geht | Mehr |

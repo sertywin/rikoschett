@@ -570,3 +570,42 @@ test('Startmenü Demo: Gefechtsplan – zwei Schritte, ein Blatt eingekreist, Pf
   G(`Plan.abgleichen()`);
   eq(G(`document.querySelectorAll('.sheet > .plan-kreis').length`), 1, 'genau ein Blatt eingekreist');
 });
+// Finger spielen: Finger.aktiv() gilt als wahr, <html> trägt a-touch-aktiv, Fenster in Handygröße
+const mitFinger = (w, h, fn) => {
+  const alt = frame.style.cssText;
+  G(`window.__aktiv = Finger.aktiv; Finger.aktiv = () => true; document.documentElement.classList.add('a-touch-aktiv')`);
+  frame.style.width = w + 'px'; frame.style.height = h + 'px';
+  try { fn(); } finally { frame.style.cssText = alt; G(`Finger.aktiv = __aktiv; document.documentElement.classList.remove('a-touch-aktiv')`); }
+};
+test('Touch: keine Tastenhinweise, Textfelder 44 hoch und ab 16 px Schrift, Texte sagen „Tipp“', () => mitFinger(667, 375, () => {
+  ok(G(`![...document.querySelectorAll('kbd')].some(k => k.getClientRects().length)`), 'Tastenkappe zu sehen');
+  const f = G(`(() => { const i = document.querySelector('.invite'), alt = i.dataset.view, m = id => { const e = document.getElementById(id); return [e.getBoundingClientRect().height, parseFloat(getComputedStyle(e).fontSize)]; };
+    i.dataset.view = 'wait'; const link = m('link'); i.dataset.view = 'start'; const code = m('codeIn'); i.dataset.view = alt; return { link, code }; })()`);
+  for (const k in f) ok(f[k][0] >= 44 && f[k][1] >= 16, k + ': ' + f[k]);
+  eq(G(`tippWort()`), 'Tipp');
+}));
+test('Touch: mit Maus und Tastatur bleibt es beim „Klick“ und den Tastenhinweisen', () => {
+  const alt = G(`window.__a = Finger.aktiv; Finger.aktiv = () => false; document.documentElement.classList.remove('a-touch-aktiv'); tippWort()`);
+  try { eq(alt, 'Klick'); ok(G(`document.querySelector('.plan-tasten').getClientRects().length > 0`)); } finally { G(`Finger.aktiv = __a`); }
+});
+test('Touch: Einstellungen am Handy quer, Fertig bleibt beim Scrollen stehen', () => mitFinger(667, 375, () => {
+  G(`einstAuf(); document.getAnimations().forEach(a => a.effect.getTiming().iterations === Infinity || a.finish())`);
+  try {
+    const s = `einst.querySelector('.a-sheet')`;
+    ok(G(`${s}.getBoundingClientRect().bottom`) <= 375, 'Sheet ragt heraus');
+    G(`${s}.scrollTop = 9999`); ok(G(`${s}.scrollTop`) > 50, 'Sheet scrollt nicht');
+    ok(G(`(() => { const r = $('einstFertig').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && e.id === 'einstFertig'; })()`), 'Fertig nicht zu treffen');
+  } finally { G(`einstZu()`); }
+}));
+test('Profil: Name getippt, dann gleich eine Farbe: der Farbknopf bleibt derselbe und die Farbe kommt an', () => {
+  const p = G(`localStorage.getItem('spiele-profil')`);
+  try {
+    G(`localStorage.removeItem('spiele-profil'); renderProfil()`);
+    G(`(() => { const i = $('schildName'), b = document.querySelector('.schild [data-farbe="gruen"]'); i.value = 'Testi'; i.dispatchEvent(new Event('change')); b.click(); })()`);
+    eq(G(`[Profil.laden().name, Profil.laden().farbe, document.querySelector('.schild [aria-checked="true"]').dataset.farbe]`), ['Testi', 'gruen', 'gruen']);
+  } finally { G(p == null ? `localStorage.removeItem('spiele-profil'); renderProfil()` : `localStorage.setItem('spiele-profil', ${JSON.stringify(p)}); renderProfil()`); }
+});
+test('Hover nur mit Mauszeiger (bliebe auf dem Handy nach dem Tippen hängen)', () => {
+  eq(G(`(() => { const raus = []; const geh = (regeln, an) => { for (const r of regeln) { if (r.media) geh(r.cssRules, an || /hover:\\s*hover/.test(r.media.mediaText)); else if (r.selectorText && r.selectorText.includes(':hover') && !an && !/transform:\\s*none/.test(r.cssText)) raus.push(r.selectorText); } };
+    for (const sh of document.styleSheets) if (!sh.href) geh(sh.cssRules, false); return raus; })()`), []);
+});

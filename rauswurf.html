@@ -2,12 +2,14 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover">
 <title>Rauswurf</title>
 <script src="thema.js"></script>
 <link rel="stylesheet" href="schriften/schriften.css">
 <link rel="stylesheet" href="apfel/apfel.css">
+<link rel="stylesheet" href="apfel/touch.css">
 <script src="apfel/apfel.js"></script>
+<script src="apfel/touch.js"></script>
 <script>
   // Demo: einheitliche Oberfläche aller Spiele (nur mit ?demo im Link)
   if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
@@ -15,36 +17,49 @@
 <style>
   /* Apfel: gemeinsame Farben (--sheet, --ink, --p1 …) kommen aus apfel/apfel.css, hier nur, was nur Rauswurf hat.
      Die Zeichenfläche liest dieselben Farben (readColors, Apfel.farben); Hell/Dunkel färbt sie sofort um. */
+  :root{--fold:rgba(0,0,0,.07)} :root[data-theme="dark"]{--fold:rgba(0,0,0,.35)}   /* Falz der Doppelseite */
   html,body{margin:0;height:100%;overflow:hidden}
   html{background:var(--a-bg)}
   html,body{touch-action:manipulation}   /* kein Doppeltipp-Zoom, wenn ein Tipp knapp neben einem Knopf landet */
   canvas{position:absolute;inset:0;margin:auto;display:block;border-radius:var(--a-r-klein);box-shadow:var(--a-karte-schatten);
     touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-  /* Bildschirmsteuerung (Touch): links ein Steuerfeld, das unter dem Daumen erscheint, rechts Springen und Schießen.
-     Halbdurchsichtiges Glas, damit das Spielfeld sichtbar bleibt; nur im laufenden Spiel auf Touch-Geräten */
-  .rw-touch{position:fixed;inset:0;z-index:5;pointer-events:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-  .rw-touch[hidden]{display:none}
-  .rw-feld{position:absolute;left:0;top:0;bottom:0;width:50%;pointer-events:auto;touch-action:none}
-  .rw-stick{position:absolute;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;pointer-events:none;
-    background:var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);box-shadow:var(--a-glas-schatten);opacity:.85}
-  .rw-stick[hidden]{display:none}
-  .rw-stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:var(--a-flaeche);
-    box-shadow:0 2px 8px rgba(0,0,0,.18)}
-  .rw-knopf{position:absolute;pointer-events:auto;touch-action:none;width:88px;height:88px;padding:0;border:0;border-radius:50%;
-    display:grid;place-items:center;color:var(--a-label);font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;
-    background:var(--a-glas-glanz),var(--a-glas);-webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
-    box-shadow:var(--a-glas-schatten);opacity:.9;transition:transform .3s var(--a-sprung)}
-  .rw-knopf.an{transform:scale(1.08);background:var(--a-glas-glanz),color-mix(in srgb,var(--a-blau) 28%,var(--a-glas))}
-  .rw-knopf.feuer{right:max(24px,env(safe-area-inset-right));bottom:max(120px,calc(env(safe-area-inset-bottom) + 100px))}
+  /* Bildschirmsteuerung (apfel/touch.css): hier nur die Lage. Allein gehört die linke Hälfte dem Steuerfeld, rechts unten liegen
+     Springen und Schießen so in der Ecke, dass Podest und Plattformen frei bleiben. Zu zweit hat jeder eine Bildschirmhälfte:
+     außen das Steuerfeld, innen die Knöpfe (quer nebeneinander unter dem Podest, hochkant übereinander unter dem Spielfeld) */
+  .rw-touch{--rand:max(12px,env(safe-area-inset-right));--randl:max(16px,env(safe-area-inset-left));
+    --unten:max(12px,calc(env(safe-area-inset-bottom) + 4px),3.2vh);--k:76px}
+  .rw-touch .a-touch-knopf{width:var(--k);height:var(--k)}
+  .rw-feld{top:0;bottom:0;left:0;width:50%}
+  /* Ruhelage des Sticks: ein leiser Ring zeigt, wo der Daumen hingehört */
+  .rw-feld::after{content:"";position:absolute;box-sizing:border-box;left:calc(var(--randl) + 8px);bottom:var(--unten);width:96px;height:96px;
+    border-radius:50%;border:1.5px solid var(--a-label3);pointer-events:none}
+  .rw-feld.an::after{display:none}
+  #touchSprung{right:calc(var(--rand) + 64px);bottom:var(--unten)}
+  #touchFeuer{right:var(--rand);bottom:calc(var(--unten) + 60px)}
+  .rw-touch.zwei{--k:clamp(60px,min(11.5vw - 12px,20vh - 12px),88px);--feld:min(27%,50% - 2*var(--k) - 22px)}
+  .rw-touch.zwei .rw-feld{width:var(--feld)}
+  .rw-touch.zwei #touchFeld2{left:auto;right:0}
+  .rw-touch.zwei .rw-feld::after{left:calc(50% - 44px);width:88px;height:88px}
+  .rw-touch.zwei #touchSprung{right:auto;left:calc(var(--feld) + 8px)}
+  .rw-touch.zwei #touchFeuer{right:auto;left:calc(var(--feld) + 14px + var(--k));bottom:var(--unten);color:var(--p1)}
+  .rw-touch.zwei #touchSprung{color:var(--p1)}
+  #touchSprung2{right:calc(var(--feld) + 8px);bottom:var(--unten);color:var(--p2)}
+  #touchFeuer2{right:calc(var(--feld) + 14px + var(--k));bottom:var(--unten);color:var(--p2)}
+  @media (orientation:portrait){
+    .rw-touch{--unten:max(40px,calc(env(safe-area-inset-bottom) + 24px),9vh)}
+    .rw-touch.zwei{--k:clamp(60px,18vw,88px);--feld:27%}
+    .rw-touch.zwei #touchFeuer{left:calc(var(--feld) + 8px);bottom:calc(var(--unten) + var(--k) + 12px)}
+    .rw-touch.zwei #touchFeuer2{right:calc(var(--feld) + 8px);bottom:calc(var(--unten) + var(--k) + 12px)}
+  }
   /* Pause im Spiel (alle Geräte, ohne Tastatur sonst nicht erreichbar): Glas-Kreis 44 oben links */
-  :root:root .rw-pause{position:fixed;z-index:6;left:max(16px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top))}
+  :root:root .rw-pause{position:fixed;z-index:6;left:max(16px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));touch-action:none}
   :root:root .rw-pause[hidden]{display:none}
-  .rw-knopf.sprung{right:max(124px,calc(env(safe-area-inset-right) + 100px));bottom:max(24px,env(safe-area-inset-bottom))}
   /* Hell/Dunkel oben rechts, im Spiel weg (.away): Lage und Aussehen aus apfel.css */
 
   /* Menü: flache Seite wie die Einstellungen-App; Pause, Ende und Online: Glas-Dialog über abgedunkeltem Spiel */
   #ov{position:fixed;inset:0;display:flex;justify-content:center;font-family:var(--a-schrift);color:var(--a-label);z-index:5;
-    padding:16px;box-sizing:border-box;overflow:auto;-webkit-overflow-scrolling:touch}
+    padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+    box-sizing:border-box;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
   #ov[hidden]{display:none}
   /* Online als eigene Zeile im Menü (Symbol im blauen Quadrat wie in den Einstellungen) */
   .online-liste{margin-top:24px}
@@ -53,9 +68,11 @@
   #menuHinter{position:fixed;inset:0;z-index:4;overflow:hidden;display:flex;justify-content:center;align-items:flex-start;
     padding:var(--a-leiste-platz) 16px 0;box-sizing:border-box;background:var(--a-flaechen),var(--a-bg);pointer-events:none}
   #menuHinter[hidden]{display:none}
-  #ov.menue{background:var(--a-flaechen),var(--a-bg);padding:var(--a-leiste-platz) 16px 0;align-items:flex-start}   /* Karte so hoch wie ihr Inhalt, sonst reicht der Platz über dem Los nicht */
+  #ov.menue{background:var(--a-flaechen),var(--a-bg);align-items:flex-start;
+    padding:var(--a-leiste-platz) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}   /* Karte so hoch wie ihr Inhalt, sonst reicht der Platz über dem Los nicht */
   /* Dialog: #ov dunkelt ab (.a-abdunkeln, nur rückwärts gefüllt, damit das Glas des Sheets das Spiel unscharf sieht) */
   #ov.dialog{align-items:center}
+  @media (max-width:560px){.a-touch-aktiv #ov.dialog{padding-top:var(--a-leiste-platz)}}   /* Hell/Dunkel oben rechts liegt sonst auf dem Sheet */
   .card{width:min(560px,100%);margin:0 auto;box-sizing:border-box}
   .card.menue{padding-bottom:var(--a-los-platz)}   /* Platz über dem schwebenden Los */
   .card.a-sheet{width:min(420px,100%);margin:auto}
@@ -70,7 +87,7 @@
   .label small{font-weight:400;color:var(--a-label2)}
   .rw-zur{display:inline-flex;align-items:center;gap:2px;height:44px;margin:-12px 0 0 -12px;padding:0 12px;border-radius:999px;color:var(--a-blau);
     font:400 17px/22px var(--a-schrift);letter-spacing:-.43px;text-decoration:none;transition:opacity .2s}
-  .rw-zur:hover{opacity:.7}
+  @media (hover:hover){.rw-zur:hover{opacity:.7}}   /* nur mit Mauszeiger: nach einem Tipp bliebe er hängen */
 
   /* Arena und Gegner: Kacheln wie in der Einstellungen-App (.a-kachel aus apfel.css: gewählt mit blauem Ring und Häkchen) */
   .maps{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}
@@ -88,6 +105,12 @@
   .weapons{margin:14px 0 0;padding:14px 0 0;border-top:1px solid var(--a-trenner);font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2)}
   .weapons b{color:var(--a-label);font-weight:600}
   .label kbd{margin-left:6px}
+  /* Bildschirmsteuerung erklärt: Name, darunter was der Finger tut */
+  .touch-tabelle .a-zeile{display:block}
+  .touch-tabelle .a-wert{display:block;margin:2px 0 0;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px}
+  .card.a-sheet .touch-tabelle{margin-top:16px;border-radius:var(--a-r-klein)}
+  .rw-steuerung .touch-tabelle{margin:-16px -16px 0;border-radius:var(--a-r-gruppe) var(--a-r-gruppe) 0 0}
+  .rw-steuerung .touch-tabelle + .weapons{margin-top:0}
   /* Weitere Wege als iOS-Liste wie in Hakenschlag: blau, Navigation mit Chevron, Verlassen rot */
   .wege{margin:12px 0 0}
   .wege .a-zeile{min-height:48px;color:var(--a-blau)}
@@ -122,6 +145,7 @@
     transform:rotate(45deg) translate(-2px,-2px);transition:transform .3s var(--a-feder)}
   .ui-neu .more[open] summary::after{transform:rotate(225deg)}
   .ui-neu .more > :not(summary){margin-left:16px;margin-right:16px}
+  .ui-neu .more .touch-tabelle{margin:0 -16px}
   .ui-neu .more .weapons{margin-bottom:16px}
   .ui-neu .more .keys{margin-bottom:0}
 
@@ -129,6 +153,7 @@
   @media (max-width:600px){
     .card.menue .a-kopf kbd,.card.menue .opt kbd{display:none}
   }
+  .a-touch-aktiv .card.menue .a-kopf kbd{display:none}
   @media (max-width:520px){
     .maps.opps{grid-template-columns:1fr 1fr}
     /* schmal: die Bezeichnung steht über den Tasten, Blau und Rot nebeneinander */
@@ -141,10 +166,14 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="touch" class="rw-touch" hidden>
-  <div id="touchFeld" class="rw-feld" aria-hidden="true"><div id="touchStick" class="rw-stick" hidden><i></i></div></div>
-  <button type="button" id="touchSprung" class="rw-knopf sprung" aria-label="Springen">Springen</button>
-  <button type="button" id="touchFeuer" class="rw-knopf feuer" aria-label="Schießen">Schießen</button>
+<!-- Bildschirmsteuerung (apfel/touch.js): allein die Teile von Spieler 1, zu zweit an einem Gerät dazu die mit der 2 -->
+<div id="touch" class="a-touch rw-touch" hidden>
+  <div id="touchFeld" class="a-touch-feld rw-feld" aria-hidden="true"></div>
+  <div id="touchFeld2" class="a-touch-feld rw-feld" aria-hidden="true" hidden></div>
+  <button type="button" id="touchSprung" class="a-touch-knopf" aria-label="Springen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19.5v-14M5.5 11.5 12 5l6.5 6.5"/></svg></button>
+  <button type="button" id="touchFeuer" class="a-touch-knopf" aria-label="Schießen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg></button>
+  <button type="button" id="touchSprung2" class="a-touch-knopf" aria-label="Springen, Rot" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19.5v-14M5.5 11.5 12 5l6.5 6.5"/></svg></button>
+  <button type="button" id="touchFeuer2" class="a-touch-knopf" aria-label="Schießen, Rot" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg></button>
 </div>
 <button type="button" id="touchPause" class="a-rund rw-pause" aria-label="Pause" title="Pause (Esc)" hidden><svg class="a-symbol" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor"/></svg></button>
 <div id="menuHinter" hidden inert aria-hidden="true"></div>
@@ -214,8 +243,10 @@ const KEYS = [
   { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', fire: ['Enter', 'NumpadEnter'] },
 ];
 const NAMES = ['Blau', 'Rot'];
-// Bildschirmsteuerung (Touch) als dritter Tastensatz: gilt für den Menschen an diesem Gerät
-const TOUCH = { left: 'TouchLinks', right: 'TouchRechts', up: 'TouchSprung', down: 'TouchRunter', fire: ['TouchFeuer'] };
+// Bildschirmsteuerung (Touch) als weitere Tastensätze: der erste gilt für den Menschen an diesem Gerät, der zweite für Rot,
+// wenn beide an einem Gerät spielen
+const touchSatz = n => ({ left: `Touch${n}Links`, right: `Touch${n}Rechts`, up: `Touch${n}Sprung`, down: `Touch${n}Runter`, fire: [`Touch${n}Feuer`] });
+const TOUCH = touchSatz(''), TOUCH2 = touchSatz('2');
 
 // Gegner: Mensch an derselben Tastatur oder der Computer (spielt Rot) in drei Stärken.
 // think = wie oft er neu entscheidet (s), aimTol = wie genau er auf einer Höhe sein will, dodge = Chance auszuweichen,
@@ -232,7 +263,7 @@ const vsAI = () => !net && opp !== 'mensch';   // online spielt immer ein Mensch
 
 // Tasten eines Spielers; gegen den Computer und online darf der Mensch an diesem Gerät beide Tastensätze benutzen.
 // Beim Online-Gastgeber kommen die Tasten von Rot (Platz 1) aus dem Netz.
-const keySets = i => i !== 0 ? [KEYS[i]] : (vsAI() || net) ? [...KEYS, TOUCH] : [KEYS[0], TOUCH];
+const keySets = i => i !== 0 ? [KEYS[i], TOUCH2] : (vsAI() || net) ? [...KEYS, TOUCH] : [KEYS[0], TOUCH];
 function btn(p, k) {
   if (p.ai) return k === 'fire' ? p.ai.fire && p.ai.fireT <= 0 : !!p.ai[k];
   if (net && net.role === 'host' && p.i === 1) return !!(net.rin && net.rin[k]);
@@ -263,12 +294,18 @@ readColors();
 })();
 
 // ================== Größe ==================
+// Wird mit dem Finger gespielt? Zuletzt benutzt gewinnt (apfel/touch.js), also auch am Notebook mit Touchscreen.
+// Ersetzbar, damit die Tests beides prüfen können.
+let touchGeraet = () => Finger.aktiv();
 let scale = 1, dpr = 1;
 function resize() {
   dpr = window.devicePixelRatio || 1;
   scale = Math.min(innerWidth / W, innerHeight / H);
   cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px';
   cv.width = Math.round(W * scale * dpr); cv.height = Math.round(H * scale * dpr);
+  // hochkant mit dem Finger: das Spielfeld rückt nach oben, darunter ist Platz für die Daumen
+  const frei = innerHeight - H * scale;
+  cv.style.marginTop = touchGeraet() && innerHeight > innerWidth ? Math.round(frei * 0.32) + 'px' : '';
 }
 addEventListener('resize', resize); resize();
 
@@ -374,69 +411,55 @@ addEventListener('mouseup', e => { if (e.button === 2) held.delete('Mouse2'); })
 addEventListener('contextmenu', e => { if (!(e.target.closest && e.target.closest('input,a'))) e.preventDefault(); });
 
 // ================== Touch ==================
-// Steuerfeld (linke Hälfte): es erscheint, wo der Daumen aufsetzt; über 18 px seitlich läuft, über 28 px nach unten fällt
-// durch (ein Druck beim Hineinziehen) und hält „runter“ fürs schräge Schießen. Rechts Springen und Schießen zum Halten.
-// Mehrere Finger gleichzeitig: jeder Zeiger gehört zu genau einem Bedienelement.
-const TOUCH_CODES = ['TouchLinks', 'TouchRechts', 'TouchRunter', 'TouchSprung', 'TouchFeuer'];
-let touchGeraet = () => !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);
-const touchUi = document.getElementById('touch'), touchFeld = document.getElementById('touchFeld'), touchStick = document.getElementById('touchStick');
-let feldId = null, feldX = 0, feldY = 0;
-const fang = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch (err) {} };
-function touchLoslassen() {
-  TOUCH_CODES.forEach(c => held.delete(c));
-  feldId = null; touchStick.hidden = true;
-  touchUi.querySelectorAll('.rw-knopf').forEach(b => { b.classList.remove('an'); delete b.dataset.zeiger; });
-}
+// Steuerfeld: der Stick erscheint, wo der Daumen aufsetzt; seitlich ziehen läuft, nach unten ziehen fällt durch (ein Druck
+// beim Hineinziehen) und hält „runter“ fürs schräge Schießen. Daneben Springen und Schießen zum Halten. Gedrückt steht
+// alles als Code in held, wie eine Taste; jeder Finger gehört zu genau einem Bedienelement (apfel/touch.js).
+const touchUi = document.getElementById('touch');
+[TOUCH, TOUCH2].forEach((K, i) => {
+  const el = name => document.getElementById(name + (i ? '2' : '')), setze = (c, an) => { if (an) held.add(c); else held.delete(c); };
+  const lenken = s => {
+    setze(K.left, s.x < -0.4); setze(K.right, s.x > 0.4);
+    const unten = s.y > 0.6, neu = unten && !held.has(K.down);
+    setze(K.down, unten);
+    if (neu) spielDruck(K.down);
+  };
+  Finger.stick(el('touchFeld'), { radius: 44, start: s => { audioInit(); lenken(s); }, zug: lenken, ende: lenken });
+  Finger.knopf(el('touchSprung'), { an: () => { audioInit(); held.add(K.up); spielDruck(K.up); }, aus: () => held.delete(K.up) });
+  Finger.knopf(el('touchFeuer'), { an: () => { audioInit(); held.add(K.fire[0]); }, aus: () => held.delete(K.fire[0]) });
+});
+const touchLoslassen = () => Finger.loslassen();
+// Finger, Maus oder Tastatur im Wechsel: Spielfeld neu legen, Steuerungstabelle der offenen Karte umstellen (nur die Tabelle:
+// der Knopf, auf dem der Finger gerade liegt, muss stehen bleiben)
+Finger.beiWechsel(() => { resize(); card.querySelectorAll('.rw-tabelle').forEach(e => { e.innerHTML = keyTable(); }); });
 const touchPause = document.getElementById('touchPause');
 function touchSync() {
   const spielt = (state === 'play' || state === 'count') && ov.hidden, an = touchGeraet() && spielt;
   if (touchUi.hidden === an) { touchUi.hidden = !an; if (!an) touchLoslassen(); }
+  const zwei = !net && !vsAI();   // beide an diesem Gerät
+  if (an && touchUi.classList.contains('zwei') !== zwei) {
+    touchLoslassen(); touchUi.classList.toggle('zwei', zwei);
+    for (const id of ['touchFeld2', 'touchSprung2', 'touchFeuer2']) document.getElementById(id).hidden = !zwei;
+  }
   if (touchPause.hidden === spielt) touchPause.hidden = !spielt;
 }
-// wie Esc: offline Pause, als Online-Gast die Bitte um Pause an den Gastgeber. Mit dem Finger schon beim Loslassen:
-// liegt noch ein anderer Finger (Steuerfeld, Schießen), schickt der Browser keinen Klick. Den Klick nach einem
-// Einzeltipp danach nicht noch einmal zählen.
-let pauseGetippt = -Infinity;
+// wie Esc: offline Pause, als Online-Gast die Bitte um Pause an den Gastgeber
 function pauseKnopf() {
   audioInit(); touchPause.blur();
   if (state !== 'play' && state !== 'count') return;
   if (net && net.role === 'client') netSend({ t: 'pause' }); else pause();
 }
-touchPause.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') return; pauseGetippt = performance.now(); pauseKnopf(); });
-touchPause.addEventListener('click', () => { if (performance.now() - pauseGetippt < 700) return; pauseKnopf(); });
-touchFeld.addEventListener('pointerdown', e => {
-  if (feldId !== null) return;
-  e.preventDefault(); audioInit(); fang(touchFeld, e);
-  feldId = e.pointerId; feldX = e.clientX; feldY = e.clientY;
-  touchStick.style.left = feldX + 'px'; touchStick.style.top = feldY + 'px'; touchStick.hidden = false;
-  touchStick.firstElementChild.style.transform = '';
-});
-touchFeld.addEventListener('pointermove', e => {
-  if (e.pointerId !== feldId) return;
-  const dx = e.clientX - feldX, dy = e.clientY - feldY, setze = (c, v) => { if (v) held.add(c); else held.delete(c); };
-  setze('TouchLinks', dx < -18); setze('TouchRechts', dx > 18);
-  const unten = dy > 28;
-  if (unten && !held.has('TouchRunter')) { held.add('TouchRunter'); spielDruck('TouchRunter'); } else if (!unten) held.delete('TouchRunter');
-  const d = Math.hypot(dx, dy), k = d > 40 ? 40 / d : 1;
-  touchStick.firstElementChild.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
-});
-const feldLos = e => {
-  if (e.pointerId !== feldId) return;
-  feldId = null; touchStick.hidden = true;
-  ['TouchLinks', 'TouchRechts', 'TouchRunter'].forEach(c => held.delete(c));
-};
-touchFeld.addEventListener('pointerup', feldLos);
-touchFeld.addEventListener('pointercancel', feldLos);
-for (const [id, code] of [['touchSprung', 'TouchSprung'], ['touchFeuer', 'TouchFeuer']]) {
-  const b = document.getElementById(id);
-  b.addEventListener('pointerdown', e => {
-    e.preventDefault(); audioInit(); fang(b, e);
-    b.dataset.zeiger = e.pointerId; b.classList.add('an'); held.add(code);
-    if (code === 'TouchSprung') spielDruck(code);
-  });
-  const los = e => { if (String(e.pointerId) !== b.dataset.zeiger) return; delete b.dataset.zeiger; b.classList.remove('an'); held.delete(code); };
-  b.addEventListener('pointerup', los);
-  b.addEventListener('pointercancel', los);
+Finger.tipp(touchPause, pauseKnopf);
+// Ton: mit dem Finger zählt erst das Loslassen als Eingabe (wer per Einladungslink kommt, tippt vorher auf keinen Knopf)
+addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') audioInit(); }, true);
+// Wer beim letzten Treffer noch tippt, soll auf der Siegkarte nicht aus Versehen „Noch mal“ oder „Alle Spiele“ treffen
+const zuFrueh = () => state === 'over' && touchGeraet() && performance.now() - overAt < 600;
+card.addEventListener('click', e => { if (zuFrueh()) { e.preventDefault(); e.stopPropagation(); } }, true);
+// Knöpfe der Karten für Pause und Ende gehen auch, während noch ein Daumen auf der Steuerung liegt (Finger.tipp)
+function kartenKnopf(el, f) {
+  if (!el) return;
+  const echt = el.matches('a[href]:not([href="#"])');   // echter Link: Maus und Tastatur folgen ihm wie gewohnt
+  if (!echt) el.addEventListener('click', e => e.preventDefault());
+  Finger.tipp(el, e => { if (zuFrueh()) return; if (!echt) f(); else if (e.type === 'pointerup') location.href = el.href; });
 }
 
 // ================== Spielzustand ==================
@@ -1032,10 +1055,13 @@ function drawOffscreen(p) {
   g.restore();
 }
 
+// Mit dem Finger liegt der Punktestand oben (unten sind die Daumen), auf kleinen Handys hochkant etwas größer
+const hudGross = () => clamp(0.62 / scale, 1, 1.7);
 function drawHud() {
+  const oben = touchGeraet(), gross = oben ? hudGross() : 1;
   players.forEach((p, i) => {
-    const cx = W / 2 + (i ? 170 : -170), cy = 660;
-    g.save(); g.globalAlpha = p.dead && p.stocks <= 0 ? 0.35 : 1;
+    const cx = 170 * (i ? 1 : -1), cy = 0;
+    g.save(); g.translate(W / 2, oben ? 10 + 56 * gross : 660); g.scale(gross, gross); g.globalAlpha = p.dead && p.stocks <= 0 ? 0.35 : 1;
     // Anzeige als Glas-Kapsel über dem Spiel
     Apfel.glas(g, cx - 94, cy - 56, 204, 94, 30);
     g.fillStyle = C.pc[i];
@@ -1063,7 +1089,7 @@ function drawHud() {
   // Online: Rolle und Verzögerung oben in der Mitte, leise
   if (net && net.connected) {
     g.font = '500 13px ' + Apfel.SCHRIFT; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = C.muted;
-    g.fillText('Online · ' + (net.role === 'host' ? 'du bist Gastgeber' : 'Gastgeber ist dein Freund') + (net.ping ? ' · ' + Math.round(net.ping) + ' ms' : ''), W / 2, 12);
+    g.fillText('Online · ' + (net.role === 'host' ? 'du bist Gastgeber' : 'Gastgeber ist dein Freund') + (net.ping ? ' · ' + Math.round(net.ping) + ' ms' : ''), W / 2, oben ? 20 + 94 * gross : 12);
   }
 }
 
@@ -1273,14 +1299,19 @@ function copyText(t, okMsg) {
 
 // ================== Karten (Menü, Pause, Sieg) ==================
 const keyTable = () => {
-  // Touch-Gerät: die Bildschirmsteuerung statt Tasten
+  const waffen = `<br>
+    <b>Abprall-Gewehr</b> prallt bis zu dreimal ab, danach trifft es auch dich.
+    <b>Puster</b> streut Schrot auf kurze Strecke, mit kräftigem Rückstoß.</div>`;
+  // mit dem Finger: die Bildschirmsteuerung statt Tasten
   if (touchGeraet()) return `
   <ul class="a-liste touch-tabelle">
-    <li class="a-zeile"><span>Laufen und Durchfallen</span><span class="a-wert">Steuerfeld links: Daumen zur Seite, nach unten</span></li>
-    <li class="a-zeile"><span>Springen (2×)</span><span class="a-wert">Knopf Springen, halten springt höher</span></li>
-    <li class="a-zeile"><span>Schießen</span><span class="a-wert">Knopf Schießen halten, mit Daumen unten schräg</span></li>
+    ${!net && !vsAI() ? '<li class="a-zeile"><span>Zu zweit</span><span class="a-wert">Blau spielt auf der linken Bildschirmhälfte, Rot auf der rechten: außen das Steuerfeld, innen die Knöpfe</span></li>' : ''}
+    <li class="a-zeile"><span>Laufen und Durchfallen</span><span class="a-wert">Daumen ins Steuerfeld ${!net && !vsAI() ? '' : 'links '}legen und zur Seite ziehen, nach unten fällt durch</span></li>
+    <li class="a-zeile"><span>Springen (2×)</span><span class="a-wert">Knopf mit dem Pfeil, halten springt höher</span></li>
+    <li class="a-zeile"><span>Schießen</span><span class="a-wert">Knopf mit dem Fadenkreuz halten, dabei nach unten ziehen schießt schräg</span></li>
     <li class="a-zeile"><span>Pause</span><span class="a-wert">Knopf oben links</span></li>
-  </ul>`;
+  </ul>
+  <div class="weapons">Am schönsten spielt es sich quer. Ab und zu fällt eine Waffe aufs Blatt – drüberlaufen:${waffen}`;
   // allein (gegen den Computer oder online): eine Spalte „Du“, beide Tastensätze gehen
   const solo = vsAI() || !!net, me = myIdx(), or = solo ? 'oder ' : '';
   return `
@@ -1291,13 +1322,19 @@ const keyTable = () => {
     <span>Durchfallen</span><span><kbd>S</kbd></span><span>${or}<kbd>↓</kbd></span>
     <span>Schießen</span><span><kbd>rechte Maustaste</kbd></span><span>${or}<kbd>Enter</kbd></span>
   </div>
-  <div class="weapons">Mit <b>runter + Schießen</b> geht der Schuss schräg nach unten. Ab und zu fällt eine Waffe aufs Blatt – drüberlaufen:<br>
-    <b>Abprall-Gewehr</b> prallt bis zu dreimal ab, danach trifft es auch dich.
-    <b>Puster</b> streut Schrot auf kurze Strecke, mit kräftigem Rückstoß.</div>`;
+  <div class="weapons">Mit <b>runter + Schießen</b> geht der Schuss schräg nach unten. Ab und zu fällt eine Waffe aufs Blatt – drüberlaufen:${waffen}`;
 };
+const tabelle = () => `<div class="rw-tabelle">${keyTable()}</div>`;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Rahmen der Karte: Menü = flache Seite, alles andere = Glas-Dialog
 const zeigen = menue => { ov.className = menue ? 'menue' : 'dialog a-abdunkeln'; card.className = menue ? 'card menue' : 'card a-sheet'; };
+// Karte einblenden; eine andere als zuletzt beginnt oben (das Menü war vielleicht gescrollt)
+let karteIst = '';
+function karteAuf(kind) {
+  ov.hidden = false;
+  if (kind !== karteIst) { karteIst = kind; ov.scrollTop = 0; }
+  card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
+}
 const zurueck = (href, text) => `<a class="rw-zur" href="${href}" id="back">${Apfel.symbol('chevronLinks', 16)}${text}</a>`;
 const mapButtons = () => `<div class="a-kopf">Arena</div>
     <div class="maps" role="group" aria-label="Arena">
@@ -1313,7 +1350,7 @@ function showOnlineCard(kind) {
     <button id="host" class="a-knopf breit">Spiel erstellen</button>
     <div class="or">oder Code eingeben</div>
     <div class="row">
-      <input id="codeIn" class="a-feld" maxlength="5" placeholder="Code" aria-label="Code deines Freundes" autocomplete="off" spellcheck="false">
+      <input id="codeIn" class="a-feld" maxlength="5" placeholder="Code" autocapitalize="characters" enterkeyhint="go" aria-label="Code deines Freundes" autocomplete="off" spellcheck="false">
       <button id="join" class="a-knopf zweit">Beitreten</button>
     </div>
     <p class="status" id="status" aria-live="polite"></p>`;
@@ -1332,8 +1369,7 @@ function showOnlineCard(kind) {
     <p>Dein Freund startet gleich die Runde. Du spielst Rot.</p>
     <p class="status" id="status" aria-live="polite"></p>`;
   zeigen(false);
-  ov.hidden = false;
-  card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
+  karteAuf(kind);
   const on = (id, f) => { const b = card.querySelector('#' + id); if (b) b.addEventListener('click', e => { e.preventDefault(); f(); }); };
   on('back', () => backToMenu());
   on('host', () => hostGame());
@@ -1364,6 +1400,7 @@ function showCard(kind) {
   if (kind === 'online' || kind === 'wait' || kind === 'joined') return showOnlineCard(kind);
   if (kind === 'over') overAt = performance.now();
   const client = net && net.role === 'client';
+  const finger = touchGeraet();   // Pause am Handy: die Knöpfe zuerst, die Erklärung darunter (sonst liegt „Weiter“ unter dem Rand)
   const go = kind === 'pause' ? 'Weiter <kbd>Esc</kbd>' : kind === 'menu' ? 'Los geht’s <kbd>Leertaste</kbd>' : 'Noch mal <kbd>Leertaste</kbd>';
   if (kind === 'menu') card.innerHTML = `
     <div class="a-leiste"><a class="a-zurueck" href="index.html">Alle Spiele</a></div>
@@ -1376,8 +1413,7 @@ function showCard(kind) {
       ${OPPS.map(k => `<button class="opt a-kachel" data-opp="${k}" aria-pressed="${k === opp}">
         <span class="top">${k === 'mensch' ? 'Mensch' : AI_LEVELS[k].name}</span><small>${k === 'mensch' ? 'zu zweit' : 'Computer'}</small></button>`).join('')}
     </div>
-    ${opp === 'mensch' && touchGeraet() ? '<p class="a-kopf-fuss" id="zweitTastatur">Auf dem Touchscreen steuerst du Blau. Rot braucht eine Tastatur.</p>' : ''}
-    ${UI_NEU ? `<details class="more"><summary>Steuerung und Waffen</summary>${keyTable()}</details>` : `<div class="a-kopf">Steuerung</div><div class="rw-steuerung">${keyTable()}</div>`}
+    ${UI_NEU ? `<details class="more"><summary>Steuerung und Waffen</summary>${tabelle()}</details>` : `<div class="a-kopf">Steuerung</div><div class="rw-steuerung">${tabelle()}</div>`}
     <div class="a-liste online-liste"><button type="button" class="a-zeile mehr online-zeile" id="online">${Apfel.symbol('globus', 20)}<span>Online mit Freunden${UI_NEU ? '' : ' <kbd>O</kbd>'}</span><span class="a-wert">jeder am eigenen Gerät</span></button></div>
     <div class="a-los">
       <button id="go" class="a-knopf">${go}</button>
@@ -1385,10 +1421,11 @@ function showCard(kind) {
   else if (kind === 'pause') card.innerHTML = `
     <h2 class="a-titel2">Pause</h2>
     ${net ? '<p>Das Spiel steht für euch beide. Weiter geht es, sobald einer von euch weitermacht.</p>' : ''}
-    ${keyTable()}
-    <button id="go" class="a-knopf breit" style="margin-top:20px">${go}</button>
+    ${finger ? '' : tabelle()}
+    <button id="go" class="a-knopf breit"${finger ? '' : ' style="margin-top:20px"'}>${go}</button>
     <div class="a-liste wege">${net ? '<a class="a-zeile" href="#" id="tolobby">Zur Lobby</a><a class="a-zeile rot" href="#" id="leave">Spiel verlassen</a>'
-      : '<a class="a-zeile" href="#" id="restart">Neu starten</a><a class="a-zeile mehr nav" href="#" id="tomenu">Arena oder Gegner wechseln</a><a class="a-zeile rot" href="index.html">Spiel verlassen</a>'}</div>`;
+      : '<a class="a-zeile" href="#" id="restart">Neu starten</a><a class="a-zeile mehr nav" href="#" id="tomenu">Arena oder Gegner wechseln</a><a class="a-zeile rot" href="index.html">Spiel verlassen</a>'}</div>
+    ${finger ? tabelle() : ''}`;
   else if (net) card.innerHTML = `
     <h2 class="a-titel2">${winner === myIdx() ? `<span class="p${winner + 1}">Du</span> gewinnst!` : `<span class="p${winner + 1}">Dein Freund</span> gewinnt!`}</h2>
     <p>${winner === myIdx() ? 'Dein Freund ist' : 'Du bist'} vom Blatt geflogen.</p>
@@ -1403,24 +1440,23 @@ function showCard(kind) {
   if (UI_NEU) { const h = card.querySelector('h2'); if (h) h.innerHTML = h.innerHTML.replace(/!(\s*)$/, '$1'); }
   zeigen(kind === 'menu');
   if (kind === 'menu') letztesMenu = card.innerHTML;   // für die stille Kopie unter den Online-Sheets
-  ov.hidden = false;
-  card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
+  karteAuf(kind);
   // Online beim Freund: Weiter und Noch mal gehen als Bitte an den Gastgeber, der rechnet
-  card.querySelector('#go').addEventListener('click', e => {
-    e.currentTarget.blur(); audioInit();
+  const los = card.querySelector('#go');
+  kartenKnopf(los, () => {
+    los.blur(); audioInit();
     if (client) netSend({ t: kind === 'pause' ? 'pause' : 'rematch' });
     else kind === 'pause' ? resume() : startMatch();
   });
-  const link = (id, f) => { const a = card.querySelector('#' + id); if (a) a.addEventListener('click', e => { e.preventDefault(); f(); }); };
+  const link = (id, f) => kartenKnopf(card.querySelector('#' + id), f);
+  card.querySelectorAll('.wege a:not([href="#"])').forEach(a => kartenKnopf(a));
   link('online', openOnline);
   link('tolobby', () => toLobby());
   link('leave', () => leaveOnline());
   card.querySelectorAll('[data-map]').forEach(b => b.addEventListener('click', () => { setMap(b.dataset.map); SFX.click(); showCard(kind); card.querySelector(`[data-map="${mapKey}"]`).focus(); }));
   card.querySelectorAll('[data-opp]').forEach(b => b.addEventListener('click', () => { setOpp(b.dataset.opp); SFX.click(); showCard('menu'); card.querySelector(`[data-opp="${opp}"]`).focus(); }));
-  const r = card.querySelector('#restart');
-  if (r) r.addEventListener('click', e => { e.preventDefault(); startMatch(); });
-  const tm = card.querySelector('#tomenu');
-  if (tm) tm.addEventListener('click', e => { e.preventDefault(); state = 'menu'; showCard('menu'); });
+  link('restart', startMatch);
+  link('tomenu', () => { state = 'menu'; showCard('menu'); });
   if (kind === 'menu') { players = [mkPlayer(0), mkPlayer(1)]; bullets = []; pickups = []; updateCam(1, true); notice = ''; }
 }
 

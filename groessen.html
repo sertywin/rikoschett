@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover">
 <title>Größen schätzen</title>
 <meta name="description" content="Eins steht im echten Maßstab da, das andere ziehst du auf seine wahre Größe. Allein oder zu zweit.">
 <script src="thema.js"></script>
@@ -17,6 +17,7 @@
 <!-- Gefechtsplan-Menü (Schritte, Kacheln, Los), darüber das Apple-Aussehen der Sammlung (apfel/) -->
 <link rel="stylesheet" href="plan.css">
 <link rel="stylesheet" href="apfel/apfel.css">
+<link rel="stylesheet" href="apfel/touch.css">
 <style>
   /* Größen schätzen im Apple-Look: Menü wie die Einstellungen (Large Title, Kacheln, Inset-Listen), die Spielfläche
      flach auf Weiß mit feinem Raster, der Griff wie der Knopf eines iOS-Schiebereglers, Ergebnis und Ende als Sheet.
@@ -65,6 +66,7 @@
   button.step + button.step::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:1px;background:var(--a-trenner);transform:scaleX(.5)}
   @media (hover:hover){button.step:hover{background:var(--a-fuell3)}}   /* nur mit Mauszeiger: auf dem iPad bliebe er hängen */
   @media (hover:none) and (pointer:coarse){.keys{display:none}}       /* ohne Tastatur keine Tastenhinweise */
+  .a-touch-aktiv .keys{display:none}                                  /* auch nicht am Notebook, solange der Finger spielt */
   button.step:active{background:var(--a-fuell)}
   button.step svg{width:20px;height:20px;display:block}
 
@@ -245,7 +247,8 @@
     #revealUi .lines li + li{box-shadow:inset 0 .5px 0 var(--a-trenner)}
     #revealUi .facts{margin:8px 0 0}
     #revealUi .actions{position:absolute;top:14px;right:16px}
-    #next{height:34px;padding:0 16px;font-size:15px;letter-spacing:-.24px}
+    #next{position:relative;height:34px;padding:0 16px;font-size:15px;letter-spacing:-.24px}
+    #next::before{content:"";position:absolute;inset:-5px}   /* Trefffläche 44 */
   }
   @media (max-width:760px){
     .g-spalten{grid-template-columns:minmax(0,1fr)}
@@ -263,7 +266,7 @@
     .task{font-size:20px;line-height:25px;letter-spacing:.38px}
     .keys,:root:root .hide-sm{display:none}
     /* im Spiel nur der Chevron, wie die Zurück-Taste in iOS 26: mehr Platz für den Punktestand */
-    .sheet:has(> #start[hidden]) .a-zurueck{width:44px;padding:0;justify-content:center;font-size:0;gap:0}
+    .sheet:has(> #start[hidden]) .a-zurueck{flex:none;width:44px;padding:0;justify-content:center;font-size:0;gap:0}
     .score{gap:12px;padding:0 14px}
     .score .n{max-width:7.5em}
     .score > span.f{gap:4px}   /* Figur etwas kleiner, damit die Namen Platz behalten */
@@ -271,9 +274,59 @@
     #end{padding-left:0;padding-right:0}
     #end .g-ende{padding-left:16px;padding-right:16px}
   }
+
+  /* ---------- Mit dem Finger: eine Runde passt ohne Scrollen auf den Bildschirm ---------- */
+  .a-touch-aktiv #guessUi,.a-touch-aktiv .play-head{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .a-touch-aktiv .sheet:has(> #start[hidden]){overflow:clip}   /* das Ergebnis schiebt sich von unten herein, die Seite wird dabei nicht höher */
+  .a-touch-aktiv .stage:focus-visible{outline:none}   /* der Tastatur-Ring um die ganze Fläche */
+  .a-touch-aktiv .stage.done{touch-action:auto}   /* bei der Auflösung lässt sich die Seite auch über der Spielfläche scrollen */
+  @media (min-width:901px){
+    .a-touch-aktiv #revealUi.a-sheet{flex-wrap:nowrap;padding-top:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+    .a-touch-aktiv #revealUi .actions{flex:none}
+    .a-touch-aktiv #revealUi .lines{flex:none;max-width:70%}
+    .a-touch-aktiv #revealUi .facts{min-width:120px}
+  }
+  @media (max-width:900px) and (orientation:portrait){
+    /* statt fester Höhe: was Aufgabe und Knöpfe übrig lassen, höchstens quadratisch */
+    .a-touch-aktiv #play .stage{flex:1 1 0;height:auto;min-height:210px;max-height:min(100vw,680px)}
+  }
+  @media (max-width:380px){
+    .a-touch-aktiv .task{font-size:17px;line-height:22px;letter-spacing:-.43px;margin-bottom:10px}
+    .a-touch-aktiv #lock{font-size:15px;line-height:18px;white-space:normal}   /* „Festlegen, dann weitergeben“ in zwei Zeilen */
+    .a-touch-aktiv .score .n{display:none}   /* Farbe oder Figur sagt, wessen Punkte es sind */
+    .a-touch-aktiv #play .stage.done{min-height:160px}
+  }
+  /* Handy quer: Spielfläche links, rechts daneben Stepper und Festlegen bzw. das Ergebnis */
+  @media (max-height:500px) and (orientation:landscape){
+    .a-touch-aktiv .sheet:has(> #start[hidden]){height:100vh;height:100dvh;min-height:0;overflow:hidden;padding-top:calc(var(--a-leiste-platz) - 4px);padding-bottom:0}
+    .a-touch-aktiv #play{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) clamp(186px,29vw,260px);gap:6px 14px;
+      padding-bottom:max(12px,env(safe-area-inset-bottom))}
+    .a-touch-aktiv #play[hidden]{display:none}
+    .a-touch-aktiv .play-head{grid-column:1/-1;display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:baseline;gap:16px}
+    .a-touch-aktiv .play-head .task{margin:0;min-width:0;font-size:17px;line-height:22px;letter-spacing:-.43px}
+    .a-touch-aktiv .play-head .meta{flex:none;flex-wrap:nowrap;justify-content:flex-end;max-width:50%;margin:0}
+    .a-touch-aktiv .play-head .peek{display:none}   /* steht schon unter „So geht’s“, hier fehlt der Platz */
+    .a-touch-aktiv #play .stage{height:auto;min-height:0;max-height:none}
+    .a-touch-aktiv #play .play-side{position:static;display:flex;height:auto;min-height:0;margin:0}
+    .a-touch-aktiv #guessUi{position:static;display:flex;flex:1;min-width:0;padding:0}
+    .a-touch-aktiv #guessUi .actions{flex:1;flex-direction:column;justify-content:flex-end;align-items:stretch;flex-wrap:nowrap;gap:16px}
+    .a-touch-aktiv #guessUi .grow{display:none}
+    .a-touch-aktiv .g-stepper{height:56px}
+    .a-touch-aktiv button.step{flex:1;height:56px}
+    .a-touch-aktiv #lock{flex:none;height:56px;padding:0 12px;font-size:17px;line-height:20px;white-space:normal}
+    .a-touch-aktiv #revealUi.a-sheet{position:relative;inset:auto;display:block;flex:1;min-width:0;margin:0;overflow:hidden auto;padding:60px 16px 12px;border-radius:var(--a-r-gruppe)}
+    .a-touch-aktiv #revealUi.a-sheet::before{left:16px;text-align:left}
+    .a-touch-aktiv #revealUi .actions{top:14px;right:12px}
+    .a-touch-aktiv #revealUi .lines,.a-touch-aktiv #revealUi .lines li{gap:0 8px}
+    .a-touch-aktiv #revealUi .lines .verdict{font-size:17px;line-height:22px;letter-spacing:-.43px}
+    .a-touch-aktiv #revealUi .lines .who{grid-column:1/3}
+    .a-touch-aktiv #revealUi .lines .how-far{grid-column:1/-1;grid-row:3}
+    .a-touch-aktiv #end{padding-top:max(12px,env(safe-area-inset-top))}
+  }
 </style>
 <script src="plan.js"></script>
 <script src="apfel/apfel.js"></script>
+<script src="apfel/touch.js"></script>
 </head>
 <body>
 <main class="sheet">
@@ -304,7 +357,7 @@
           <h3>Code bekommen?</h3>
           <p>Gib den Code deines Freundes ein.</p>
           <form class="code-row" id="joinForm">
-            <input type="text" class="a-feld" id="codeIn" maxlength="5" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Code deines Freundes">
+            <input type="text" class="a-feld" id="codeIn" maxlength="5" placeholder="Code" autocapitalize="characters" enterkeyhint="go" autocomplete="off" spellcheck="false" aria-label="Code deines Freundes">
             <button class="a-knopf klein">Beitreten</button>
           </form>
         </div>
@@ -707,6 +760,9 @@ function render() {
   const rp = guessing ? pos.ref : { x: VB.left, y: VB.ground };
   const rk = refK();
   const refTop = rp.y - ref.bb.h * rk;
+  // Bühnen-Einheiten je Pixel im Fenster; auf dem Handy werden Schildchen um diesen Faktor größer, sonst wären sie kaum lesbar
+  const st = $('stage'), upx = st.clientWidth && st.clientHeight ? Math.max(VB.w / st.clientWidth, VB.h / st.clientHeight) : 1;
+  const gross = Finger.aktiv() ? Math.min(1.8, Math.max(1, upx)) : 1;
   let s = `<line class="guide" x1="0" x2="${VB.w}" y1="${refTop}" y2="${refTop}"/>`;
   s += `<rect class="floor" x="0" y="${VB.ground}" width="${VB.w}" height="${VB.h - VB.ground}"/>`;   // Boden: flache graue Fläche
   s += `<line class="ground" x1="0" x2="${VB.w}" y1="${VB.ground}" y2="${VB.ground}"/>`;
@@ -717,9 +773,10 @@ function render() {
     s += itemG(tar, tp.x, k, 'live', '', tp.y, 'tar');
     const cx = tp.x + tar.bb.w * k, cy = tp.y - tar.bb.h * k;
     // Griff wie der Knopf eines iOS-Schiebereglers: 28 px im Fenster, gleich wie groß die Bühne gerade ist
-    const st = $('stage'), upx = st.clientWidth && st.clientHeight ? Math.max(VB.w / st.clientWidth, VB.h / st.clientHeight) : 1;
     s += `<circle class="knob" cx="${cx}" cy="${cy}" r="${14 * upx}"/>`;
-    s += `<circle data-drag="size" cx="${cx}" cy="${cy}" r="${Math.max(24, 22 * upx)}" fill="transparent"/>`;
+    // mit dem Finger: größere Trefffläche, nach außen versetzt. Man fasst neben den Griff und sieht ihn noch
+    const fi = Finger.aktiv(), ab = fi ? 10 * upx : 0;
+    s += `<circle data-drag="size" cx="${cx + ab}" cy="${cy - ab}" r="${fi ? Math.max(24, 34 * upx) : Math.max(24, 22 * upx)}" fill="transparent"/>`;
   } else {
     // Auflösung: Schätzungen halbdurchsichtig, die echte Größe gestrichelt darüber
     for (const p of cur.order) {
@@ -727,18 +784,17 @@ function render() {
       s += itemG(tar, ax, kk, 'guess', `--c:${w.c};--cs:${w.cs}`);
       if (mode === 2 || many()) { // Namensschild, sobald mehrere Schätzungen übereinanderliegen können
         const x = ax + tar.bb.w * kk, y = VB.ground - tar.bb.h * kk;
-        s += `<g style="--c:${w.c}"><circle cx="${x}" cy="${y}" r="10" fill="var(--c)"/><text class="who-tag" x="${x}" y="${y + 4}" text-anchor="middle">${w.short}</text></g>`;
+        s += `<g style="--c:${w.c}" transform="translate(${x} ${y}) scale(${gross})"><circle r="10" fill="var(--c)"/><text class="who-tag" y="4" text-anchor="middle">${w.short}</text></g>`;
       }
     }
     s += itemG(tar, ax, cur.kTrue, 'truth');
     const label = measure(tar, tar.size);
-    const tx = Math.min(ax + tar.bb.w * cur.kTrue / 2, VB.w - 90), ty = Math.max(VB.ground - tar.bb.h * cur.kTrue - 14, 22);
+    const tx = Math.min(ax + tar.bb.w * cur.kTrue / 2, VB.w - 90 * gross), ty = Math.max(VB.ground - tar.bb.h * cur.kTrue - 14, 22 * gross);
     const tw = textBreite(label) + 26;
-    s += `<rect class="pill" x="${tx - tw / 2}" y="${ty - 17}" width="${tw}" height="26" rx="13"/><text x="${tx}" y="${ty + 1}" text-anchor="middle" class="pill-text">${label}</text>`;
+    s += `<g transform="translate(${tx} ${ty}) scale(${gross})"><rect class="pill" x="${-tw / 2}" y="-17" width="${tw}" height="26" rx="13"/><text y="1" text-anchor="middle" class="pill-text">${label}</text></g>`;
   }
   $('svg').innerHTML = s;
 
-  const st = $('stage');
   st.setAttribute('aria-valuetext', guessing ? 'Größe ' + Math.round(k / cur.kMax * 100) + ' %' : measure(tar, tar.size));
   st.setAttribute('aria-disabled', String(!guessing));
   $('lock').textContent = cur.phase === 'wait' ? 'Festgelegt' : mode === 2 && cur.step === 0 ? 'Festlegen, dann weitergeben' : 'Festlegen';
@@ -916,7 +972,7 @@ function raengeZeigen(best) {
 const stage = $('stage');
 const svgPt = e => new DOMPoint(e.clientX, e.clientY).matrixTransform($('svg').getScreenCTM().inverse());
 stage.addEventListener('pointerdown', e => {
-  if (!cur || cur.phase !== 'guess') return;
+  if (!cur || cur.phase !== 'guess' || (drag && drag.id !== e.pointerId && stage.hasPointerCapture(drag.id))) return;   // ein Finger zieht schon
   const hit = e.target.closest('[data-drag]');
   if (!hit) return;
   e.preventDefault();
@@ -926,10 +982,13 @@ stage.addEventListener('pointerdown', e => {
   drag = which === 'size'
     ? { which, ax: pos.tar.x, ay: pos.tar.y }                       // Ecke folgt dem Zeiger, linke Unterkante bleibt
     : { which, dx: pt.x - pos[which].x, dy: pt.y - pos[which].y };  // Griffpunkt bleibt unter dem Zeiger
+  drag.id = e.pointerId;
+  // mit dem Finger bleibt der Abstand zur Ecke, sonst spränge die Größe beim Anfassen und der Finger läge auf dem Griff
+  if (which === 'size' && e.pointerType === 'touch') { drag.ax += pt.x - (pos.tar.x + cur.tar.bb.w * k); drag.ay += pt.y - (pos.tar.y - cur.tar.bb.h * k); }
   stage.classList.add('dragging');
 });
 stage.addEventListener('pointermove', e => {
-  if (!drag || !stage.hasPointerCapture(e.pointerId)) return;
+  if (!drag || drag.id !== e.pointerId || !stage.hasPointerCapture(e.pointerId)) return;
   const pt = svgPt(e);
   if (drag.which === 'size') {
     const { w, h } = cur.tar.bb;
@@ -940,20 +999,27 @@ stage.addEventListener('pointermove', e => {
     render();
   }
 });
-const endDrag = () => { drag = null; stage.classList.remove('dragging'); };
-stage.addEventListener('pointerup', endDrag);
-stage.addEventListener('pointercancel', endDrag);
+const endDrag = e => { if (drag && drag.id !== e.pointerId) return; drag = null; stage.classList.remove('dragging'); };
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) stage.addEventListener(t, endDrag);
+Finger.beiWechsel(() => { if (cur && !$('play').hidden) render(); });   // Trefffläche am Griff
 stage.addEventListener('wheel', e => {
   if (!cur || cur.phase !== 'guess') return;
   e.preventDefault();
   setK(k * (e.deltaY < 0 ? 1.03 : 1 / 1.03));
 }, { passive: false });
 
+// Mit dem Finger: ein Doppeltipp auf Festlegen legt nicht auch noch für den Nächsten fest und überspringt nicht das Ergebnis
+let letzterTipp = -Infinity;
+const einmal = f => () => {
+  const jetzt = performance.now(), zuFrueh = Finger.aktiv() && jetzt - letzterTipp < 500;
+  if (zuFrueh) return;
+  letzterTipp = jetzt; f();
+};
 $('go').onclick = startGame;
-$('lock').onclick = lockIn;
-$('next').onclick = next;
+$('lock').onclick = einmal(lockIn);
+$('next').onclick = einmal(next);
 const again = () => net && net.toLobby ? undefined : mode !== 'online' ? toStart() : net && net.gone ? leaveOnline('') : onlineAgain();
-$('again').onclick = again;
+$('again').onclick = einmal(again);
 // Plus und Minus: tippen = ein Schritt, gedrückt halten wiederholt (nach 400 ms alle 80 ms). Mit Maus oder Finger
 // schreitet pointerdown; der Klick danach (detail > 0) zählt nicht noch einmal, egal wie lange gehalten wurde.
 // Tastatur (Enter, Leertaste) schickt Klicks mit detail 0: ein Schritt.

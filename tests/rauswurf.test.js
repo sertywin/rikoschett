@@ -5,7 +5,7 @@ const partie = (touch = true) => G(`net = null; touchGeraet = () => ${touch}; op
   players[0].buf = 0; players[0].dropReq = false; touchSync()`);
 const taste = k => G(`btn(players[0], '${k}')`);
 const touchCodes = () => G(`[...held].filter(c => c.startsWith('Touch'))`);
-const ende = () => G(`touchLoslassen(); pauseGetippt = -Infinity; held.clear(); net = null; touchGeraet = () => false; state = 'menu'; showCard('menu'); touchSync()`);
+const ende = () => G(`touchLoslassen(); held.clear(); net = null; touchGeraet = () => false; state = 'menu'; showCard('menu'); touchSync()`);
 
 test('Touch: nur auf Touch-Geräten und nur im Spiel', () => {
   try {
@@ -107,13 +107,91 @@ test('Touch: Pause-Knopf beim Online-Gast schickt Pause', () => {
     eq(G(`state`), 'play', 'Gast pausiert lokal');
   } finally { ende(); }
 });
-test('Touch: zu zweit am Touch-Gerät Hinweis auf die Tastatur', () => {
+const zuZweit = () => G(`net = null; touchGeraet = () => true; opp = 'mensch'; startMatch(); state = 'play'; countT = 0; ov.hidden = true; touchSync()`);
+const ende2 = () => { G(`opp = 'leicht'`); ende(); };
+const taste2 = k => G(`btn(players[1], '${k}')`);
+test('Touch: zu zweit an einem Gerät hat jeder eine Bildschirmhälfte, ein Hinweis auf die Tastatur entfällt', () => {
   try {
-    G(`net = null; opp = 'mensch'; touchGeraet = () => true; state = 'menu'; showCard('menu')`);
-    ok(G(`!!document.getElementById('zweitTastatur')`), 'Hinweis fehlt');
-    G(`touchGeraet = () => false; showCard('menu')`);
-    ok(G(`!document.getElementById('zweitTastatur')`), 'Hinweis ohne Touch');
-  } finally { G(`opp = 'leicht'`); ende(); }
+    zuZweit();
+    const r = G(`Object.fromEntries(['touchFeld', 'touchSprung', 'touchFeuer', 'touchFeld2', 'touchSprung2', 'touchFeuer2'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [id, [r.left, r.right]]; }))`), m = G(`innerWidth / 2`);
+    for (const id of ['touchFeld', 'touchSprung', 'touchFeuer']) ok(r[id][1] > 0 && r[id][1] <= m, id + ' nicht links: ' + r[id]);
+    for (const id of ['touchFeld2', 'touchSprung2', 'touchFeuer2']) ok(r[id][0] >= m && r[id][1] > 0, id + ' nicht rechts: ' + r[id]);
+    ok(r.touchFeld[1] <= r.touchSprung[0] && r.touchFeld2[0] >= r.touchSprung2[1], 'Steuerfeld nicht außen');
+    ok(G(`state = 'menu'; showCard('menu'); !/Rot braucht eine Tastatur/.test(card.textContent) && /linken Bildschirmhälfte/.test(keyTable())`), 'Menü erklärt die Hälften nicht');
+  } finally { ende2(); }
+});
+test('Touch: zu zweit steuern beide gleichzeitig, jeder nur seinen Spieler', () => {
+  try {
+    zuZweit();
+    zeiger('touchFeld', 'pointerdown', 1, 150, 600); zeiger('touchFeld', 'pointermove', 1, 90, 600);
+    zeiger('touchFeld2', 'pointerdown', 2, 1130, 600); zeiger('touchFeld2', 'pointermove', 2, 1190, 600);
+    eq([taste('left'), taste('right'), taste2('left'), taste2('right')], [true, false, false, true], 'Laufen');
+    zeiger('touchSprung2', 'pointerdown', 3, 900, 660); zeiger('touchFeuer', 'pointerdown', 4, 460, 660);
+    ok(G(`players[1].buf > 0 && !(players[0].buf > 0)`), 'Springen trifft nicht nur Rot');
+    eq([taste('fire'), taste('up'), taste2('fire'), taste2('up')], [true, false, false, true], 'Knöpfe');
+    zeiger('touchFeld2', 'pointermove', 2, 1130, 660);
+    ok(G(`players[1].dropReq && !players[0].dropReq`), 'Durchfallen trifft nicht nur Rot');
+    zeiger('touchFeld', 'pointerup', 1, 90, 600);
+    eq([taste('left'), taste2('down')], [false, true], 'Loslassen von Blau nimmt Rot etwas weg');
+    G(`pause()`); eq(touchCodes(), [], 'Pause lässt etwas hängen');
+  } finally { ende2(); }
+});
+test('Touch: allein und online gibt es nur die Steuerung für einen', () => {
+  try {
+    zuZweit(); ok(G(`!document.getElementById('touchFeld2').hidden`));
+    partie();
+    eq(G(`['touchFeld2', 'touchSprung2', 'touchFeuer2'].map(id => document.getElementById(id).hidden)`), [true, true, true], 'gegen den Computer');
+    G(`opp = 'mensch'; net = { role: 'client', connected: true, conn: { send() {} }, jc: 0, dc: 0 }; touchSync()`);
+    ok(G(`document.getElementById('touchFeld2').hidden`), 'online');
+  } finally { ende2(); }
+});
+test('Touch: ohne Vorgabe entscheidet das zuletzt benutzte Gerät (Finger.aktiv)', () => {
+  const alt = G(`window.__alt = Finger.aktiv; String(touchGeraet)`);
+  try {
+    G(`touchGeraet = () => Finger.aktiv(); Finger.aktiv = () => true; net = null; opp = 'leicht'; startMatch(); touchSync()`);
+    ok(!G(`document.getElementById('touch').hidden`), 'Finger benutzt, Steuerung fehlt');
+    G(`Finger.aktiv = () => false; touchSync()`);
+    ok(G(`document.getElementById('touch').hidden`), 'Maus benutzt, Steuerung bleibt');
+  } finally { G(`Finger.aktiv = __alt`); ende(); }
+});
+test('Touch: gleich nach dem Ende löst ein Tipp noch kein „Noch mal“ aus, danach schon', () => {
+  try {
+    partie();
+    G(`winner = 0; state = 'over'; showCard('over'); document.getElementById('go').click()`);
+    eq(G(`state`), 'over', 'zu früher Tipp startet neu');
+    G(`overAt -= 700; document.getElementById('go').click()`);
+    eq(G(`state`), 'count', 'später Tipp startet nicht');
+    G(`touchGeraet = () => false; winner = 0; state = 'over'; showCard('over'); document.getElementById('go').click()`);
+    eq(G(`state`), 'count', 'mit der Maus muss es sofort gehen');
+  } finally { ende(); }
+});
+test('Touch: Weiter, Noch mal und Menü gehen, während noch ein Finger liegt (kein Klick vom Browser)', () => {
+  const tippe = id => { const r = G(`(() => { const r = document.getElementById('${id}').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`); zeiger(id, 'pointerdown', 7, ...r); zeiger(id, 'pointerup', 7, ...r); };
+  try {
+    partie(); zeiger('touchFeld', 'pointerdown', 1, 200, 500); G(`pause()`);
+    tippe('go'); eq(G(`state`), 'play', 'Weiter');
+    G(`winner = 0; state = 'over'; showCard('over'); overAt -= 700`); tippe('go'); eq(G(`state`), 'count', 'Noch mal');
+    G(`pause()`); tippe('restart'); eq(G(`state`), 'count', 'Neu starten');
+    G(`pause()`); tippe('tomenu'); eq(G(`state`), 'menu', 'Menü');
+  } finally { ende(); }
+});
+test('Touch: in der Pause stehen die Knöpfe vor der Erklärung, die Karte beginnt oben', () => {
+  try {
+    const vor = () => G(`!!(document.getElementById('go').compareDocumentPosition(card.querySelector('.rw-tabelle')) & 4)`);
+    partie(); G(`pause()`); ok(vor(), 'mit dem Finger');
+    partie(false); G(`pause()`); ok(!vor(), 'mit Maus und Tastatur verändert');
+  } finally { ende(); }
+});
+test('Touch: Hochformat rückt das Spielfeld nach oben, mit der Maus bleibt es in der Mitte', () => {
+  const f = G('window').frameElement, alt = f.style.cssText;
+  try {
+    f.style.width = '390px'; f.style.height = '844px';
+    const oben = () => G(`resize(); cv.getBoundingClientRect().top`);
+    G(`touchGeraet = () => false`); const mitte = oben();
+    G(`touchGeraet = () => true`); const hoch = oben();
+    ok(Math.abs(mitte - (844 - 219.4) / 2) < 2, 'Maus: ' + mitte);
+    ok(hoch < mitte - 60 && hoch > 60, 'Finger: ' + hoch);
+  } finally { f.style.cssText = alt; ende(); G(`resize()`); }
 });
 test('Touch: Tabelle zeigt die Bildschirmsteuerung', () => {
   try {
@@ -167,4 +245,10 @@ test('Online öffnet sich über dem Menü, nicht über dem Spielfeld', () => {
     ok(G(`document.getElementById('menuHinter').hidden`), 'Menü-Kopie bleibt nach Zurück');
     eq(G(`state`), 'menu');
   } finally { G(`net = null; state = 'menu'; showCard('menu')`); }
+});
+test('Beide Arenen lassen sich zeichnen, hell und dunkel (der Falz der Doppelseite hatte keine Farbe)', () => {
+  const alt = G(`document.documentElement.getAttribute('data-theme')`);
+  try {
+    for (const t of ['light', 'dark']) for (const k of ['heft', 'doppel']) G(`applyTheme('${t}'); net = null; opp = 'leicht'; M = MAPS.${k}; startMatch(); draw()`);
+  } finally { G(`M = MAPS[mapKey]; applyTheme(${JSON.stringify(alt)})`); ende(); }
 });
