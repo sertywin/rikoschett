@@ -90,8 +90,14 @@ test('Größen: Apfel-Look statt Rummel (Large Title, Ränge als Liste, So geht�
 });
 test('Größen: Spielfläche flach, Griff als Slider-Knopf, Ergebnis und Ende als Sheet', () => {
   G(`document.querySelector('input[name=mode][value="1"]').checked = true; startGame()`);
+  // immer beide Designs: GitHub läuft hell, ein Rechner mit dunklem Windows dunkel
   const th = THEMA();
-  eq(G(`getComputedStyle(document.getElementById('stage')).backgroundColor`), th === 'dark' ? 'rgb(28, 28, 30)' : 'rgb(255, 255, 255)');
+  try {
+    for (const [t, farbe] of [['light', 'rgb(255, 255, 255)'], ['dark', 'rgb(44, 44, 46)']]) {
+      G(`Thema.anwenden('${t}')`);
+      eq(G(`getComputedStyle(document.getElementById('stage')).backgroundColor`), farbe, 'Spielfläche ' + t + ':');
+    }
+  } finally { G(`Thema.anwenden('${th}')`); }
   const knopf = G(`(() => { const r = document.querySelector('#svg .knob').getBoundingClientRect(); return [Math.round(r.width), getComputedStyle(document.querySelector('#svg .knob')).fill]; })()`);
   ok(Math.abs(knopf[0] - 28) <= 1, 'Griff ist ' + knopf[0] + ' px statt 28');
   eq(knopf[1], 'rgb(255, 255, 255)');
