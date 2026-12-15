@@ -3,7 +3,8 @@
 Die Sammlung sieht aus wie eine Apple-App von heute (iOS 26, Liquid Glass), und zwar so, wie Apple Liquid Glass
 selbst einsetzt: **Der Inhalt bleibt flach** (Karten, gruppierte Listen, Spielflächen), **Glas gibt es nur auf der
 Bedienebene**, die über dem Inhalt schwebt (Leiste oben, Los, Anzeigen im Spiel, Dialoge). Hell und Dunkel folgen
-der Systemeinstellung oder dem runden Knopf oben rechts (Mond = Dunkel einschalten, Sonne = Hell).
+der Systemeinstellung, der Wahl in den Einstellungen der Startseite oder, in den Spielen, dem runden Knopf oben rechts
+(Mond = Dunkel einschalten, Sonne = Hell). Die Startseite hat diesen Knopf nicht.
 
 Apfel ist das Aussehen aller Seiten (seit 2026-12-13). Es hat den früheren Rummel-Look abgelöst; der Aufbau der Menüs
 blieb (Schritte, alles auf einen Blick, Los unten rechts), nur das Aussehen ist neu.

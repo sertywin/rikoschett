@@ -118,6 +118,10 @@ test('Einstellungen: öffnen aus dem Avatar-Menü, schließen mit Fertig, Escape
   G(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }))`);
   ok(!einstOffen(), 'Escape schließt nicht');
 });
+test('Startseite: kein Hell/Dunkel-Knopf oben rechts, die Wahl steht in den Einstellungen', () => {
+  eq(G(`document.querySelectorAll('.theme-toggle').length`), 0);
+  eq(G(`document.querySelectorAll('#einstellungen input[name=einstThema]').length`), 3);
+});
 test('Einstellungen: Thema Automatisch, Hell, Dunkel', () => {
   const alt = G(`localStorage.getItem('spiele-theme')`);
   einstAuf();

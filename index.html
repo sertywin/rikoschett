@@ -318,7 +318,7 @@
   .pf-edit .reihe{display:flex;gap:10px}
   .profil > .pf-edit{padding:16px;background:var(--a-flaeche);border-radius:var(--a-r-gruppe)}
 
-  /* ---------- Leiste oben: Demo als Glas-Kapsel (.a-kapsel), daneben Hell/Dunkel (Lage und Aussehen: apfel.css) ---------- */
+  /* ---------- Leiste oben: Demo als Glas-Kapsel (.a-kapsel). Hell/Dunkel steht hier nur in den Einstellungen ---------- */
   #leiste{justify-content:flex-end}
 
   @media (prefers-reduced-motion:reduce){
@@ -651,9 +651,6 @@
   const rkSheet = rk.closest('.sheet');
   rkSheet.addEventListener('pointerenter', fire);
   rkSheet.addEventListener('focus', fire);
-
-  // ---------- Leiste oben (Glas): Hell/Dunkel oben rechts, eine Wahl für alle Spiele (thema.js); der Demo-Schalter kommt unten in die Leiste ----------
-  Thema.knopf();
 
   // ---------- Kopf: Datum wie im App Store über dem Large Title, Symbole in der Online-Gruppe ----------
   document.getElementById('datum').textContent = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
