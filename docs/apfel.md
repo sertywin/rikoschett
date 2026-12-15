@@ -120,6 +120,20 @@ auf dem iPad nach dem Tippen hängen. Regeln, die nur Effekte aus `plan.css` zur
 Links, Kacheln und Segmente haben `touch-action:manipulation` (kein Doppeltipp-Zoom); ohne Gewicht gesetzt, damit
 eine Seite für Spielknöpfe `touch-action:none` setzen kann.
 
+**Bildschirmsteuerung** (`apfel/touch.js`, `apfel/touch.css`, globales `Finger`): Steuerfelder, Ziel-Sticks und Knöpfe für alle
+Spiele. `Finger.aktiv()` sagt, ob gerade mit dem Finger gespielt wird: zuletzt benutzt gewinnt, auf einem Notebook mit
+Touchscreen wechselt es also mit. `<html>` trägt dann `a-touch-aktiv` (Tastenkappen auf Knöpfen verschwinden).
+
+- `Finger.stick(el, {…})`: Der Stick erscheint, wo der Daumen aufsetzt; mit `fest: true` ist `el` selbst ein runder Ziel-Knopf.
+- `Finger.knopf(el, { an, aus })`: Knopf zum Halten.
+- `Finger.tipp(el, fn)` statt `onclick` für alles, was man im Spiel, in der Pause oder am Ende antippt: Solange irgendwo noch ein
+  Finger liegt, schickt der Browser keinen Klick.
+- Vollbild und Ton erlaubt der Browser erst beim Loslassen (`pointerup`, Klick), nicht schon beim Aufsetzen.
+- `Finger.loslassen()`: bei Pause, Ende und Seitenwechsel, damit nichts hängen bleibt. Die Steuerung nur im laufenden Spiel zeigen.
+- `.a-touch-leiste`: große Knöpfe für Pause und Ende statt Tastenhinweisen. Nach dem Einblenden kurz nicht annehmen (Rikoschett:
+  500 ms), sonst trifft man am Rundenende aus Versehen „Noch mal“.
+- Viewport mit `minimum-scale=1` (sonst zoomt das Handy beim Drehen heraus) und `viewport-fit=cover` mit `env(safe-area-inset-*)`.
+
 ## Bewegung
 
 Federn wie in iOS: `--a-sprung` federt sichtbar nach (Glasknöpfe), `--a-morph` kaum (Sheets). Beide sind echte

@@ -1621,6 +1621,174 @@ test('Controller Menü: Start im Spiel zeigt danach Controller-Tasten und Ring',
     ok(G(`padZuletzt`), 'Controller im Spiel zählt nicht als zuletzt benutzt');
   } finally { padAufraeumen(); }
 });
+// ---- „Da bist du“: Markierung am eigenen Panzer nach jedem Einstieg ----
+const fundAn = () => G(`Object.keys(fund).filter(i => fund[i].rest > 0).map(Number)`);
+test('Eigener Panzer wird nach Rundenstart und Wiedereinstieg kurz markiert, Computer nicht', () => {
+  try {
+    G(`net = null; demo = false; modeKey = 'hunt'; teamMode = false; tankCount = 6; mapKind = 'maze'; fund = {}; newGame(true); fundSync(0)`);
+    eq(fundAn(), [0], 'Rundenstart');
+    G(`render()`);
+    G(`freezeT = 0; fundSync(1.4); fundSync(1.8)`); eq(fundAn(), [0], 'nach dem Start zu früh weg');
+    G(`fundSync(0.2)`); eq(fundAn(), [], 'bleibt stehen');
+    G(`players[0].alive = false; fundSync(0.1)`); eq(fundAn(), [], 'markiert einen kaputten Panzer');
+    G(`players[2].alive = false; fundSync(0.1); respawn(players[2]); fundSync(0.1)`); eq(fundAn(), [], 'Computer markiert');
+    G(`respawn(players[0]); fundSync(0.1)`); eq(fundAn(), [0], 'Wiedereinstieg');
+    G(`paused = true; fundSync(5); paused = false`); eq(fundAn(), [0], 'läuft in der Pause ab');
+    G(`fundSync(5); round++; fundSync(0)`); eq(fundAn(), [0], 'neue Runde');
+    G(`state = 'title'; fundSync(0)`); eq(fundAn(), []);
+  } finally { G(`state = 'title'; modeKey = 'classic'; tankCount = 2; vsAI = false; fund = {}; genMaze()`); }
+});
+test('Eigener Panzer: zu zweit an einem Gerät beide mit Namen, online nur der eigene mit „Du“', () => {
+  G(`window.__t = []; window.__tx = text; text = function (t) { __t.push(t); return __tx.apply(this, arguments); }`);
+  const schilder = () => G(`(__t = [], drawFund(), __t.filter(t => ['Du', 'Spieler 1', 'Spieler 2'].includes(t)))`);
+  try {
+    G(`net = null; demo = false; modeKey = 'classic'; teamMode = false; tankCount = 2; fund = {}; newGame(false); fundSync(0)`);
+    eq(fundAn(), [0, 1]); eq(schilder(), ['Spieler 1', 'Spieler 2']);
+    for (const [rolle, platz] of [[`{ role: 'host', guests: new Map(), remoteIns: {} }`, 0], [`{ role: 'client', me: 1 }`, 1]]) {
+      G(`net = ${rolle}; aiCtl = [null, null]; fund = {}; fundSync(0)`);
+      eq(fundAn(), [platz], rolle); eq(schilder(), ['Du'], rolle);
+    }
+    // beim Gast kommt das Wiedereinsteigen nur über den Spielstand des Gastgebers an
+    G(`fundSync(9); players[1].alive = false; fundSync(0.1); players[1].alive = true; players[1].x = 300; fundSync(0.1)`); eq(fundAn(), [1], 'Gast');
+    G(`endT = 1`); eq(schilder(), [], 'nach dem Rundenende'); G(`endT = 0`);
+  } finally { G(`text = __tx; net = null; state = 'title'; vsAI = false; fund = {}; genMaze()`); }
+});
+// ---- Bildschirmsteuerung (apfel/touch.js) ----
+const finger = (id, typ, pid, x, y) => G(`document.getElementById('${id}').dispatchEvent(new PointerEvent('${typ}',
+  { pointerId: ${pid}, clientX: ${x}, clientY: ${y}, bubbles: true, pointerType: 'touch' }))`);
+const touchStart = (zwei = false) => G(`window.__fa = window.__fa || Finger.aktiv; Finger.aktiv = () => true; net = null; demo = false; menu = null; modeKey = 'classic';
+  teamMode = false; tankCount = 2; mapKind = 'maze'; newGame(${!zwei}); freezeT = 0; goT = 0; pressed.clear(); touchSync()`);
+const touchEnde = () => G(`Finger.loslassen(); Finger.aktiv = window.__fa; net = null; paused = false; state = 'title'; vsAI = false; pressed.clear(); touchSync(); resize(); genMaze()`);
+const ecke = (id, fx = 0.5, fy = 0.5) => G(`(() => { const r = document.getElementById('${id}').getBoundingClientRect(); return [r.left + r.width * ${fx}, r.top + r.height * ${fy}]; })()`);
+test('Touch: Bildschirmsteuerung nur mit dem Finger und nur im laufenden Spiel; zu zweit zwei Hälften', () => {
+  try {
+    const da = () => G(`[!touchUi.hidden, !document.getElementById('touchFeuer1').hidden]`);
+    touchStart(); eq(da(), [true, false], 'gegen den Computer');
+    touchStart(true); eq(da(), [true, true], 'zu zweit');
+    const [a, b, c, d] = ['touchFeld0', 'touchFeuer0', 'touchFeuer1', 'touchFeld1'].map(i => G(`(() => { const r = document.getElementById('${i}').getBoundingClientRect(); return [r.left, r.right]; })()`));
+    ok(a[1] <= b[0] && b[1] <= c[0] && c[1] <= d[0], 'Felder und Knöpfe überlappen: ' + JSON.stringify([a, b, c, d]));
+    G(`paused = true; touchSync()`); ok(G(`touchUi.hidden`), 'in der Pause sichtbar');
+    eq(G(`[...touchKnoepfe.querySelectorAll('button')].map(b => b.textContent)`), ['Weiter', 'Zum Menü']);
+    // der andere spielt mit Tastatur oder Controller: die Steuerung bleibt das Spiel über da
+    G(`paused = false; Finger.aktiv = () => false; touchSync()`); ok(!G(`touchUi.hidden`), 'zu zweit weg, sobald einer die Tastatur benutzt');
+    touchStart(); G(`Finger.aktiv = () => false; touchSync()`); ok(G(`touchUi.hidden && touchKnoepfe.hidden`), 'allein ohne Finger sichtbar');
+  } finally { touchEnde(); }
+});
+test('Touch: zu zweit hochkant überlappen die Knöpfe nicht, ab vier Panzern passt der Punktekopf über das Feld', () => {
+  const alt = [frame.style.width, frame.style.height];
+  try {
+    for (const [w, h] of [[390, 844], [375, 553], [320, 568]]) {
+      frame.style.width = w + 'px'; frame.style.height = h + 'px';
+      touchStart(true); G(`resize()`);
+      const r = ['touchFeuer0', 'touchFeuer1', 'touchFeld0', 'touchFeld1'].map(i => G(`(() => { const r = document.getElementById('${i}').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })()`));
+      for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++)
+        ok(r[i][2] <= r[j][0] || r[j][2] <= r[i][0] || r[i][3] <= r[j][1] || r[j][3] <= r[i][1], w + ' × ' + h + ': ' + i + ' und ' + j + ' überlappen ' + JSON.stringify([r[i], r[j]]));
+      ok(r[0][1] >= G(`VY + (OY + ROWS * CS) * K`), w + ' × ' + h + ': Knopf liegt auf dem Feld');
+      G(`tankCount = 6; newGame(true); resize()`); ok(G(`drawHudHoch()`), w + ' × ' + h + ': Punktekopf passt nicht');
+    }
+  } finally { frame.style.width = alt[0]; frame.style.height = alt[1]; G(`tankCount = 2`); touchEnde(); }
+});
+test('Touch: Daumen in der Ecke aufgelegt lenkt nicht; am Rand reicht ein kürzerer Weg', () => {
+  try {
+    touchStart();
+    const unten = G(`innerHeight`) - 4;
+    finger('touchFeld0', 'pointerdown', 1, 4, unten); eq(G(`[touchStick[0].an, touchStick[0].len]`), [true, 0], 'aufgelegt');
+    finger('touchFeld0', 'pointermove', 1, 4, unten - 52); eq(G(`touchStick[0].len`), 1, 'nach oben');
+    finger('touchFeld0', 'pointerup', 1, 4, unten);
+    finger('touchFeld0', 'pointerdown', 2, 30, 400); finger('touchFeld0', 'pointermove', 2, 4, 400);
+    eq(G(`[touchStick[0].len, Math.abs(touchStick[0].winkel) > 3.1]`), [1, true], 'zum nahen Rand');
+  } finally { touchEnde(); }
+});
+test('Controller mit Achse in Ruhe auf −1 nimmt dem Finger die Steuerung nicht weg', () => {
+  try {
+    padStart(); G(`__pads[0].axes = [0, 0, -1, 0]`); bild(); G(`padZuletzt = false`); bild(); bild();
+    ok(!G(`padZuletzt`), 'ruhende Achse zählt als Benutzung');
+    G(`__pads[0].axes = [1, 0, -1, 0]`); bild(); ok(G(`padZuletzt`), 'echte Bewegung zählt nicht');
+  } finally { padAufraeumen(); }
+});
+test('Touch: wenig ziehen zielt nur, weit ziehen fährt; loslassen hält an', () => {
+  try {
+    touchStart();
+    G(`Object.assign(players[0], { x: 640, y: 396, a: 0, v: 0 }); segs = []`);
+    const [x, y] = ecke('touchFeld0');
+    const lenken = (dx, dy) => { finger('touchFeld0', 'pointermove', 1, x + dx, y + dy); return G(`readInput(HUMAN, null, 0)`); };
+    finger('touchFeld0', 'pointerdown', 1, x, y);
+    eq(G(`(({ thr, rot }) => [thr, rot])(readInput(HUMAN, null, 0))`), [0, 0], 'Daumen liegt nur');
+    let i = lenken(0, 20); ok(i.rot === 1 && i.thr === 0, 'zielen nach unten: ' + JSON.stringify(i));
+    i = lenken(52, 0); ok(i.rot === 0 && i.thr === 1, 'fahren nach rechts: ' + JSON.stringify(i));
+    i = lenken(-52, 1); ok(Math.abs(i.rot) === 1 && i.thr === 0, 'umdrehen, ohne vorher loszufahren: ' + JSON.stringify(i));
+    finger('touchFeld0', 'pointerup', 1, x, y);
+    eq(G(`(({ thr, rot }) => [thr, rot])(readInput(HUMAN, null, 0))`), [0, 0], 'losgelassen');
+  } finally { touchEnde(); }
+});
+test('Touch: der Panzer schwingt beim Zielen nicht nach und trifft die Richtung genau', () => {
+  try {
+    touchStart();
+    const weg = G(`(() => { const p = players[0]; p.a = 0; let max = 0; for (let k = 0; k < 120; k++) { const i = touchFahrt(p, 1.2, 0.4); p.a += i.rot * 3.3 / 60; max = Math.max(max, p.a); } return [p.a, max]; })()`);
+    ok(Math.abs(weg[0] - 1.2) < 0.005 && weg[1] < 1.21, 'Ziel 1,2, erreicht ' + weg);
+    // verwirrt: updatePlayer dreht Lenken und Gas um, der Panzer fährt genau verkehrt herum
+    const i = G(`(() => { const p = players[0]; p.a = Math.PI; p.confT = 5; return touchFahrt(p, 0, 1); })()`);
+    ok(i.thr === -1 && Math.abs(i.rot) < 0.01, 'verwirrt: ' + JSON.stringify(i));
+  } finally { touchEnde(); }
+});
+test('Touch: zu zweit lenkt und schießt jeder nur seinen Panzer, auch gleichzeitig', () => {
+  try {
+    touchStart(true);
+    const [x, y] = ecke('touchFeld1');
+    finger('touchFeld1', 'pointerdown', 2, x, y); finger('touchFeld1', 'pointermove', 2, x, y - 52);
+    G(`players[0].a = 0; players[1].a = 0`);
+    const a = G(`getInput(0, 1 / 60)`), b = G(`getInput(1, 1 / 60)`);
+    eq([a.thr, a.rot], [0, 0], 'Panzer 1 fährt mit'); eq(b.rot, -1, 'Panzer 2 dreht nicht');
+    finger('touchFeuer0', 'pointerdown', 3, 5, 5); finger('touchFeuer1', 'pointerdown', 4, 5, 5);
+    eq(G(`[getInput(0, 1 / 60).fire, getInput(1, 1 / 60).fire]`), [true, true]);
+    G(`pressed.clear()`); eq(G(`getInput(0, 1 / 60).fire`), false, 'ein Druck, ein Schuss');
+  } finally { touchEnde(); }
+});
+test('Touch: nichts bleibt hängen (Abbruch, Pause, Rundenende)', () => {
+  try {
+    touchStart();
+    const [x, y] = ecke('touchFeld0'), an = () => G(`touchStick[0].an`);
+    finger('touchFeld0', 'pointerdown', 1, x, y); finger('touchFeld0', 'pointermove', 1, x + 50, y); ok(an());
+    finger('touchFeld0', 'pointercancel', 1, x, y); ok(!an(), 'nach Abbruch');
+    finger('touchFeld0', 'pointerdown', 1, x, y); G(`paused = true; touchSync()`); ok(!an(), 'in der Pause');
+    G(`paused = false; touchSync()`); finger('touchFeld0', 'pointermove', 1, x + 50, y); ok(!an(), 'alter Finger lenkt nach der Pause weiter');
+    finger('touchFeld0', 'pointerdown', 2, x, y); G(`winner = 0; state = 'over'; touchSync()`); ok(!an(), 'am Ende');
+    eq(G(`[...touchKnoepfe.querySelectorAll('button')].map(b => b.textContent)`), ['Noch mal', 'Menü']);
+    G(`touchKnoepfe.querySelector('button').click()`); ok(!G(`pressed.has('Space')`), 'Tipp im ersten Moment startet schon neu');
+    G(`touchLeisteSeit = -1e6; touchKnoepfe.querySelector('button').click()`); ok(G(`pressed.has('Space')`), 'Noch mal geht nicht');
+  } finally { touchEnde(); }
+});
+test('Touch online: der Gast schickt die Richtung, der Gastgeber lenkt; Unsinn aus dem Netz zählt nicht', () => {
+  try {
+    touchStart();
+    G(`net = { role: 'host', n: 2, connected: true, guests: new Map(), remoteIns: { 1: { thr: 0, rot: 0, fire: 0 } } }; players[1].a = 0; players[1].confT = 0; aiCtl[1] = null`);
+    const gast = m => { G(`onNetData(${m}, { slot: 1 })`); return G(`getInput(1, 1 / 60)`); };
+    let i = gast(`{ t: 'in', thr: 0, rot: 0, f: 1, z: 1.5, g: 1 }`); ok(i.rot === 1 && i.fire === true, JSON.stringify(i));
+    i = gast(`{ t: 'in', thr: 0, rot: 0, f: 0, z: 0, g: 1 }`); ok(i.thr === 1 && i.rot === 0, JSON.stringify(i));
+    i = gast(`{ t: 'in', thr: 0, rot: 0, f: 0, z: 0, g: 99 }`); eq(i.thr, 1, 'Auslenkung nicht begrenzt');
+    for (const z of [`'x'`, 'NaN', 'Infinity', '{}', 'null']) { i = gast(`{ t: 'in', thr: 0.5, rot: -0.5, f: 0, z: ${z}, g: 1 }`); eq([i.thr, i.rot], [0.5, -0.5], 'z = ' + z); }
+    // als Gast: die Nachricht trägt Richtung und Auslenkung, losgelassen nicht mehr
+    G(`window.__m = []; window.__s = netSend; netSend = m => __m.push(m); net = { role: 'client', me: 1, connected: true }; touchSync()`);
+    const [x, y] = ecke('touchFeld0');
+    finger('touchFeld0', 'pointerdown', 1, x, y); finger('touchFeld0', 'pointermove', 1, x, y + 52); G(`lastPing = 1e12; netTick(0.016, 1)`);
+    finger('touchFeld0', 'pointerup', 1, x, y); G(`netTick(0.016, 2)`);
+    const ms = G(`__m.filter(m => m.t === 'in')`); ok(Math.abs(ms[0].z - 1.571) < 0.01 && ms[0].g === 1, JSON.stringify(ms[0])); ok(!('z' in ms[1]), 'Richtung nach dem Loslassen: ' + JSON.stringify(ms[1]));
+  } finally { G(`if (window.__s) netSend = __s; lastPing = 0`); touchEnde(); }
+});
+test('Touch: Menü auf dem Handy quer in Bildschirmgröße (Los rechts), Steuerung erklärt die Daumen', () => {
+  const alt = [frame.style.width, frame.style.height];
+  try {
+    G(`window.__fa = window.__fa || Finger.aktiv; Finger.aktiv = () => true`);
+    frame.style.width = '844px'; frame.style.height = '390px';
+    G(`state = 'title'; menu = null; resize(); hoch.scroll = 0; render(); render()`);
+    ok(G(`planHoch()`), 'quer wird das große Menü verkleinert');
+    const r = c => G(`(() => { const h = hotspots.find(h => h.code === '${c}'); return [h.x * K + VX, h.y * K + VY, h.w * K, h.h * K]; })()`), go = r('Go'), art = r('Art0');
+    ok(go[0] >= art[0] + art[2] && go[0] + go[2] <= 844 && go[1] + go[3] <= 390, 'Los liegt falsch: ' + go);
+    ok(r('Ai:0')[2] >= 44, 'Stufen zu schmal zum Tippen');
+    G(`menu = 'controls'; render()`); eq(G(`hotspots.map(h => h.code)`), ['Close', 'Noop', 'Close']);
+    G(`Finger.aktiv = () => false`); ok(!G(`planHoch()`), 'mit der Maus ändert sich das Menü');
+  } finally { frame.style.width = alt[0]; frame.style.height = alt[1]; G(`menu = null`); touchEnde(); }
+});
 test('Fenster im Hochformat: Steuerung und Power-ups bleiben im Schirm, Menü dahinter springt nicht, kleines Handy scrollt', () => {
   const alt = [frame.style.width, frame.style.height];
   const imSchirm = `hotspots.filter(h => h.code === 'Noop' || h === hotspots[0]).every(h => h.x * K + VX >= -0.5 && (h.x + h.w) * K + VX <= innerWidth + 0.5
