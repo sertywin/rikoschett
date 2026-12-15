@@ -1,5 +1,6 @@
 # Bei jedem Hochladen und jedem Pull Request: alle schnellen Tests (Regeln in Node, Seiten in Chrome ohne Fenster).
-# Formklau liegt in einem eigenen Projekt und wird hier übersprungen; die Online-Tests (*-e2e.mjs) laufen nicht mit.
+# Formklau (eigenes Projekt) lädt plan.css, apfel/ und mehr von hier: sein main wird daneben ausgecheckt und mitgeprüft.
+# Die Online-Tests (*-e2e.mjs) laufen nicht mit.
 name: Tests
 on:
   push:
@@ -11,10 +12,17 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: rikoschett
+      - uses: actions/checkout@v4
+        with:
+          repository: sertywin/formklau
+          path: formklau
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Alle Tests
         run: node tests/alle.mjs
+        working-directory: rikoschett
         env:
           EDGE: /usr/bin/google-chrome
