@@ -149,6 +149,21 @@ test('Hakenschlag: auch ohne Demo gilt das Profil', () => {
     eq(G(`players[0].name`), G(`Profil.laden().name`));
   } finally { G(`DEMO = true`); }
 });
+test('Hakenschlag: Hammer macht 4 Schaden, ohne Rüstung reichen drei Treffer', () => {
+  try {
+    G(`net = null; setMode('dm'); setBots(1); startMatch(); state = 'play'; countT = -1`);
+    const r = G(`(() => { const [a, b] = players, hp = []; Object.assign(b, { dead: false, hp: T.hp, armor: 0 });
+      for (let k = 0; k < 3; k++) { Object.assign(a, { dead: false, wpn: 'hammer', want: null, ax: 1, ay: 0, cd: 0 }); Object.assign(b, { x: a.x + 30, y: a.y, vx: 0, vy: 0, spawnT: 0 }); fire(a); hp.push(b.hp); } return [hp, b.dead]; })()`);
+    eq(r, [[6, 2, 0], true]);
+  } finally { G(`backToMenu()`); }
+});
+test('Hakenschlag: Haken zieht zügig zum Block und Gegner zügig heran', () => {
+  const t = G(`(() => { const dt = 1 / 120;
+    const p = { x: 0, y: 0, vx: 0, vy: 0 }; let hoch = 0; while (hoch < 3 && p.y > -200) { p.vy += T.grav * dt; pullTo(p, 0, -300, T.hookAcc, T.hookDrag, dt); p.y += p.vy * dt; hoch += dt; }
+    const q = { x: 300, y: 0, vx: 0, vy: 0 }; let heran = 0; while (heran < 3 && q.x > 60) { pullTo(q, 0, 0, T.hookPullOther, T.hookDragOther, dt); q.x += q.vx * dt; heran += dt; }
+    return [hoch, heran]; })()`);
+  ok(t[0] < 0.45, '200 px nach oben in ' + t[0].toFixed(2) + ' s'); ok(t[1] < 0.42, 'Gegner aus 300 px in ' + t[1].toFixed(2) + ' s');
+});
 test('aufräumen', () => { G(`net = null; state = 'menu'; setBots(3); localStorage.removeItem('hakenschlag-name')`); speicherLeeren(); });
 test('Fix: aus der Demo-Lobby führt „Zur Lobby“ in die Spiele-Lobby', () => {
   G(`window.__oz = zurSpieleLobby; window.__z = 0; zurSpieleLobby = () => { window.__z++; };

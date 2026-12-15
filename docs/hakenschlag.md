@@ -76,10 +76,10 @@ nur im laufenden Spiel und nur, solange mit dem Finger gespielt wird.
 - „Los geht’s“ schaltet, wo es geht, auf Vollbild im Querformat.
 
 ## Haken
-Fliegt bis 430 px. Hängt er an einem schwarzen Block, zieht er dich hin (und du kannst schwingen); am grauen Klebeband rutscht er ab. Trifft er einen Gegner, ziehst du ihn 1,25 s lang zu dir heran.
+Fliegt bis 430 px. Hängt er an einem schwarzen Block, zieht er dich hin (und du kannst schwingen); am grauen Klebeband rutscht er ab. Trifft er einen Gegner, ziehst du ihn 1,25 s lang zu dir heran. Seit dem 15.12.2026 zieht er gut ein Drittel kräftiger (200 px nach oben in 0,41 statt 0,58 s).
 
 ## Waffen
-- **Hammer** (immer): nah, 3 Schaden, schleudert hoch.
+- **Hammer** (immer): nah, 4 Schaden (drei Treffer ohne Rüstung), schleudert hoch.
 - **Pistole** (immer): 2 Schaden alle 0,28 s, wird nie leer – fünf Treffer bis zum Rauswurf.
 - **Schrotflinte**: 6 Kugeln auf kurze Strecke, je 1 Schaden.
 - **Granatwerfer**: Bogenflug, Explosion bis 6 Schaden. Die eigene Granate macht halben Schaden, schubst aber voll – damit springt man hoch.
