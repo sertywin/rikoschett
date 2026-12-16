@@ -3,8 +3,8 @@
 Die Sammlung sieht aus wie eine Apple-App von heute (iOS 26, Liquid Glass), und zwar so, wie Apple Liquid Glass
 selbst einsetzt: **Der Inhalt bleibt flach** (Karten, gruppierte Listen, Spielflächen), **Glas gibt es nur auf der
 Bedienebene**, die über dem Inhalt schwebt (Leiste oben, Los, Anzeigen im Spiel, Dialoge). Hell und Dunkel folgen
-der Systemeinstellung, der Wahl in den Einstellungen der Startseite oder, in den Spielen, dem runden Knopf oben rechts
-(Mond = Dunkel einschalten, Sonne = Hell). Die Startseite hat diesen Knopf nicht.
+der Systemeinstellung oder der Wahl in den Einstellungen der Startseite; sie gilt in allen Spielen. Einen Knopf dafür haben
+weder die Startseite noch die Spiele.
 
 Apfel ist das Aussehen aller Seiten (seit 2026-12-13). Es hat den früheren Rummel-Look abgelöst; der Aufbau der Menüs
 blieb (Schritte, alles auf einen Blick, Los unten rechts), nur das Aussehen ist neu.
@@ -14,7 +14,7 @@ blieb (Schritte, alles auf einen Blick, Los unten rechts), nur das Aussehen ist 
 | Datei | Was drin ist |
 |---|---|
 | `apfel/apfel.css` | Alle Farben (setzt die gemeinsamen Namen jeder Seite: `--sheet`, `--ink`, `--p1` …), Glas mit Rückfall, Textstile, Bausteine, und das iOS-Aussehen der Menü-Bausteine aus `plan.css` |
-| `apfel/apfel.js` | `Apfel.TOENE` (Profilfarben), `Apfel.FARBEN` (Systemfarben für Zeichenflächen), `Apfel.glas()` (Glas auf Canvas), `Apfel.symbol()` (Symbole wie SF Symbols), `Apfel.SCHRIFT`; Sonne/Mond im Hell/Dunkel-Knopf |
+| `apfel/apfel.js` | `Apfel.TOENE` (Profilfarben), `Apfel.FARBEN` (Systemfarben für Zeichenflächen), `Apfel.glas()` (Glas auf Canvas), `Apfel.symbol()` (Symbole wie SF Symbols), `Apfel.SCHRIFT` |
 | `tests/apfel-muster.html` | Musterblatt: jeder Baustein einmal, in Hell und Dunkel |
 | `tests/apfel.test.mjs` | Farben, Kontrast der Profilfarben, Pflichtteile des Stils, Figuren |
 | `plan.css`, `plan.js` | Menü-Bausteine. Bleiben unverändert, weil Formklau sie von hier lädt |
@@ -71,7 +71,7 @@ einen feinen hellen Innenrand und einen schrägen Glanz; seine Deckkraft ist gle
 **Kein Glas auf Glas:** Was auf Glas liegt, ist flach. Ein Glasknopf (`.a-knopf.glas`, `.plan-go.zweit`) im Sheet wird
 grau gefüllt; der Los-Bereich hat selbst kein Glas, Los und Zweitknöpfe sind je eigenes Glas nebeneinander.
 
-**Lichtbrechung** (nur Chromium): Kleine Glasknöpfe der Bedienebene (Zurück, Kapseln, Hell/Dunkel, Ton, Los) brechen
+**Lichtbrechung** (nur Chromium): Kleine Glasknöpfe der Bedienebene (Zurück, Kapseln, Ton, Los) brechen
 das Licht am Rand wie eine gewölbte Glaskante. `apfel.js` baut dafür je Form und Größe eine Verschiebungskarte als
 SVG-Filter und setzt ihn vor die Unschärfe in `backdrop-filter`. Nicht in Sheets, nicht bei „Transparenz reduzieren“
 oder „Kontrast erhöhen“. Safari und Firefox behalten die normale Unschärfe (sie können keinen SVG-Filter im
@@ -85,9 +85,8 @@ Spiel, das nicht scrollt, also nie.
 
 - **Leiste** (`.a-leiste`): schwebt oben; darauf **Zurück** (`.a-zurueck`, Glas-Kapsel „‹ Alle Spiele“), Textknöpfe
   als Glas-Kapseln 44 hoch (`.a-kapsel`, eingeschaltet mit `aria-pressed="true"` in Blau, z. B. Demo, Steuerung) und
-  Anzeigen wie der Punktestand (`.a-glas`). **Hell/Dunkel und Ton** (`.theme-toggle`, `.sound-toggle`, Glas-Kreise 44 px)
-  legt `apfel.css` fest oben rechts hin (mit Safe Area, 8 px Abstand zueinander), wenn sie direkt in `body` hängen,
-  wie `Thema.knopf()` es tut; die Leiste hält rechts so viel Platz frei, dass ihr letzter Knopf 8 px davor endet.
+  Anzeigen wie der Punktestand (`.a-glas`). Den **Ton-Knopf** (`.sound-toggle`, Glas-Kreis 44 px)
+  legt `apfel.css` fest oben rechts hin (mit Safe Area), wenn er direkt in `body` hängt; die Leiste hält rechts so viel Platz frei, dass ihr letzter Knopf 8 px davor endet.
   Im laufenden Spiel blendet die Seite sie mit `.away` aus (auch Knöpfe in der Leiste).
 - **Abstände**: `--a-leiste-platz` ist der Abstand oben unter der Leiste (dort beginnt der Large Title, auf allen
   Seiten gleich hoch), `--a-los-platz` der Abstand unten, den der Inhalt über dem schwebenden Los frei hält.

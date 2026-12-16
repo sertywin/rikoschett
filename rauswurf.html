@@ -54,7 +54,6 @@
   /* Pause im Spiel (alle Geräte, ohne Tastatur sonst nicht erreichbar): Glas-Kreis 44 oben links */
   :root:root .rw-pause{position:fixed;z-index:6;left:max(16px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));touch-action:none}
   :root:root .rw-pause[hidden]{display:none}
-  /* Hell/Dunkel oben rechts, im Spiel weg (.away): Lage und Aussehen aus apfel.css */
 
   /* Menü: flache Seite wie die Einstellungen-App; Pause, Ende und Online: Glas-Dialog über abgedunkeltem Spiel */
   #ov{position:fixed;inset:0;display:flex;justify-content:center;font-family:var(--a-schrift);color:var(--a-label);z-index:5;
@@ -72,7 +71,7 @@
     padding:var(--a-leiste-platz) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}   /* Karte so hoch wie ihr Inhalt, sonst reicht der Platz über dem Los nicht */
   /* Dialog: #ov dunkelt ab (.a-abdunkeln, nur rückwärts gefüllt, damit das Glas des Sheets das Spiel unscharf sieht) */
   #ov.dialog{align-items:center}
-  @media (max-width:560px){.a-touch-aktiv #ov.dialog{padding-top:var(--a-leiste-platz)}}   /* Hell/Dunkel oben rechts liegt sonst auf dem Sheet */
+  @media (max-width:560px){.a-touch-aktiv #ov.dialog{padding-top:var(--a-leiste-platz)}}   /* die Leiste oben liegt sonst auf dem Sheet */
   .card{width:min(560px,100%);margin:0 auto;box-sizing:border-box}
   .card.menue{padding-bottom:var(--a-los-platz)}   /* Platz über dem schwebenden Los */
   .card.a-sheet{width:min(420px,100%);margin:auto}
@@ -286,12 +285,6 @@ function mix(a, b, t) { const A = hexRgb(a), B = hexRgb(b); return 'rgb(' + A.ma
 function applyTheme(t) { document.documentElement.setAttribute('data-theme', t); readColors(); }
 Thema.anwenden = applyTheme;
 readColors();
-(() => {
-  const svg = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
-  const b = Thema.knopf();
-  const watch = () => { b.classList.toggle('away', state === 'play' || state === 'count'); requestAnimationFrame(watch); };
-  requestAnimationFrame(watch);
-})();
 
 // ================== Größe ==================
 // Wird mit dem Finger gespielt? Zuletzt benutzt gewinnt (apfel/touch.js), also auch am Notebook mit Touchscreen.

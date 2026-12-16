@@ -24,7 +24,7 @@ Im Menü, in den Fenstern (Steuerung, Power-ups), in der Pause und im Ende marki
 blauen Ring: Steuerkreuz oder Stick wandert (halten wiederholt), A drückt, B ist zurück (Fenster schließen, Pause
 weiter, Ende ins Menü), Start ist Los bzw. Revanche. Beim Öffnen ist markiert: Titel „Los“, Fenster „Schließen“, Pause
 „Weiter“, Ende „Revanche“. Ganz oben noch einmal hoch springt in die Leiste (Alle Spiele, Demo, Steuerung, Power-ups,
-Ton, Hell/Dunkel), runter von dort zurück ins Menü. Solange zuletzt der Controller benutzt wurde, zeigen die Hinweise
+Spuren, Ton), runter von dort zurück ins Menü. Solange zuletzt der Controller benutzt wurde, zeigen die Hinweise
 Controller-Tasten (B, Start) statt Tastatur-Tasten. Maus oder Tastatur nehmen den Ring wieder weg.
 
 ## Modi
@@ -33,7 +33,7 @@ Controller-Tasten (B, Start) statt Tastatur-Tasten. Maus oder Tastatur nehmen de
 - **Hügel:** Halte die Zone in der Mitte allein.
 - **Fahnenraub:** Klau die gegnerische Fahne und bring sie zu deiner Basis.
 - **Chaos:** Power-ups regnen vom Himmel, jeder startet bewaffnet.
-- **König:** Wer die Krone trägt, bekommt jede Sekunde einen Punkt; wer den König abschießt, übernimmt sie.
+- **König:** Wer die Krone trägt, bekommt jede Sekunde einen Punkt; wird der König abgeschossen, fällt sie an Ort und Stelle aufs Feld, und jeder kann sie einsammeln (auch der Schütze muss hinfahren). Solange sie frei liegt, steigt niemand näher als zweieinhalb Felder neben ihr ein.
 
 Mit mehr als zwei Panzern fährt alle Plätze über die Menschen hinaus der Computer, jeder gegen jeden (auch online). In Teams treffen sich Mitspieler nicht, Punkte zählen fürs Team, und wer abgeschossen wird, ist erst nach 6 Sekunden wieder dabei.
 
@@ -42,6 +42,26 @@ Nach jedem Einstieg (Rundenstart und Wiedereinstieg) ziehen sich zwei Ringe auf 
 zwei Sekunden ein Ring mit dem Schild „Du“; am Rundenstart leuchtet er zusätzlich durch den Schleier (`fundSync`, `drawFund`). Online
 sieht jeder nur seine eigene Markierung, zu zweit an einem Gerät bekommen beide eine mit Namen. Auf kleinen Bildschirmen ist sie
 größer; bei „Bewegung reduzieren“ steht sie still.
+
+## Spielfeld
+Das Spiel füllt das Fenster: `resize` passt im Spiel nur Kopfzeile und Feld ein (`SPIEL_RAND`), ohne Obergrenze. Nur das Menü
+bleibt höchstens in Originalgröße. Leerer Rand bleibt nur, wenn das Fenster deutlich breiter oder höher als 16:9 ist.
+
+## Spuren
+Was der eigene Panzer beim Fahren hinter sich herzieht, reine Optik (Menü „Spuren“, `SPUREN` in `rikoschett.html`):
+
+| Spur | freigeschaltet mit |
+|---|---|
+| Funken | 10 Abschüssen |
+| Tinte | 5 Siegen |
+| Blitz | 25 Abpraller-Treffern |
+| Flammen | 100 Abpraller-Treffern |
+| Regenbogen | 25 Siegen |
+
+Abpraller-Treffer sind Abschüsse, bei denen der Schuss vorher mindestens einmal abgeprallt ist. Gezählt wird in allen Modi, auch
+gegen den Computer, und zwar nur für den eigenen Panzer (zu zweit an einem Gerät: Spieler 1). Der Stand liegt im Browser
+(`rikoschett-spuren` im localStorage); wer die Browserdaten löscht, fängt neu an. Online schickt jeder seine Wahl an den
+Gastgeber (Nachricht `sp`), die Abschüsse kommen als Ereignis `k` im Schnappschuss. Ein Geist zieht keine Spur.
 
 ## Touch
 Auf Handy und Tablet (und auf Notebooks mit Touchscreen, sobald man ihn benutzt) liegt im Spiel eine Bildschirmsteuerung über

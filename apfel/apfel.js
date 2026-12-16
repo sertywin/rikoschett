@@ -522,7 +522,7 @@
       [].slice.call(document.querySelectorAll('.a-los')).filter(sichtbar).forEach(function (l) {
         [].slice.call(l.children).forEach(function (k) { var kr = k.getBoundingClientRect(); if (kr.height) unten = Math.min(unten, kr.top); });
       });
-      [].slice.call(document.querySelectorAll('.a-leiste > *, body > .theme-toggle')).filter(sichtbar).forEach(function (k) {
+      [].slice.call(document.querySelectorAll('.a-leiste > *, body > .sound-toggle')).filter(sichtbar).forEach(function (k) {
         var kr = k.getBoundingClientRect(); if (kr.height && kr.left < r.right && kr.right > r.left) oben = Math.max(oben, kr.bottom);
       });
       var d = r.bottom + 12 > unten ? r.bottom + 12 - unten : r.top - 12 < oben ? r.top - 12 - oben : 0;

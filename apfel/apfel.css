@@ -146,12 +146,10 @@ html.apfel :focus-visible{outline:4px solid var(--a-fokus);outline-offset:2px}
 .a-leiste{position:fixed;left:0;right:0;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));pointer-events:none}
 .a-leiste > *{pointer-events:auto}
-/* Hell/Dunkel und Ton liegen fest oben rechts (thema.js hängt den Knopf an body), 8 px Abstand zueinander;
-   die Leiste hält rechts so viel Platz frei, dass ihr letzter Knopf 8 px davor endet */
-:root:root body > .theme-toggle{position:fixed;z-index:31;top:max(12px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right))}
-:root:root body > .theme-toggle.sound-toggle,:root:root body > .sound-toggle{right:calc(max(16px,env(safe-area-inset-right)) + 52px)}
-body:has(> .theme-toggle) .a-leiste{padding-right:calc(max(16px,env(safe-area-inset-right)) + 52px)}
-body:has(> .sound-toggle) .a-leiste{padding-right:calc(max(16px,env(safe-area-inset-right)) + 104px)}
+/* Der Ton-Knopf liegt fest oben rechts (direkt in body); die Leiste hält rechts so viel Platz frei, dass ihr letzter
+   Knopf 8 px davor endet. Hell/Dunkel (.theme-toggle aus thema.js) gibt es nur noch auf den Musterseiten in tests/ */
+:root:root body > .theme-toggle,:root:root body > .sound-toggle{position:fixed;z-index:31;top:max(12px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right))}
+body:has(> .theme-toggle) .a-leiste,body:has(> .sound-toggle) .a-leiste{padding-right:calc(max(16px,env(safe-area-inset-right)) + 52px)}
 /* im laufenden Spiel weg (die Seite setzt .away) */
 :root:root .theme-toggle.away,:root:root .sound-toggle.away,.a-leiste .away,.a-leiste.away{opacity:0;pointer-events:none;
   visibility:hidden;transition:opacity .2s,visibility 0s .2s}   /* unsichtbar heißt auch: per Tab nicht erreichbar */

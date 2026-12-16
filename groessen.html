@@ -41,7 +41,7 @@
   .sheet{display:flex;flex-direction:column;width:100%;min-height:100vh;min-height:100dvh;
     padding:var(--a-leiste-platz) max(20px,env(safe-area-inset-right)) 24px max(20px,env(safe-area-inset-left))}
 
-  /* Leiste oben (Glas, apfel.css): Zurück links, Punktestand rechts, daneben Hell/Dunkel */
+  /* Leiste oben (Glas, apfel.css): Zurück links, Punktestand rechts */
   .score{display:flex;align-items:center;gap:16px;min-width:0;height:44px;padding:0 18px;border-radius:999px;
     font:500 15px/20px var(--a-schrift);letter-spacing:-.24px;white-space:nowrap}
   .score:empty{display:none}
@@ -1372,7 +1372,6 @@ addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) n
 // ---------- Hell/Dunkel: eine Wahl für alle Spiele (thema.js) ----------
 const applyTheme = t => { document.documentElement.setAttribute('data-theme', t); profilFarben(pfFarben); }; // Profilfarben gleich im neuen Ton
 Thema.anwenden = applyTheme;
-Thema.knopf();
 
 toStart();
 </script>

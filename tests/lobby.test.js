@@ -122,6 +122,13 @@ test('Startseite: kein Hell/Dunkel-Knopf oben rechts, die Wahl steht in den Eins
   eq(G(`document.querySelectorAll('.theme-toggle').length`), 0);
   eq(G(`document.querySelectorAll('#einstellungen input[name=einstThema]').length`), 3);
 });
+test('Kein Spiel hat noch einen Hell/Dunkel-Knopf', () => {
+  for (const s of ['rikoschett', 'groessen', 'hakenschlag', 'querschlaeger', 'rauswurf']) {
+    const x = new XMLHttpRequest(); x.open('GET', '../' + s + '.html', false); x.send();
+    ok(x.status === 200 && x.responseText.includes('thema.js'), s + ' nicht geladen');
+    ok(!/Thema\.knopf|theme-toggle/.test(x.responseText), s + ': Knopf noch da');
+  }
+});
 test('Einstellungen: Thema Automatisch, Hell, Dunkel', () => {
   const alt = G(`localStorage.getItem('spiele-theme')`);
   einstAuf();
