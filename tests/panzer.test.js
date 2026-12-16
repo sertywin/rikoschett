@@ -53,10 +53,11 @@ test('Theme-Wechsel mit 6 Panzern', () => {
   G(`tankCount=6; newGame(true); applyTheme('dark'); applyTheme('light')`);
   eq(new Set(G(`players.map(p=>p.def.color)`)).size, 6);
 });
-test('Farben: 6 verschiedene je Theme, keine gleich einer Power-up-Farbe', () => {
+test('Farben: 12 verschiedene je Theme, keine gleich einer Power-up-Farbe', () => {
   for (const th of ['light','dark']) {
     const pc = G(`THEMES.${th}.p.map(x=>x[0])`), pu = G(`Object.values(THEMES.${th}.pups).map(x=>x[0])`);
-    eq(new Set(pc).size, 6); ok(pc.every(c => !pu.includes(c)), th);
+    eq(new Set(pc).size, 12); ok(pc.every(c => !pu.includes(c)), th);
+    for (const a of pc) for (const b of pc) if (a < b) ok(abstand(a, b) >= 15, th + ': zu ähnlich ' + a + '/' + b);
   }
 });
 test('Panzerzahl wechseln: 6 → 2 → 4', () => {
@@ -1390,7 +1391,7 @@ test('Profil: Teammodus behält Teamfarben, Name bleibt', () => {
 });
 test('Profil: Farbtöne heutig, lesbar, unterscheidbar', () => {
   for (const th of ['light','dark']) {
-    eq(G(`FARB_REIHE.slice(0,6).map(k=>THEMES.${th}.pf[k])`), G(`THEMES.${th}.p`));
+    eq(G(`FARB_REIHE.slice(0,6).map(k=>THEMES.${th}.pf[k])`), G(`THEMES.${th}.p.slice(0,6)`));
     const t = G(`THEMES.${th}.pf`), bg = G(`THEMES.${th}.paper`);
     // Schrift (ink): 3,0 – die heutigen Töne von Orange und Pink (hell) liegen darunter nicht, bleiben aber Hex-genau
     for (const k of G('Profil.FARBEN')) { ok(kontrast(t[k][0], bg) >= 2.2, th + ' ' + k); ok(kontrast(t[k][1], bg) >= 3, th + ' ' + k + ' ink'); }
@@ -1472,12 +1473,12 @@ test('Apfel: Flächen in iOS-Systemfarben, kein Rummel-Lack mehr', () => {
 test('Apfel: Panzer behalten ihre Farben (PDEF, Ketten, Turm)', () => {
   try {
     G(`applyTheme('light')`);
-    eq(G(`PDEF.map(d => [d.color, d.ink])`), PANZER_HELL, 'PDEF hell');
-    eq(G(`THEMES.light.p`), PANZER_HELL); eq(G(`THEMES.dark.p`), PANZER_DUNKEL);
+    eq(G(`PDEF.slice(0, 6).map(d => [d.color, d.ink])`), PANZER_HELL, 'PDEF hell');
+    eq(G(`THEMES.light.p.slice(0, 6)`), PANZER_HELL); eq(G(`THEMES.dark.p.slice(0, 6)`), PANZER_DUNKEL);
     eq(G(`[THEMES.light.kette, THEMES.light.glied, THEMES.light.turm, THEMES.dark.kette, THEMES.dark.glied, THEMES.dark.turm]`),
       ['#2b2620', 'rgba(243,238,227,0.45)', '#fbf8f1', '#d4d0c5', 'rgba(26,29,27,0.55)', '#222624']);
     G(`applyTheme('dark')`);
-    eq(G(`PDEF.map(d => [d.color, d.ink])`), PANZER_DUNKEL, 'PDEF dunkel');
+    eq(G(`PDEF.slice(0, 6).map(d => [d.color, d.ink])`), PANZER_DUNKEL, 'PDEF dunkel');
   } finally { G(`applyTheme('light')`); }
 });
 // Kopfzeile zu zweit: Power-ups, Punkte und Kapseln liegen nie unter der Glas-Fläche in der Mitte und nie über der oberen Feldwand
@@ -1955,3 +1956,112 @@ test('Spielabend an einem Gerät: Namen und Farben auf beiden Plätzen, der Sieg
     G(`teamMode = false; tankCount = 2; newGame(true); freezeT = 0`); ok(G(`players[0].def.name !== 'Anna'`)); sieg(0); eq(G(`Profil.geraetLaden().liste.length`), 3, 'gegen den Computer zählt nicht');
   } finally { G(`Profil.geraetEnde(); ({ modeKey, tankCount, teamMode, target } = ${JSON.stringify(vor)}); vsAI = false; state = 'title'; mkPlayers(); if ($('abendMeldung')) $('abendMeldung').remove()`.replace(/\$\('abendMeldung'\)/g, `document.getElementById('abendMeldung')`)); }
 });
+
+// ---------- Battle Royale ----------
+const ROYALE = (code, map = 'maze', n = 12, ai = true) => {
+  const vor = G(`({ modeKey, mapKind, tankCount, teamMode, target, aiLevel })`);
+  G(`net = null; state = 'title'; modeKey = 'royale'; mapKind = '${map}'; teamMode = false; tankCount = ${n}; target = 1; newGame(${ai}); freezeT = 0`);
+  try { code(); } finally { G(`({ modeKey, mapKind, tankCount, teamMode, target, aiLevel } = ${JSON.stringify(vor)}); vsAI = false; net = null; aiCtl = [null, null]; state = 'title'; mkPlayers(); genMaze()`); }
+};
+test('Battle Royale: großes Feld nur im Spiel, zwölf Panzer mit Schild, verschiedene Farben, Plätze frei und weit auseinander', () => {
+  for (const map of ['maze', 'mirror', 'pillars', 'fort', 'rooms']) ROYALE(() => {
+    eq(G(`[COLS, ROWS, players.length, curMap]`), [28, 14, 12, map]);
+    ok(G(`players.every(p => p.shieldT > 100 && !hitsWall(p.x, p.y, TR))`), map + ': Schild oder Platz');
+    eq(G(`new Set(players.map(p => p.def.color)).size`), 12, map + ': Farben');
+    ok(G(`Math.min(...players.flatMap(p => players.filter(q => q !== p).map(q => Math.hypot(p.x - q.x, p.y - q.y))))`) >= 300, map + ': zu dicht');
+    // jede Zelle erreichbar, mit einem panzerbreiten Weg
+    ok(G(`(navSync(), bfs(cellOf(players[0].x, players[0].y), new Set()).dist.every(Number.isFinite))`), map + ': abgeschnittene Zelle');
+  }, map);
+  eq(G(`[COLS, ROWS]`), [12, 6], 'zurück im Menü wieder klein');
+});
+test('Battle Royale: mit Profil bleiben alle zwölf Farben verschieden, hell wie dunkel', () => {
+  const p = G(`localStorage.getItem('spiele-profil')`), th = G(`themeName`);
+  try {
+    for (const f of ['gelb', 'lila']) for (const t of ['light', 'dark']) { G(`applyTheme('${t}'); Profil.speichern({ name: 'Robin', farbe: '${f}' })`);
+      ROYALE(() => eq(G(`new Set(players.map(p => p.def.color)).size`), 12, f + ' ' + t)); }
+  } finally { G(`applyTheme('${th}'); ${p == null ? `localStorage.removeItem('spiele-profil')` : `localStorage.setItem('spiele-profil', ${JSON.stringify(p)})`}`); }
+});
+test('Battle Royale: Zone schrumpft in das angezeigte Ziel, Ziel liegt immer in der Zone', () => ROYALE(() => {
+  G(`players.forEach(p => { p.alive = true; })`);
+  const r = G(`(() => { const out = []; let s = sturm; for (let k = 0; k < 60 * 160 && s.stufe < STURM_STUFEN.length; k++) { for (const p of players) { p.x = (s.ist[0] + s.ist[2]) / 2; p.y = (s.ist[1] + s.ist[3]) / 2; }
+    if (!(s.ziel[0] >= s.ist[0] - .1 && s.ziel[1] >= s.ist[1] - .1 && s.ziel[2] <= s.ist[2] + .1 && s.ziel[3] <= s.ist[3] + .1)) out.push('Ziel ragt hinaus ' + s.stufe); updSturm(1 / 60); }
+    return { out, b: (s.ist[2] - s.ist[0]) / CS, h: (s.ist[3] - s.ist[1]) / CS, text: sturmText() }; })()`);
+  eq(r.out, []); eq([r.b, r.h, r.text], [0, 0, 'Keine Zone mehr']);
+}));
+test('Battle Royale: draußen scheidet man nach vier Sekunden aus, auch mit Schild; einer bleibt immer übrig', () => ROYALE(() => {
+  G(`sturm.ist = [OX, OY, OX + 100, OY + 100]; sturm.ziel = sturm.ist; sturm.stufe = STURM_STUFEN.length; players.forEach((p, i) => { p.x = OX + 1500 + i * 60; p.y = OY + 700; p.outT = i * 0.01; })`);
+  G(`for (let k = 0; k < 60 * 3; k++) updSturm(1 / 60)`); eq(G(`uebrig()`), 12);
+  G(`for (let k = 0; k < 60 * 2; k++) updSturm(1 / 60)`); eq(G(`uebrig()`), 1, 'niemand gewinnt'); ok(G(`players[0].alive && endT > 0`));
+  eq(G(`players.map(p => p.platz).sort((a, b) => a - b)`), [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  G(`state = 'play'; while (state === 'play') { time += 1 / 60; simulate(1 / 60); }`); eq(G(`[state, winner, players[0].score]`), ['over', 0, 1]);
+  G(`render()`);
+}));
+test('Battle Royale: Schild schluckt einen Treffer und schützt kurz nach, Abschüsse zählen, geben aber keine Punkte', () => ROYALE(() => {
+  G(`hit(players[1], players[0])`); ok(G(`players[1].alive && !(players[1].shieldT > 0) && players[1].protT > 1`)); G(`hit(players[1], players[0])`); ok(G(`players[1].alive`));
+  G(`players[1].protT = 0; hit(players[1], players[0])`); eq(G(`[players[1].alive, players[0].kills, players[0].score, players[1].platz]`), [false, 1, 0, 12]);
+}));
+test('Battle Royale: Kamera folgt dem eigenen Panzer, zeigt zu zweit beide und Zuschauern alles', () => {
+  const sicht = i => G(`(() => { const p = players[${i}], x = (p.x - kamera.x) * kamera.z, y = (p.y - kamera.y) * kamera.z; return Math.abs(x) <= FELD_B / 2 && Math.abs(y) <= FELD_H / 2; })()`);
+  ROYALE(() => {
+    for (const [x, y] of [[50, 50], [2750, 1350], [1400, 700]]) { G(`players[0].x = OX + ${x}; players[0].y = OY + ${y}; kamera.da = false; kameraSync(1)`); ok(sicht(0), 'Panzer nicht im Bild'); eq(G(`kamera.z`), 1); }
+    ok(G(`kamera.x - FELD_B / 2 >= OX && kamera.x + FELD_B / 2 <= OX + COLS * CS`), 'über den Rand');
+    G(`players[0].alive = false; kamera.da = false; kameraSync(1)`); ok(Math.abs(G(`kamera.z`) - 1200 / 2800) < 1e-6);
+  });
+  ROYALE(() => { G(`players[0].x = OX + 50; players[0].y = OY + 50; players[1].x = OX + 2750; players[1].y = OY + 1350; kamera.da = false; kameraSync(1)`); ok(sicht(0) && sicht(1)); G(`render()`); }, 'rooms', 12, false);
+});
+test('Battle Royale: Computer spielen eine Partie zu Ende und meiden die Zone', () => ROYALE(() => {
+  G(`aiCtl = aiCtl.map((_, i) => aiNew(i, 1))`);
+  const r = G(`(() => { let t = 0, zone = 0; while (state === 'play' && t < 240) { const a = players.map(p => p.alive && p.outT > 3.95); time += 1 / 60; simulate(1 / 60); players.forEach((p, i) => { if (a[i] && !p.alive) zone++; }); t += 1 / 60; } return { state, t, zone }; })()`);
+  eq(r.state, 'over'); ok(r.zone <= 6, r.zone + ' in der Zone geblieben');
+}, 'pillars'));
+test('Battle Royale: online kommen Feld, Zone, Abschüsse und Platz beim Freund an; Unsinn wird verworfen', () => {
+  const m = G(`(() => { const a = [modeKey, mapKind, tankCount, teamMode, target]; state = 'title'; modeKey = 'royale'; mapKind = 'maze'; tankCount = 12; teamMode = false; target = 1;
+    const raus = []; net = { role: 'host', n: 2, guests: new Map(), remoteIns: { 1: { thr: 0, rot: 0, fire: 0 } }, connected: true, ping: 20 }; const alt = netSend; netSend = x => raus.push(JSON.parse(JSON.stringify(x)));
+    try { newGame(false); freezeT = 0; players[2].shieldT = 0; hit(players[2], players[1]); players[1].outT = 1.5; updSturm(0.5); sendSnap(); } finally { netSend = alt; }
+    window.__w = JSON.stringify(walls); [modeKey, mapKind, tankCount, teamMode, target] = a; net = null; state = 'title'; aiCtl = [null, null]; mkPlayers(); genMaze(); return raus.find(x => x.t === 's'); })()`);
+  eq(m.P.length, 12); ok(Array.isArray(m.Z));
+  try {
+    G(`net = { role: 'client', me: 1, connected: true, ping: 20 }; onNetData({ t: 'm', w: JSON.parse(window.__w) }); applySnap(${JSON.stringify(m)})`);
+    eq(G(`[COLS, ROWS, players.length, uebrig(), players[1].kills, players[2].platz, sturm.ziel.length]`), [28, 14, 12, 11, 1, 12, 4]); ok(G(`!!wandPfad`), 'Wände nicht gezeichnet');
+    G(`kameraSync(1); render()`);
+    for (const z of ['"x"', '[1,2]', '[[1,2,3,"a"],[1,2,3,4],1,0,0]']) { G(`applySnap({ ...${JSON.stringify(m)}, Z: ${z} })`); eq(G(`sturm`), null, z); G(`render()`); }
+    // Geräusche weit weg hört man nicht
+    eq(G(`(() => { let n = 0; const alt = SFX.boom; SFX.boom = () => n++; const E = (x, y) => applySnap({ ...${JSON.stringify(m)}, E: [['s', 'boom', x, y]] }); try { const p = players[1]; E(p.x, p.y); E(p.x + 2000, p.y); } finally { SFX.boom = alt; } return n; })()`), 1);
+  } finally { G(`net = null; state = 'title'; modeKey = 'classic'; aiCtl = [null, null]; mkPlayers(); genMaze(); netEvents = []`); }
+  eq(G(`COLS`), 12);
+});
+test('Menü: Battle Royale stellt zwölf Panzer ein und danach die alte Wahl zurück', () => {
+  const vor = G(`({ modeKey, tankCount, teamMode, target })`);
+  try {
+    G(`state = 'title'; modeKey = 'king'; tankCount = 4; teamMode = true; cycleMode(1)`); eq(G(`[modeKey, tankCount, teamMode, target, MODE().unit]`), ['royale', 12, false, 1, 'Sieg']);
+    G(`stepTanks(-1)`); eq(G(`tankCount`), 10); eq(G(`tankOpts().map(o => o[0])`), [6, 8, 10, 12]);
+    G(`cycleMode(1)`); eq(G(`[modeKey, tankCount, teamMode]`), ['classic', 4, true]);
+    G(`tankCount = 3; teamMode = false; cycleMode(-1); cycleMode(-3)`); eq(G(`[modeKey, tankCount]`), ['ctf', 2]); G(`cycleMode(-1)`); eq(G(`tankCount`), 3);
+  } finally { G(`({ modeKey, tankCount, teamMode, target } = ${JSON.stringify(vor)}); genMaze()`); }
+});
+test('Battle Royale: stehen zwei nur herum, endet die Runde trotzdem', () => ROYALE(() => {
+  G(`players.forEach((p, i) => { if (i > 1) { p.alive = false; } }); aiCtl = [null, null, ...aiCtl.slice(2)]; pups = []`);
+  const t = G(`(() => { const alt = getInput; getInput = () => ({ thr: 0, rot: 0, fire: false }); let t = 0; try { while (state === 'play' && t < 300) { time += 1 / 60; pups = []; simulate(1 / 60); t += 1 / 60; } } finally { getInput = alt; } return t; })()`);
+  eq(G(`state`), 'over'); ok(t < 200, 'dauert ' + t);
+}, 'maze', 12, false));
+test('Battle Royale: ein aufgesammeltes Schild verkürzt das Startschild nicht', () => ROYALE(() => {
+  G(`pups = [{ x: players[0].x, y: players[0].y, type: 'shield', age: 0, life: 15 }]; updTank(players[0], 1 / 60)`); eq(G(`pups.length`), 0); ok(G(`players[0].shieldT > 900`));
+}));
+test('Battle Royale: Geräusche tragen den Ort, an dem sie entstehen', () => ROYALE(() => {
+  const orte = (code) => G(`(() => { const a = []; const alt = sfx; sfx = n => a.push([n, ort && Math.round(ort.x)]); try { ${code} } finally { sfx = alt; } return a; })()`);
+  G(`bullets = []; const p = players[0]; mines = [{ x: p.x + 60, y: p.y, owner: players[5], age: 0.99, armed: false }]`.replace('const p = players[0];', 'window.__p = players[0];').replace(/\bp\./g, '__p.'));
+  eq(orte(`updBullets(1 / 30)`)[0], ['arm', G(`Math.round(players[0].x + 60)`)]); G(`mines = []`);
+}));
+test('Online verlassen: Panzerzahl passt wieder zum Modus (kein Absturz mit zwölf Panzern)', () => {
+  const vor = G(`({ modeKey, tankCount, teamMode, target })`);
+  try {
+    G(`state = 'title'; modeKey = 'classic'; tankCount = 4; teamMode = false; cycleMode(-1); net = { role: 'client', me: 1, connected: false }; modeKey = 'classic'; leaveOnline()`);
+    eq(G(`[modeKey, tankCount, teamMode]`), ['classic', 4, false]);
+    G(`tankCount = 12; newGame(true)`); eq(G(`players.length`), 6); ok(G(`players.every(p => Number.isFinite(p.x) && p.x > OX)`));
+    G(`state = 'title'; modeKey = 'king'; tankCount = 2; net = { role: 'client', me: 1, connected: false }; modeKey = 'royale'; leaveOnline()`); eq(G(`tankCount`), 12);
+  } finally { G(`net = null; ({ modeKey, tankCount, teamMode, target } = ${JSON.stringify(vor)}); notice = null; state = 'title'; vsAI = false; aiCtl = [null, null]; mkPlayers(); genMaze()`); }
+});
+test('Battle Royale: die Meldung einer neuen Spur steht im Bild', () => ROYALE(() => {
+  const y = G(`(() => { const alt = glas; let y = null; notice = { text: 'Neue Spur: Funken', t: 3 }; glas = (x, a, w, h) => { y = a + h; }; try { drawSpurNeu(); } finally { glas = alt; notice = null; } return y; })()`);
+  ok(y > 0 && y <= 720, 'y ' + y);
+}));
