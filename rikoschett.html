@@ -70,7 +70,7 @@
      Glas-Kapseln, daneben der Ton. Im laufenden Spiel weg (.away), die Kapseln gibt es nur im Menü. */
   .rk-menue{display:flex;align-items:center;gap:8px}
   /* schmal: die Kapseln rücken in eine zweite Reihe unter die Leiste, das Spielfeld liegt dann ohnehin tiefer */
-  @media (max-width:600px){
+  @media (max-width:660px){
     .rk-menue{flex-wrap:wrap;justify-content:flex-end;position:fixed;left:16px;top:calc(max(12px,env(safe-area-inset-top)) + 52px);right:max(16px,env(safe-area-inset-right))}
   }
   /* flach: Zurück nur als Chevron, wie die Zurück-Taste in iOS 26, damit der Titel auf dem Feld frei bleibt */
@@ -349,7 +349,8 @@ function resize() {
   sicherLesen(); obenIst = feldOben();
   DPR = fitDPR();
   kMaxIst = kMax();
-  const spiel = state !== 'title', bw = W - (spiel ? 2 * SPIEL_RAND.x : 0), bh = H - (spiel ? SPIEL_RAND.u : 0);
+  // kurzes Hochformat mit dem Finger (kleines Handy): größer läge das Feld zu zweit unter den Schussknöpfen
+  const spiel = state !== 'title' && !(obenIst && innerHeight < innerWidth * 1.6), bw = W - (spiel ? 2 * SPIEL_RAND.x : 0), bh = H - (spiel ? SPIEL_RAND.u : 0);
   K = Math.min(innerWidth / bw, innerHeight / bh, kMaxIst);
   VX = (innerWidth - W * K) / 2; VY = (innerHeight - bh * K) * (obenIst ? 0.32 : 0.5);
   if (obenIst) VY = Math.min(innerHeight - bh * K, Math.max(VY, 60 + sicher.o + HUD_HOCH + 5 - (OY - T) * K));   // über dem Feld muss drawHudHoch passen
@@ -1094,7 +1095,11 @@ function spurZaehle(...was) {
   spurIch = neu;
   const k = SPUR_KEYS.filter(k => spurFrei(k) && !vorher.includes(k)).pop();
   if (k) {
-    if (!spurIch.gewaehlt) spurIch.spur = k;
+    if (!spurIch.gewaehlt) {
+      spurIch.spur = k;
+      // mitten in einer Online-Partie: die anderen (und der Gastgeber, der die Plätze führt) sollen sie gleich sehen
+      if (net && net.role === 'client') netSend({ t: 'sp', s: k }); else spurenVerteilen();
+    }
     notice = { text: 'Neue Spur: ' + SPUREN[k].name, t: 5 };
   }
   spurSpeichern();
@@ -3319,7 +3324,7 @@ function drawMenu() {
       spurKachel(k, x, y, tw, spurH);
       hotspots.unshift({ x, y, w: tw, h: spurH, code: spurFrei(k) ? 'Spur:' + k : 'Noop' });
     });
-    text(SPUR_HINWEIS, W / 2, top + h - 32, 13, TEXT2);
+    textFit(SPUR_HINWEIS, W / 2, top + h - 32, 13, TEXT2, 500, 'center', UI, w - 64);
   } else {
     keysShown.forEach((k, j) => {
       const x = L + 32 + 13 + (j % 3) * 262, y = top + 104 + (j / 3 | 0) * 64;
@@ -3985,13 +3990,20 @@ function drawNotice() {
   ctx.restore();
 }
 // „Neue Spur“ im Spiel: klein über dem eigenen Panzer wäre im Gefecht zu leicht zu übersehen, oben liegt die Kopfzeile;
-// also unten am Feldrand
+// also unten am Feldrand. Mit dem Finger in Bildschirmpixeln: im Spiel über dem Pausenknopf, falls der dort liegt
+// (touchSync); am Ende steht sie dort im Ergebnisblatt (render), denn unten liegen „Noch mal“ und „Menü“
+const spurNeu = () => !!notice && notice.t > 0 && notice.text.startsWith('Neue Spur: ');
 function drawSpurNeu() {
-  if (!notice || notice.t <= 0 || !notice.text.startsWith('Neue Spur: ')) return;
+  if (!spurNeu() || (state === 'over' && Finger.aktiv())) return;
   ctx.save(); ctx.globalAlpha = Math.min(1, notice.t);
-  const w = textW(notice.text, 16, 600) + 44, y = OY + ROWS * CS - 34;
-  glas(W / 2 - w / 2, y - 20, w, 40, 20); text(notice.text, W / 2, y + 0.5, 16, INK, 600);
-  ctx.restore();
+  let x = W / 2, y = OY + ROWS * CS - 34;
+  if (Finger.aktiv()) {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0); KZ = 1;
+    x = innerWidth / 2; y = VY + (OY + ROWS * CS) * K - (touchPause.classList.contains('mitte') ? 80 : 30);
+  }
+  const w = textW(notice.text, 16, 600) + 44;
+  glas(x - w / 2, y - 20, w, 40, 20); text(notice.text, x, y + 0.5, 16, INK, 600);
+  KZ = 0; ctx.restore();
 }
 // Mit dem Finger: Pause- und Endblatt (Mitte W/2, H/2, Maße w × h) so groß, wie es über die Knopfleiste passt. Danach blattEnde()
 function blattAnfang(w, h) {
@@ -4118,7 +4130,7 @@ function render() {
   ctx.setTransform(K * DPR, 0, 0, K * DPR, VX * DPR, VY * DPR);
   if (state === 'title') { drawTitle(); drawNotice(); return; }
   drawHud();
-  drawSpurNeu();
+  if (state !== 'over') drawSpurNeu();
   drawSandbox();
   if (state === 'play') {
     // Ansagen nur ohne Pause, sonst scheinen sie durch die Pause-Ebene; groß und fett auf einer Glas-Fläche
@@ -4158,7 +4170,7 @@ function render() {
     }
   }
   if (state === 'over') {
-    overlay(0.55);
+    overlay(0.55); drawSpurNeu();
     const p = players[winner].def, multi = players.length > 2;
     // Endbildschirm als Sheet: Siegername groß in seiner Farbe, darunter „gewinnt“, Punkte bzw. Rangliste, dann die Tasten
     // online: weiterspielen (Revanche) oder zusammen zurück in die Lobby
@@ -4212,6 +4224,7 @@ function render() {
       });
       hy = top + 168 + players.length * 32 + 22;
     }
+    if (finger && spurNeu()) text(notice.text, W / 2, top + sh - 24, 16, AF.blau, 600);
     blattEnde();
     if (finger) return;
     hintSpots(keyHints(tasten, W / 2, hy, 16), hy, ['Space', ...(lobbyHint.length ? ['KeyL'] : []), 'Escape']);

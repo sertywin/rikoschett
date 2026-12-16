@@ -569,6 +569,11 @@ test('Spuren online: Gastgeber verteilt, prüft fremde Angaben und lässt Comput
   eq(r, [['funken', 'flammen', null], null, true]);
   eq(SPUR({}, `net = { role: 'client', connected: true, me: 1 }; onNetData({ t: 'sp', l: ['blitz', 'böse', null] }, {}); return net.spuren`), ['blitz', null, null]);
 });
+test('Spuren online: eine mitten in der Partie freigeschaltete Spur geht gleich an alle', () => {
+  eq(SPUR({ kills: 9 }, `${JAGD} const raus = []; netSend = m => raus.push(m); net = { role: 'client', connected: true, me: 1 }; aiCtl = []; spurTreffer(1, 0); return raus`), [{ t: 'sp', s: 'funken' }]);
+  eq(SPUR({ kills: 9 }, `${JAGD} netSend = () => {}; net = { role: 'host', connected: true, guests: new Map(), remoteIns: {} }; spurTreffer(0, 0); return spurVon(0)`), 'funken');
+  eq(SPUR({ kills: 9, gewaehlt: true }, `${JAGD} const raus = []; netSend = m => raus.push(m); net = { role: 'client', connected: true, me: 1 }; aiCtl = []; spurTreffer(1, 0); return raus`), [], 'eigene Wahl überschrieben');
+});
 test('Spuren online: der Freund zählt seine Abschüsse und seinen Sieg aus dem Schnappschuss', () => {
   try {
     G(SNAP_HOST(`modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0; netRec = true; net.connected = true; hit(players[0], players[1], 1); netRec = false`));
