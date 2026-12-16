@@ -839,10 +839,17 @@ function profilDefs() {
 // ---------- Profil (profil.js) ----------
 const PF = window.Profil || null;
 // Profilnamen und -farben: lokal mit eigenem Profil, online wenn der Gastgeber sie verteilt hat
-const profilAn = () => !!(PF && (net ? net.pf : PF.laden()));
+const profilAn = () => !!(PF && (net ? net.pf : PF.laden() || abendPlaetze()));
+// zu zweit an einem Gerät und im Startmenü läuft ein Spielabend: dessen zwei Leute, sonst null
+const abendPlaetze = () => PF && !net && !vsAI ? PF.geraetPlaetze() : null;
 // je Platz { id, name (oder null), farbe }; lokal hat nur Platz 1 ein Profil, die anderen bekommen freie Farben
 function platzProfile() {
   if (net) return net.pf || [];
+  const zwei = abendPlaetze();
+  if (zwei) {
+    const f = PF.verteilen(Array.from({ length: tankCount }, (_, i) => zwei[i] ? zwei[i].farbe : null), FARB_REIHE);
+    return f.map((farbe, i) => zwei[i] ? { id: zwei[i].id, name: zwei[i].name, farbe } : { id: null, name: null, farbe });
+  }
   const p = PF.laden(), f = PF.verteilen(Array.from({ length: tankCount }, (_, i) => i === 0 && p ? p.farbe : null), FARB_REIHE);
   return f.map((farbe, i) => i === 0 && p ? { id: p.id, name: p.name, farbe } : { id: null, name: null, farbe });
 }
@@ -857,8 +864,13 @@ function profileVerteilen() {
   net.pf = w.map((p, i) => ({ id: p ? p.id : null, name: p ? p.name : null, farbe: f[i] }));
   netSend({ t: 'pf', l: net.pf.map(x => [x.name, x.farbe]) });
 }
-// Gastgeber, Partie entschieden: Sieger an die Abend-Wertung der Lobby (nur mit Sitz aus der Lobby)
+// Partie entschieden: zu zweit an einem Gerät an den Spielabend dort, als Gastgeber an die Abend-Wertung der Lobby (nur mit Sitz aus der Lobby)
 function profilSieg() {
+  if (abendPlaetze()) {
+    const w = players[winner];
+    if (w) PF.geraetErgebnis('rikoschett', [0, 1].filter(i => players[i] && players[i].team === w.team), 'Computer');
+    return;
+  }
   if (!PF || !net || net.role !== 'host' || !net.pf || !PF.ausLobby(net.code)) return;
   const w = players[winner];
   if (!w) return;

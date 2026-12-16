@@ -200,7 +200,7 @@
   .unten{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0 28px;align-items:start;margin-top:36px}
   .rechts{display:flex;flex-direction:column;gap:28px;min-width:0}
   .a-kopf{margin:0 0 8px}
-  .bereich[hidden],.bereich:has(> #profil[hidden]),.bereich:has(> #zettel[hidden]){display:none}
+  .bereich[hidden],.bereich:has(> #profil[hidden]),.bereich:has(> #zettel[hidden]):has(> #geraet[hidden]){display:none}
 
   /* Zeilen in den Gruppen */
   .zeile{position:relative;display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 16px}
@@ -287,6 +287,42 @@
   .partien .spiel{flex:1;min-width:0;color:var(--a-label)}
   .partien .sieger{color:var(--a-label2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .zettel-knoepfe{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 0}
+  /* Spielabend an einem Gerät: Starten, Leute, wer gerade spielt */
+  .geraet + .geraet,.zettel:not([hidden]) + .geraet{margin-top:16px}
+  .geraet .hinweis{margin:0;padding:8px 16px 0;font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2)}
+  .geraet .fehler{margin:0;padding:0 16px 12px;font:400 13px/18px var(--a-schrift);color:var(--a-rot)}
+  .geraet .fehler:empty{display:none}
+  .person,.sitze{position:relative;display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 16px}
+  .person + .person::before,.sitze::before{content:"";position:absolute;left:68px;right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
+  .sitze::before{left:16px}
+  .person .farbe,.person .weg{flex:none;width:44px;height:44px;margin:0 -4px;padding:0;border:0;border-radius:50%;background:none;display:grid;place-items:center;cursor:pointer;
+    color:var(--a-label2);font:400 24px/1 var(--a-schrift)}
+  .person .farbe:focus-visible,.person .weg:focus-visible{outline:4px solid var(--a-fokus)}
+  .person input{flex:1;min-width:0}
+  .sitze label{flex:1;min-width:0}
+  .sitze select{width:100%;height:44px;padding:0 10px;border:0;border-radius:10px;background:var(--a-fuell3);color:var(--a-label);font:400 17px/22px var(--a-schrift);letter-spacing:-.43px}
+  .sitze select:focus-visible{outline:4px solid var(--a-fokus)}
+  .sitze .gegen{flex:none;color:var(--a-label2);font:400 15px/20px var(--a-schrift)}
+  .abend-ende{display:flex;justify-content:center;padding:6px 16px 8px}
+  /* Siegerehrung am Ende des Abends: Podest mit den ersten drei */
+  .ehrung .a-sheet{text-align:center}
+  .ehrung h2{margin:4px 0 0;overflow-wrap:anywhere}
+  .ehrung .a-sub{margin:6px 0 0}
+  .podest{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:24px 0 20px}
+  .podest div{flex:0 1 120px;min-width:0}
+  .podest .fig{display:grid;place-items:center}
+  .podest b{display:block;margin:6px 0 8px;font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .podest .stufe{display:grid;align-content:start;justify-items:center;padding-top:10px;border-radius:12px 12px 0 0;color:#fff;background:var(--c);height:var(--h);
+    font:700 28px/34px var(--a-schrift);transform-origin:50% 100%}
+  .podest .stufe small{font:600 13px/18px var(--a-schrift)}
+  @media (prefers-reduced-motion:no-preference){
+    .podest .stufe{animation:stufe .6s var(--a-druck) both;animation-delay:var(--d,0s)}
+  }
+  @keyframes stufe{from{transform:scaleY(0)}}
+  .podest .stufe.hell{color:rgba(0,0,0,.82)}
+  .ehrung .rang{text-align:left;margin:0 0 16px}
+  .ehrung .rang li:first-child .platz{color:var(--a-label2)}
+  .ehrung .reihe{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 
   /* ---------- Profil: Name und Farbe ---------- */
   .profil{min-width:0}
@@ -566,6 +602,7 @@
       <section class="bereich" aria-labelledby="zettelTitel">
         <h2 class="a-kopf" id="zettelTitel">Heute Abend</h2>
         <aside class="zettel" id="zettel" aria-labelledby="zettelTitel" hidden></aside>
+        <div class="geraet" id="geraet" hidden></div>
       </section>
       <section class="bereich" aria-labelledby="profilTitel">
         <h2 class="a-kopf" id="profilTitel">Profil</h2>
@@ -575,6 +612,9 @@
     </div>
   </div>
 </main>
+<div id="ehrung" class="a-abdunkeln einst ehrung" hidden>
+  <div class="a-sheet" role="dialog" aria-modal="true" aria-labelledby="ehrungTitel" id="ehrungBlatt"></div>
+</div>
 <div id="einstellungen" class="a-abdunkeln einst" hidden>
   <div class="a-sheet" role="dialog" aria-modal="true" aria-labelledby="einstTitel">
     <div class="einst-seite" id="einstHaupt">
@@ -773,6 +813,12 @@
         else if (l.sent && m.mine !== l.sent && !m.locked) { /* meine Stimme ist noch unterwegs: der Stand ist älter */ }
         else { if (m.mine === null || GAMES[m.mine]) l.votes[l.me] = m.mine; l.sent = null; }
         renderVotes(); renderSeats(); break;
+      }
+      case 'ehrung': { // Siegerehrung des Gastgebers mitansehen
+        if (!l.connected || l.going) break;
+        const z = {}; leseAbend(z, { stand: m.stand, liste: [] });
+        if (z.abend && z.abend.stand.length && Number.isInteger(m.partien) && m.partien > 0) ehrungZeigen(z.abend.stand, Math.min(m.partien, 999), null);
+        break;
       }
       case 'result': // der Freund wechselt nach seiner eigenen Animation ins Spiel, unabhängig vom Gastgeber
         if (Array.isArray(m.votes) && m.votes.every(g => GAMES[g]) && GAMES[m.win] && Array.isArray(m.path) && m.path.every(g => GAMES[g])
@@ -1161,7 +1207,82 @@
     const box = $('abend'), l = lobby;
     const a = !l || !profilAn() ? null : l.role === 'host' ? abendFuerFreunde() : l.abend;
     if (!a || !a.liste.length) { box.hidden = true; box.replaceChildren(); return; }
-    box.replaceChildren(...abendListen(a.stand, a.liste)); box.hidden = false;
+    const teile = abendListen(a.stand, a.liste);
+    if (l.role === 'host' && !l.locked && !l.going) {
+      const b = document.createElement('button'), z = document.createElement('div');
+      b.type = 'button'; b.className = 'a-knopf text'; b.textContent = 'Abend beenden'; b.onclick = () => abendEhren(false);
+      z.className = 'abend-ende'; z.append(b); teile.push(z);
+    }
+    box.replaceChildren(...teile); box.hidden = false;
+  }
+
+  // ---------- Siegerehrung: der Gesamtsieger des Abends ----------
+  // Titel und Satz zum Stand; bei gleich vielen Siegen teilen sich die Ersten den Abend
+  function ehrungText(stand, partien) {
+    const top = stand.length ? stand[0].punkte : 0, erste = stand.filter(x => x.punkte === top).map(x => x.name);
+    const zahl = (n, e, m) => n + ' ' + (n === 1 ? e : m);
+    if (!top) return ['Kein Sieger heute Abend', zahl(partien, 'Partie', 'Partien') + ' gespielt, niemand hat einen Sieg.'];
+    const namen = erste.length > 1 ? erste.slice(0, -1).join(', ') + ' und ' + erste[erste.length - 1] : erste[0];
+    return [namen + (erste.length > 1 ? ' teilen sich den Abend' : ' gewinnt den Abend'),
+      (erste.length > 1 ? 'Je ' : '') + zahl(top, 'Sieg', 'Siege') + ' in ' + zahl(partien, 'Partie', 'Partien') + '.'];
+  }
+  // fertig: was „Abend beenden“ tut (ohne: nur ansehen, beim Freund). Schließen mit Escape oder daneben beendet nichts.
+  let ehrungVorher = null;
+  function ehrungZeigen(stand, partien, fertig) {
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const [titel, satz] = ehrungText(stand, partien), h = el('h2', 'a-titel a-titel2', titel); h.id = 'ehrungTitel';
+    const teile = [h, el('p', 'a-sub', satz)];
+    const rang = x => stand.filter(y => y.punkte > x.punkte).length + 1, oben = stand.slice(0, 3).filter(x => x.punkte > 0);
+    if (oben.length) {
+      const pod = el('div', 'podest');
+      [1, 0, 2].filter(i => oben[i]).forEach(i => {
+        const x = oben[i], r = rang(x), d = el('div'), f = el('span', 'fig'), s = el('div', 'stufe' + (x.farbe === 'gelb' ? ' hell' : ''), String(r));
+        f.innerHTML = Apfel.figur(x.farbe, r === 1 ? 72 : 54);
+        s.style.setProperty('--c', tonVar(x.farbe)); s.style.setProperty('--h', [0, 116, 88, 68][r] + 'px'); s.style.setProperty('--d', (3 - r) * .18 + 's');
+        s.append(el('small', '', x.punkte === 1 ? '1 Sieg' : x.punkte + ' Siege'));
+        d.append(f, el('b', '', x.name), s); pod.append(d);
+      });
+      teile.push(pod);
+    }
+    const rest = stand.filter(x => !oben.includes(x));
+    if (rest.length && oben.length) {
+      const ol = el('ol', 'rang a-gruppe');
+      rest.forEach(x => { const li = el('li'), f = el('span', 'fig'); f.innerHTML = Apfel.figur(x.farbe, 24);
+        li.append(el('span', 'platz', String(rang(x))), f, el('span', 'nm', x.name), ' ', el('span', 'pkt', String(x.punkte))); ol.append(li); });
+      teile.push(ol);
+    }
+    const row = el('div', 'reihe'), knopf = (t, f, cls) => { const b = el('button', 'a-knopf ' + cls, t); b.type = 'button'; b.onclick = f; row.append(b); return b; };
+    if (fertig) knopf('Weiterspielen', ehrungZu, 'zweit');
+    const ok = knopf(fertig ? 'Abend beenden' : 'Fertig', () => { ehrungZu(); if (fertig) fertig(); }, '');
+    $('ehrungBlatt').replaceChildren(...teile, row);
+    if ($('ehrung').hidden) ehrungVorher = document.activeElement;
+    $('ehrung').hidden = false; ok.focus();
+  }
+  function ehrungZu() {
+    if ($('ehrung').hidden) return;
+    $('ehrung').hidden = true;
+    if (ehrungVorher && ehrungVorher.isConnected) ehrungVorher.focus();
+    ehrungVorher = null;
+  }
+  $('ehrung').addEventListener('click', e => { if (e.target === $('ehrung')) ehrungZu(); });
+  addEventListener('keydown', e => {
+    if ($('ehrung').hidden) return;
+    e.stopImmediatePropagation();   // Pfeiltasten, Leertaste und Buchstaben wählen dahinter kein Spiel
+    if (e.key === 'Escape') { e.preventDefault(); ehrungZu(); return; }
+    if (e.key !== 'Tab') return;
+    const k = [...$('ehrungBlatt').querySelectorAll('button')], i = k.indexOf(document.activeElement);
+    e.preventDefault(); k[(i + (e.shiftKey ? k.length - 1 : 1)) % k.length].focus();
+  }, true);
+  // Online-Abend des Gastgebers. In der Lobby sehen die Freunde die Siegerehrung mit; code: Abend aus dem Startmenü
+  function abendEhren(code) {
+    const a = code ? abendLaden(code) : abend;
+    if (!a) return;
+    const stand = abendStand(a), n = a.liste.length;
+    if (!code) lobbySend({ t: 'ehrung', stand, partien: n });
+    ehrungZeigen(stand, n, () => {
+      if (code || !lobby || lobby.role !== 'host') { abendEnde(); renderZettel(); return; }
+      abend = abendNeu(lobby.code); abendTeilnehmer(lobby); abendSpeichern(); hostUpdate();
+    });
   }
 
   // ---------- Abstimmung: jeder eine Stimme, geheim bis beide abgestimmt haben ----------
@@ -1306,7 +1427,7 @@
   // Blätter, die gerade zu sehen sind (Spiele mit demo: true nur in der Demo)
   const sichtbareBlaetter = () => sheets.filter(s => !(s.closest('li') && s.closest('li').hidden));
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.invite, .profil')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.invite, .profil, .geraet')) return;
     const k = e.key.toLowerCase();
     const sichtbar = sichtbareBlaetter();
     const hit = !document.documentElement.classList.contains('ui-neu') && sichtbar.find(s => s.dataset.key === k);
@@ -1339,7 +1460,7 @@
     const sicht = sichtbareBlaetter();
     waehle(sicht.find(s => gameOf(s) === z) || sicht[0]);
     addEventListener('keydown', e => {
-      if (e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, button, .invite, .profil')) return;
+      if (e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, button, .invite, .profil, .geraet')) return;
       const s = sichtbareBlaetter().find(x => x.classList.contains('on'));
       if (s) { e.preventDefault(); s.click(); }
     });
@@ -1638,6 +1759,7 @@
     return null;
   }
   function renderZettel() {
+    renderGeraet();
     const box = $('zettel'), d = zettelDaten();
     if (!d) { box.hidden = true; box.replaceChildren(); return; }
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -1647,7 +1769,7 @@
     const knopf = (t, f, haupt) => { const b = el('button', 'a-knopf klein' + (haupt ? '' : ' zweit'), t); b.type = 'button'; b.onclick = f; row.append(b); };
     if (d.rolle === 'host') {
       knopf('Lobby wieder öffnen', () => openLobby(d.code), true);
-      knopf('Abend beenden', () => { abendEnde(); renderZettel(); });
+      knopf('Abend beenden', () => abendEhren(d.code));
     } else {
       knopf('Wieder in die Lobby', () => { joinPatience = Date.now() + 300000; $('codeIn').value = d.code; joinLobby(d.code, true); }, true);
       knopf('Ausblenden', () => { try { sessionStorage.removeItem('spiele-abend-gast'); } catch (e) {} renderZettel(); });
@@ -1655,8 +1777,106 @@
     box.replaceChildren(gruppe, row);
     box.hidden = false;
   }
+  // ---------- Spielabend an einem Gerät (profil.js, geraet…) ----------
+  // Ohne Abend eine Zeile zum Starten, sonst Rangliste, wer gerade spielt (ab drei Leuten) und die letzten Partien.
+  // Formklau, Rikoschett und Größen schätzen melden zu zweit an einem Gerät ihren Sieger selbst.
+  let geraetForm = null;   // offenes Formular: [{id?, name, farbe}]
+  function renderGeraet() {
+    const box = $('geraet');
+    if (lobby) { box.hidden = true; return; }
+    box.hidden = false;
+    if (geraetForm) { if (!box.querySelector('form')) geraetFormular(box); return; }
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const knopf = (t, f, cls = '') => { const b = el('button', 'a-knopf klein ' + cls, t); b.type = 'button'; b.onclick = f; return b; };
+    const a = Profil.geraetLaden(), g = el('div', 'a-gruppe');
+    if (!a) {
+      const z = el('div', 'zeile'), i = el('span', 'ikone'), t = el('span', 'zeile-text');
+      i.style.setProperty('--c', 'var(--a-orange)'); i.innerHTML = Apfel.symbol('pokal', 19);
+      t.append(el('span', 'a-headline', 'Spielabend an einem Gerät'), el('span', 'a-fussnote', 'Siege über alle Spiele zählen, am Ende gibt es einen Gesamtsieger'));
+      z.append(i, t, knopf('Starten', () => geraetAuf(null))); g.append(z);
+      box.replaceChildren(g); return;
+    }
+    const laeuft = Profil.geraetLaeuft(a), [rang, partien] = abendListen(Profil.geraetStand(a), a.liste.filter(z => GAMES[z.spiel]).slice(0, 3));
+    g.append(rang);
+    if (laeuft && a.leute.length > 2) {
+      const s = el('div', 'sitze');
+      [0, 1].forEach(p => {
+        const l = el('label'), w = el('select'); l.append(el('span', 'sr', 'Spieler ' + (p + 1)), w);
+        a.leute.forEach(x => { const o = el('option', '', x.name); o.value = x.id; o.selected = x.id === a.sitze[p]; w.append(o); });
+        w.onchange = () => { Profil.geraetSetzen(p, w.value); renderGeraet(); $('geraet').querySelectorAll('select')[p].focus(); };
+        if (p) s.append(el('span', 'gegen', 'gegen'));
+        s.append(l);
+      });
+      g.append(s);
+    }
+    if (a.liste.length) g.append(partien);
+    const row = el('div', 'zettel-knoepfe');
+    if (!laeuft) row.append(knopf('Weiterspielen', () => { Profil.geraetWeiter(); renderGeraet(); }));
+    row.append(knopf('Leute ändern', () => geraetAuf(a.leute), 'zweit'), knopf('Abend beenden', () => {
+      const ende = () => { Profil.geraetEnde(); renderGeraet(); };
+      if (a.liste.length) ehrungZeigen(Profil.geraetStand(a), a.liste.length, ende); else ende();
+    }, 'zweit'));
+    const text = !laeuft ? 'Der Abend pausiert. Neue Partien zählen erst wieder, wenn ihr weiterspielt.'
+      : (a.leute.length > 2 ? 'Wählt oben, wer als Nächstes spielt. ' : '') + 'Spielt Formklau, Rikoschett oder Größen schätzen zu zweit, jeder Sieg zählt einen Punkt.';
+    box.replaceChildren(g, el('p', 'hinweis', text), row);
+  }
+  function geraetAuf(leute) {
+    const p = Profil.laden(), neu = () => ({ name: '', farbe: Profil.verteilen(geraetForm.map(x => x.farbe).concat(null), LOBBY_REIHE).pop() });
+    geraetForm = leute ? leute.map(x => ({ ...x })) : [{ name: p ? p.name : '', farbe: p ? p.farbe : 'blau' }];
+    while (geraetForm.length < 2) geraetForm.push(neu());
+    geraetFormular($('geraet'));
+    const leer = [...$('geraet').querySelectorAll('input')].find(i => !i.value);
+    if (leer) leer.focus();
+  }
+  function geraetFormular(box, fokus) {
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const knopf = (t, f, cls = '') => { const b = el('button', 'a-knopf klein ' + cls, t); b.type = f ? 'button' : 'submit'; if (f) b.onclick = f; return b; };
+    const L = geraetForm, f = el('form'), g = el('div', 'a-gruppe'), err = el('p', 'fehler'), row = el('div', 'zettel-knoepfe');
+    f.noValidate = true; err.setAttribute('aria-live', 'polite');
+    const zu = () => { geraetForm = null; renderGeraet(); };
+    L.forEach((x, i) => {
+      const z = el('div', 'person'), b = el('button', 'farbe'), inp = el('input', 'a-feld');
+      const farbe = () => { b.innerHTML = Apfel.figur(x.farbe, 36); b.title = Profil.FARB_NAMEN[x.farbe]; b.setAttribute('aria-label', 'Farbe von Person ' + (i + 1) + ': ' + Profil.FARB_NAMEN[x.farbe] + ', ändern'); };
+      b.type = 'button'; farbe();
+      b.onclick = () => { // nächste freie Farbe
+        const F = Profil.FARBEN; let k = F.indexOf(x.farbe);
+        do k = (k + 1) % F.length; while (L.some(y => y !== x && y.farbe === F[k]));
+        x.farbe = F[k]; farbe();
+      };
+      inp.type = 'text'; inp.maxLength = 12; inp.value = x.name; inp.placeholder = 'Name'; inp.autocomplete = 'off'; inp.spellcheck = false;
+      inp.setAttribute('aria-label', 'Name von Person ' + (i + 1));
+      inp.oninput = () => { x.name = inp.value; err.textContent = ''; };
+      z.append(b, inp);
+      if (L.length > 2) {
+        const w = el('button', 'weg', '×'); w.type = 'button'; w.setAttribute('aria-label', (x.name || 'Person ' + (i + 1)) + ' entfernen');
+        w.onclick = () => { L.splice(i, 1); geraetFormular(box, Math.max(0, i - 1)); };
+        z.append(w);
+      }
+      g.append(z);
+    });
+    g.append(err);
+    const alt = L.some(x => x.id);
+    row.append(knopf(alt ? 'Speichern' : 'Abend starten'));
+    if (L.length < Profil.GERAET_MAX) row.append(knopf('Person dazu', () => {
+      L.push({ name: '', farbe: Profil.verteilen(L.map(x => x.farbe).concat(null), LOBBY_REIHE).pop() }); geraetFormular(box, L.length - 1);
+    }, 'zweit'));
+    row.append(knopf('Abbrechen', zu, 'zweit'));
+    f.append(g, row);
+    f.onsubmit = e => {
+      e.preventDefault();
+      const leer = L.findIndex(x => !Profil.name(x.name));
+      if (leer >= 0) { err.textContent = 'Gib jeder Person einen Namen.'; f.querySelectorAll('input')[leer].focus(); return; }
+      if (!Profil.geraetLeute(L)) { err.textContent = 'Zwei Personen heißen gleich. Gib einer einen anderen Namen.'; return; }
+      zu();
+    };
+    f.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); zu(); } };
+    box.replaceChildren(f);
+    if (fokus != null) f.querySelectorAll('input')[fokus].focus();
+  }
   new MutationObserver(() => renderProfil()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  addEventListener('storage', e => { if (e.key === 'spiele-profil') renderProfil(); });
+  addEventListener('storage', e => { if (e.key === 'spiele-profil') renderProfil(); else if (e.key === 'spiele-abend-geraet') renderGeraet(); });
+  // mit der Zurück-Taste aus dem Spiel: die Seite kommt aus dem Zwischenspeicher, der Stand kann neuer sein
+  addEventListener('pageshow', e => { if (e.persisted) renderZettel(); });
   renderProfil();
   startAusAdresse();
 </script>

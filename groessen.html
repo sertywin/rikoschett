@@ -164,7 +164,7 @@
   .keys{font:400 13px/24px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2)}
   .keys kbd{margin:0 1px}
   /* Ergebnis der Runde: Sheet von unten (Glas, oben rund) */
-  #revealUi.a-sheet{position:absolute;inset:10px 0 0;display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:12px 28px;overflow:auto;
+  #revealUi.a-sheet{position:absolute;inset:10px 0 0;display:flex;flex-wrap:wrap;align-items:safe center;align-content:safe center;gap:12px 28px;overflow:auto;
     padding:16px 28px max(20px,env(safe-area-inset-bottom));border-radius:var(--a-r-sheet) var(--a-r-sheet) 0 0;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 0 .5px rgba(0,0,0,.06),0 -8px 32px rgba(0,0,0,.1)}
   :root[data-theme="dark"] #revealUi.a-sheet{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 .5px rgba(255,255,255,.08),0 -8px 32px rgba(0,0,0,.5)}
@@ -533,6 +533,7 @@ function profilAnwenden() {
   const p = PF ? PF.laden() : null;
   if (!PF) pfPlaetze = null;
   else if (mode === 'online') pfPlaetze = net && net.pf || null;
+  else if (mode !== 1 && PF.geraetPlaetze()) pfPlaetze = PF.geraetPlaetze();   // Spielabend an einem Gerät
   else if (!p) pfPlaetze = null;
   else if (mode === 1) pfPlaetze = [null, { id: p.id, name: null, farbe: p.farbe }];
   else { const f = PF.verteilen([p.farbe, null], FARB_REIHE); pfPlaetze = [{ id: p.id, name: p.name, farbe: f[0] }, { id: null, name: null, farbe: f[1] }]; }
@@ -932,6 +933,7 @@ function finish() {
     $('final').textContent = a === b ? `Unentschieden, ${a} zu ${b}!` : `${who(a > b ? 0 : 1).name} gewinnt, ${Math.max(a, b)} zu ${Math.min(a, b)}!`;
   }
   if (mode === 'online') profilErgebnis();
+  else if (mode !== 1 && PF) PF.geraetErgebnis('groessen', totals[0] === totals[1] ? [] : [totals[0] > totals[1] ? 0 : 1], 'Unentschieden');
   const cols = mode === 1 ? [0] : mode === 'online' ? onlineCols() : [0, 1];
   $('ratings').innerHTML = cols.map(rating).join('');
   $('sumHead').innerHTML = `<tr><th>Ding</th><th class="num">Richtig</th>${cols.map(p =>
