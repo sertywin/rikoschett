@@ -28,6 +28,6 @@ function abstand(a, b) {
 }
 // Jede Testdatei beginnt damit: die Schlüssel aus dem Bauplan leeren (gleiche Herkunft wie der iframe).
 function speicherLeeren() {
-  for (const k of ['spiele-profil', 'spiele-zuletzt']) localStorage.removeItem(k);
+  for (const k of ['spiele-profil', 'spiele-zuletzt', 'spiele-abend-geraet']) localStorage.removeItem(k);
   for (const k of ['spiele-demo', 'spiele-sitz', 'spiele-abend', 'spiele-ergebnisse']) sessionStorage.removeItem(k);
 }

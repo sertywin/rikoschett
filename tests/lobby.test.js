@@ -470,6 +470,7 @@ test('Fix: Freund ohne Profil merkt sich beim Ergebnis das Lobby-Spiel', () => {
 });
 
 // ---------- Startmenü verfeinert (Demo) ----------
+const EHRUNG_KNOPF = t => G(`[...document.querySelectorAll('#ehrung button')].find(b => b.textContent === '${t}').click()`);
 const ZETTEL_KNOPF = t => `[...document.querySelectorAll('#zettel button')].find(b => b.textContent === '${t}')`;
 test('Schild: ohne Profil leeres Namensfeld, Farbe wählen, Name speichert', () => {
   G(`Profil.setzeDemo(true); localStorage.removeItem('spiele-profil'); sessionStorage.removeItem('spiele-abend'); sessionStorage.removeItem('spiele-abend-gast'); renderProfil()`);
@@ -521,6 +522,10 @@ test('Zettel: Gastgeber-Abend liegt im Startmenü, Lobby wieder öffnen, Abend b
   G(`window.__ol = openLobby; window.__oc = null; openLobby = c => { window.__oc = c; }; ${ZETTEL_KNOPF('Lobby wieder öffnen')}.click(); openLobby = window.__ol`);
   eq(G(`window.__oc`), 'ZETTL');
   G(`${ZETTEL_KNOPF('Abend beenden')}.click()`);
+  ok(G(`!$('ehrung').hidden`), 'keine Siegerehrung'); eq(G(`$('ehrungTitel').textContent`), 'Robbie gewinnt den Abend');
+  eq(G(`document.querySelector('#ehrung .a-sub').textContent`), '2 Siege in 2 Partien.');
+  EHRUNG_KNOPF('Weiterspielen'); ok(G(`$('ehrung').hidden && sessionStorage.getItem('spiele-abend') !== null`), 'Weiterspielen beendet den Abend');
+  G(`${ZETTEL_KNOPF('Abend beenden')}.click()`); EHRUNG_KNOPF('Abend beenden'); ok(G(`$('ehrung').hidden`));
   ok(G(`document.getElementById('zettel').hidden`)); eq(G(`sessionStorage.getItem('spiele-abend')`), null);
 });
 test('Zettel: Lobby verlassen behält den Abend', () => {
@@ -619,4 +624,74 @@ test('Profil: Name getippt, dann gleich eine Farbe: der Farbknopf bleibt derselb
 test('Hover nur mit Mauszeiger (bliebe auf dem Handy nach dem Tippen hängen)', () => {
   eq(G(`(() => { const raus = []; const geh = (regeln, an) => { for (const r of regeln) { if (r.media) geh(r.cssRules, an || /hover:\\s*hover/.test(r.media.mediaText)); else if (r.selectorText && r.selectorText.includes(':hover') && !an && !/transform:\\s*none/.test(r.cssText)) raus.push(r.selectorText); } };
     for (const sh of document.styleSheets) if (!sh.href) geh(sh.cssRules, false); return raus; })()`), []);
+});
+
+// ---------- Spielabend an einem Gerät ----------
+const GERAET_KNOPF = t => G(`[...document.querySelectorAll('#geraet button')].find(b => b.textContent === '${t}').click()`);
+const GERAET_NAMEN = l => G(`(() => { const f = [...document.querySelectorAll('#geraet input')]; ${JSON.stringify(l)}.forEach((n, i) => { f[i].value = n; f[i].dispatchEvent(new Event('input')); }); document.querySelector('#geraet form').requestSubmit(); })()`);
+const GERAET_STAND = () => G(`[...document.querySelectorAll('#geraet .rang li')].map(li => li.querySelector('.nm').textContent + ' ' + li.querySelector('.pkt').textContent)`);
+test('Geräte-Abend: starten, Namen Pflicht und verschieden', () => {
+  G(`lobby = null; Profil.geraetEnde(); Profil.speichern({ name: 'Robin', farbe: 'gruen' }); renderProfil()`);
+  eq(G(`Profil.geraetPlaetze()`), null); eq(G(`Profil.geraetErgebnis('formklau', [0])`), null, 'zählt ohne Abend');
+  GERAET_KNOPF('Starten');
+  eq(G(`[...document.querySelectorAll('#geraet input')].map(i => i.value)`), ['Robin', '']);
+  GERAET_NAMEN(['Robin', '  ']); ok(G(`document.querySelector('#geraet .fehler').textContent.includes('Namen')`)); eq(G(`Profil.geraetLaden()`), null);
+  GERAET_NAMEN(['Robin', 'robin']); ok(G(`document.querySelector('#geraet .fehler').textContent.includes('gleich')`)); eq(G(`Profil.geraetLaden()`), null);
+  GERAET_NAMEN(['Robin', 'Anna']);
+  eq(GERAET_STAND(), ['Robin 0', 'Anna 0']);
+  eq(G(`Profil.geraetPlaetze().map(x => x.name)`), ['Robin', 'Anna']); eq(G(`Profil.geraetPlaetze()[0].farbe`), 'gruen');
+  eq(G(`document.querySelectorAll('#geraet select').length`), 0, 'zu zweit gibt es nichts zu wählen');
+});
+test('Geräte-Abend: Siege zählen, Unentschieden gibt keinen Punkt, Stand kurz eingeblendet', () => {
+  G(`Profil.geraetErgebnis('rikoschett', [1]); Profil.geraetErgebnis('groessen', [], 'Unentschieden'); renderGeraet()`);
+  eq(GERAET_STAND(), ['Anna 1', 'Robin 0']);
+  ok(G(PARTIE('geraet', 'Größen schätzen', 'Unentschieden'))); ok(G(PARTIE('geraet', 'Rikoschett', 'Anna')));
+  eq(G(`$('abendMeldung').textContent`), 'Spielabend: Anna 1 · Robin 0'); eq(G(`getComputedStyle($('abendMeldung')).pointerEvents`), 'none');
+  G(`$('abendMeldung').hidden = true`);
+});
+test('Geräte-Abend: Person dazu behält den Stand, Plätze wählen und tauschen', () => {
+  GERAET_KNOPF('Leute ändern'); GERAET_KNOPF('Person dazu'); GERAET_NAMEN(['Robin', 'Anna', 'Max']);
+  eq(GERAET_STAND(), ['Anna 1', 'Robin 0', 'Max 0']);
+  eq(G(`new Set(Profil.geraetLaden().leute.map(x => x.farbe)).size`), 3);
+  const waehle = (p, n) => G(`(() => { const w = document.querySelectorAll('#geraet select')[${p}]; w.value = [...w.options].find(o => o.text === '${n}').value; w.dispatchEvent(new Event('change')); })()`);
+  waehle(0, 'Max'); eq(G(`Profil.geraetPlaetze().map(x => x.name)`), ['Max', 'Anna']);
+  waehle(0, 'Anna'); eq(G(`Profil.geraetPlaetze().map(x => x.name)`), ['Anna', 'Max'], 'tauschen');
+  G(`Profil.geraetErgebnis('formklau', [1]); renderGeraet()`); eq(GERAET_STAND(), ['Anna 1', 'Max 1', 'Robin 0']);
+});
+test('Geräte-Abend: nach 12 Stunden Pause zählt nichts, bis jemand weiterspielt', () => {
+  G(`(() => { const a = JSON.parse(localStorage.getItem('spiele-abend-geraet')); a.zuletzt -= 13 * 3600e3; localStorage.setItem('spiele-abend-geraet', JSON.stringify(a)); renderGeraet(); })()`);
+  eq(G(`Profil.geraetPlaetze()`), null); eq(G(`Profil.geraetErgebnis('formklau', [0])`), null); eq(GERAET_STAND(), ['Anna 1', 'Max 1', 'Robin 0']);
+  GERAET_KNOPF('Weiterspielen'); ok(G(`Profil.geraetPlaetze() !== null`));
+});
+test('Geräte-Abend: Siegerehrung, geteilter Sieg, Escape beendet nichts, danach wieder leer', () => {
+  GERAET_KNOPF('Abend beenden');
+  eq(G(`$('ehrungTitel').textContent`), 'Anna und Max teilen sich den Abend'); eq(G(`document.querySelector('#ehrung .a-sub').textContent`), 'Je 1 Sieg in 3 Partien.');
+  eq(G(`[...document.querySelectorAll('#ehrung .stufe')].map(e => e.firstChild.data)`), ['1', '1']); eq(G(`document.querySelector('#ehrung .rang .nm').textContent`), 'Robin');
+  G(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  ok(G(`$('ehrung').hidden && !!Profil.geraetLaden()`), 'Escape hat den Abend beendet');
+  GERAET_KNOPF('Abend beenden'); EHRUNG_KNOPF('Abend beenden');
+  eq(G(`Profil.geraetLaden()`), null); ok(G(`$('geraet').textContent.includes('Starten')`));
+  eq(G(`ehrungText([{name:'A',punkte:0}], 2)`), ['Kein Sieger heute Abend', '2 Partien gespielt, niemand hat einen Sieg.']);
+});
+test('Geräte-Abend: kaputter Speicher wird ignoriert', () => {
+  for (const v of ['{kaputt', '[]', '{"leute":[{}]}', '{"leute":"x"}']) { G(`localStorage.setItem('spiele-abend-geraet', ${JSON.stringify(v)})`); eq(G(`Profil.geraetLaden()`), null, v); }
+  G(`Profil.geraetEnde(); renderGeraet()`);
+});
+test('Lobby: Siegerehrung geht an die Freunde, danach beginnt ein neuer Abend; in der Lobby kein Geräte-Abend', () => {
+  G(`window.__m = []; abend = abendNeu('ABCDE'); abend.reihenfolge = ['aaaaaaaaaaaa', 'bbbbbbbbbbbb']; abend.leute = { aaaaaaaaaaaa: { name: 'Robin', farbe: 'blau' }, bbbbbbbbbbbb: { name: 'Max', farbe: 'rot' } };
+     abend.punkte = { bbbbbbbbbbbb: 2 }; abend.liste = [{ spiel: 'rikoschett', text: 'Max' }, { spiel: 'formklau', text: 'Max' }];
+     lobby = newLobby('host', 'ABCDE', null); lobby.connected = true; lobby.players = ['host', 'g1']; lobby.guests.set('g1', { send: m => window.__m.push(m), close() {} }); renderSeats()`);
+  ok(G(`$('geraet').hidden`));
+  G(`document.querySelector('#abend .abend-ende button').click()`);
+  const m = G(`window.__m.find(x => x.t === 'ehrung')`); eq(m.partien, 2); eq(m.stand[0].name, 'Max');
+  EHRUNG_KNOPF('Abend beenden');
+  eq(G(`[abend.code, abend.liste.length, Object.keys(abend.punkte).length]`), ['ABCDE', 0, 0]); ok(G(`$('abend').hidden`));
+  // beim Freund: ansehen, nichts beenden; Unsinn wird verworfen
+  G(`lobby.connected = false; teardownLobby(); abend = null; lobby = newLobby('guest', 'ABCDE', null); lobby.connected = true; lobby.me = 'g1'; lobby.players = ['host', 'g1'];
+     onLobbyData({ t: 'ehrung', stand: 'x', partien: 2 }); onLobbyData({ t: 'ehrung', stand: [{ name: 'Max', farbe: 'rot', punkte: 2 }], partien: 'viele' })`);
+  ok(G(`$('ehrung').hidden`));
+  G(`onLobbyData(${JSON.stringify(m)})`);
+  eq(G(`$('ehrungTitel').textContent`), 'Max gewinnt den Abend'); eq(G(`[...document.querySelectorAll('#ehrung button')].map(b => b.textContent)`), ['Fertig']);
+  EHRUNG_KNOPF('Fertig'); G(`lobby.connected = false; teardownLobby(); leaveLobby(''); sessionStorage.removeItem('spiele-abend')`);
+  ok(G(`!$('geraet').hidden`));
 });

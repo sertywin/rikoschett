@@ -1942,3 +1942,16 @@ test('Skalierung: Menü höchstens in Originalgröße, das Spiel füllt das Fens
     eq(G(`K`), 0.75);
   } finally { frame.style.width = alt[0]; frame.style.height = alt[1]; G(`state = 'title'; resize(); genMaze()`); }
 });
+test('Spielabend an einem Gerät: Namen und Farben auf beiden Plätzen, der Sieger bekommt den Punkt', () => {
+  const vor = G(`({ modeKey, tankCount, teamMode, target })`);
+  const sieg = i => G(`players.forEach(p => { p.score = 0; }); players[${i}].score = target; finishRound()`), punkte = () => G(`Profil.geraetStand(Profil.geraetLaden()).map(x => x.name + ' ' + x.punkte)`);
+  G(`Profil.geraetEnde(); Profil.geraetLeute([{ name: 'Anna', farbe: 'lila' }, { name: 'Max', farbe: 'gelb' }]); net = null; modeKey = 'hunt'; teamMode = false; tankCount = 3; target = 5`);
+  try {
+    G(`newGame(false); freezeT = 0`);
+    eq(G(`players.map(p => p.def.name)`), ['Anna', 'Max', 'Computer']); eq(G(`players[0].def.color`), G(`TH.pf.lila[0]`)); eq(G(`players[1].def.color`), G(`TH.pf.gelb[0]`));
+    sieg(1); eq(G(`state`), 'over'); eq(punkte(), ['Max 1', 'Anna 0']);
+    G(`newGame(false); freezeT = 0`); sieg(2); eq(punkte(), ['Max 1', 'Anna 0'], 'Computer gewinnt'); eq(G(`Profil.geraetLaden().liste[0].text`), 'Computer');
+    G(`teamMode = true; tankCount = 4; newGame(false); freezeT = 0`); sieg(2); eq(punkte(), ['Anna 1', 'Max 1'], 'Team: der Mensch im Siegerteam');
+    G(`teamMode = false; tankCount = 2; newGame(true); freezeT = 0`); ok(G(`players[0].def.name !== 'Anna'`)); sieg(0); eq(G(`Profil.geraetLaden().liste.length`), 3, 'gegen den Computer zählt nicht');
+  } finally { G(`Profil.geraetEnde(); ({ modeKey, tankCount, teamMode, target } = ${JSON.stringify(vor)}); vsAI = false; state = 'title'; mkPlayers(); if ($('abendMeldung')) $('abendMeldung').remove()`.replace(/\$\('abendMeldung'\)/g, `document.getElementById('abendMeldung')`)); }
+});

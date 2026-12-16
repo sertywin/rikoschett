@@ -203,7 +203,10 @@ test('Touch: neben dem Griff anfassen verändert die Größe nicht, ziehen schon
   const zieh = (typ, id, x, y) => G(`(() => { const p = new DOMPoint(${x}, ${y}); (document.elementFromPoint(p.x, p.y) || stage).dispatchEvent(new PointerEvent('${typ}', { pointerId: ${id}, clientX: p.x, clientY: p.y, bubbles: true, pointerType: 'touch' })); })()`);
   G(`window.__cap = stage.setPointerCapture; window.__has = stage.hasPointerCapture; window.__c = new Set(); stage.setPointerCapture = i => __c.add(i); stage.hasPointerCapture = i => __c.has(i)`);
   try {
-    const g = G(`(() => { const r = document.querySelector('.knob').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`), k0 = G('k');
+    // neu würfeln, solange der Griff so nah am Rand sitzt, dass die Stelle daneben nicht mehr auf der Spielfläche liegt
+    const lage = () => G(`(() => { const r = document.querySelector('.knob').getBoundingClientRect(), s = stage.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [x, y, x + 23 < s.right && y - 23 > s.top]; })()`);
+    let g = lage(); for (let i = 0; i < 50 && !g[2]; i++) { runde(1); g = lage(); }
+    const k0 = G('k');
     zieh('pointerdown', 1, g[0] + 22, g[1] - 22); eq(G('drag && drag.which'), 'size', 'Griff von außen nicht zu fassen');
     zieh('pointermove', 1, g[0] + 22, g[1] - 22); ok(Math.abs(G('k') / k0 - 1) < 0.002, 'Größe springt beim Anfassen: ' + G('k') / k0);
     zieh('pointermove', 1, g[0] + 2, g[1] + 2); const k1 = G('k'); ok(k1 < k0, 'Ziehen ohne Wirkung');
@@ -227,5 +230,17 @@ test('Großer Bildschirm: Menü größer und breiter, weniger leere Fläche', ()
     ok(r.zoom >= 1.1, 'Menü nicht größer: zoom ' + r.zoom);
     ok(r.breite >= 1100, 'Menü schmal: ' + Math.round(r.breite));
   } finally { frame.style.width = alt[0]; frame.style.height = alt[1]; }
+});
+test('Spielabend an einem Gerät: Namen, Farben und Sieger zu zweit; allein zählt nicht', () => {
+  G(`net = null; Profil.geraetEnde(); Profil.geraetLeute([{ name: 'Anna', farbe: 'lila' }, { name: 'Max', farbe: 'gelb' }])`);
+  try {
+    G(`document.querySelector('input[name=mode][value="2"]').checked = true; startGame()`);
+    eq(G(`[who(0).name, who(1).name, pfPlaetze[0].farbe, pfPlaetze[1].farbe]`), ['Anna', 'Max', 'lila', 'gelb']);
+    const ende = (a, b) => { runde(2); G(`lockIn(); lockIn(); totals = [${a}, ${b}]; finish()`); };
+    const punkte = () => G(`Profil.geraetStand(Profil.geraetLaden()).map(x => x.name + ' ' + x.punkte)`);
+    ende(300, 500); eq(punkte(), ['Max 1', 'Anna 0']);
+    ende(400, 400); eq(punkte(), ['Max 1', 'Anna 0'], 'Unentschieden'); eq(G(`Profil.geraetLaden().liste[0].text`), 'Unentschieden');
+    G(`document.querySelector('input[name=mode][value="1"]').checked = true; startGame()`); ok(G(`pfPlaetze === null || !pfPlaetze[1] || pfPlaetze[1].name === null`), 'allein mit Abend-Namen');
+  } finally { G(`Profil.geraetEnde(); toStart()`); }
 });
 test('aufräumen', () => { G(`net = null; mode = 1`); speicherLeeren(); });
