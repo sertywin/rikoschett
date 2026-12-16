@@ -25,7 +25,8 @@
       try { localStorage.setItem(KEY, t); } catch (e) {}
       Thema.anwenden(t);
     },
-    // Kleiner Knopf oben rechts (Klasse theme-toggle, das Aussehen bestimmt die Seite): Mond = Dunkel einschalten,
+    // Nur noch für die Musterseiten in tests/: in den Spielen und auf der Startseite gibt es keinen Knopf, umgestellt wird in
+    // den Einstellungen der Startseite. Kleiner Knopf oben rechts (Klasse theme-toggle, das Aussehen bestimmt die Seite): Mond = Dunkel einschalten,
     // Sonne = Hell einschalten. Folgt data-theme, also auch Wechseln aus anderen Tabs. Erst aufrufen, wenn <body> da ist.
     knopf: function () {
       var svg = function (d) {

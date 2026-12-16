@@ -25,6 +25,7 @@ Belege „Simulation“: Computer (Stufe Schwer) gegen Computer, direkt im Spiel
 - **Sinn? Später.** Zuerst F3 beheben (die Krone liegt ja immer näher bei Blau) und dann neu messen. Computer gegen Computer ist außerdem nicht gleich Mensch gegen Mensch. Regeln jetzt umzubauen hieße, auf einen Messfehler hin zu ändern.
 - **Nachgemessen nach F3 (2026-12-10):** Jetzt gerecht (4:2 Siege nach Seite), aber 3 von 6 Partien enden weiterhin 30:0, Dauer 40–70 s. Die erste Krone entscheidet also auch ohne den Fehler oft. **Sinn jetzt: eher ja**, vorher aber einmal mit Menschen anspielen.
 - **Mögliche Richtung, falls es bleibt:** Der König fährt etwas langsamer oder kann keine Power-ups aufnehmen. Dann ist die Krone ein Vorteil mit spürbarem Preis.
+- **Geändert 2026-12-16 (Robins Wunsch):** Die Krone fällt beim Abschuss aufs Feld, statt zum Schützen zu springen. Je 8 Partien Computer gegen Computer zu zweit (alt → neu, Leicht/Mittel/Schwer): der Zweite holt 13,6/10,6/8,9 → 21,6/16,3/11,0 Punkte, Dauer 64/63/57 → 120/123/73 s.
 
 ### V3 · Mehr als zwei Menschen an einem Gerät (Gamepads) · 2026-12-10 *(Idee Claude)*
 - **Was:** Gamepads werden nur für Platz 1 und 2 gelesen, die Plätze 3–6 fährt immer der Computer.

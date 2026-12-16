@@ -64,7 +64,7 @@ Im Menü „Online mit einem Freund“ (Taste `O`): Spiel erstellen (Code + Einl
 
 ## Look
 Gleiches System wie die anderen Spiele (Apfel, [apfel.md](apfel.md)): flache Spielfläche mit feinem Raster, Plattformen
-als graue Leisten, Punktestand als Glas-Kapseln, Pause und Ende als Sheets, „Alle Spiele“ und Hell/Dunkel als Glas-Knöpfe.
+als graue Leisten, Punktestand als Glas-Kapseln, Pause und Ende als Sheets, „Alle Spiele“ als Glas-Knopf.
 
 ## Bewusst noch nicht drin
 Vorhersage für den Online-Freund (er sieht seine eigenen Bewegungen um die Verzögerung später), mehr als zwei Spieler.

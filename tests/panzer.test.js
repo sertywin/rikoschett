@@ -472,10 +472,24 @@ test('König: Krone aufnehmen, dann 1 Punkt pro Sekunde, Abschüsse zählen nich
   const s = G(`players[0].score`); ok(s >= 2 && s <= 3, 'Punkte nach 3 s: ' + s);
   G(`hit(players[2], players[1])`); eq(G(`players[1].score`), 0);
 });
-test('König: Wer den König abschießt, übernimmt die Krone', () => {
+test('König: Wer den König abschießt, bekommt die Krone nicht – sie liegt frei, bis jemand hinfährt', () => {
   KING(3, `Object.assign(players[0], {x: crown.x, y: crown.y})`); sim(0.1);
-  G(`hit(players[0], players[1])`);
-  eq(G(`crown.holder && crown.holder.i`), 1);
+  G(`players[0].x += 40; window.__kx = players[0].x; window.__ky = players[0].y; Object.assign(players[1], {x: 100, y: 150}); hit(players[0], players[1])`);
+  ok(G(`crown.holder === null && Math.abs(crown.x - __kx) < 1 && Math.abs(crown.y - __ky) < 1`), 'Krone nicht an der Todesstelle');
+  sim(1);
+  ok(G(`crown.holder === null && players.every(p => p.score === 0)`), 'Krone liegt nicht frei oder gibt Punkte');
+  G(`Object.assign(players[1], {x: crown.x - 20, y: crown.y})`); sim(0.1);
+  eq(G(`crown.holder && crown.holder.i`), 1, 'der Schütze kann sie nicht einsammeln');
+});
+test('König: niemand steigt direkt neben der freien Krone wieder ein', () => {
+  for (const n of [2, 3]) {
+    KING(n);
+    for (let k = 0; k < 40; k++) {
+      G(`crown.holder = null; crown.x = OX + 1.5 * CS; crown.y = OY + 2.5 * CS; Object.assign(players[1], {x: 1150, y: 600}); respawn(players[0])`);
+      const d = G(`Math.hypot(players[0].x - crown.x, players[0].y - crown.y)`);
+      ok(d >= 250 - 1, n + ' Panzer: Einstieg ' + Math.round(d) + ' px neben der Krone');
+    }
+  }
 });
 test('König: Selbsttreffer oder unbekannter Verursacher – die Krone fällt an Ort und Stelle', () => {
   KING(3, `Object.assign(players[0], {x: crown.x, y: crown.y})`); sim(0.1);
@@ -517,6 +531,72 @@ test('König online: Schnappschuss überträgt Träger und Lage der Krone', () =
     G(SNAP_CLIENT(4, `window.__cap=JSON.parse(JSON.stringify(window.__cap)); window.__cap.K[0] = 17`));
     ok(G(`crown.holder === null`), 'ungültiger Träger-Index wurde übernommen');
   } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0`); }
+});
+
+// ---- Spuren ----
+const SPUR = (o, code) => G(`(() => { const alt = localStorage.getItem('rikoschett-spuren'), n0 = net, s0 = netSend; localStorage.setItem('rikoschett-spuren', '${JSON.stringify(o)}'); spurIch = spurLesen();
+  try { return (() => { ${code} })(); } finally { net = n0; netSend = s0; notice = null; menu = null; alt === null ? localStorage.removeItem('rikoschett-spuren') : localStorage.setItem('rikoschett-spuren', alt); spurIch = spurLesen(); } })()`);
+const JAGD = `modeKey='hunt'; teamMode=false; tankCount=3; target=30; newGame(true); freezeT=0;`;
+test('Spuren: Abschüsse, Abpraller-Treffer und Siege zählen nur für den eigenen Panzer', () => {
+  eq(SPUR({}, `${JAGD} hit(players[1], players[0], 2); hit(players[2], players[0]); return [spurIch.kills, spurIch.banden, spurIch.siege]`), [2, 1, 0]);
+  eq(SPUR({}, `${JAGD} hit(players[0], players[1], 1); hit(players[2], players[1], 1); return [spurIch.kills, spurIch.banden]`), [0, 0], 'fremde Treffer zählen');
+  eq(SPUR({}, `${JAGD} hit(players[0], players[0], 1); return spurIch.kills`), 0, 'Selbsttreffer zählt');
+  eq(SPUR({}, `${JAGD} players[1].shieldT = 5; hit(players[1], players[0], 1); return spurIch.kills`), 0, 'Treffer auf den Schild zählt');
+  eq(SPUR({}, `${JAGD} players[0].score = 30; finishRound(); return [state, spurIch.siege]`), ['over', 1]);
+  eq(SPUR({}, `${JAGD} players[1].score = 30; finishRound(); return [state, spurIch.siege]`), ['over', 0], 'Sieg des Computers zählt');
+});
+test('Spuren: ein echter Abpraller kommt als Abpraller an', () => {
+  const r = SPUR({}, `${JAGD} walls = walls.filter(w => w.border); renderWalls(); aiCtl = aiCtl.map((c, i) => i ? c : null);
+    Object.assign(players[0], { x: 200, y: 300 }); Object.assign(players[1], { x: 200, y: 500, protT: 0 }); Object.assign(players[2], { x: 1200, y: 650 });
+    shotId++; const b = spawnBullet(players[0], Math.PI / 2 * 3, 'n', 200, 200); b.age = 0; players[0].x = 400;
+    for (let i = 0; i < 200 && players[1].alive; i++) updBullets(1 / 60);
+    return [players[1].alive, spurIch.kills, spurIch.banden]`);
+  eq(r, [false, 1, 1]);
+});
+test('Spuren: freischalten legt die erste gleich an, eigene Wahl bleibt, gesperrte lassen sich nicht wählen', () => {
+  eq(SPUR({ kills: 9 }, `${JAGD} spurTreffer(0, 0); return [spurIch.spur, notice && notice.text, JSON.parse(localStorage.getItem('rikoschett-spuren')).kills]`), ['funken', 'Neue Spur: Funken', 10]);
+  eq(SPUR({ kills: 9, gewaehlt: true }, `${JAGD} spurTreffer(0, 0); return [spurIch.spur, !!notice]`), [null, true], '„Keine“ wurde überschrieben');
+  eq(SPUR({ kills: 10 }, `return [spurWaehlen('flammen'), spurWaehlen('funken'), spurIch.spur, spurWaehlen('keine'), spurIch.spur, spurWaehlen('__proto__')]`), [false, true, 'funken', true, null, false]);
+  eq(SPUR({ kills: -3, banden: 'x', siege: 1.5, spur: 'regenbogen' }, `return [spurIch.kills, spurIch.banden, spurIch.siege, spurIch.spur]`), [0, 0, 0, null], 'kaputter Speicher');
+});
+test('Spuren online: Gastgeber verteilt, prüft fremde Angaben und lässt Computer ohne Spur', () => {
+  const r = SPUR({ kills: 10, spur: 'funken', gewaehlt: true }, `const raus = []; netSend = m => raus.push(m);
+    const c = { slot: 1, send() {} }; net = { role: 'host', connected: true, started: true, guests: new Map([[1, c]]), remoteIns: { 1: {} }, n: 2, code: 'AAAAA' };
+    modeKey = 'hunt'; teamMode = false; tankCount = 3; newGame(false);
+    onNetData({ t: 'sp', s: 'flammen' }, c); const a = [spurVon(0), spurVon(1), spurVon(2)];
+    onNetData({ t: 'sp', s: 'constructor' }, c); const b = spurVon(1);
+    return [a, b, raus.filter(m => m.t === 'sp').length >= 3]`);
+  eq(r, [['funken', 'flammen', null], null, true]);
+  eq(SPUR({}, `net = { role: 'client', connected: true, me: 1 }; onNetData({ t: 'sp', l: ['blitz', 'böse', null] }, {}); return net.spuren`), ['blitz', null, null]);
+});
+test('Spuren online: eine mitten in der Partie freigeschaltete Spur geht gleich an alle', () => {
+  eq(SPUR({ kills: 9 }, `${JAGD} const raus = []; netSend = m => raus.push(m); net = { role: 'client', connected: true, me: 1 }; aiCtl = []; spurTreffer(1, 0); return raus`), [{ t: 'sp', s: 'funken' }]);
+  eq(SPUR({ kills: 9 }, `${JAGD} netSend = () => {}; net = { role: 'host', connected: true, guests: new Map(), remoteIns: {} }; spurTreffer(0, 0); return spurVon(0)`), 'funken');
+  eq(SPUR({ kills: 9, gewaehlt: true }, `${JAGD} const raus = []; netSend = m => raus.push(m); net = { role: 'client', connected: true, me: 1 }; aiCtl = []; spurTreffer(1, 0); return raus`), [], 'eigene Wahl überschrieben');
+});
+test('Spuren online: der Freund zählt seine Abschüsse und seinen Sieg aus dem Schnappschuss', () => {
+  try {
+    G(SNAP_HOST(`modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0; netRec = true; net.connected = true; hit(players[0], players[1], 1); netRec = false`));
+    const ev = G(`window.__cap.E.filter(e => e[0] === 'k')`);
+    eq(ev, [['k', 1, 1]]);
+    eq(SPUR({}, `state = 'play'; net = { role: 'client', connected: true, me: 1, conn: {} }; const m = JSON.parse(JSON.stringify(window.__cap)); applySnap(m); const a = [spurIch.kills, spurIch.banden];
+      applySnap({ ...m, E: [], st: 'over', wn: 1 }); applySnap({ ...m, E: [], st: 'over', wn: 1 }); return [...a, spurIch.siege]`), [1, 1, 1]);
+  } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; netRec=false; state='title'; genMaze()`); }
+});
+test('Spuren: alle lassen sich malen, ein Geist zieht keine, nach dem Wiedereinstieg kein Strich quer übers Feld', () => {
+  const r = SPUR({ kills: 99, banden: 999, siege: 99, gewaehlt: true }, `${JAGD} const t0 = time, n = [];
+    for (const k of SPUR_KEYS.filter(k => k !== 'keine')) { spurIch.spur = k; spurBahn = []; players[0].ghostT = 0;
+      for (let i = 0; i < 12; i++) { players[0].x = 300 + i * 6; players[0].y = 300; time += 0.02; drawSpuren(); }
+      n.push(spurBahn[0].length); players[0].x = 900; drawSpuren(); }
+    players[0].ghostT = 5; const g0 = spurBahn[0].length; players[0].x = 950; drawSpuren(); n.push(spurBahn[0].length - g0); time = t0; return n`);
+  eq(r, [12, 12, 12, 12, 12, 0]);
+});
+test('Spuren: Fenster zeigt alle sechs, ein Klick wählt, gesperrte nehmen keinen Klick an (quer und hochkant)', () => {
+  const r = SPUR({ kills: 10 }, `state = 'title'; menu = 'spuren'; render();
+    const c = hotspots.map(h => h.code).filter(c => c.startsWith('Spur:')).sort(); pressed.add('Spur:funken'); handleMeta(); pressed.clear(); return [c, spurIch.spur, menu]`);
+  eq(r, [['Spur:funken', 'Spur:keine'], 'funken', 'spuren']);
+  const hoch = SPUR({ kills: 10, banden: 999, siege: 99 }, `state = 'title'; menu = 'spuren'; drawMenuHoch(); const n = hotspots.filter(h => h.code.startsWith('Spur:')).length; hotspots = []; return n`);
+  ok(hoch >= 2, 'hochkant keine Kacheln: ' + hoch);
 });
 
 test('Teams: 3 gegen 3 – Teams, Farben, Namen', () => {
@@ -946,21 +1026,24 @@ test('Hauptmenü: Los-Knopf gleich groß und an derselben Stelle in allen Spiela
     for (const g of go) ok(!/Leertaste/.test(g[4]), 'Leertaste noch zu sehen: ' + g[4]);
   } finally { G(`keycap = __kc; menuSel = 0; render()`); }
 });
-test('Leiste oben (DOM wie auf den anderen Seiten): Zurück, Demo, Steuerung, Power-ups, Ton und Hell/Dunkel; im Spiel weg', () => {
+test('Leiste oben (DOM wie auf den anderen Seiten): Zurück, Demo, Steuerung, Power-ups, Spuren und Ton; kein Hell/Dunkel; im Spiel weg', () => {
   try {
     G(`demo = false; state = 'title'; menu = null; paused = false; leisteSync()`);
     ok(G(`!!document.querySelector('.a-leiste a.a-zurueck[href="index.html"]')`), 'kein „‹ Alle Spiele“ in der Leiste');
-    eq(G(`[...document.querySelectorAll('#rkMenue .a-kapsel')].map(b => b.textContent)`), ['Demo aus', 'Steuerung', 'Power-ups']);
+    eq(G(`[...document.querySelectorAll('#rkMenue .a-kapsel')].map(b => b.textContent)`), ['Demo aus', 'Steuerung', 'Power-ups', 'Spuren']);
     eq(G(`Math.round(document.getElementById('btnSteuerung').getBoundingClientRect().height)`), 44, 'Kapsel nicht 44 hoch');
     ok(G(`!!document.querySelector('body > .sound-toggle svg') && getComputedStyle(document.querySelector('body > .sound-toggle')).display !== 'none'`), 'Ton-Knopf fehlt ohne Demo');
     G(`document.getElementById('btnPups').click(); handleMeta(); pressed.clear()`);
     eq(G(`menu`), 'pups', 'Power-ups öffnet das Fenster nicht');
+    G(`menu = null; document.getElementById('btnSpuren').click(); handleMeta(); pressed.clear()`);
+    eq(G(`menu`), 'spuren', 'Spuren öffnet das Fenster nicht');
     G(`menu = null; document.getElementById('btnSteuerung').click(); handleMeta(); pressed.clear()`);
     eq(G(`menu`), 'controls', 'Steuerung öffnet das Fenster nicht');
     G(`menu = null; document.getElementById('btnDemo').click(); handleMeta(); pressed.clear(); leisteSync()`);
     eq(G(`[demo, document.getElementById('btnDemo').textContent, document.getElementById('btnDemo').getAttribute('aria-pressed')]`), [true, 'Demo an', 'true'], 'Demo schaltet nicht um');
     G(`demo = false; modeKey = 'classic'; teamMode = false; tankCount = 2; newGame(false); leisteSync()`);
-    ok(G(`document.getElementById('zurueck').classList.contains('away') && document.querySelector('body > .theme-toggle').classList.contains('away')`), 'im Spiel nicht weg');
+    ok(G(`document.getElementById('zurueck').classList.contains('away') && document.querySelector('body > .sound-toggle').classList.contains('away')`), 'im Spiel nicht weg');
+    eq(G(`document.querySelectorAll('.theme-toggle').length`), 0, 'Hell/Dunkel-Knopf noch da');
     ok(G(`document.getElementById('rkMenue').classList.contains('away')`), 'Kapseln im Spiel sichtbar');
     G(`paused = true; leisteSync()`);
     ok(G(`!document.getElementById('zurueck').classList.contains('away')`), 'in der Pause kein Zurück');
@@ -1839,14 +1922,18 @@ test('Controller Menü: verbrauchtes A gilt im selben Bild für niemanden mehr (
     eq(G(`pollPads(); padMenue(${pt += 16}); [pressed.has('Escape'), pads[0].edge(0), readInput(HUMAN, pads[0]).fire]`), [true, false, false]);
   } finally { padAufraeumen(); }
 });
-test('Skalierung: Menü höchstens in Originalgröße, Spiel höchstens 1,25-fach (kein Fernseher)', () => {
+test('Skalierung: Menü höchstens in Originalgröße, das Spiel füllt das Fenster', () => {
   const alt = [frame.style.width, frame.style.height];
   try {
     frame.style.width = '1920px'; frame.style.height = '1080px';
     G(`state = 'title'; menu = null; resize()`);
     eq(G(`K`), 1, 'Menü größer als 1280 × 720');
     G(`newGame(); state = 'play'; paused = false; step(performance.now() + 50, true)`);
-    eq(G(`K`), 1.25, 'Spiel nicht auf 1,25 begrenzt');
+    const feld = () => G(`[(OX - T / 2) * K + VX, innerWidth - ((OX + COLS * CS + T / 2) * K + VX), innerHeight - ((OY + ROWS * CS + T / 2) * K + VY), 4 * K + VY]`);
+    let r = feld(); ok(r[0] + r[1] < 1920 * 0.05 && Math.abs(r[0] - r[1]) < 1, 'leerer Rand an den Seiten: ' + r); ok(r[2] >= 0 && r[3] >= 0, 'ragt oben oder unten hinaus: ' + r);
+    frame.style.width = '800px'; frame.style.height = '900px'; G(`resize()`); r = feld();
+    ok(r[0] >= 0 && r[0] + r[1] < 800 * 0.05, 'schmales Fenster: ' + r);
+    frame.style.width = '1920px'; frame.style.height = '1080px';
     G(`state = 'title'; step(performance.now() + 100, true)`);
     eq(G(`K`), 1, 'zurück im Menü nicht wieder Originalgröße');
     // kleines Fenster: weiter verkleinern wie bisher

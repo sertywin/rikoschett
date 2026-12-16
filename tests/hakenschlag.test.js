@@ -152,9 +152,12 @@ test('Hakenschlag: auch ohne Demo gilt das Profil', () => {
 test('Hakenschlag: Hammer macht 4 Schaden, ohne Rüstung reichen drei Treffer', () => {
   try {
     G(`net = null; setMode('dm'); setBots(1); startMatch(); state = 'play'; countT = -1`);
-    const r = G(`(() => { const [a, b] = players, hp = []; Object.assign(b, { dead: false, hp: T.hp, armor: 0 });
-      for (let k = 0; k < 3; k++) { Object.assign(a, { dead: false, wpn: 'hammer', want: null, ax: 1, ay: 0, cd: 0 }); Object.assign(b, { x: a.x + 30, y: a.y, vx: 0, vy: 0, spawnT: 0 }); fire(a); hp.push(b.hp); } return [hp, b.dead]; })()`);
-    eq(r, [[6, 2, 0], true]);
+    // der Startplatz ist zufällig: den Gegner auf die Seite stellen, auf der keine Wand dazwischen liegt, und das auf jedem Platz
+    for (let i = G(`M.spawns.length`) - 1; i >= 0; i--) {
+    const r = G(`(() => { const [a, b] = players, hp = []; a.kills = a.score = 0; winner = null; Object.assign(a, { x: M.spawns[${i}].x, y: M.spawns[${i}].y }); const s = los(a.x, a.y, a.x + 30, a.y) ? 1 : -1; Object.assign(b, { dead: false, hp: T.hp, armor: 0 });
+      for (let k = 0; k < 3; k++) { Object.assign(a, { dead: false, wpn: 'hammer', want: null, ax: s, ay: 0, cd: 0 }); Object.assign(b, { x: a.x + 30 * s, y: a.y, vx: 0, vy: 0, spawnT: 0 }); fire(a); hp.push(b.hp); } return [hp, b.dead]; })()`);
+    eq(r, [[6, 2, 0], true], 'Startplatz ' + i);
+    }
   } finally { G(`backToMenu()`); }
 });
 test('Hakenschlag: Haken zieht zügig zum Block und Gegner zügig heran', () => {
