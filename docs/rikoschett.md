@@ -11,10 +11,10 @@ Das Menü zeigt drei Schritte wie die iOS-Einstellungen ([apfel.md](apfel.md)), 
    - **Zu zweit:** an einer Tastatur – Spieler 1 = WASD + Leertaste, Spieler 2 = Pfeiltasten + Enter
    - **Gegen den Computer:** du steuerst mit WASD oder den Pfeiltasten; die Stärke (Leicht, Mittel, Schwer, Extrem) gleich in der Kachel wählen
    - **Online:** „Spiel erstellen“ → Einladungslink oder Code an einen Freund schicken
-2. **Was?** einer der sechs Modi (mit Symbol)
+2. **Was?** einer der sieben Modi (mit Symbol)
 3. **Wo?** eine der Karten (als Skizze)
 
-Darunter stehen **Ziel** und **Panzer** (2 bis 6, auch „2 gegen 2“ und „3 gegen 3“; bei Fahnenraub sind 3–6 ausgegraut) und unten rechts „Los“. Tastatur: `↑`/`↓` Spielart, Leertaste los. `Esc` oder `P` pausiert, `M` schaltet den Ton.
+Darunter stehen **Ziel** und **Panzer** (2 bis 6, auch „2 gegen 2“ und „3 gegen 3“; bei Fahnenraub sind 3–6 ausgegraut, im Battle Royale sind es 6 bis 12) und unten rechts „Los“. Tastatur: `↑`/`↓` Spielart, Leertaste los. `Esc` oder `P` pausiert, `M` schaltet den Ton.
 
 ## Controller
 Ein oder zwei Controller (Xbox, PlayStation, MFi). Im Spiel: linker Stick oder Steuerkreuz fährt, A, R1 oder R2 schießt,
@@ -34,8 +34,18 @@ Controller-Tasten (B, Start) statt Tastatur-Tasten. Maus oder Tastatur nehmen de
 - **Fahnenraub:** Klau die gegnerische Fahne und bring sie zu deiner Basis.
 - **Chaos:** Power-ups regnen vom Himmel, jeder startet bewaffnet.
 - **König:** Wer die Krone trägt, bekommt jede Sekunde einen Punkt; wird der König abgeschossen, fällt sie an Ort und Stelle aufs Feld, und jeder kann sie einsammeln (auch der Schütze muss hinfahren). Solange sie frei liegt, steigt niemand näher als zweieinhalb Felder neben ihr ein.
+- **Battle Royale:** Große Karte, 6 bis 12 Panzer, kein Wiedereinstieg; der letzte gewinnt (siehe unten).
 
 Mit mehr als zwei Panzern fährt alle Plätze über die Menschen hinaus der Computer, jeder gegen jeden (auch online). In Teams treffen sich Mitspieler nicht, Punkte zählen fürs Team, und wer abgeschossen wird, ist erst nach 6 Sekunden wieder dabei.
+
+## Battle Royale
+- **Feld:** 28 × 14 Zellen statt 12 × 6, nur im laufenden Spiel (`feldSync`, darum sind `COLS` und `ROWS` veränderlich). Alle Karten gibt es auch groß; bei Festungen hat jeder seine eigene Burg (`BURGEN`).
+- **Kamera:** `kameraSync`/`mitKamera`. Sie folgt dem eigenen Panzer im gewohnten Maßstab, zu zweit an einem Gerät beiden; zum Start, für Ausgeschiedene und am Ende zeigt sie das ganze Feld. Alles, was zur Welt gehört, wird in `mitKamera` gezeichnet.
+- **Zone:** Ein Rechteck schrumpft in sechs Stufen (`STURM_STUFEN`: Spalten, Reihen, Wartezeit, Dauer) bis auf nichts, damit jede Runde endet, das nächste Ziel ist blau gestrichelt. Wer 4 Sekunden draußen ist, scheidet aus, auch mit Schild. Minikarte oben rechts: Zone, Ziel, Ausschnitt und der eigene Panzer, keine Gegner.
+- **Schild:** Jeder startet mit einem, das bis zum ersten Treffer hält; danach ist man 1,5 Sekunden geschützt.
+- **Computer:** Sie sehen nicht weiter als ein Mensch auf seinem Ausschnitt, am Anfang lauern und sammeln sie und werden mit jeder Stufe der Zone angriffslustiger. Gemessen Computer gegen Computer: 50 bis 75 Sekunden je Runde, erster Abschuss nach rund 10 Sekunden.
+- **Ton und Wackeln** nur von dem, was in der Nähe passiert (`nah`). Sind alle Menschen ausgeschieden, läuft der Rest im Zeitraffer.
+- **Online** bis zu vier Menschen, den Rest fährt der Computer. Der Schnappschuss enthält zusätzlich die Zone (`Z`) und geht nur jedes zweite Bild raus, weil er doppelt so groß ist.
 
 ## Eigener Panzer
 Nach jedem Einstieg (Rundenstart und Wiedereinstieg) ziehen sich zwei Ringe auf den eigenen Panzer zusammen, danach bleibt rund

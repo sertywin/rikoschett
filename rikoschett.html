@@ -140,14 +140,19 @@
 "use strict";
 // ================== Grundeinstellungen ==================
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const W = 1280, H = 720, COLS = 12, ROWS = 6, CS = 100, OX = 40, OY = 96, T = 8;
+const W = 1280, H = 720, CS = 100, OX = 40, OY = 96, T = 8;
+// Feld in Zellen: überall 12 × 6 (füllt genau das Blatt), nur im laufenden Battle Royale größer (feldSync); dort folgt die Kamera
+let COLS = 12, ROWS = 6;
+const FELD_B = 1200, FELD_H = 600;   // der Ausschnitt auf dem Blatt, in dem das Feld zu sehen ist
 const TR = 15;
-const MAX_TANKS = 6;
+const MAX_TANKS = 12;
 const NOBODY_SPECIAL = 99; // Sonderwert für „unentschieden“ (lastRoundWinner) und „umkämpft“ (zoneOwner): kein Spielerplatz
 let tankCount = 2;
 // Teams: 2 gegen 2 (4 Panzer) bzw. 3 gegen 3 (6 Panzer); Team = Platz % 2, sonst jeder für sich
 let teamMode = false;
 const TANK_OPTS = [[2, false], [3, false], [4, false], [5, false], [6, false], [4, true], [6, true]];
+const ROYALE_OPTS = [[6, false], [8, false], [10, false], [12, false]];
+const tankOpts = () => modeKey === 'royale' ? ROYALE_OPTS : TANK_OPTS;
 const TEAM_NAMES = ['Blau', 'Rot'];
 const captain = t => players[t];   // Kapitän: Platz 1 (Blau) bzw. 2 (Rot), startet bei Festungen in der Burg
 // Wer bekommt die Punkte? Im Teamspiel immer der Kapitän (auch tot/beim Wiedereinstieg), sonst der Spieler selbst
@@ -177,7 +182,8 @@ const THEMES = {
     scrim: '0,0,0', dot: 'rgba(235,235,245,0.3)', dust: 'rgba(235,235,245,0.25)', smoke: 'rgba(235,235,245,0.35)',
     hover: 'rgba(118,118,128,0.24)', aim: 'rgba(255,255,255,0.45)', wand: '#8E8E93',
     kette: '#d4d0c5', glied: 'rgba(26,29,27,0.55)', turm: '#222624',
-    p: [['#4fb3cf', '#73c6dd'], ['#f07a5c', '#f59a82'], ['#5fcf8a', '#85dda6'], ['#f0a83a', '#f5c06a'], ['#9c86e8', '#b6a5f0'], ['#f08fae', '#f4aec6']],
+    p: [['#4fb3cf', '#73c6dd'], ['#f07a5c', '#f59a82'], ['#5fcf8a', '#85dda6'], ['#f0a83a', '#f5c06a'], ['#9c86e8', '#b6a5f0'], ['#f08fae', '#f4aec6'],
+      ['#e6d25a', '#efe08a'], ['#c4946a', '#d6ad8a'], ['#5b7cff', '#8aa1ff'], ['#b5d24f', '#cae07e'], ['#a3abb5', '#bec5cd'], ['#dd86ea', '#e9aaf2']],
     pups: {
       laser: ['#e0b13a', '#ebc565'], triple: ['#86b86a', '#a0cc87'], rocket: ['#e05a74', '#ec8095'], mine: ['#b8b25a', '#cdc87a'],
       shotgun: ['#c89068', '#d8a985'], drill: ['#9aa7b3', '#b5c0ca'], cluster: ['#d4d0c5', '#e6e2d9'], shield: ['#7d8ff0', '#a0adf5'],
@@ -204,6 +210,13 @@ const PDEF = [
   { name: 'Spieler 4', color: '#e0861a', ink: '#b56a12', rgb: '224,134,26' },
   { name: 'Spieler 5', color: '#6a4fb0', ink: '#563f91', rgb: '106,79,176' },
   { name: 'Spieler 6', color: '#d66a8c', ink: '#b0536f', rgb: '214,106,140' },
+  // 7–12 nur im Battle Royale; 7 und 8 sind die Profilfarben Gelb und Braun (PF_EXTRA), so bleiben mit Profil alle zwölf verschieden
+  { name: 'Spieler 7', color: '#b39a00', ink: '#7a6900', rgb: '179,154,0' },
+  { name: 'Spieler 8', color: '#8a5a3b', ink: '#6e4529', rgb: '138,90,59' },
+  { name: 'Spieler 9', color: '#4b5bd6', ink: '#3a47ab', rgb: '75,91,214' },
+  { name: 'Spieler 10', color: '#7c9a1e', ink: '#5d7416', rgb: '124,154,30' },
+  { name: 'Spieler 11', color: '#6f7780', ink: '#545b62', rgb: '111,119,128' },
+  { name: 'Spieler 12', color: '#b04fc0', ink: '#873c94', rgb: '176,79,192' },
 ];
 const HUMAN = PDEF.slice(0, 2);   // Tastenbelegungen der zwei Menschen
 // ammo = Spezialwaffe mit so vielen Schüssen; sonst Effekt mit Dauer
@@ -610,9 +623,19 @@ function ensureConnected(g, sym) {
     if (t === 'h') setH(g, r, c, false, sym); else setV(g, r, c, false, sym);
   }
 }
+// Battle Royale spielt auf 28 × 14 Zellen; im Menü (Vorschau) und in allen anderen Modi bleibt es bei 12 × 6
+function feldSync() {
+  const gross = modeKey === 'royale' && state !== 'title', c = gross ? 28 : 12, r = gross ? 14 : 6;
+  if (c === COLS && r === ROWS) return false;
+  COLS = c; ROWS = r; nav.walls = null; kamera.da = false;
+  return true;
+}
+const BURGEN = [1, 6, 11].flatMap(r => [2, 9, 16, 23].map(c => [c, r]));   // linke obere Zelle jeder Burg (Festungen im Battle Royale)
 const pillar = (x, y, s = 26) => ({ x: x - s / 2, y: y - s / 2, w: s, h: s });
 function genMaze() {
+  feldSync();
   curMap = mapKind === 'random' ? MAP_POOL[Math.random() * MAP_POOL.length | 0] : mapKind;
+  const gross = COLS > 12;
   let g, sym = true;
   const extra = [];
   let sc = [Math.random() * 3 | 0, Math.random() * ROWS | 0];
@@ -624,7 +647,7 @@ function genMaze() {
       for (let r = 0; r < ROWS - 1; r++) for (let c = 0; c < COLS; c++) { const [a, b] = mirH(r, c); if (a * COLS + b > r * COLS + c) g.hw[a][b] = g.hw[r][c]; }
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS - 1; c++) { const [a, b] = mirV(r, c); if (a * COLS + b > r * COLS + c) g.vw[a][b] = g.vw[r][c]; }
     }
-    const open = sym ? 0.4 : 0.45;
+    const open = gross ? 0.55 : sym ? 0.4 : 0.45;   // auf dem großen Feld mehr Lücken, sonst sucht man sich ewig
     for (let r = 0; r < ROWS - 1; r++) for (let c = 0; c < COLS; c++) {
       const [a, b] = mirH(r, c);
       if ((!sym || a * COLS + b >= r * COLS + c) && g.hw[r][c] && Math.random() < open) setH(g, r, c, false, sym);
@@ -635,17 +658,44 @@ function genMaze() {
     }
   } else if (curMap === 'pillars') {
     g = grid(false);
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < (gross ? 20 : 4); k++) {
       if (Math.random() < 0.5) setH(g, Math.random() * (ROWS - 1) | 0, 1 + Math.random() * (COLS - 2) | 0, true, true);
       else setV(g, Math.random() * ROWS | 0, 1 + Math.random() * (COLS - 3) | 0, true, true);
     }
     const used = new Set();
-    for (let k = 0; k < 9; k++) {
+    for (let k = 0; k < (gross ? 46 : 9); k++) {
       const c = 1 + Math.random() * (COLS - 1) | 0, r = 1 + Math.random() * (ROWS - 1) | 0, key = r * 100 + c;
       if (used.has(key)) continue;
       used.add(key); used.add((ROWS - r) * 100 + (COLS - c));
       extra.push(pillar(OX + c * CS, OY + r * CS));
       if (c * 2 !== COLS || r * 2 !== ROWS) extra.push(pillar(OX + (COLS - c) * CS, OY + (ROWS - r) * CS));
+    }
+  } else if (curMap === 'fort' && gross) {
+    // zwölf Burgen aus 2 × 2 Zellen, für jeden eine (royaleSpawns), jede mit zwei Toren, dazwischen einzelne Wände
+    g = grid(false); sym = false;
+    for (let k = 0; k < 46; k++) {
+      if (Math.random() < 0.5) setH(g, Math.random() * (ROWS - 1) | 0, Math.random() * COLS | 0, true, false);
+      else setV(g, Math.random() * ROWS | 0, Math.random() * (COLS - 1) | 0, true, false);
+    }
+    for (const [c, r] of BURGEN) {
+      for (const j of [0, 1]) { g.hw[r - 1][c + j] = g.hw[r + 1][c + j] = true; g.vw[r + j][c - 1] = g.vw[r + j][c + 1] = true; }
+      g.hw[r][c] = g.hw[r][c + 1] = g.vw[r][c] = g.vw[r + 1][c] = false;   // innen frei
+      const j = Math.random() * 2 | 0;
+      if (Math.random() < 0.5) g.hw[r - 1][c + j] = g.hw[r + 1][c + 1 - j] = false;
+      else g.vw[r + j][c - 1] = g.vw[r + 1 - j][c + 1] = false;
+    }
+  } else if (gross) {
+    // Räume: 7 × 3 Räume mit je 4 × 5 Zellen (die unteren 4 × 4), zwischen zwei Nachbarn immer eine Tür, oft zwei
+    g = grid(false); sym = false;
+    for (const [r0, n] of [[0, 5], [5, 5], [10, 4]]) {
+      for (let c = 3; c < COLS - 1; c += 4) {
+        for (let r = r0; r < r0 + n; r++) g.vw[r][c] = true;
+        for (let k = 0; k < 2; k++) g.vw[r0 + (Math.random() * n | 0)][c] = false;
+      }
+      for (let c0 = 0; c0 < COLS; c0 += 4) {
+        if (r0) { for (let c = c0; c < c0 + 4; c++) g.hw[r0 - 1][c] = true; g.hw[r0 - 1][c0 + (Math.random() * 4 | 0)] = false; }
+        extra.push(pillar(OX + (c0 + 2) * CS, OY + (r0 + n / 2) * CS, 24));
+      }
     }
   } else if (curMap === 'fort') {
     g = grid(false);
@@ -691,6 +741,7 @@ function genMaze() {
   renderWalls();
   if (net && net.role === 'host' && net.connected) netSend({ t: 'm', w: walls });
 }
+let wandPfad = null;
 // Spielfeld flach wie eine Apple-App: Boden in der Hintergrundfarbe, Wände als Leisten mit runden Enden
 // (hell label, dunkel grau), darunter ein weicher Schatten. Nur Aussehen: getroffen wird weiter genau das Rechteck jeder Wand.
 function renderWalls() {
@@ -700,6 +751,12 @@ function renderWalls() {
   c.fillStyle = PAPER; c.fillRect(0, 0, wallCv.width, wallCv.height);
   c.setTransform(K * DPR, 0, 0, K * DPR, VX * DPR, VY * DPR);
   const leiste = w => c.roundRect(w.x, w.y, w.w, w.h, Math.min(w.w, w.h) / 2);
+  wandPfad = null;
+  if (COLS > 12) {   // großes Feld: die Kamera bewegt sich, also zeichnet drawWaende die Wände in jedem Bild aus diesem Pfad
+    wandPfad = new Path2D();
+    for (const w of walls) wandPfad.roundRect(w.x, w.y, w.w, w.h, Math.min(w.w, w.h) / 2);
+    return;
+  }
   c.save(); c.shadowColor = SHADOW; c.shadowBlur = 6 * K * DPR; c.shadowOffsetY = 2 * K * DPR;   // Schatten zählen in Bildpunkten
   c.fillStyle = TH.wand;
   c.beginPath(); for (const w of walls) leiste(w); c.fill();
@@ -789,7 +846,10 @@ const MODES = {
   king:    { name: 'König',      target: 30, unit: 'Punkte',    respawn: true,  desc: 'Wer die Krone trägt, bekommt jede Sekunde einen Punkt. Wird der König abgeschossen, fällt sie aufs Feld.',
              descTeam: 'Wer die Krone trägt, sammelt jede Sekunde einen Punkt fürs Team. Wird der König abgeschossen, fällt sie aufs Feld.' },
 };
+MODES.royale = { name: 'Battle Royale', target: 1, get unit() { return target === 1 ? 'Sieg' : 'Siege'; }, respawn: false,
+  desc: 'Große Karte, bis zu zwölf Panzer, jeder mit einem Schild. Die Zone wird immer kleiner, der letzte Panzer gewinnt.' };
 const MODE_KEYS = Object.keys(MODES);
+const royale = () => modeKey === 'royale';
 let modeKey = 'classic';
 const MODE = () => MODES[modeKey];
 // Modustext; ab 3 Panzern gelten in Klassisch andere Punkte (n: im Spiel die echte, sonst die gewählte Anzahl)
@@ -903,6 +963,8 @@ function newGame(ai = vsAI) {
   vsAI = ai && !net;
   if (tankCount !== 4 && tankCount !== 6) teamMode = false;   // Teams nur bei 2 gegen 2 / 3 gegen 3
   if (modeKey === 'ctf' && !teamMode) tankCount = 2;           // Fahnenraub: zu zweit oder im Team
+  if (royale()) { teamMode = false; tankCount = clamp(tankCount, 6, MAX_TANKS); }   // jeder gegen jeden
+  else tankCount = Math.min(tankCount, 6);
   if (net && net.n > 2) { // mehr als zwei Menschen: jeder braucht einen Panzer
     tankCount = Math.max(tankCount, net.n);
     if (modeKey === 'ctf' && !teamMode) { teamMode = true; tankCount = Math.max(4, tankCount); }
@@ -910,12 +972,13 @@ function newGame(ai = vsAI) {
   }
   aiCtl = Array.from({ length: tankCount }, (_, i) => i === 0 || (net ? (net.remoteIns ? !!net.remoteIns[i] : i === 1) : i === 1 && !vsAI) ? null : aiNew(i, aiLevel));
   profileVerteilen(); spurenVerteilen();
-  mkPlayers(); round = 0; winner = -1;
-  newRound(); state = 'play'; paused = false; SFX.click();
+  mkPlayers(); round = 0; winner = -1; state = 'play';   // vor newRound: im Spiel gilt die Feldgröße des Modus (feldSync)
+  newRound(); paused = false; SFX.click();
 }
 // Startzellen [Spalte, Reihe, Winkel] für n Panzer; n = 2: gespiegelt wie immer
 function spawnCells(n) {
   if (teamMode && n >= 4) return teamSpawnCells(n);
+  if (royale()) return royaleSpawns(n);
   if (n <= 2) { const [c, r] = spawnCell; return [[c, r, 0], [COLS - 1 - c, ROWS - 1 - r, Math.PI]].slice(0, n); }
   // 3 Panzer (ohne Burgen): Dreieck mit etwa gleichen Abständen; sonst Ecken zuerst, dann die Mitten der langen Seiten
   const want = n === 3 && curMap !== 'fort' ? [[0, 0], [COLS - 1, 0], [COLS / 2, ROWS - 1]]
@@ -937,6 +1000,22 @@ function spawnCells(n) {
     out.push([best[0], best[1], Math.atan2(ROWS / 2 - 0.5 - best[1], COLS / 2 - 0.5 - best[0])]);
   }
   return out;
+}
+// Battle Royale: erst eine zufällige Zelle, dann immer die, die von allen bisherigen am weitesten weg ist; die Plätze
+// werden gemischt, damit niemand immer dieselbe Ecke bekommt
+function royaleSpawns(n) {
+  const frei = [];
+  if (curMap === 'fort') return BURGEN.map(b => [Math.random(), b]).sort((a, b) => a[0] - b[0]).slice(0, n)
+    .map(([, [c, r]]) => [c + (Math.random() * 2 | 0), r + (Math.random() * 2 | 0), Math.random() * 6.2832]);
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!hitsWall(OX + c * CS + CS / 2, OY + r * CS + CS / 2, TR + 4)) frei.push([c, r]);
+  const out = [frei[Math.random() * frei.length | 0]];
+  while (out.length < n) {
+    let best = null, bd = -1;
+    for (const z of frei) { const d = Math.min(...out.map(o => Math.hypot(o[0] - z[0], o[1] - z[1]))) + Math.random() * 0.5; if (d > bd) { bd = d; best = z; } }
+    out.push(best);
+  }
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [out[i], out[j]] = [out[j], out[i]]; }
+  return out.map(([c, r]) => [c, r, Math.atan2(ROWS / 2 - 0.5 - r, COLS / 2 - 0.5 - c)]);
 }
 // Teamspiel: Blau (gerade Plätze) links, Rot (ungerade) gespiegelt rechts; Kapitäne bei Festungen in den Burgen
 function teamSpawnCells(n) {
@@ -971,6 +1050,82 @@ function newRound() {
   monster = null; clones = [];
   freezeT = 1.4; goT = 0; endT = 0; lastRoundWinner = -1; zoneOwner = -1;
   pupT = modeKey === 'chaos' ? 0.5 : rnd(2, 4);
+  sturm = null; kamera.da = false;
+  if (royale()) {
+    sturm = sturmNeu(); freezeT = 2.4;
+    for (const p of players) { p.outT = 0; p.platz = 0; p.shieldT = 999; if (round === 1) p.kills = 0; }   // jeder startet mit einem Schild, das hält, bis es einen Treffer schluckt
+    for (let k = 0; k < 16; k++) { pupT = 0; updPups(0); }   // von Anfang an liegt etwas zum Einsammeln da
+  }
+}
+// ---- Battle Royale: die Kamera ----
+// x, y: Mitte des Ausschnitts in Feldkoordinaten, z: Maßstab (1 = so groß wie in den anderen Modi). Sie folgt dem eigenen
+// Panzer, zu zweit an einem Gerät beiden; zum Rundenstart, als Zuschauer und am Ende zeigt sie das ganze Feld.
+const kamera = { da: false, x: 0, y: 0, z: 1 };
+function kameraSync(dt) {
+  if (COLS <= 12) { kamera.da = false; return; }
+  const bw = COLS * CS, bh = ROWS * CS, zMin = FELD_B / bw, ich = state === 'play' && freezeT < 0.9 && endT <= 0 ? meinePlaetze().map(i => players[i]).filter(p => p && p.alive) : [];
+  let z = zMin, x = OX + bw / 2, y = OY + bh / 2;
+  if (ich.length) {
+    const xs = ich.map(p => p.x), ys = ich.map(p => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    z = clamp(Math.min(FELD_B / (x1 - x0 + 420), FELD_H / (y1 - y0 + 300)), zMin, 1); x = (x0 + x1) / 2; y = (y0 + y1) / 2;
+  }
+  const ruhig = !!(window.Apfel && Apfel.ruhig && Apfel.ruhig()), k = !kamera.da || ruhig ? 1 : 1 - Math.exp(-dt * 5);
+  kamera.da = true;
+  kamera.z += (z - kamera.z) * k;
+  const b2 = FELD_B / kamera.z / 2, h2 = FELD_H / kamera.z / 2;
+  kamera.x = clamp(kamera.x + (x - kamera.x) * k, OX + b2, OX + bw - b2); kamera.y = clamp(kamera.y + (y - kamera.y) * k, OY + h2, OY + bh - h2);
+}
+// zeichnet fn in Feldkoordinaten in den Ausschnitt; in den anderen Modi sind Feld und Blatt dasselbe
+function mitKamera(fn) {
+  if (COLS <= 12) { fn(); return; }
+  const z = kamera.z;
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(OX - T / 2, OY - T / 2, FELD_B + T, FELD_H + T, 12); ctx.clip();
+  ctx.transform(z, 0, 0, z, OX + FELD_B / 2 - kamera.x * z, OY + FELD_H / 2 - kamera.y * z);
+  KZ = K * z;
+  try { fn(); } finally { KZ = 0; ctx.restore(); }
+}
+function drawWaende() {
+  if (!wandPfad) return;
+  ctx.save(); ctx.translate(0, 2.5); ctx.fillStyle = SHADOW; ctx.fill(wandPfad); ctx.restore();
+  ctx.fillStyle = TH.wand; ctx.fill(wandPfad);
+}
+// ---- Battle Royale: die Zone ----
+// Ein Rechteck, das in Stufen schrumpft: erst wird gezeigt, wohin (ziel), nach `warten` Sekunden fährt der Rand in `zieht`
+// Sekunden dorthin. Wer länger als STURM_FRIST draußen ist, scheidet aus; drinnen erholt sich der Zähler.
+const STURM_STUFEN = [[20, 10, 16, 10], [13, 7, 12, 10], [8, 4, 10, 9], [4, 2, 9, 8], [1, 1, 10, 8], [0, 0, 12, 6]];   // [Spalten, Reihen, warten, zieht]
+const STURM_FRIST = 4;
+let sturm = null;   // { ist: [x0, y0, x1, y1], von, ziel, t (Restzeit der Phase), zieht, stufe }
+function sturmNeu() {
+  const voll = [OX, OY, OX + COLS * CS, OY + ROWS * CS];
+  return sturmStufe({ ist: voll, von: voll, ziel: voll, t: 0, zieht: false, stufe: 0 });
+}
+function sturmStufe(s) {   // nächstes Ziel irgendwo im jetzigen Rechteck, auf ganze Zellen
+  const st = STURM_STUFEN[s.stufe];
+  if (!st) { s.t = 0; s.zieht = false; return s; }
+  const [x0, y0, x1, y1] = s.ist, w = st[0] * CS, h = st[1] * CS, n = v => Math.round(v / CS) * CS;
+  const x = OX + n(rnd(x0, x1 - w) - OX), y = OY + n(rnd(y0, y1 - h) - OY);
+  s.von = s.ist; s.ziel = [x, y, x + w, y + h]; s.t = st[2]; s.zieht = false;
+  return s;
+}
+const imRechteck = (z, x, y) => x >= z[0] && x <= z[2] && y >= z[1] && y <= z[3];
+function updSturm(dt) {
+  const s = sturm;
+  if (!s || endT > 0) return;
+  if (s.stufe < STURM_STUFEN.length) {
+    s.t -= dt;
+    if (s.zieht) { const d = STURM_STUFEN[s.stufe][3], k = 1 - clamp(s.t / d, 0, 1); s.ist = s.von.map((v, i) => v + (s.ziel[i] - v) * k); }
+    if (s.t <= 0) {
+      if (s.zieht) { s.ist = s.ziel; s.stufe++; sturmStufe(s); }
+      else { s.zieht = true; s.t = STURM_STUFEN[s.stufe][3]; sfx('arm'); }
+    }
+  }
+  // der am längsten draußen ist, zuerst: so bleibt am Ende immer einer übrig
+  for (const p of players) if (p.alive) p.outT = imRechteck(s.ist, p.x, p.y) ? Math.max(0, p.outT - dt * 3) : p.outT + dt;
+  for (const p of players.filter(q => q.alive && q.outT >= STURM_FRIST).sort((a, b) => b.outT - a.outT)) {
+    if (endT > 0) break;
+    p.shieldT = p.protT = 0; hit(p, null);
+  }
 }
 // Teams mit lebenden Panzern (Teamspiel)
 function aliveTeams() { return [0, 1].filter(t => players.some(p => p.alive && p.team === t)); }
@@ -1147,7 +1302,7 @@ function summonFresser(p) {
   monster = { x: best.x, y: best.y, owner: p, t: fressT(), stun: 0, eaten: 0, kx: 0, ky: 0, target: null, path: null, retarget: 0 };
   floatText(p.x, p.y - 34, PUPS.fresser.label, PUPS.fresser.ink);
   burst(best.x, best.y, INK2, 40, 260, 0.8, 4); burst(best.x, best.y, PUPS.fresser.color, 12, 80, 1.6, 12);
-  ring(best.x, best.y, 12, 0.6, INK2); shake = Math.max(shake, 6); sfx('fresser');
+  ring(best.x, best.y, 12, 0.6, INK2); ruettel(6, best); sfx('fresser');
 }
 // Treffer drängen ihn in Schussrichtung zurück und lähmen ihn kurz (Laser länger)
 function stunFresser(dx, dy, t) {
@@ -1283,6 +1438,7 @@ function summonClone(p) {
 }
 function killClone(c, quiet = false) {
   if (!c.alive) return;
+  ort = c;
   c.alive = false; c.owner.cloneT = 0;
   burst(c.x, c.y, c.owner.def.color, quiet ? 16 : 34, quiet ? 120 : 280, 0.6, 3);
   if (!quiet) { ring(c.x, c.y, 12, 0.5, c.owner.def.color); sfx('pop'); }
@@ -1419,6 +1575,15 @@ function updMode(dt) {
 
 // ================== Effekte ==================
 const r1 = v => Math.round(v * 10) / 10;
+// Battle Royale: Was weit weg vom eigenen Panzer passiert, hört man nicht, und es wackelt nichts. ort = wer das Geräusch
+// gerade macht (gesetzt in simulate, updBullets und hit). Zuschauer (ausgeschieden) hören alles leiser gestellt: höchstens eins je 0,1 s
+let ort = null;
+function nah(o) {
+  if (!royale() || !o) return true;
+  const ich = meinePlaetze().map(i => players[i]).filter(p => p && p.alive);
+  return !ich.length || ich.some(p => Math.hypot(p.x - o.x, p.y - o.y) < 750);
+}
+const ruettel = (v, o) => { if (nah(o)) shake = Math.max(shake, v); };
 function rec(e) { if (netRec && net && net.role === 'host' && net.connected) netEvents.push(e); }
 function sfx(name) {
   // im Zeitraffer höchstens ein Schuss- bzw. Abprallton pro 0,1 s
@@ -1427,7 +1592,8 @@ function sfx(name) {
     if (t - (tlSfxT[name] || 0) < 100) return;
     tlSfxT[name] = t;
   }
-  rec(['s', name]); SFX[name]();
+  rec(royale() && ort ? ['s', name, r1(ort.x), r1(ort.y)] : ['s', name]);
+  if (nah(ort)) SFX[name]();
 }
 function ring(x, y, r, life, color) { rec(['r', r1(x), r1(y), r, life, color]); rings.push({ x, y, r, life, max: life, color }); }
 function burst(x, y, color, n, spd, life, size = 3) {
@@ -1501,7 +1667,7 @@ function fire(p) {
     if (monster && beamNear(r.pts, monster.x, monster.y, FRESS_R + 4)) stunFresser(Math.cos(p.a), Math.sin(p.a), 3);
     for (const c of clones) if (c.alive && !friendly(p, c.owner) && beamNear(r.pts, c.x, c.y, TR)) killClone(c);
     if (r.hit) hit(r.hit, p, r.bounces.length);
-    shake = Math.max(shake, 7); sfx('laser');
+    ruettel(7, p); sfx('laser');
     return;
   }
   if (w === 'mine') {
@@ -1514,7 +1680,7 @@ function fire(p) {
   if (w === 'shotgun') {
     for (let k = 0; k < 8; k++) spawnBullet(p, p.a + rnd(-0.42, 0.42), 'p', sx, sy, rnd(0.85, 1.1));
     burst(sx, sy, PUPS.shotgun.color, 14, 260, 0.25, 2.5);
-    shake = Math.max(shake, 5); p.v -= 120; sfx('shotgun');
+    ruettel(5, p); p.v -= 120; sfx('shotgun');
     return;
   }
   if (w === 'rocket') { spawnBullet(p, p.a, 'r', sx, sy); p.v -= 60; sfx('rocket'); return; }
@@ -1528,10 +1694,12 @@ function fire(p) {
 // bn: so oft ist der Schuss vorher abgeprallt (zählt für die Spuren)
 function hit(p, by = null, bn = 0) {
   if (!p.alive || p.protT > 0) return;
+  ort = p;
   if (p.shieldT > 0) {
     p.shieldT = 0; burst(p.x, p.y, PUPS.shield.color, 30, 300, 0.5, 3);
     ring(p.x, p.y, 20, 0.4, PUPS.shield.color);
-    floatText(p.x, p.y - 30, 'Schild weg', PUPS.shield.ink); sfx('shield'); shake = Math.max(shake, 5);
+    floatText(p.x, p.y - 30, 'Schild weg', PUPS.shield.ink); sfx('shield'); ruettel(5, p);
+    if (royale()) p.protT = 1.5;   // sonst trifft die nächste Kugel derselben Salve gleich mit: Zeit zum Weichen
     return;
   }
   p.alive = false;
@@ -1539,7 +1707,8 @@ function hit(p, by = null, bn = 0) {
   burst(p.x, p.y, INK2, 25, 260, 0.6, 3);
   burst(p.x, p.y, p.def.color, 12, 70, 1.8, 14); // Tintenkleckse
   ring(p.x, p.y, 10, 0.6, p.def.color);
-  shake = 16; sfx('boom');
+  ort = p; ruettel(16, p); sfx('boom');
+  if (royale()) { p.platz = players.filter(q => q.alive).length + 1; if (by && by !== p && endT <= 0) by.kills++; }
   awardKill(p, by);
   if (by && by !== p) { rec(['k', by.i, bn]); spurTreffer(by.i, bn); }
   if (!MODE().respawn) {
@@ -1590,7 +1759,7 @@ function explodeMine(m) {
   burst(m.x, m.y, INK2, 20, 250, 0.5, 3);
   burst(m.x, m.y, PUPS.mine.color, 10, 60, 1.6, 12);
   ring(m.x, m.y, 10, 0.45, PUPS.mine.color);
-  shake = Math.max(shake, 12); sfx('boom');
+  ort = m; ruettel(12, m); sfx('boom');
   for (const p of players) if (p.alive && !friendly(m.owner, p) && Math.hypot(p.x - m.x, p.y - m.y) < MINE_BLAST + TR) hit(p, m.owner);
   for (const b of bullets) if (!b.dead && Math.hypot(b.x - m.x, b.y - m.y) < MINE_BLAST) b.dead = true;
   for (const o of mines) if (!o.dead && Math.hypot(o.x - m.x, o.y - m.y) < MINE_BLAST) explodeMine(o);
@@ -1600,7 +1769,7 @@ function detonateCluster(b) {
   b.dead = true; shotId++;
   burst(b.x, b.y, INK2, 24, 300, 0.5, 3);
   ring(b.x, b.y, 6, 0.35, INK2);
-  shake = Math.max(shake, 6); sfx('cluster');
+  ort = b; ruettel(6, b); sfx('cluster');
   for (let k = 0; k < 14; k++) {
     const nb = spawnBullet(b.owner, k / 14 * 6.2832 + rnd(-0.08, 0.08), 'n', b.x, b.y);
     nb.life = 3.5; nb.cl = true;
@@ -1617,7 +1786,7 @@ function breakWall(w) {
     burst(x, y, INK2, 8, 200, 0.6, 3);
   }
   burst(w.x + w.w / 2, w.y + w.h / 2, PUPS.drill.color, 20, 260, 0.6, 3);
-  shake = Math.max(shake, 7); sfx('crumble');
+  ruettel(7, w); sfx('crumble');
   wallsDirty = true;
 }
 
@@ -1642,6 +1811,8 @@ const AI_LEVELS = [
   { name: 'Extrem', react: 0.05, noise: 0,     bounces: MAX_BOUNCES, fireGap: 0.12, horizon: 1.1, dodgeAge: 0, lead: 1, verify: true, adapt: 0.3, greed: 1.3, obj: 1,
     fine: true, robust: false, intercept: true, fireOnMove: true, dodge2: true },
 ];
+// Extrem im Battle Royale: zwölf Computer zugleich, darum gröber gezielt (2°-Raster) und etwas kürzer vorausgerechnet
+const AI_EXTREM_VIELE = { ...AI_LEVELS[3], fine: false, horizon: 0.7, dodge2: false };
 const AI_PUP_VALUE = { klon: 0.6, visier: 0.3, fresser: 0.95, laser: 1, rocket: 0.9, shield: 0.85, confuse: 0.75, triple: 0.7, cluster: 0.6, shotgun: 0.55, drill: 0.5, speed: 0.5, ghost: 0.45, mine: 0.45 };
 const AI_RAYS = 180, EV_DT = 0.025, BR = BK.n.r;
 let aiLevel = 1, vsAI = false, aiCtl = [null, null];
@@ -1863,6 +2034,17 @@ function aiObjective(c, p, g, L) {
   if (!(c.objT > time)) { c.objT = time + 2.5; c.objOn = Math.random() < L.obj; }
   const at = (x, y, kind, u, extra) => ({ cell: cellOf(x, y), x, y, kind, u, ...extra });
   const worth = (x, y, k) => k / (Math.min(g.dist[cellOf(x, y)], 99) + 1);
+  if (royale() && sturm) {
+    // aus der Gefahr heraus, sobald der Weg knapp wird: draußen sofort, sonst rechtzeitig vor dem Schrumpfen (je Stufe später)
+    const z = sturm.ziel, draussen = !imRechteck(sturm.ist, p.x, p.y);
+    if (!draussen && imRechteck(z, p.x, p.y)) return null;
+    let best = null, bd = Infinity;
+    for (let k = 0; k < COLS * ROWS; k++) if (g.dist[k] < bd && imRechteck(z, cellX(k), cellY(k))) { bd = g.dist[k]; best = k; }
+    if (best === null) bd = g.dist[best = cellOf((z[0] + z[2]) / 2, (z[1] + z[3]) / 2)];   // ganz am Ende bleibt nichts übrig
+    const weg = bd * CS / 130;   // so lange braucht sie ungefähr
+    if (!draussen && !sturm.zieht && sturm.t > weg * (L.obj >= 0.95 ? 1.2 : 0.8)) return null;
+    return at(cellX(best), cellY(best), 'erobern', 9, { rush: true });
+  }
   if (modeKey === 'koth') {
     if (!c.objOn) return null;
     if (Math.hypot(ZONE.x - p.x, ZONE.y - p.y) < ZONE.r - TR - 6) return at(ZONE.x, ZONE.y, 'halten', 9, { r: ZONE.r - TR });
@@ -1893,6 +2075,9 @@ function aiSense(c, p, L) {
   if (!o) { bb.vis = false; bb.shot = null; bb.drop = false; bb.goal = null; bb.path = null; return; }
   // Das Spielfeld ist für beide offen sichtbar – nur der Geist versteckt den Gegner (dann nur aus der Nähe; Demo: erst, wenn er fast anstößt)
   bb.vis = o.alive && (o.ghostT <= 0 || (demo ? Math.hypot(o.x - p.x, o.y - p.y) < 60 : o.flash > 0 || Math.hypot(o.x - p.x, o.y - p.y) < 150));
+  // Battle Royale: sie sieht nie weiter als ein Mensch auf seinem Ausschnitt, und am Anfang sammelt sie lieber, statt Streit zu
+  // suchen; mit jeder Stufe der Zone wird sie angriffslustiger
+  if (royale() && Math.hypot(o.x - p.x, o.y - p.y) > 240 + 90 * (sturm ? Math.min(3, sturm.stufe) : 3)) bb.vis = false;
   if (bb.vis) { bb.ex = o.x; bb.ey = o.y; bb.ea = o.a; bb.ev = o.v; bb.seen = time; c.wander = -1; }
   const fresh = o.alive && time - bb.seen < 0.6;
   const foe = bb.vis ? o : { x: bb.ex, y: bb.ey, a: bb.ea, v: 0 };
@@ -1917,13 +2102,19 @@ function aiSense(c, p, L) {
   // Ziel wählen: Gegner (bzw. wo er zuletzt war) oder ein Power-up, wenn es sich lohnt
   let goal = null;
   // Demo: Modusziel (Hügel-Zone, Fahnen) statt Gegnerjagd – auch, wenn gerade kein Gegner lebt
-  const obj = demo ? aiObjective(c, p, g, L) : null;
+  const obj = demo || royale() ? aiObjective(c, p, g, L) : null;
   if (o.alive || obj) {
     const ec = o.alive ? cellOf(bb.ex, bb.ey) : -1;
     if (obj) goal = obj;
     else if (!fresh && (me === ec || c.wander >= 0)) {
-      if (c.wander < 0 || c.wander === me) c.wander = Math.random() * COLS * ROWS | 0;
-      goal = { cell: c.wander, x: cellX(c.wander), y: cellY(c.wander), kind: 'suchen' };
+      if (c.wander < 0 || c.wander === me) {
+        // Battle Royale: nicht quer über die Karte, sondern ein paar Zellen weiter (wo die Zone bleibt) und dort erst einmal
+        // lauern, am Anfang länger; sonst laufen sich alle zwölf in den ersten Sekunden über den Weg
+        if (royale() && c.wander === me) c.ruhe = time + rnd(1, 5) * (sturm ? Math.max(0.3, 1 - sturm.stufe * 0.25) : 1);
+        const nahe = royale() ? g.dist.map((d, k) => d > 0 && d <= 5 && (!sturm || imRechteck(sturm.ziel, cellX(k), cellY(k))) ? k : -1).filter(k => k >= 0) : [];
+        c.wander = nahe.length ? nahe[Math.random() * nahe.length | 0] : royale() ? me : Math.random() * COLS * ROWS | 0;
+      }
+      goal = royale() && c.ruhe > time ? null : { cell: c.wander, x: cellX(c.wander), y: cellY(c.wander), kind: 'suchen' };
     } else goal = { cell: ec, x: bb.ex, y: bb.ey, kind: 'gegner' };
     const ge = o.alive ? bfs(ec, new Set()) : null;
     let bestU = obj ? Math.max(0.12, obj.u) : 0.12;   // ein Power-up lohnt nur, wenn es mehr wert ist als das Modusziel
@@ -1947,7 +2138,8 @@ function aiSense(c, p, L) {
     let best = -Infinity, bc = me;
     for (let k = 0; k < COLS * ROWS; k++) {
       if (g.dist[k] > 4 || gm.dist[k] === Infinity) continue;
-      const sc = gm.dist[k] * 2 - g.dist[k] * 0.5 + Math.hypot(cellX(k) - monster.x, cellY(k) - monster.y) / CS;
+      const raus = sturm && !imRechteck(sturm.ist, cellX(k), cellY(k)) ? 6 : 0;   // nicht aus der Zone flüchten
+      const sc = -raus + gm.dist[k] * 2 - g.dist[k] * 0.5 + Math.hypot(cellX(k) - monster.x, cellY(k) - monster.y) / CS;
       if (sc > best) { best = sc; bc = k; }
     }
     goal = { cell: bc, x: cellX(bc), y: cellY(bc), kind: 'flucht' };
@@ -2155,8 +2347,8 @@ function aiNew(i, lvl) { return { i, lvl, round: -1 }; }
 function aiReset(c) {
   Object.assign(c, {
     // sense versetzt je Platz: sonst denken alle Computer im selben Bild nach (alle 0,1 s eine Rechenspitze)
-    round, state: 'warten', stateT: 0, sense: (c.i % MAX_TANKS) / MAX_TANKS * 0.1, evT: 0, fireT: 0.4, shotSince: 0, shotSeen: -9, aimA: 0, noise: 0,
-    evade: null, evadeUntil: 0, unstuckT: 0, unstuckRot: 1, stuckClock: 0, sx: 0, sy: 0, confAt: -1,
+    round, state: 'warten', stateT: 0, sense: c.i / Math.max(6, players.length) * (royale() ? 0.16 : 0.1), evT: 0, fireT: 0.4, shotSince: 0, shotSeen: -9, aimA: 0, noise: 0,
+    evade: null, evadeUntil: 0, ruhe: 0, unstuckT: 0, unstuckRot: 1, stuckClock: 0, sx: 0, sy: 0, confAt: -1,
     weaponT: 0, lastWeapon: null, wander: -1, trans: 0, moveT: 0, aimClock: 0, volley: 0, target: null,
     bb: { ex: 0, ey: 0, ea: 0, ev: 0, seen: -9, vis: false, shot: null, drop: false, goal: null, path: null },
   });
@@ -2167,14 +2359,14 @@ function aiSetState(c, s) {
   if (c.log) c.log.push([time, s]);
 }
 function aiThink(c, dt) {
-  const p = players[c.i], L = AI_LEVELS[c.lvl];
+  const p = players[c.i], L = royale() && AI_LEVELS[c.lvl].fine ? AI_EXTREM_VIELE : AI_LEVELS[c.lvl];
   if (c.round !== round) aiReset(c);
   navSync();
   const w = p.ammo > 0 ? p.weapon : null;
   if (w !== c.lastWeapon) { c.lastWeapon = w; c.weaponT = 0; } else c.weaponT += dt;
   if (p.confT > 0) { if (c.confAt < 0) c.confAt = time; } else c.confAt = -1;
   c.sense -= dt; c.evT -= dt; c.fireT -= dt; c.stateT += dt; c.unstuckT -= dt;
-  if (c.sense <= 0) { c.sense = 0.1; aiSense(c, p, L); }
+  if (c.sense <= 0) { c.sense = royale() ? 0.16 : 0.1; aiSense(c, p, L); }
   // Ziel aus der Zielwahl in aiSense; ohne jeden lebenden Gegner seit Rundenbeginn ein Platzhalter (tot = kein Ziel)
   const o = c.target || { x: p.x, y: p.y, a: 0, v: 0, alive: false };
   // Stellungswechsel: nach einer Salve ohne Treffer oder 3 s Zielen ohne Schuss kurz auf den Gegner zufahren,
@@ -2278,7 +2470,7 @@ function updTank(p, dt) {
       summonClone(p);
     } else if (u.type === 'confuse') {
       floatText(u.x, u.y - 24, def.label, def.ink);
-      for (const o of enemies(p)) if (o.alive) {
+      for (const o of enemies(p)) if (o.alive && !(royale() && Math.hypot(o.x - p.x, o.y - p.y) > 550)) {   // Battle Royale: nur in der Nähe
         o.confT = def.time;
         floatText(o.x, o.y - 34, 'Verwirrt', def.ink);
         burst(o.x, o.y, def.color, 30, 200, 0.7, 3); ring(o.x, o.y, 12, 0.5, def.color);
@@ -2291,7 +2483,7 @@ function updTank(p, dt) {
       }
       sfx('confuse');
     } else {
-      p[{ shield: 'shieldT', speed: 'speedT', ghost: 'ghostT', visier: 'visT' }[u.type]] = u.type === 'ghost' && demo ? GHOST_DEMO.time : def.time;
+      p[{ shield: 'shieldT', speed: 'speedT', ghost: 'ghostT', visier: 'visT' }[u.type]] = u.type === 'ghost' && demo ? GHOST_DEMO.time : u.type === 'shield' ? Math.max(p.shieldT, def.time) : def.time;   // das Startschild im Battle Royale hält länger
       floatText(u.x, u.y - 24, def.label, def.ink);
       sfx(u.type === 'ghost' ? 'ghost' : 'pickup');
     }
@@ -2331,6 +2523,7 @@ function bulletWall(b, axis, d) {
 function updBullets(dt) {
   for (const b of bullets) {
     if (b.dead) continue;
+    ort = b;
     b.age += dt;
     if (b.kind === 'r') {
       // Rakete: beschleunigt und lenkt zum Gegner, sobald freie Sicht besteht
@@ -2384,6 +2577,7 @@ function updBullets(dt) {
     if (a.dead || c.dead || a.g === c.g || a.age < 0.05 || c.age < 0.05) continue;
     const dx = a.x - c.x, dy = a.y - c.y, rr = a.r + c.r;
     if (dx * dx + dy * dy < rr * rr) {
+      ort = a;
       for (const b of [a, c]) { if (b.kind === 'c') detonateCluster(b); else b.dead = true; }
       burst((a.x + c.x) / 2, (a.y + c.y) / 2, INK2, 12, 200, 0.3, 2); sfx('pop');
     }
@@ -2392,7 +2586,7 @@ function updBullets(dt) {
   // Minen scharf schalten und auslösen
   for (const m of mines) {
     if (m.dead) continue;
-    m.age += dt;
+    ort = m; m.age += dt;
     if (!m.armed && m.age > 1) { m.armed = true; sfx('arm'); }
     if (!m.armed) continue;
     for (const p of players) if (p.alive && !friendly(m.owner, p) && Math.hypot(p.x - m.x, p.y - m.y) < TR + MINE_R + 4) { explodeMine(m); break; }
@@ -2408,18 +2602,19 @@ function updBullets(dt) {
 function updPups(dt) {
   pupT -= dt;
   const chaos = modeKey === 'chaos';
-  if (pupT <= 0 && pups.length < (chaos ? 9 : 4)) {
-    pupT = fresserDemo ? rnd(2, 3) : chaos ? rnd(1, 2.2) : rnd(5, 8);
+  if (pupT <= 0 && pups.length < (royale() ? 18 : chaos ? 9 : 4)) {
+    pupT = fresserDemo ? rnd(2, 3) : chaos ? rnd(1, 2.2) : royale() ? rnd(1.5, 3) : rnd(5, 8);
     for (let tries = 0; tries < 20; tries++) {
       const x = OX + (Math.random() * COLS | 0) * CS + CS / 2, y = OY + (Math.random() * ROWS | 0) * CS + CS / 2;
       if (players.some(p => Math.hypot(p.x - x, p.y - y) < 140) || pups.some(u => u.x === x && u.y === y)) continue;
+      if (sturm && !imRechteck(sturm.ziel, x, y)) continue;   // nur dort, wo die Zone bleibt
       // Tintenfresser ist selten und nie doppelt (nicht, solange einer jagt oder schon einer herumliegt)
       const pool = pupKeys();
       let type = fresserDemo ? 'fresser' : pool[Math.random() * pool.length | 0];
       if (type === 'klon' && Math.random() < 0.5) type = pool.filter(k => k !== 'klon' && k !== 'fresser')[Math.random() * (pool.length - 2) | 0];
       if (type === 'fresser' && (monster || pups.some(u => u.type === 'fresser') || (!fresserDemo && Math.random() < 0.6)))
         type = pool.filter(k => k !== 'fresser')[Math.random() * (pool.length - 1) | 0];
-      pups.push({ x, y, type, age: 0, life: 15 });
+      pups.push({ x, y, type, age: 0, life: royale() ? 30 : 15 });
       ring(x, y, 5, 0.5, INK2);
       break;
     }
@@ -2441,7 +2636,7 @@ function updFx(dt) {
 }
 // Zeitraffer: lebt kein Mensch mehr (nur Computer, mindestens zwei), läuft die Runde dreifach schnell
 function timeScale() {
-  if ((modeKey !== 'classic' && modeKey !== 'chaos') || state !== 'play' || endT > 0) return 1;
+  if ((modeKey !== 'classic' && modeKey !== 'chaos' && !royale()) || state !== 'play' || endT > 0) return 1;
   let alive = 0;
   for (let i = 0; i < players.length; i++) {
     if (!players[i].alive) continue;
@@ -2466,7 +2661,7 @@ function simulate(dt) {
     if (freezeT <= 0) { goT = 0.6; sfx('go'); }
   } else {
     goT -= dt;
-    for (const p of players) updTank(p, dt);
+    for (const p of players) { ort = p; updTank(p, dt); }
     // Panzer schieben sich gegenseitig (jedes Paar; genau übereinander, z. B. gleicher Wiedereinstiegsplatz: entlang x)
     for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) {
       const a = players[i], b = players[j];
@@ -2477,10 +2672,11 @@ function simulate(dt) {
       a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push;
       pushOut(a, TR); pushOut(b, TR);
     }
-    updBullets(dt);
+    updBullets(dt); ort = null;
+    updSturm(dt);
     updPups(dt);
     updMode(dt);
-    updFresser(dt);
+    ort = monster; updFresser(dt); ort = null;
     updClones(dt);
   }
   if (endT > 0) {
@@ -2488,6 +2684,7 @@ function simulate(dt) {
     if (endT < 1.4 && lastRoundWinner === -1) lastRoundWinner = roundWinner();
     if (endT <= 0) finishRound();
   }
+  ort = null;
   updFx(dt);
 }
 
@@ -2956,6 +3153,7 @@ function drawHudHoch() {
 // links und rechts je eine Glas-Kapsel mit Name und Punkten, daneben kleine Kapseln für Power-ups. Alles richtet sich nach
 // der Mitte: was neben der Kapsel keinen Platz hat, rückt in eine zweite Reihe darunter; nichts reicht über die obere Feldwand.
 function drawHud() {
+  if (royale()) { if (!drawRoyaleHoch()) drawHudRoyale(); return; }
   if (players.length > 2) { if (drawHudHoch()) return; if (teamMode) drawHudTeams(); else drawHudMulti(); return; }
   const fs = v => Math.max(v, MIN_TEXT_PX / K), vw = view(), unten = OY - T / 2 - 4;   // Unterkante der Kopfzeile
   const t1 = MODE().respawn ? MODE().name : (modeKey === 'chaos' ? 'Chaos · ' : '') + 'Runde ' + round;
@@ -3032,6 +3230,118 @@ function drawHud() {
     }
     if (zurueck) text(zurueck, ox + dir * 4, ry + 0.5, 13, TEXT2, 500, al);
   }
+}
+// ---- Battle Royale: Anzeigen ----
+// Rand der Zone: draußen rötlich, das nächste Ziel gestrichelt
+function drawSturm() {
+  if (!sturm) return;
+  const [x0, y0, x1, y1] = sturm.ist, z = sturm.ziel;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(OX, OY, COLS * CS, ROWS * CS); ctx.rect(x0, y0, x1 - x0, y1 - y0);
+  ctx.fillStyle = TH.bad; ctx.globalAlpha = 0.2; ctx.fill('evenodd');
+  ctx.globalAlpha = 0.9; ctx.strokeStyle = TH.bad; ctx.lineWidth = 3 / kamera.z;
+  if (x0 > OX || y0 > OY || x1 < OX + COLS * CS || y1 < OY + ROWS * CS) ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  if (sturm.stufe < STURM_STUFEN.length) {
+    ctx.strokeStyle = AF.blau; ctx.lineWidth = 2.5 / kamera.z; ctx.setLineDash([12 / kamera.z, 9 / kamera.z]);
+    ctx.strokeRect(z[0], z[1], z[2] - z[0], z[3] - z[1]);
+  }
+  ctx.restore();
+}
+// wer draußen ist: ein roter Ring läuft voll, dann scheidet er aus
+function drawSturmRinge() {
+  if (!sturm) return;
+  ctx.save(); ctx.strokeStyle = TH.bad; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  for (const p of players) if (p.alive && p.outT > 0 && !(p.ghostT > 0 && !ghostAlpha(p))) {
+    ctx.beginPath(); ctx.arc(p.x, p.y, 29, -Math.PI / 2, -Math.PI / 2 + Math.min(1, p.outT / STURM_FRIST) * 6.2832); ctx.stroke();
+  }
+  ctx.restore();
+}
+const uebrig = () => players.filter(p => p.alive).length;
+function sturmText() {
+  if (!sturm) return '';
+  if (sturm.stufe >= STURM_STUFEN.length) return 'Keine Zone mehr';
+  return sturm.zieht ? 'Die Zone schrumpft' : 'Zone schrumpft in ' + Math.max(0, Math.ceil(sturm.t)) + ' s';
+}
+// Minikarte: Zone, nächstes Ziel, sichtbarer Ausschnitt und die eigenen Panzer (Gegner nicht)
+function drawMinikarte(x, y, w, r = 8) {
+  const u = w / (COLS * CS), h = ROWS * CS * u, X = v => x + (v - OX) * u, Y = v => y + (v - OY) * u;
+  ctx.save(); kapsel(x, y, w, h, r); ctx.clip();
+  ctx.fillStyle = TH.bad; ctx.globalAlpha = 0.35; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1;
+  if (sturm) {
+    const a = sturm.ist, z = sturm.ziel;
+    ctx.fillStyle = SHEET; ctx.fillRect(X(a[0]), Y(a[1]), (a[2] - a[0]) * u, (a[3] - a[1]) * u);
+    if (sturm.stufe < STURM_STUFEN.length) { ctx.strokeStyle = AF.blau; ctx.lineWidth = 1.5; ctx.setLineDash([3, 2.5]); ctx.strokeRect(X(z[0]), Y(z[1]), (z[2] - z[0]) * u, (z[3] - z[1]) * u); ctx.setLineDash([]); }
+  }
+  if (kamera.da && kamera.z > FELD_B / (COLS * CS) + 0.02) {
+    const b = FELD_B / kamera.z * u, g = FELD_H / kamera.z * u;
+    ctx.strokeStyle = MUTED; ctx.lineWidth = 1; ctx.strokeRect(X(kamera.x) - b / 2, Y(kamera.y) - g / 2, b, g);
+  }
+  for (const i of meinePlaetze()) { const p = players[i]; if (p && p.alive) { ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 3.5, 0, 6.2832); ctx.fill(); } }
+  ctx.restore();
+  ctx.save(); kapsel(x, y, w, h, r); ctx.strokeStyle = LINE; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+}
+const STATUS_T = [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT'], ['visier', 'visT'], ['klon', 'cloneT']];
+const abschuesse = n => n === 1 ? '1 Abschuss' : n + ' Abschüsse';
+// Kopfzeile: links die eigenen Panzer (Name, Abschüsse, Waffe, Wirkungen), Mitte wie viele noch fahren und die Zone, rechts die Minikarte
+function drawHudRoyale() {
+  const fs = v => Math.max(v, MIN_TEXT_PX / K), ich = meinePlaetze().map(i => players[i]).filter(Boolean).slice(0, 2);
+  const t1 = 'Noch ' + uebrig() + ' von ' + players.length, t2 = sturmText() + (net && net.connected ? ' · ' + Math.round(net.ping) + ' ms' : '');
+  const l1 = fs(20) * 1.2, l2 = fs(13) * 1.2, bw = Math.max(textW(t1, 20, 700), textW('Zone schrumpft in 16 s', 13, 500), textW(t2, 13, 500)) + 44, bh = l1 + l2 + 12, by = Math.max(2, 37 - bh / 2);
+  glas(W / 2 - bw / 2, by, bw, bh, 24);
+  text(t1, W / 2, by + 6 + l1 / 2, 20, INK, 700);
+  text(t2, W / 2, by + 6 + l1 + l2 / 2, 13, sturm && sturm.zieht ? TH.bad : TEXT2, 500);
+  const rh = ich.length > 1 ? 34 : 44, platz = W / 2 - bw / 2 - 52;
+  ich.forEach((p, j) => {
+    const y = ich.length > 1 ? 2 + j * 37 : 15, cy = y + rh / 2, sub = (target > 1 ? p.score + '/' + target + ' · ' : '') + abschuesse(p.kills || 0);
+    const st = p.alive ? [...(p.weapon ? [p.weapon] : []), ...STATUS_T.filter(([, f]) => p[f] > 0).map(([k]) => k)] : [];
+    const sw = textW(sub, 13, 500), nw = Math.min(textW(p.def.name, 17, 600), Math.max(30, platz - 74 - sw - st.length * 24)), w = 38 + nw + 10 + sw + 16 + st.length * 24;
+    glas(40, y, w, rh, rh / 2);
+    ctx.save(); if (!p.alive) ctx.globalAlpha = 0.5;
+    ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(60, cy, 11, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = p.def.ink; ctx.beginPath(); ctx.arc(60, cy, 8, 0, 6.2832); ctx.fill();
+    textFit(p.def.name, 78, cy + 0.5, 17, p.def.ink, 600, 'left', UI, nw);
+    text(sub, 78 + nw + 10, cy + 1, 13, TEXT2, 500, 'left');
+    st.forEach((k, i) => drawPupIcon(k, 78 + nw + 10 + sw + 18 + i * 24, cy, 0.8));
+    ctx.restore();
+  });
+  drawMinikarte(W - 40 - 148, 2, 148);
+}
+// Handy hochkant: in Bildschirmpixeln über dem Feld, eine Zeile Text, darunter der eigene Panzer, rechts die Minikarte
+function drawRoyaleHoch() {
+  if (K > 0.45) return false;
+  const unten = VY + (OY - T) * K - 8, top = unten - 62;
+  if (top < 60 + sicher.o) return false;
+  ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); KZ = 1;
+  const L = 12 + sicher.l, R = innerWidth - 12 - sicher.r, mw = 124, B = R - L - mw - 10, ich = meinePlaetze().map(i => players[i]).filter(Boolean).slice(0, 2);
+  textFit('Noch ' + uebrig() + ' von ' + players.length, L + 4, top + 11, 19, INK, 700, 'left', UI, B);
+  textFit(sturmText(), L + 4, top + 32, 14, sturm && sturm.zieht ? TH.bad : TEXT2, 500, 'left', UI, B);
+  let x = L + 4;
+  for (const p of ich) {
+    const st = p.alive ? [...(p.weapon ? [p.weapon] : []), ...STATUS_T.filter(([, f]) => p[f] > 0).map(([k]) => k)] : [];
+    ctx.save(); if (!p.alive) ctx.globalAlpha = 0.5;
+    ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(x + 6, top + 53, 6, 0, 6.2832); ctx.fill();
+    const t = ich.length > 1 ? p.def.name : abschuesse(p.kills || 0), tw = Math.min(textW(t, 13, 600), B / ich.length - 24);
+    textFit(t, x + 18, top + 53.5, 13, p.def.ink, 600, 'left', UI, tw); x += 18 + tw + 14;
+    for (const k of st) if (x + 18 < L + B) { drawPupIcon(k, x + 4, top + 53, 0.72); x += 22; }
+    ctx.restore(); x += 4;
+  }
+  drawMinikarte(R - mw, top, mw);
+  KZ = 0; ctx.restore();
+  return true;
+}
+// Meldungen oben im Feld: raus aus der Zone, ausgeschieden, Zeitraffer
+function drawRoyaleHinweis() {
+  if (freezeT > 0 || endT > 0) return;
+  const ich = meinePlaetze().map(i => players[i]).filter(Boolean), zeilen = [];
+  for (const p of ich) {
+    const wer = ich.length > 1 ? p.def.name + ': ' : '';
+    if (p.alive && p.outT > 0) zeilen.push([wer + 'Zurück in die Zone! ' + Math.max(1, Math.ceil(STURM_FRIST - p.outT)), TH.bad]);
+    else if (!p.alive && p.platz) zeilen.push([wer + 'Ausgeschieden · Platz ' + p.platz + ' von ' + players.length, INK]);
+  }
+  const gr = Math.max(17, 15 / K), h = gr * 1.9;
+  let y = OY + 14 + h / 2;
+  for (const [t, c] of zeilen) { const w = textW(t, gr, 700) + gr * 2; glas(W / 2 - w / 2, y - h / 2, w, h, h / 2); text(t, W / 2, y + 0.5, gr, c, 700); y += h + 8; }
+  if (showTimeLapse()) zeitraffer(W / 2, y);
 }
 // Hinweis „Zeitraffer“ als kleine Glas-Kapsel, Mitte (cx, cy)
 function zeitraffer(cx, cy) {
@@ -3132,7 +3442,7 @@ function drawControls(i, cx, top, b = 368) {
 const sb = { open: false, pick: null };
 let mouseXY = null, lastClick = null;
 const SB_LIFE = 9999;   // gesetzte Power-ups verfallen nicht
-const sbAllowed = () => demo && state === 'play' && !(net && net.role === 'client');
+const sbAllowed = () => demo && !royale() && state === 'play' && !(net && net.role === 'client');
 function cellAt(x, y) {
   const c = Math.floor((x - OX) / CS), r = Math.floor((y - OY) / CS);
   return c < 0 || r < 0 || c >= COLS || r >= ROWS ? null : [OX + c * CS + CS / 2, OY + r * CS + CS / 2];
@@ -3382,7 +3692,7 @@ function titleOverlays() {
 // Drei Abschnitte wie in den iOS-Einstellungen (wer spielt, was, wo), alle Möglichkeiten liegen offen da: ein Klick
 // wählt, die Wahl zeigt ein blauer Ring mit Häkchen. Tastatur wie im alten Menü: ↑/↓ Spielart, Leertaste los.
 const PLAN_X = 64, PLAN_W = W - 128;
-const PLAN_GOALS = { classic: [3, 5, 10], hunt: [5, 10, 20], koth: [3, 5, 10], ctf: [1, 3, 5], chaos: [3, 5, 10], king: [10, 20, 30] };
+const PLAN_GOALS = { classic: [3, 5, 10], hunt: [5, 10, 20], koth: [3, 5, 10], ctf: [1, 3, 5], chaos: [3, 5, 10], king: [10, 20, 30], royale: [1, 2, 3] };
 // Kartenskizzen im 12 × 6-Raster (feste Wandstücke [x1, y1, x2, y2]; das echte Labyrinth entsteht erst beim Start)
 const PLAN_MAPS = (() => {
   const mir = s => [12 - s[2], 6 - s[3], 12 - s[0], 6 - s[1]];
@@ -3489,6 +3799,7 @@ function planModeIcon(k, cx, cy) {
   else if (k === 'koth') { ctx.setLineDash([3, 4]); ctx.arc(16, 16, 12, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(16, 16, 3.5, 0, 6.2832); demo ? ctx.stroke() : ctx.fill(); }
   else if (k === 'ctf') { ctx.moveTo(9, 28); ctx.lineTo(9, 4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(9, 5); ctx.lineTo(24, 9); ctx.lineTo(9, 15); ctx.closePath(); if (!demo) { ctx.globalAlpha = 0.18; ctx.fill(); ctx.globalAlpha = 1; } ctx.stroke(); }
   else if (k === 'chaos') { ctx.roundRect(9, 11, 14, 14, 3); ctx.moveTo(16, 4); ctx.lineTo(16, 7); ctx.moveTo(7, 6); ctx.lineTo(9, 8.5); ctx.moveTo(25, 6); ctx.lineTo(23, 8.5); ctx.moveTo(13, 18); ctx.lineTo(19, 18); ctx.moveTo(16, 15); ctx.lineTo(16, 21); ctx.stroke(); }
+  else if (k === 'royale') { ctx.setLineDash([3, 4]); ctx.arc(16, 16, 13, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(16, 16, 6, 0, 6.2832); for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(16 + x * 14, 16 + y * 14); ctx.lineTo(16 + x * 9, 16 + y * 9); } ctx.stroke(); }
   else if (k === 'king') { ctx.moveTo(5, 25); ctx.lineTo(7, 11); ctx.lineTo(12.5, 18); ctx.lineTo(16, 7); ctx.lineTo(19.5, 18); ctx.lineTo(25, 11); ctx.lineTo(27, 25); ctx.closePath(); ctx.stroke(); }
   ctx.restore();
 }
@@ -3569,15 +3880,15 @@ function drawPlan() {
 
   // Was?
   planStep('Was?', 'Modus', 294);
-  const tw = (PLAN_W - 80) / 6, my = 308, mh = 72;
+  const tw = (PLAN_W - 80) / 6, my = 308, mh = 72, mw = (PLAN_W - 12 * (MODE_KEYS.length - 1)) / MODE_KEYS.length;
   MODE_KEYS.forEach((k, i) => {
-    const x = PLAN_X + i * (tw + 16), on = k === modeKey;
-    planMove('Mode:' + k, i, x + tw / 2, my + mh / 2);
-    planTile(x, my, tw, mh, 'Mode:' + k, on);
-    planModeIcon(k, x + tw / 2, my + 27);
-    textFit(MODES[k].name, x + tw / 2, my + 56, 15, INK, 600, 'center', UI, tw - 16);
-    hot(x, my, tw, mh, 'Mode:' + k);
-    if (on) planWahl(x, my, tw, mh, 'mode');
+    const x = PLAN_X + i * (mw + 12), on = k === modeKey;
+    planMove('Mode:' + k, i, x + mw / 2, my + mh / 2);
+    planTile(x, my, mw, mh, 'Mode:' + k, on);
+    planModeIcon(k, x + mw / 2, my + 27);
+    textFit(MODES[k].name, x + mw / 2, my + 56, 15, INK, 600, 'center', UI, mw - 16);
+    hot(x, my, mw, mh, 'Mode:' + k);
+    if (on) planWahl(x, my, mw, mh, 'mode');
     ctx.restore();
   });
   textFit(modeDesc(), PLAN_X + 16, my + mh + 18, 13, TEXT2, 400, 'left', UI, PLAN_W - 32);
@@ -3606,7 +3917,7 @@ function drawPlan() {
   x += planSegment(x, ly, goals.map(g => ({ label: String(g), on: g === target, code: 'Goal:' + g }))) + 10;
   text(MODE().unit, x, ly + 0.5, 15, TEXT2, 400, 'left'); x += textW(MODE().unit, 15, 400) + 36;
   text('Panzer', x, ly + 0.5, 15, TEXT2, 400, 'left'); x += textW('Panzer', 15, 400) + 10;
-  x += planSegment(x, ly, TANK_OPTS.map(([n, t], j) => ({ label: t ? n / 2 + ' gegen ' + n / 2 : String(n), on: n === tankCount && t === teamMode,
+  x += planSegment(x, ly, tankOpts().map(([n, t], j) => ({ label: t ? n / 2 + ' gegen ' + n / 2 : String(n), on: n === tankCount && t === teamMode,
     code: 'Tank:' + j, off: modeKey === 'ctf' && !(n === 2 || t) })));
   // feste Breite nach der längsten Beschriftung: Los ändert beim Wechsel der Spielart weder Größe noch Lage
   const goLabel = menuSel === 2 ? 'Spiel erstellen' : 'Los', bw = Math.max(220, 6 + 44 + 2 * 16 + textW('Spiel erstellen', 17, 600) + 6);
@@ -3689,13 +4000,13 @@ function drawPlanHoch() {
   const tw = (CW - 20) / 3;
   schritt('Was?', 'Modus');
   MODE_KEYS.forEach((k, i) => {
-    const x = M + (i % 3) * (tw + 10), ty = y + (i / 3 | 0) * 82, on = k === modeKey;
-    planMove('Mode:' + k, i, x + tw / 2, ty + 36);
-    planTile(x, ty, tw, 72, 'Mode:' + k, on);
-    planModeIcon(k, x + tw / 2, ty + 27);
-    textFit(MODES[k].name, x + tw / 2, ty + 56, 15, INK, 600, 'center', UI, tw - 12);
-    hot(x, ty, tw, 72, 'Mode:' + k);
-    if (on) planWahl(x, ty, tw, 72, 'mode');
+    const x = M + (i % 3) * (tw + 10), ty = y + (i / 3 | 0) * 82, on = k === modeKey, mw = i === 6 ? CW : tw;   // die siebte Kachel nimmt die ganze Zeile
+    planMove('Mode:' + k, i, x + mw / 2, ty + 36);
+    planTile(x, ty, mw, 72, 'Mode:' + k, on);
+    planModeIcon(k, x + mw / 2, ty + 27);
+    textFit(MODES[k].name, x + mw / 2, ty + 56, 15, INK, 600, 'center', UI, mw - 12);
+    hot(x, ty, mw, 72, 'Mode:' + k);
+    if (on) planWahl(x, ty, mw, 72, 'mode');
     ctx.restore();
   });
   y += Math.ceil(MODE_KEYS.length / 3) * 82 + 4;
@@ -3722,12 +4033,11 @@ function drawPlanHoch() {
   const gw = planSegment(sx, y + 16, goals.map(g => ({ label: String(g), on: g === target, code: 'Goal:' + g })));
   text(MODE().unit, sx + gw + 10, y + 16.5, 15, TEXT2, 400, 'left');
   y += 44;
-  const tank = j => { const [n, t] = TANK_OPTS[j]; return { label: t ? n / 2 + ' gegen ' + n / 2 : String(n), on: n === tankCount && t === teamMode,
+  const tank = j => { const [n, t] = tankOpts()[j]; return { label: t ? n / 2 + ' gegen ' + n / 2 : String(n), on: n === tankCount && t === teamMode,
     code: 'Tank:' + j, off: modeKey === 'ctf' && !(n === 2 || t) }; };
   text('Panzer', M + 16, y + 16.5, 15, TEXT2, 400, 'left');
-  planSegment(sx, y + 16, [0, 1, 2, 3, 4].map(tank));
-  y += 40;
-  planSegment(sx, y + 16, [5, 6].map(tank));
+  planSegment(sx, y + 16, (royale() ? [0, 1, 2, 3] : [0, 1, 2, 3, 4]).map(tank));
+  if (!royale()) { y += 40; planSegment(sx, y + 16, [5, 6].map(tank)); }
   y += 32 + 16;
   ctx.restore();   // Ende des Ausschnitts
   hoch.max = Math.max(0, y + hoch.scroll - unten);
@@ -3866,7 +4176,7 @@ function planInput() {
     else if (c.startsWith('Map:')) { const d = MAP_KEYS.indexOf(c.slice(4)) - MAP_KEYS.indexOf(mapKind); if (d) cycleMap(d); }
     else if (c.startsWith('Goal:')) setTarget(+c.slice(5));
     else if (c.startsWith('Tank:')) {
-      const [n, t] = TANK_OPTS[+c.slice(5)];
+      const [n, t] = tankOpts()[+c.slice(5)] || [tankCount, teamMode];
       if (modeKey !== 'ctf' || n === 2 || t) { tankCount = n; teamMode = t; SFX.click(); }
     }
   }
@@ -3893,7 +4203,7 @@ function fundSync(dt) {
 }
 function drawFund() {
   if (endT > 0) return;
-  const ruhig = !!(window.Apfel && Apfel.ruhig && Apfel.ruhig()), ich = meinePlaetze(), u = clamp(0.8 / K, 1, 2.2);   // kleines Fenster: größer zeichnen
+  const ruhig = !!(window.Apfel && Apfel.ruhig && Apfel.ruhig()), ich = meinePlaetze(), u = clamp(0.8 / kz(), 1, 2.2);   // kleines Fenster: größer zeichnen
   for (const i of ich) {
     const p = players[i], f = fund[i];
     if (!p || !p.alive || !f || f.rest <= 0) continue;
@@ -3911,7 +4221,7 @@ function drawFund() {
     // Schild mit Spitze zum Panzer: darüber, an der oberen Wand darunter
     const name = ich.length > 1 ? p.def.name : 'Du', gr = 17 * u, h = 30 * u, w = textW(name, gr, 700) + 26 * u, sp = 9 * u;
     const unter = p.y - R - sp - h - 12 * u < OY, dir = unter ? 1 : -1, y = p.y + dir * (R + 6 * u + (puls + 1) * 3 * u);   // Spitze
-    const x = clamp(p.x - w / 2, OX - 20, W - OX + 20 - w), by = unter ? y + sp : y - sp - h;
+    const x = clamp(p.x - w / 2, OX - 20, OX + COLS * CS + 20 - w), by = unter ? y + sp : y - sp - h;
     ctx.fillStyle = p.def.ink;
     ctx.beginPath(); ctx.moveTo(p.x, y); ctx.lineTo(p.x - sp, y + dir * (sp + 1)); ctx.lineTo(p.x + sp, y + dir * (sp + 1)); ctx.closePath(); ctx.fill();
     kapsel(x, by, w, h, h / 2); ctx.fill();
@@ -4008,10 +4318,10 @@ const spurNeu = () => !!notice && notice.t > 0 && notice.text.startsWith('Neue S
 function drawSpurNeu() {
   if (!spurNeu() || (state === 'over' && Finger.aktiv())) return;
   ctx.save(); ctx.globalAlpha = Math.min(1, notice.t);
-  let x = W / 2, y = OY + ROWS * CS - 34;
+  let x = W / 2, y = OY + FELD_H - 34;
   if (Finger.aktiv()) {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0); KZ = 1;
-    x = innerWidth / 2; y = VY + (OY + ROWS * CS) * K - (touchPause.classList.contains('mitte') ? 80 : 30);
+    x = innerWidth / 2; y = VY + (OY + FELD_H) * K - (touchPause.classList.contains('mitte') ? 80 : 30);
   }
   const w = textW(notice.text, 16, 600) + 44;
   glas(x - w / 2, y - 20, w, 40, 20); text(notice.text, x, y + 0.5, 16, INK, 600);
@@ -4123,7 +4433,9 @@ function render() {
   if (sx || sy) { ctx.fillStyle = PAPER; ctx.fillRect(0, 0, cv.width, cv.height); } // beim Wackeln keine Lücke am Rand
   ctx.drawImage(wallCv, sx * K * DPR, sy * K * DPR);
   ctx.setTransform(K * DPR, 0, 0, K * DPR, (VX + sx * K) * DPR, (VY + sy * K) * DPR);
-  if (state !== 'title') {
+  if (state !== 'title') mitKamera(() => {
+    drawSturm();
+    drawWaende();
     drawModeBack();
     drawTracks();
     drawSpuren();
@@ -4138,7 +4450,11 @@ function render() {
     drawFresser();
     drawAiDebug();
     drawBullets(); drawBeams(); drawFx();
-  } else drawFx();
+    drawSturmRinge();
+  }); else drawFx();
+  if (state !== 'title' && COLS > 12) {   // dünner Rahmen um den Ausschnitt, sonst enden Wände im Nichts
+    ctx.save(); kapsel(OX - T / 2, OY - T / 2, FELD_B + T, FELD_H + T, 12); ctx.strokeStyle = LINE; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+  }
   ctx.setTransform(K * DPR, 0, 0, K * DPR, VX * DPR, VY * DPR);
   if (state === 'title') { drawTitle(); drawNotice(); return; }
   drawHud();
@@ -4148,7 +4464,7 @@ function render() {
     // Ansagen nur ohne Pause, sonst scheinen sie durch die Pause-Ebene; groß und fett auf einer Glas-Fläche
     if (!paused && freezeT > 0) {
       overlay(0.45);
-      const [t1, t2] = MODE().respawn ? [MODE().name, modeDesc()] : ['Runde ' + round, MAPS[curMap].name + ' · macht euch bereit'];
+      const [t1, t2] = MODE().respawn || (royale() && round === 1) ? [MODE().name, modeDesc()] : ['Runde ' + round, MAPS[curMap].name + ' · macht euch bereit'];
       ansage(t1, INK, t2);
     } else if (!paused && goT > 0) {
       ctx.save(); ctx.globalAlpha = goT / 0.6;
@@ -4162,10 +4478,11 @@ function render() {
       else {
         const p = players[lastRoundWinner].def;
         const who = teamMode ? 'Team ' + TEAM_NAMES[players[lastRoundWinner].team] : p.name;
-        ansage(MODE().respawn ? who + ' gewinnt' : 'Punkt für ' + who, p.ink);
+        ansage(MODE().respawn || royale() ? who + ' gewinnt' : 'Punkt für ' + who, p.ink);
       }
     }
-    if (!paused) drawFund();
+    if (!paused && royale()) drawRoyaleHinweis();
+    if (!paused) mitKamera(drawFund);
     if (paused) {
       overlay(0.55);
       const top = H / 2 - 120, tasten = [{ keys: ['Esc', 'P'], pad: ['B'], label: demo ? 'Weiter' : 'weiter' }, { keys: ['Q'], pad: [], label: net ? 'Spiel verlassen' : 'zum Menü' }];
@@ -4190,8 +4507,11 @@ function render() {
     const tasten = [{ keys: ['Leertaste'], pad: ['Start'], label: demo ? 'Noch mal' : 'Revanche', color: INK, weight: 600 }, ...lobbyHint,
       { keys: ['Esc'], pad: ['B'], label: net ? 'Verlassen' : 'Menü' }];
     const finger = Finger.aktiv(), weg = finger ? 76 : 0;   // mit dem Finger ohne Tastenzeile, die Knöpfe liegen darunter
+    // Rangliste: Sieger zuerst, dann nach Punkten (bei Gleichstand nach Platz); Battle Royale: die ersten fünf und man selbst
+    const rang = players.slice().sort((a, b) => (b.i === winner) - (a.i === winner) || b.score - a.score || (royale() ? (a.platz || 99) - (b.platz || 99) : 0) || a.i - b.i);
+    const reihen = rang.map((q, r) => [q, r]).filter(([q, r]) => !royale() || r < 5 || meinePlaetze().includes(q.i));
     const per = players.length / 2, sw = Math.max(teamMode && multi ? 780 : multi ? 560 : Math.max(560, textW(p.name, 64, 700) + 120), finger ? 0 : hintMass(tasten, 16).total + 72);
-    const sh = (teamMode && multi ? 260 + per * 30 + 76 : multi ? 196 + players.length * 32 + 92 : 330) - weg;
+    const sh = (teamMode && multi ? 260 + per * 30 + 76 : multi ? 196 + reihen.length * 32 + 92 : 330) - weg;
     blattAnfang(sw, sh);
     const top = Math.round(H / 2 - sh / 2);
     sheetGlas(W / 2 - sw / 2, top, sw, sh);
@@ -4220,21 +4540,21 @@ function render() {
       display('gewinnt', W / 2, top + 130, 28, INK);
       text(players[0].score + ' : ' + players[1].score, W / 2, top + 180, 28, TEXT2, 500, 'center', MONO);
       hy = top + 244;
-    } else { // Rangliste wie in Game Center: Sieger zuerst, dann nach Punkten (bei Gleichstand nach Platz)
+    } else { // Rangliste wie in Game Center
       display(p.name, W / 2, top + 66, 56, p.ink);
       display('gewinnt', W / 2, top + 116, 28, INK);
-      const rank = players.slice().sort((a, b) => (b.i === winner) - (a.i === winner) || b.score - a.score || a.i - b.i);
-      rank.forEach((q, r) => {
-        const y = top + 168 + r * 32, L = W / 2 - 170, win = q.i === winner;
-        if (r) { ctx.fillStyle = AF.trenner; ctx.fillRect(L + 60, y - 16, 280, 1); }
+      reihen.forEach(([q, r], z) => {
+        const y = top + 168 + z * 32, L = W / 2 - 170, win = q.i === winner;
+        if (z) { ctx.fillStyle = AF.trenner; ctx.fillRect(L + 60, y - 16, 280, 1); }
         text(String(r + 1), L + 14, y, 16, TEXT2, 500, 'right', MONO);
         ctx.fillStyle = q.def.color; ctx.beginPath(); ctx.arc(L + 38, y, 11, 0, 6.2832); ctx.fill();
         ctx.fillStyle = q.def.ink; ctx.beginPath(); ctx.arc(L + 38, y, 8, 0, 6.2832); ctx.fill();
         text(String(q.num), L + 38, y + 0.5, 12, SHEET, 700, 'center', MONO);
         text(q.def.name, L + 60, y, 17, win ? q.def.ink : INK, win ? 700 : 400, 'left');
-        text(String(q.score), L + 340, y, 17, win ? INK : TEXT2, win ? 700 : 500, 'right', MONO);
+        if (royale()) text((target > 1 ? q.score + ' · ' : '') + abschuesse(q.kills || 0), L + 340, y, 15, win ? INK : TEXT2, win ? 600 : 400, 'right');
+        else text(String(q.score), L + 340, y, 17, win ? INK : TEXT2, win ? 700 : 500, 'right', MONO);
       });
-      hy = top + 168 + players.length * 32 + 22;
+      hy = top + 168 + reihen.length * 32 + 22;
     }
     if (finger && spurNeu()) text(notice.text, W / 2, top + sh - 24, 16, AF.blau, 600);
     blattEnde();
@@ -4272,19 +4592,22 @@ function alleSpiele(cx, cy) {
 
 // ================== Hauptschleife ==================
 function setTarget(v) { target = clamp(v, 1, 30); SFX.click(); }
-let tankChoice = [2, false];   // zuletzt außerhalb von Fahnenraub gewählte Panzerwahl [Anzahl, Teams]
+let tankChoice = [2, false];   // zuletzt außerhalb von Fahnenraub und Battle Royale gewählte Panzerwahl [Anzahl, Teams]
 function cycleMode(d) {
   const was = modeKey;
-  if (was !== 'ctf') tankChoice = [tankCount, teamMode];
+  if (was !== 'ctf' && was !== 'royale') tankChoice = [tankCount, teamMode];
   modeKey = MODE_KEYS[(MODE_KEYS.indexOf(modeKey) + d + MODE_KEYS.length) % MODE_KEYS.length];
   target = MODE().target; SFX.click();
-  if (modeKey === 'ctf') { if (!teamMode) tankCount = 2; }   // Fahnenraub: zu zweit oder im Team
+  if (was === 'royale') [tankCount, teamMode] = tankChoice;
+  if (modeKey === 'royale') { tankCount = MAX_TANKS; teamMode = false; }
+  else if (modeKey === 'ctf') { if (!teamMode) tankCount = 2; }   // Fahnenraub: zu zweit oder im Team
   else if (was === 'ctf' && !teamMode) [tankCount, teamMode] = tankChoice; // beim Verlassen die vorherige Wahl zurück – eine Teamwahl bleibt (gilt in jedem Modus)
   genMaze(); // Hügel braucht eine freie Mitte – Vorschau im Hintergrund passend neu bauen
 }
 // Panzerwahl blättern (d = ±1); bei Fahnenraub nur 2 und die Teamaufstellungen
 function stepTanks(d) {
-  const opts = modeKey === 'ctf' ? TANK_OPTS.filter(([n, t]) => n === 2 || t) : TANK_OPTS;
+  const opts = modeKey === 'ctf' ? TANK_OPTS.filter(([n, t]) => n === 2 || t) 
+    : tankOpts();
   let i = opts.findIndex(([n, t]) => n === tankCount && t === teamMode);
   if (i < 0) i = d > 0 ? -1 : 0;
   [tankCount, teamMode] = opts[(i + d + opts.length) % opts.length]; SFX.click();
@@ -4378,6 +4701,8 @@ function leaveOnline(msg) {
   if (net && net.menuTeam !== undefined) teamMode = net.menuTeam;   // Teamwahl des Gastgebers verlässt das Menü des Freundes nicht
   if (net && net.menuDemo !== undefined) demo = net.menuDemo;   // ebenso die Demo-Einstellung
   if (net && net.menu) ({ tankCount, teamMode } = net.menu);           // und umgekehrt: der Gastgeber findet sein Menü wieder, wie er es gewählt hat
+  if (!royale() && tankCount > 6) [tankCount, teamMode] = tankChoice;   // ebenso umgekehrt: zwölf Panzer gibt es nur im Battle Royale
+  if (royale() && tankCount < 6) { tankChoice = [tankCount, teamMode]; tankCount = MAX_TANKS; teamMode = false; }   // Modus des Gastgebers bleibt stehen: passende Panzerzahl
   teardown();
   $('btnGoNow').hidden = true;
   state = 'title'; paused = false; mkPlayers(); genMaze();
@@ -4575,10 +4900,12 @@ function sendSnap() {
   const m = {
     t: 's', st: state, pa: paused ? 1 : 0, rd: round, tg: target, fz: r1(freezeT), go: r1(goT), en: r1(endT),
     lw: lastRoundWinner, wn: winner, sh: r1(shake), gm: modeKey, mp: curMap, zo: zoneOwner,
+    Z: sturm ? [sturm.ist.map(r1), sturm.ziel, r1(sturm.t), sturm.zieht ? 1 : 0, sturm.stufe] : null,
     n: players.length, tm: teamMode ? 1 : 0, dm: demo ? 1 : 0, ai: players.map((_, i) => isAI(i) ? '1' : '0').join(''), tl: timeScale() > 1 ? 1 : 0,
     P: players.map(p => [r1(p.x), r1(p.y), Math.round(p.a * 1000) / 1000, p.alive ? 1 : 0, r1(p.shieldT || 0), p.weapon || '',
       p.ammo || 0, r1(p.speedT || 0), r1(p.tread || 0), p.flash > 0 ? 1 : 0, p.score, r1(p.v || 0), r1(p.ghostT || 0), r1(p.confT || 0),
-      r1(p.respawnT || 0), r1(p.protT || 0), r1(p.hold || 0), r1(Math.max(0, p.cd || 0)), r1(p.cdMax || 1), r1(p.visT || 0), r1(p.cloneT || 0)]),
+      r1(p.respawnT || 0), r1(p.protT || 0), r1(p.hold || 0), r1(Math.max(0, p.cd || 0)), r1(p.cdMax || 1), r1(p.visT || 0), r1(p.cloneT || 0),
+      ...(royale() ? [r1(p.outT || 0), p.kills || 0, p.platz || 0] : [])]),
     F: flags.map(f => [r1(f.x), r1(f.y), f.carrier ? f.carrier.i : -1, f.home ? 1 : 0, r1(f.dropT), r1(f.hx), r1(f.hy)]),
     K: crown ? [crown.holder ? crown.holder.i : -1, r1(crown.x), r1(crown.y)] : null,
     C: clones.filter(c => c.alive).map(c => [r1(c.x), r1(c.y), Math.round(c.a * 1000) / 1000, c.owner.i]),
@@ -4618,13 +4945,16 @@ function applySnap(m) {
   net.tl = !!m.tl;
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   if (has(MODES, m.gm)) modeKey = m.gm;
+  if (feldSync()) renderWalls();
   if (has(MAPS, m.mp)) curMap = m.mp;
   zoneOwner = idxS(m.zo);
   (Array.isArray(m.P) ? m.P : []).slice(0, players.length).forEach((a, i) => Object.assign(players[i], {
     x: a[0], y: a[1], a: a[2], alive: !!a[3], shieldT: a[4], weapon: has(PUPS, a[5]) ? a[5] : null, ammo: a[6], speedT: a[7],
     tread: a[8], flash: a[9] ? 1 : 0, score: a[10], v: a[11], ghostT: a[12] || 0, confT: a[13] || 0,
-    respawnT: a[14] || 0, protT: a[15] || 0, hold: a[16] || 0, cd: a[17] || 0, cdMax: a[18] || 1, visT: +a[19] || 0, cloneT: +a[20] || 0,
+    respawnT: a[14] || 0, protT: a[15] || 0, hold: a[16] || 0, cd: a[17] || 0, cdMax: a[18] || 1, visT: +a[19] || 0, cloneT: +a[20] || 0, outT: +a[21] || 0, kills: +a[22] || 0, platz: +a[23] || 0,
   }));
+  const Z = Array.isArray(m.Z) ? m.Z : null, eckig = z => Array.isArray(z) && z.length === 4 && z.every(Number.isFinite);
+  sturm = Z && eckig(Z[0]) && eckig(Z[1]) ? { ist: Z[0], ziel: Z[1], t: +Z[2] || 0, zieht: !!Z[3], stufe: +Z[4] || 0 } : null;
   // Klone: Besitzer muss ein gültiger Platz sein, Lage und Winkel endliche Zahlen
   clones = (Array.isArray(m.C) ? m.C : []).filter(c => Array.isArray(c) && idx(c[3]) >= 0 && [c[0], c[1], c[2]].every(Number.isFinite))
     .map(c => ({ owner: players[c[3]], x: c[0], y: c[1], a: c[2], v: 0, tread: 0, cd: 0, alive: true }));
@@ -4648,7 +4978,7 @@ function applySnap(m) {
     else if (e[0] === 'f') floats.push({ x: e[1], y: e[2], text: e[3], color: themeColor(e[4]), life: 1.2 });
     else if (e[0] === 'L') beams.push({ pts: e[1], life: 0.5, color: PUPS.laser.color });
     else if (e[0] === 'k') { if (Number.isInteger(e[1]) && Number.isInteger(e[2])) spurTreffer(e[1], e[2]); }
-    else if (e[0] === 's' && Object.prototype.hasOwnProperty.call(SFX, e[1])) SFX[e[1]]();
+    else if (e[0] === 's' && Object.prototype.hasOwnProperty.call(SFX, e[1])) { if (!Number.isFinite(e[2]) || nah({ x: e[2], y: +e[3] })) SFX[e[1]](); }
   }
   if (vorbei) spurSieg();
 }
@@ -4657,7 +4987,7 @@ function netTick(dt, now) {
   if (!net || !net.connected) return;
   if (now - lastPing > 1000) { lastPing = now; netSend({ t: 'ping', ts: now }); }
   if (net.role === 'host') {
-    if (now - lastSnap >= 15) { lastSnap = now; sendSnap(); }
+    if (now - lastSnap >= (royale() ? 28 : 15)) { lastSnap = now; sendSnap(); }   // zwölf Panzer: doppelt so große Pakete, dafür nur jedes zweite Bild
   } else {
     const inp = readInput(HUMAN, pads[0], 0);
     netSend({ t: 'in', thr: inp.thr, rot: inp.rot, f: inp.fire ? 1 : 0, ...(inp.ziel === undefined ? {} : { z: Math.round(inp.ziel * 1000) / 1000, g: Math.round(inp.zug * 100) / 100 }) });
@@ -4694,7 +5024,8 @@ function ambient(dt) {
     fwT -= dt;
     if (fwT <= 0) {
       fwT = rnd(0.3, 0.6);
-      const x = rnd(150, W - 150), y = rnd(130, H - 150);
+      let x = rnd(150, W - 150), y = rnd(130, H - 150);
+      if (COLS > 12 && kamera.da) { x = kamera.x + (x - W / 2) / kamera.z; y = kamera.y + (y - OY - FELD_H / 2) / kamera.z; }   // im sichtbaren Ausschnitt
       const wc = players[winner].def.color;
       burst(x, y, wc, 30, 300, 1.1, 3); burst(x, y, wc, 6, 50, 1.6, 12);
       rings.push({ x, y, r: 5, life: 0.5, max: 0.5, color: wc });
@@ -4725,6 +5056,7 @@ function step(now, draw) {
   if (notice) notice.t -= dt;
   netTick(dt, now);
   fundSync(dt);
+  kameraSync(dt);
   if (draw) { render(); zeichnePadFokus(); }
   pressed.clear();
 }
