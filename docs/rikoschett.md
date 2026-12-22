@@ -36,6 +36,8 @@ Controller-Tasten (B, Start) statt Tastatur-Tasten. Maus oder Tastatur nehmen de
 - **König:** Wer die Krone trägt, bekommt jede Sekunde einen Punkt; wird der König abgeschossen, fällt sie an Ort und Stelle aufs Feld, und jeder kann sie einsammeln (auch der Schütze muss hinfahren). Solange sie frei liegt, steigt niemand näher als zweieinhalb Felder neben ihr ein.
 - **Battle Royale:** Große Karte, 6 bis 12 Panzer, kein Wiedereinstieg; der letzte gewinnt (siehe unten).
 
+**Computer** spielen auf das Ziel des Modus: In Hügel fahren sie in die Zone und halten sie, in Fahnenraub holen sie die gegnerische Fahne, bringen sie heim, holen die eigene zurück und jagen den Fahnendieb. Je höher die Stufe, desto konsequenter (`aiObjective`).
+
 Mit mehr als zwei Panzern fährt alle Plätze über die Menschen hinaus der Computer, jeder gegen jeden (auch online). In Teams treffen sich Mitspieler nicht, Punkte zählen fürs Team, und wer abgeschossen wird, ist erst nach 6 Sekunden wieder dabei.
 
 ## Battle Royale
@@ -93,13 +95,12 @@ ist Platz für die Daumen, und ab drei Panzern stehen die Spieler als Raster üb
 Laser, 3-fach, Rakete, Minen, Schrot, Bohrer, Streubombe, Schild, Turbo, Geist, Verwirrung und der seltene **Tintenfresser**, der 30 Sekunden lang die Gegner jagt. Die Übersicht steht im Menü unter „Power-ups“.
 
 ## Demo-Modus
-Neues kommt zuerst in den Demo-Modus: unten rechts im Menü „Demo: an“ klicken oder https://sertywin.github.io/rikoschett/rikoschett.html?demo öffnen. Online gilt die Einstellung dessen, der das Spiel eröffnet. Zurzeit in der Demo:
+Neues kommt zuerst in den Demo-Modus: https://sertywin.github.io/rikoschett/rikoschett.html?demo öffnen; dort schaltet der Knopf „Demo an“ oben in der Leiste ihn aus und wieder ein. Online gilt die Einstellung dessen, der das Spiel eröffnet. Zurzeit in der Demo:
 
 - **Geist:** ganz unsichtbar bis zum ersten Schuss (höchstens 30 s); auch der Tintenfresser sieht einen dann nicht.
 - **Tintenfresser:** jagt 20 s, frisst nur einen, Schüsse lähmen ihn länger, Verwirrung verwirrt ihn kurz mit.
 - **Zielvisier:** zeigt 20 s, wohin die nächste Kugel fliegt – bis zur ersten Wand.
 - **Klon:** ein zweiter Panzer fährt 30 s als Trupp neben dir her und schießt mit, wenn du schießt.
-- **Computer spielt die Modusziele:** In Hügel fährt er in die Zone und hält sie, in Fahnenraub holt er die gegnerische Fahne, bringt sie heim, holt die eigene zurück und jagt den Fahnendieb. Je höher die Stufe, desto konsequenter.
 - **Herausgenommen:** Minen und 3-fach.
 
 Mit `?demo&fresser` taucht der Tintenfresser alle paar Sekunden auf (zum Ausprobieren).

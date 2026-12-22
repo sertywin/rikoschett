@@ -85,7 +85,7 @@ Belege „Simulation“: Computer (Stufe Schwer) gegen Computer, direkt im Spiel
 
 ## Empfohlene Reihenfolge
 1. ~~F1, F3, F5~~ erledigt
-2. ~~F2~~ in der Demo erledigt; nach dem Anspielen fest übernehmen
+2. ~~F2~~ erledigt
 3. Kleinigkeiten in einem Rutsch: F4 (Demo-Fehler), V6 (Ton-Knopf), V4 (Demo-Panzer abschalten oder neu), V5
 4. I1, danach V3, dann I2 als Demo
 5. V1, V2 und V7 nach dem Anspielen entscheiden, I3 und I4 nur als Prototyp
@@ -101,7 +101,7 @@ Belege „Simulation“: Computer (Stufe Schwer) gegen Computer, direkt im Spiel
 - **Erledigt 2026-12-13 (in der Demo):** neue Funktion `aiObjective`: Hügel → zur Zone, darin stehen bleiben und zum Gegner drehen; Fahnenraub → gegnerische Fahne holen, mit Beute heim (ohne für Fernschüsse anzuhalten), eigene liegende Fahne zurückholen, Fahnendieb jagen. Die Stufen verfolgen das Ziel unterschiedlich konsequent (`obj` in `AI_LEVELS`: Leicht 55 %, Mittel 80 %, Schwer 95 %, Extrem immer). Ohne Demo bleibt alles wie bisher.
 - **Gemessen:** Gegen einen Menschen, der nichts tut, gewinnt der Computer jetzt beide Modi. Hügel bis 5: Leicht 73 s, Mittel 35 s, Schwer 29 s. Fahnenraub bis 3: Leicht 83 s, Mittel 59 s, Schwer 54 s. Vorher kam in 5 Minuten keine Fahne an. Computer gegen Computer (Schwer) erobert etwa alle 50 s eine Fahne; auf niedrigen Stufen schießen sie sich vor allem gegenseitig ab.
 - **Tests:** vier neue in `tests/ki.test.js` (Zone halten und punkten, Fahne erobern, Zielwahl mit und ohne Beute, ohne Demo kein Modusziel).
-- **Offen:** fest ins Spiel übernehmen (Demo-Schalter entfernen), wenn es sich beim Anspielen gut anfühlt.
+- **Fest übernommen 2026-12-22 (Robins Wunsch):** gilt jetzt für alle. Nachgemessen gegen einen stillstehenden Menschen (je 10 Partien): Hügel im Mittel Leicht 68 s, Mittel 37 s, Schwer 30 s, Extrem 29 s; Fahnenraub Leicht 88 s, Mittel 70 s, Schwer 79 s, Extrem 72 s.
 
 ### F1 · „Punkt für …“ angesagt, aber kein Punkt vergeben · 2026-12-10
 - **Was:** In Klassisch und Chaos steht 1,4 s vor Rundenende „Punkt für Spieler 1“. Stirbt der Sieger in dieser Zeit noch (eigener Abpraller, letzte gegnerische Kugel, Mine), bekommt niemand den Punkt. Die Ansage war dann falsch.

@@ -240,14 +240,14 @@ test('Extrem fängt nicht ab, solange ein sicheres Ausweichmanöver bleibt', () 
   ok(icpt !== 'abfangen', 'KI fängt ab statt auszuweichen');
 });
 
-// ---- Modusziele (Demo): Hügel und Fahnenraub ----
-// 2 Panzer, Spieler 0 Mensch (tut nichts), Spieler 1 Computer; demo nur für diesen Test an
-const duelCode = (mode, lvl = 2, tg = 99) => `demo=true; modeKey='${mode}'; mapKind='pillars'; teamMode=false; target=${tg}; tankCount=2;
+// ---- Modusziele: Hügel und Fahnenraub (seit 2026-12-22 ohne Demo) ----
+// 2 Panzer, Spieler 0 Mensch (tut nichts), Spieler 1 Computer
+const duelCode = (mode, lvl = 2, tg = 99) => `demo=false; modeKey='${mode}'; mapKind='pillars'; teamMode=false; target=${tg}; tankCount=2;
   newGame(true); aiCtl=[null, aiNew(1, ${lvl})]; freezeT=0; keys.clear()`;
 const modeDuel = (...a) => G(duelCode(...a));
 const demoAus = () => G(`demo=false`);
 const goalOf = (i = 1) => G(`(() => { const c = aiCtl[${i}]; c.objT = time + 99; c.objOn = true; c.sense = 0; aiThink(c, 1/60); return c.bb.goal && { kind: c.bb.goal.kind, x: c.bb.goal.x, y: c.bb.goal.y, rush: !!c.bb.goal.rush }; })()`);
-test('Demo Hügel: Computer fährt in die Zone, bleibt dort stehen und punktet', () => {
+test('Hügel: Computer fährt in die Zone, bleibt dort stehen und punktet', () => {
   try {
     modeDuel('koth');
     eq(goalOf().kind, 'erobern', 'außerhalb der Zone: hinfahren');
@@ -261,13 +261,13 @@ test('Demo Hügel: Computer fährt in die Zone, bleibt dort stehen und punktet',
 });
 // Früher ein einzelnes Spiel mit freiem Zufall: selten (gemessen etwa eine von 500 Partien) holt der Computer in 60 s keine Fahne,
 // so war der Test auf GitHub mal grün, mal rot. Jetzt drei feste Partien, im Schnitt mindestens eine Fahne je Partie.
-test('Demo Fahnenraub: Computer holt die Fahne und bringt sie heim (3 × 60 s)', () => {
+test('Fahnenraub: Computer holt die Fahne und bringt sie heim (3 × 60 s)', () => {
   try {
     const r = partien(duelCode('ctf'), 60, [1, 2, 3]).map(p => p[1]);
     ok(r.reduce((a, b) => a + b, 0) >= 3, 'zu wenige Fahnen erobert (je Partie ' + r.join(', ') + ')');
   } finally { demoAus(); }
 });
-test('Demo Fahnenraub: mit Beute heim, eigene liegende Fahne zuerst zurückholen, Dieb jagen', () => {
+test('Fahnenraub: mit Beute heim, eigene liegende Fahne zuerst zurückholen, Dieb jagen', () => {
   try {
     modeDuel('ctf');
     let g = goalOf();
@@ -280,8 +280,8 @@ test('Demo Fahnenraub: mit Beute heim, eigene liegende Fahne zuerst zurückholen
     g = goalOf(); eq([g.x, g.y, g.rush], [G(`players[0].x`), G(`players[0].y`), false], 'Dieb mit der eigenen Fahne jagen');
   } finally { demoAus(); }
 });
-test('Ohne Demo: Computer kennt keine Modusziele (Spiel bleibt wie bisher)', () => {
-  G(`demo=false; modeKey='koth'; mapKind='pillars'; target=99; tankCount=2; newGame(true); aiCtl=[null, aiNew(1, 2)]; freezeT=0`);
+test('Jagd: Computer hat kein Modusziel, er jagt', () => {
+  G(`demo=false; modeKey='hunt'; mapKind='pillars'; target=99; tankCount=2; newGame(true); aiCtl=[null, aiNew(1, 2)]; freezeT=0`);
   const g = G(`(() => { const c = aiCtl[1]; c.sense = 0; aiThink(c, 1/60); return c.bb.goal && c.bb.goal.kind; })()`);
-  ok(g !== 'erobern' && g !== 'halten', 'Modusziel ohne Demo: ' + g);
+  ok(g !== 'erobern' && g !== 'halten', 'Modusziel in Jagd: ' + g);
 });
