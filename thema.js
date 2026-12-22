@@ -11,6 +11,13 @@
   function bevorzugt() { return gespeichert() || (dq && dq.matches ? 'dark' : 'light'); }
   function aktuell() { return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
 
+  // Wechsel durch den Menschen: alte und neue Farben überblenden, statt schlagartig umzuspringen (nur wo der Browser es kann,
+  // nur im Hauptfenster, nicht bei „Bewegung reduzieren“); sonst gilt der neue Zustand sofort
+  function wechseln(t) {
+    var ruhig = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!document.startViewTransition || ruhig || document.hidden || window !== window.top) { Thema.anwenden(t); return; }
+    try { document.startViewTransition(function () { Thema.anwenden(t); }); } catch (e) { Thema.anwenden(t); }
+  }
   var Thema = window.Thema = {
     gespeichert: gespeichert, bevorzugt: bevorzugt, aktuell: aktuell,
     anwenden: function (t) { root.setAttribute('data-theme', t); },
@@ -18,12 +25,12 @@
     setzen: function (t) {
       try { if (t === 'light' || t === 'dark') localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch (e) {}
       var z = bevorzugt();
-      if (z !== aktuell()) Thema.anwenden(z);
+      if (z !== aktuell()) wechseln(z);
     },
     umschalten: function () {
       var t = aktuell() === 'dark' ? 'light' : 'dark';
       try { localStorage.setItem(KEY, t); } catch (e) {}
-      Thema.anwenden(t);
+      wechseln(t);
     },
     // Nur noch für die Musterseiten in tests/: in den Spielen und auf der Startseite gibt es keinen Knopf, umgestellt wird in
     // den Einstellungen der Startseite. Kleiner Knopf oben rechts (Klasse theme-toggle, das Aussehen bestimmt die Seite): Mond = Dunkel einschalten,

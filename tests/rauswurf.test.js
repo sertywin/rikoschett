@@ -267,3 +267,37 @@ test('Tastatur: Enter auf einem Knopf mit Fokus startet keine Partie, sonst scho
   try { ende(); for (const s of ['[data-map="doppel"]', '[data-opp="schwer"]', '#online', '.a-zurueck']) eq(t(s, 'Enter'), 'menu', s);
     G(`document.activeElement.blur(); dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); held.clear()`); ok(G(`state`) !== 'menu', 'Leertaste startet nicht'); } finally { ende(); }
 });
+
+// ---------- Flüssigkeit und Bewegung ----------
+test('Zeichnen mischt zwischen den Schritten: gleichmäßiger Weg bei 144 Bildern je Sekunde', () => {
+  try {
+    partie(false);
+    const wege = G(`(() => { M = MAPS.doppel; opp = 'mensch'; startMatch(); state = 'play'; countT = -1; pickT = 999; const p = players[0], a = []; players[1].x = 1500;
+      Object.assign(p, { x: 420, y: 700 - T.r, vx: T.run }); held.add('KeyD'); last = 1e6; acc = 0; let v = null;
+      for (let i = 1; i <= 40; i++) { tick(1e6 + i * 1000 / 144, false); if (v !== null) a.push(p.zx - v); v = p.zx; } last = performance.now(); return a.slice(4); })()`);
+    const soll = 340 / 144; ok(wege.every(w => Math.abs(w - soll) < 0.05), 'ungleichmäßig: ' + wege.map(w => w.toFixed(2)).join(' '));
+  } finally { G(`held.clear(); setMap('heft'); last = performance.now(); acc = 0`); ende(); }
+});
+test('Online-Gast: zwischen zwei Schnappschüssen geht es weiter, eine Abweichung wird weich ausgeglichen, Wiedereinstieg springt', () => {
+  try {
+    const r = G(`(() => { partieG = (x, o = {}) => ({ t: 's', st: 'play', ct: -1, wn: -1, mp: 'heft', sh: 0, z: o.z, hs: o.hs || 0, B: [[600, 300, 1150, 0, 0, 'schubser', 0]], K: [], E: [],
+        P: [[x, 502, 340, 0, 1, 0, 3, 'schubser', 6, 0, 0, 0, o.tot || 0, 0, 0, 0, 0, 0], [840, 502, 0, 0, -1, 0, 3, 'schubser', 6, 0, 0, 0, 0, 0, 0, 0, 0, 0]] });
+      net = { role: 'client', connected: true, conn: { send() {} }, jc: 0, dc: 0 }; const t0 = performance.now(), p = () => players[0].zx;
+      applySnap(partieG(400, { z: t0 })); net.uhr = 0; gastOrte(0, t0 + 20); const weiter = p() - 400, kugel = bullets[0].zx - 600;
+      gastOrte(0, t0 + 5000); const kappe = p() - 400;
+      gastOrte(0, t0); applySnap(partieG(430, { z: t0, hs: 1 })); gastOrte(0, t0 + 20); const sprung = p() - 400; gastOrte(1, t0 + 20); const danach = p();
+      applySnap(partieG(900, { z: t0, hs: 1 })); gastOrte(0, t0); return { weiter, kugel, kappe, sprung, danach, weit: p() }; })()`);
+    ok(Math.abs(r.weiter - 6.8) < 0.01 && Math.abs(r.kugel - 23) < 0.01, 'nicht weitergeführt: ' + JSON.stringify(r));
+    ok(r.kappe < 21, 'läuft ohne Pakete endlos weiter: ' + r.kappe);
+    ok(Math.abs(r.sprung) < 1 && Math.abs(r.danach - 430) < 0.1, 'Abweichung springt: ' + JSON.stringify(r));
+    eq(r.weit, 900, 'weiter Sprung muss sofort gelten');
+  } finally { ende(); }
+});
+test('Arena oder Gegner wählen lässt die Karte stehen (nur das Häkchen wechselt)', () => {
+  const alt = G(`[opp, mapKey]`);
+  try {
+    ende(); G(`window.__h1 = card.querySelector('h1'); card.querySelector('[data-opp="schwer"]').click(); card.querySelector('[data-map="doppel"]').click()`);
+    ok(G(`__h1.isConnected`), 'Karte neu gebaut');
+    eq(G(`[opp, mapKey, ...[...card.querySelectorAll('.opt[aria-pressed="true"]')].map(b => b.dataset.opp || b.dataset.map)]`), ['schwer', 'doppel', 'doppel', 'schwer']);
+  } finally { G(`setMap('${alt[1]}'); setOpp('${alt[0]}')`); ende(); }
+});

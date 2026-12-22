@@ -57,6 +57,7 @@ test('Startmenü: Avatar oben rechts ist die Figur der Profilfarbe', () => {
   eq(G(`document.querySelectorAll('#profil .farben button svg.a-figur').length`), 8, 'Farbwahl zeigt die acht Figuren');
 });
 test('Startmenü: Avatar oben rechts groß genug, Name gut lesbar', () => {
+  G(`document.getAnimations().forEach(a => a.effect.getTiming().iterations === Infinity || a.finish())`);   // der Auftritt läuft noch
   const r = G(`(() => { const a = document.getElementById('avatar'), f = a.querySelector('svg.a-figur'), n = document.getElementById('kontoName');
     return { avatar: a.getBoundingClientRect().width, figur: f ? f.getBoundingClientRect().width : 0, schrift: parseFloat(getComputedStyle(n).fontSize) }; })()`);
   ok(r.avatar >= 56 && r.figur >= 56, 'Avatar zu klein: ' + JSON.stringify(r));
@@ -723,4 +724,61 @@ test('Siegerehrung am Handy quer beginnt oben; gleich viele Siege, gleicher Plat
   const alt = [frame.style.width, frame.style.height];
   try { frame.style.width = '667px'; frame.style.height = '375px'; G(`ehrungZeigen([1, 2, 3, 4, 5, 6].map(i => ({ name: 'Person ' + i, farbe: 'blau', punkte: i < 3 ? 2 : 1 })), 9, () => {})`); eq(G(`$('ehrungBlatt').scrollTop`), 0); ok(G(`$('ehrungTitel').getBoundingClientRect().top`) >= 0);
     eq(G(`[...abendListen([{ name: 'A', farbe: 'blau', punkte: 2 }, { name: 'B', farbe: 'rot', punkte: 2 }, { name: 'C', farbe: 'gelb', punkte: 1 }], [])[0].querySelectorAll('.platz')].map(e => e.textContent)`), ['1', '1', '3']); } finally { G(`ehrungZu()`); frame.style.width = alt[0]; frame.style.height = alt[1]; }
+});
+// ---------- Bewegung: der Zustand gilt sofort, nur die Darstellung holt nach ----------
+const LOBBY_DREI = () => G(`lobby = newLobby('host', 'BEWEG', null); Object.assign(lobby, { connected: true, players: ['host', 'g1', 'g2'], votes: {} });
+  lobby.profile = { host: { id: 'aaaaaaaaaaaa', name: 'Robin', farbe: 'blau' }, g1: { id: 'bbbbbbbbbbbb', name: 'Max', farbe: 'rot' }, g2: { id: 'cccccccccccc', name: 'Lisa', farbe: 'gelb' } };
+  for (const id of ['g1', 'g2']) lobby.guests.set(id, { send() {}, close() {} }); setLobbyView('vote'); hostUpdate()`);
+test('Auslosung: läuft langsam aus, dauert aber genauso lange wie 250 ms je Schritt', () => {
+  for (const n of [2, 7, 8, 10]) {
+    const z = G(`losZeiten(${n})`), d = z.slice(1).map((t, i) => t - z[i]);
+    eq([z.length, z[0], z[n]], [n + 1, 0, n * 250], 'Gesamtdauer');
+    ok(d.every((x, i) => x >= 80 && (!i || x >= d[i - 1])), 'wird nicht langsamer: ' + d);
+  }
+});
+test('Ring: die Wahl gilt sofort, höchstens ein gleitender Ring, er liegt über der neuen Karte', () => {
+  G(`document.body.dataset.view = ''; waehle(sheets[0]); waehle(sheets[2]); waehle(sheets[3])`);
+  eq(G(`[...document.querySelectorAll('.sheet.on')].map(gameOf)`), ['hakenschlag']);
+  ok(G(`(() => { const r = [...document.querySelectorAll('.ring')]; return r.length === (still() ? 0 : 1) && r.every(x => x.parentNode === sheets[3].closest('li') && x.getAttribute('aria-hidden') === 'true'); })()`), 'Ring falsch');
+  eq(G(`sheets[3].closest('li').querySelector('.ring') ? getComputedStyle(document.querySelector('.ring')).pointerEvents : 'none'`), 'none');
+});
+test('Lobby: gleicher Stand baut Chips, Stempel und Rangliste nicht neu, umstimmen nimmt den Stempel mit', () => {
+  try {
+    LOBBY_DREI(); G(`abend = ${ABEND_DA}; lobby.votes.g1 = 'groessen'; hostUpdate()`);
+    const teile = `[...document.querySelectorAll('#seats .chip, a.sheet .stamp.open, #abend .rang li')]`;
+    ok(G(`window.__vor = ${teile}; hostUpdate(); __vor.length === 7 && ${teile}.every((e, i) => e === __vor[i])`), 'neu gebaut: ' + G(`__vor.length`));
+    G(`window.__s = document.querySelector('a.sheet.groessen .stamp.open'); lobby.votes.g1 = 'hakenschlag'; hostUpdate()`);
+    eq(G(`[...document.querySelectorAll('a.sheet .stamp.open')].map(e => gameOf(e.closest('a')) + ' ' + e.textContent)`), ['hakenschlag Max']);
+    ok(G(`document.querySelector('a.sheet.hakenschlag .stamp.open') === __s`), 'anderer Stempel');
+  } finally { ABEND_WEG(); }
+});
+test('Lobby: wer geht, ist sofort weg; die ausblendende Kopie ist für niemanden bedienbar oder vorgelesen', () => {
+  try {
+    LOBBY_DREI(); G(`lobby.votes.g1 = 'groessen'; hostUpdate(); guestLeft('g1')`);
+    eq(G(`[...document.querySelectorAll('#seats .chip .nm')].map(e => e.textContent)`), ['Robin (du)', 'Lisa']);
+    eq(G(`document.querySelectorAll('a.sheet .stamp.open').length`), 0);
+    ok(G(`[...document.querySelectorAll('.geist')].every(e => e.inert && e.getAttribute('aria-hidden') === 'true' && e.parentNode === document.body)`));
+  } finally { ABEND_WEG(); }
+});
+test('Geräte-Abend: Person entfernen behält Namen und Reihenfolge, die Nummer der Zeile wird nicht gespeichert', () => {
+  try {
+    G(`Profil.geraetEnde(); lobby = null; renderGeraet()`); GERAET_KNOPF('Starten'); GERAET_KNOPF('Person dazu');
+    G(`['Robin', 'Anna', 'Max'].forEach((n, i) => { const f = document.querySelectorAll('#geraet input')[i]; f.value = n; f.dispatchEvent(new Event('input')); }); document.querySelectorAll('#geraet .weg')[1].click()`);
+    eq(G(`[...document.querySelectorAll('#geraet input')].map(i => i.value)`), ['Robin', 'Max']);
+    G(`document.querySelector('#geraet form').requestSubmit()`); eq(GERAET_STAND(), ['Robin 0', 'Max 0']);
+    ok(!G(`localStorage.getItem('spiele-abend-geraet')`).includes('zeile'));
+  } finally { G(`geraetForm = null; Profil.geraetEnde(); renderGeraet()`); }
+});
+test('Auslosung: die Maus zieht den Ring nicht auf eine andere Karte', () => {
+  try {
+    G(`ringWechsel(document.querySelector('a.sheet.groessen'), () => gewinnerZeigen(document.querySelector('a.sheet.groessen'))); document.querySelectorAll('.desk .ring').forEach(ringWeg); document.body.dataset.view = 'result'; waehle(document.querySelector('a.sheet.hakenschlag'))`);
+    eq(G(`document.querySelectorAll('.desk .ring').length`), 0); ok(G(`document.querySelector('a.sheet.groessen').matches('.winner') && document.querySelector('a.sheet.hakenschlag').matches('.on')`));
+  } finally { G(`document.body.dataset.view = ''; gewinnerZeigen(null)`); }
+});
+test('Siegerehrung: Stufen fahren nacheinander hoch, der Erste zuletzt', () => {
+  try {
+    G(`ehrungZeigen([{ name: 'A', farbe: 'blau', punkte: 3 }, { name: 'B', farbe: 'rot', punkte: 2 }, { name: 'C', farbe: 'gelb', punkte: 1 }], 6, null)`);
+    const d = G(`[...document.querySelectorAll('#ehrung .podest > div')].map(e => [e.querySelector('.stufe').firstChild.data, parseFloat(e.style.getPropertyValue('--d'))]).sort((a, b) => a[0] - b[0]).map(x => x[1])`);
+    ok(d.length === 3 && d[0] > d[1] && d[1] > d[2] && d[0] + .7 <= 2, 'Reihenfolge: ' + d);
+  } finally { G(`ehrungZu()`); }
 });

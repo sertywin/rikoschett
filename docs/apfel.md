@@ -146,6 +146,27 @@ Knopf; startet kurz danach die Einblende-Animation eines `.a-sheet`, gleitet es 
 und Größe des Knopfs auf seine eigene, der Inhalt blendet danach ein. Ohne Knopf (Spielende, Esc) gleitet es wie
 bisher von unten herein. Die Seiten müssen dafür nichts tun.
 
+**Schließen:** Ein Sheet über `.a-abdunkeln` und ein Menü geben beim Verstecken (`hidden`) kurz nach und blenden aus; Klicks gehen
+dabei schon durch. Das macht CSS allein (`display … allow-discrete`), die Seiten setzen weiter nur `hidden`. Ein Sheet im
+Seitenfluss verschwindet sofort, sonst hielte es noch seinen Platz.
+
+**Segmente:** Die Wahl gleitet zum neuen Segment, auch wenn die Seite die Knöpfe beim Klick neu baut (`.a-gleiter`).
+
+**Seitenwechsel** (`@view-transition`): Ins Spiel kommt die neue Seite leicht aus der Tiefe, zurück zur Startseite andersherum.
+Hell/Dunkel überblendet beim Umstellen (`Thema.setzen`). Browser ohne View Transitions wechseln wie früher.
+
+**Bausteine für die Spiele** (`apfel.js`), Grundsatz: Der Endzustand gilt sofort, nur die Darstellung holt weich nach.
+
+| Aufruf | Wofür |
+|---|---|
+| `Apfel.auftritt(elemente, {abstand, weg, dauer, start})` | nacheinander hereingleiten |
+| `Apfel.huepf(el)`, `Apfel.wackel(el)` | Punkt bekommen, „geht nicht“ |
+| `Apfel.zahl(el, wert)` | Zahl steht sofort und läuft ab dem nächsten Bild hoch |
+| `Apfel.flip(eltern, aendern)` | umgeordnete Zeilen gleiten an ihren Platz (`data-flip` als Name) |
+| `Apfel.konfetti({farben, menge, x, y})` | Sieg; eine Zeichenfläche über allem, verschwindet von selbst |
+| `Apfel.weich(ist, ziel, dt, t)`, `Apfel.feder({steif, daempf})` | Zeichenflächen, bei jeder Bildrate gleich schnell |
+| `Apfel.guete.melde(ms)`, `Apfel.guete.stufe` | je Bild melden; Stufe 1 und 2 heißen: Gerät kommt nicht nach, sparsamer zeichnen |
+
 Wer weniger Bewegung eingestellt hat, bekommt keine: kein Federn, kein Morphing, kein Wackeln
 (`Apfel.ruhig()` für Zeichenflächen).
 

@@ -2133,3 +2133,84 @@ test('Menüwahl bleibt gespeichert und wird geprüft', () => NACHHER(() => {
     G(`localStorage.setItem(K_WAHL, '{"modeKey":"hunt","tankCount":99,"target":"x","mapKind":5}'); wahlLaden()`); eq(G(`[modeKey, tankCount, target]`), ['hunt', 2, 10]);
   } finally { G(w == null ? `localStorage.removeItem(K_WAHL)` : `localStorage.setItem(K_WAHL, ${JSON.stringify(w)})`); }
 }));
+
+// ---------- Bewegung der Anzeige ----------
+// Online-Gast: ein Stand mit fahrenden Panzern und einer Kugel, dann ohne neues Paket weiter
+const GAST = (setup, code) => {
+  try {
+    G(SNAP_HOST(`modeKey='classic'; teamMode=false; tankCount=2; target=5; newGame(false); freezeT=0; goT=0; walls=walls.filter(w=>w.border);
+      Object.assign(players[0],{x:400,y:300,a:0,v:175}); Object.assign(players[1],{x:700,y:500,a:0,v:0}); ${setup}`));
+    G(`netSend=()=>{}; gast.net=null; keys.clear(); gastEing=[]; net={role:'client',me:1,connected:true,ping:40,conn:{}}; applySnap(JSON.parse(JSON.stringify(window.__cap))); window.__z=gast.zeit`);
+    code();
+  } finally { G(`netSend=window.__s; net=window.__n0; gastEing=[]; keys.clear(); bewegt=false; state='title'; mkPlayers(); genMaze()`); }
+};
+test('Online-Gast: zwischen zwei Schnappschüssen fährt und fliegt alles weiter, Kugeln prallen ab; in der Pause steht es', () => GAST(
+  `bullets=[]; shotId++; spawnBullet(players[0],0,'n',400,600); spawnBullet(players[0],0,'n',OX+COLS*CS-14,400)`, () => {
+    eq(G(`players[0].x`), 400, 'applySnap setzt den Stand genau');
+    const [x, k, prall] = G(`(gastBild(__z + 50, 0.05), [players[0].x, bullets[0].x, bullets[1]])`);
+    ok(Math.abs(x - 408.75) < 0.5, 'Panzer: ' + x); ok(Math.abs(k - 418) < 1.5, 'Kugel: ' + k);
+    ok(prall.vx < 0 && prall.x < G(`OX+COLS*CS`), 'prallt nicht ab: ' + prall.x);
+    ok(G(`(gastBild(__z + 5000, 0.03), players[0].x)`) < 425, 'ohne Pakete nicht endlos weiter');
+    eq(G(`(paused = true, players[0].x = 0, gastBild(__z + 50, 0.05), players[0].x)`), 400, 'fährt in der Pause'); G(`paused = false`);
+  }));
+test('Online-Gast: neuer Stand ruckt nicht, der Rest läuft weich aus; Wiedereinstieg und neue Runde springen sofort', () => GAST('', () => {
+  const neu = mod => G(`(() => { bewegt = true; const c = JSON.parse(JSON.stringify(window.__cap)); c.T = undefined; ${mod}; applySnap(c); gastBild(performance.now(), 0.001); return players[0].x; })()`);
+  G(`bewegt = true; gastBild(performance.now(), 0.01)`);
+  const vorher = G(`players[0].x`), gleich = neu(`c.P[0][0] = 420; c.P[0][11] = 0`);
+  ok(Math.abs(gleich - vorher) < 2, 'ruckt um ' + (gleich - vorher));
+  ok(Math.abs(G(`(() => { for (let i = 0; i < 40; i++) gastBild(performance.now(), 0.016); return players[0].x; })()`) - 420) < 0.1, 'kommt nicht an');
+  eq(neu(`c.P[0][0] = 1000; c.P[0][11] = 0`), 1000, 'gleitet nach dem Wiedereinstieg quer übers Feld');
+  eq(neu(`c.P[0][0] = 960; c.P[0][11] = 0; c.rd++`), 960, 'gleitet in die neue Runde');
+}));
+test('Online-Gast: der eigene Panzer folgt der Taste sofort, ohne auf den Gastgeber zu warten', () => GAST('', () => {
+  G(`keys.add('KeyW'); letzteEing = ''; netTick(0.016, __z); gastBild(__z + 90, 0.09)`);
+  ok(G(`players[1].x`) > 703, 'steht noch: ' + G(`players[1].x`));
+  eq(G(`players[0].y`), 300);
+}));
+test('Online-Gast: gegen einen anderen Panzer gefahren zappelt der eigene nicht', () => GAST(`Object.assign(players[0],{x:640,y:500,v:0}); Object.assign(players[1],{x:600,y:500,a:0,v:175})`, () => {
+  // der Gastgeber hält den Panzer an Ort und Stelle fest, der Gast drückt weiter; die Uhr läuft in Schritten von 8 ms
+  const sprung = G(`(() => { bewegt = true; const c = JSON.parse(JSON.stringify(window.__cap)); c.T = undefined; const echt = performance.now; let t = echt.call(performance), alt = null, max = 0;
+    performance.now = () => t; keys.add('KeyW');
+    try { for (let i = 0; i < 120; i++) { t += 8; netTick(0.008, t); if (i % 3 === 0) applySnap(JSON.parse(JSON.stringify(c))); gastBild(t, 0.008); if (alt !== null && i > 20) max = Math.max(max, alt - players[1].x); alt = players[1].x; } }
+    finally { delete performance.now; } return max; })()`);
+  ok(sprung < 2, 'springt zurück um ' + sprung);
+}));
+test('Online-Gast: unsinnige Kugeln vom Gastgeber werden verworfen und halten das Spiel nicht an', () => GAST(`bullets=[]; shotId++; spawnBullet(players[0],0,'n',400,600)`, () => {
+  G(`(() => { const c = JSON.parse(JSON.stringify(window.__cap)), k = c.B[0]; c.B = [k, [...k], [...k], [...k], null, 5]; c.B[1][2] = 1e12; c.B[2][3] = null; c.B[3][0] = 'x'; applySnap(c); })()`);
+  eq(G(`bullets.length`), 1); G(`applySnap({ ...JSON.parse(JSON.stringify(window.__cap)), B: 'x' })`); eq(G(`bullets.length`), 0);
+  G(`gastKugel({ x: 400, y: 400, vx: 1e300, vy: 0, r: 4, kind: 'n' }, 1)`);
+}));
+test('Menü: Ring und Häkchen gleiten zur neuen Wahl, die Wahl gilt sofort; ruht das Menü, wird nicht neu gezeichnet', () => {
+  const vor = G(`({ modeKey, tankCount, teamMode, target })`), ruhig = G(`window.__ru = Apfel.ruhig, Apfel.ruhig()`);
+  try {
+    G(`Apfel.ruhig = () => false; net = null; state = 'title'; menu = null; modeKey = 'classic'; notice = null; window.__tt = performance.now() + 60; window.__b = n => { for (let i = 0; i < n; i++) step(__tt += 16, true); }; __b(60)`);
+    const x = () => G(`gleitOrt(gleiter.mode)[0]`), a = x();
+    G(`pressed.add('Mode:king'); __b(1)`); eq(G(`modeKey`), 'king');
+    G(`__b(3)`); const b = x(); G(`__b(60)`); const c = x();
+    ok(b > a + 5 && b < c - 5, 'gleitet nicht: ' + [a, b, c]);
+    ok(G(`(() => { const r = hotspots.find(h => h.code === 'Mode:king'); return planHoch() || Math.abs(r.x - ${c}) < 0.01; })()`), 'Ring nicht auf der Kachel');
+    eq(textsOf(`__b(3);`).filter(t => t === 'Rikoschett').length <= 1, true, 'malt das ruhende Menü in jedem Bild');
+    ok(textsOf(`pressed.add('Map:rooms'); __b(1);`).includes('Rikoschett'), 'neue Wahl nicht gezeichnet');
+    // „Bewegung reduzieren“: gleich am Ziel
+    G(`Apfel.ruhig = () => true; pressed.add('Mode:hunt'); __b(1)`);
+    eq(G(`[gleitOrt(gleiter.mode)[0], blende]`), [G(`gleiter.mode.ziel[0]`), null]);
+  } finally { G(`Apfel.ruhig = window.__ru; ({ modeKey, tankCount, teamMode, target } = ${JSON.stringify(vor)}); mapKind = 'maze'; genMaze()`); }
+});
+test('Konfetti nur, wenn ein Mensch an diesem Bildschirm gewinnt; Punkt und Abschuss werden für die Anzeige gemerkt', () => {
+  const k = w => G(`(() => { let n = 0; const alt = Apfel.konfetti; Apfel.konfetti = () => n++; try { schauSync(); players[0].score = 0; players[${w}].score = target; winner = ${w}; state = 'over'; schauSync(); schauSync(); } finally { Apfel.konfetti = alt; } return n; })()`);
+  try {
+    G(`net = null; modeKey = 'hunt'; teamMode = false; tankCount = 4; target = 5; newGame(true); freezeT = 0`); eq(k(2), 0, 'Computer');
+    G(`newGame(true); freezeT = 0`); eq(k(0), 1, 'Mensch');
+    G(`newGame(true); freezeT = 0; schauSync(); players[1].protT = 0; hit(players[1], players[0]); schauSync()`);
+    eq(G(`[treffer.length, treffer[0].mein, schau[0].punkt === uhr, schau[2].punkt === uhr]`), [1, true, true, false]);
+  } finally { G(`modeKey = 'classic'; tankCount = 2; vsAI = false; aiCtl = [null, null]; state = 'title'; schauSync(); mkPlayers(); genMaze()`); }
+});
+test('Kopfzeile aus der Ebene: zeigt dieselben Texte und wird neu gezeichnet, sobald sich etwas ändert', () => {
+  try {
+    G(`net = null; modeKey = 'hunt'; teamMode = false; tankCount = 3; target = 5; newGame(true); freezeT = 0; goT = 0; ebenenLeeren(); schau = []; hotspots = []`);
+    // die Ebene hat eine eigene Zeichenfläche: Texte aller Flächen mitlesen
+    const kopf = () => G(`(() => { const P = CanvasRenderingContext2D.prototype, f = P.fillText, out = []; P.fillText = function (t) { out.push(String(t)); return f.apply(this, arguments); }; lebt = true; try { drawKopf(); } finally { lebt = false; P.fillText = f; } return out; })()`);
+    ok(kopf().includes('Spieler 1'), 'leer'); eq(kopf(), [], 'zeichnet ohne Änderung neu');
+    G(`players[1].alive = false; players[1].respawnT = 1.5`); ok(kopf().some(t => /1.5|in 2/.test(t)), 'Wiedereinstieg fehlt');
+  } finally { G(`modeKey = 'classic'; tankCount = 2; vsAI = false; aiCtl = [null, null]; state = 'title'; mkPlayers(); genMaze()`); }
+});

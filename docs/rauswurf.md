@@ -62,6 +62,10 @@ Im Menü „Online mit einem Freund“ (Taste `O`): Spiel erstellen (Code + Einl
 - Steht die Schleife des Gastgebers (Tab im Hintergrund oder verdeckt), treiben die Tasten des Freundes das Spiel weiter.
 - Ohne Vorhersage: Der Freund sieht sich selbst um die Verzögerung später laufen. Getestet mit zwei Tabs; über echtes Internet noch nicht.
 
+Zwischen den Schnappschüssen laufen Figuren und Kugeln beim Gast mit ihrer Geschwindigkeit weiter, Abweichungen werden weich
+ausgeglichen. Der Schnappschuss trägt dafür Zeitpunkt, Trefferstopp und Landehöhe der Waffenkarte. Auch ohne Netz wird zwischen den
+letzten zwei Rechenschritten gezeichnet, damit auf 144 Hz nichts ruckt.
+
 ## Look
 Gleiches System wie die anderen Spiele (Apfel, [apfel.md](apfel.md)): flache Spielfläche mit feinem Raster, Plattformen
 als graue Leisten, Punktestand als Glas-Kapseln, Pause und Ende als Sheets, „Alle Spiele“ als Glas-Knopf.

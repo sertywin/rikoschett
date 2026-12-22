@@ -60,6 +60,14 @@
     padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
     box-sizing:border-box;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
   #ov[hidden]{display:none}
+  /* Menü → Spiel: das Menü blendet aus, dahinter zählt es schon herunter (Klicks und Tasten gelten sofort dem Spiel) */
+  @media (prefers-reduced-motion:no-preference){
+    #ov.menue{transition:opacity .24s ease-out,display .24s allow-discrete}
+    #ov.menue[hidden]{opacity:0;pointer-events:none}
+    #ov.menue[hidden] *{pointer-events:none}
+    .rw-pause,.rw-touch{animation:rw-ein .3s .15s ease-out backwards}
+  }
+  @keyframes rw-ein{from{opacity:0}}
   /* Online als eigene Zeile im Menü (Symbol im blauen Quadrat wie in den Einstellungen) */
   .online-liste{margin-top:24px}
   .online-zeile .a-symbol{color:#fff;background:var(--a-blau);border-radius:7px;padding:4px}
@@ -293,6 +301,7 @@ let touchGeraet = () => Finger.aktiv();
 let scale = 1, dpr = 1;
 function resize() {
   dpr = window.devicePixelRatio || 1;
+  if (Apfel.guete.stufe) dpr = Math.min(dpr, Apfel.guete.stufe > 1 ? 1 : 1.5);   // Gerät kommt nicht nach: weniger Pixel
   scale = Math.min(innerWidth / W, innerHeight / H);
   cv.style.width = W * scale + 'px'; cv.style.height = H * scale + 'px';
   cv.width = Math.round(W * scale * dpr); cv.height = Math.round(H * scale * dpr);
@@ -364,8 +373,8 @@ addEventListener('keydown', e => {
     fokus = e.target.closest && e.target.closest('a,button'), startKey = (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') && !(fokus && fokus.id !== 'go' && fokus.matches(':focus-visible'));
   if (state === 'lobby') { if (e.code === 'Escape') backToMenu(); return; }
   if (state === 'menu') {
-    if (!UI_NEU && (e.code === 'Digit1' || e.code === 'Digit2')) { setMap(Object.keys(MAPS)[+e.code.slice(-1) - 1]); SFX.click(); showCard('menu'); return; }
-    if (!UI_NEU && e.code === 'KeyC') { setOpp(OPPS[(OPPS.indexOf(opp) + 1) % OPPS.length]); SFX.click(); showCard('menu'); return; }
+    if (!UI_NEU && (e.code === 'Digit1' || e.code === 'Digit2')) { setMap(Object.keys(MAPS)[+e.code.slice(-1) - 1]); SFX.click(); wahlZeigen('menu'); return; }
+    if (!UI_NEU && e.code === 'KeyC') { setOpp(OPPS[(OPPS.indexOf(opp) + 1) % OPPS.length]); SFX.click(); wahlZeigen('menu'); return; }
     if (!UI_NEU && e.code === 'KeyO') { openOnline(); return; }
     if (startKey) { e.preventDefault(); startMatch(); }
     return;
@@ -459,8 +468,12 @@ function kartenKnopf(el, f) {
 
 // ================== Spielzustand ==================
 let state = 'menu', players = [], bullets = [], parts = [], splats = [], pickups = [], texts = [];
+const DT = 1 / 120;   // fester Rechenschritt; acc = Rest, der noch nicht gerechnet ist
+let acc = 0;
 let hitstop = 0, shake = 0, time = 0, countT = 0, overT = 0, winner = -1, pickT = 0, burstN = 0;
 const cam = { x: W / 2, y: H / 2, z: 1 };
+// Nur Darstellung: Wellen (Rauswurf, Wiedereinstieg, Waffe), Auftakt nach dem Start (1 → 0), Zeit seit dem Sieg
+let wellen = [], auftakt = 0, siegT = 0;
 
 const solidUnder = x => M.solids.find(s => x >= s.x && x <= s.x + s.w) || M.solids[0];
 function mkPlayer(i) {
@@ -469,11 +482,14 @@ function mkPlayer(i) {
     ground: s, coyote: 0, buf: 0, jumps: 1, jumping: false, dropT: 0, dropReq: false,
     pct: 0, shown: 0, stocks: T.stocks, wpn: 'schubser', ammo: WPN.schubser.mag, reload: 0, cd: 0, stun: 0, inv: 0,
     burst: -1, burstHits: 0, ai: i === 1 && vsAI() ? newAi() : null,
-    dead: false, respawnT: 0, land: 0, stretch: 0, recoilT: 0, flash: 0, trailT: 0, blink: Math.random() * 3 };
+    dead: false, respawnT: 0, land: 0, stretch: 0, recoilT: 0, flash: 0, trailT: 0, blink: Math.random() * 3,
+    // nur Darstellung: gezeichneter Ort, Blickrichtung und Zielwinkel weich, Prozentzahl hüpft, Leben platzt, Wiedereinstieg
+    zx: x, zy: s.y - T.r, vorX: x, vorY: s.y - T.r, fx: 0, fy: 0, blick: i ? -1 : 1, ziel: 0, hupf: 0, lebT: 0, ein: 0, weg: 0 };
 }
 function startMatch() {
   players = [mkPlayer(0), mkPlayer(1)];
-  bullets = []; parts = []; splats = []; pickups = []; texts = [];
+  bullets = []; parts = []; splats = []; pickups = []; texts = []; wellen = [];
+  acc = 0; auftakt = 1; siegT = 0;
   hitstop = 0; shake = 0; winner = -1; pickT = T.pickupFirst;
   state = 'count'; countT = 2.4; ov.hidden = true;
   updateCam(1, true);
@@ -484,12 +500,15 @@ function backToMenu() { if (net) teardown(); state = 'menu'; M = MAPS[mapKey]; s
 
 function respawn(p) {
   Object.assign(p, { x: M.respawn.x, y: M.respawn.y, vx: 0, vy: 0, dead: false, pct: 0, shown: 0, stun: 0, inv: T.inv,
-    wpn: 'schubser', ammo: WPN.schubser.mag, reload: 0, ground: null, jumps: 1, jumping: false });
+    wpn: 'schubser', ammo: WPN.schubser.mag, reload: 0, ground: null, jumps: 1, jumping: false, vorX: M.respawn.x, vorY: M.respawn.y });
+  emit('rein', p.x, p.y, p.i);
   if (p.ai) p.ai = newAi();
 }
 
 // ================== Kamera ==================
-// Kleine Arena: steht still. Große Arena: folgt beiden Spielern und zoomt so weit raus wie nötig.
+// Kleine Arena: steht still. Große Arena: folgt beiden Spielern und zoomt so weit raus wie nötig. Zwei Stufen hintereinander
+// (erst das Ziel, dann die Kamera): so fährt sie auch weich an, wenn einer rausfliegt. Nach dem Sieg rückt sie an den Sieger heran.
+const camZiel = { x: W / 2, y: H / 2, z: 1 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function updateCam(dt, snap = false) {
   const fitZ = Math.min(W / M.w, H / M.h);
@@ -497,18 +516,21 @@ function updateCam(dt, snap = false) {
   if (fitZ < 0.999) {
     const live = players.filter(p => !p.dead && Number.isFinite(p.x) && Number.isFinite(p.y));
     if (live.length) {
-      const xs = live.map(p => clamp(p.x, 0, M.w)), ys = live.map(p => clamp(p.y, 0, M.h));
+      const xs = live.map(p => clamp(snap ? p.x : p.zx, 0, M.w)), ys = live.map(p => clamp(snap ? p.y : p.zy, 0, M.h));
       const x0 = Math.min(...xs) - 260, x1 = Math.max(...xs) + 260, y0 = Math.min(...ys) - 280, y1 = Math.max(...ys) + 120;
       z = clamp(Math.min(W / Math.max(x1 - x0, 900), H / Math.max(y1 - y0, 520)), fitZ, 1);
       cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
     } else { z = cam.z; cx = cam.x; cy = cam.y; }
   }
-  const k = snap ? 1 : Math.min(1, dt * 3);
-  cam.z += (z - cam.z) * k;
+  const w = winner >= 0 && players[winner];
+  if (w && !w.dead && !snap && !Apfel.ruhig()) { z = Math.max(z, fitZ) * 1.22; cx = w.zx; cy = w.zy - 40; }
+  const k1 = snap ? 1 : 1 - Math.exp(-dt / 0.12), k2 = snap ? 1 : 1 - Math.exp(-dt / 0.2);
+  camZiel.z += (z - camZiel.z) * k1; camZiel.x += (cx - camZiel.x) * k1; camZiel.y += (cy - camZiel.y) * k1;
+  cam.z += (camZiel.z - cam.z) * k2;
   const vw = W / cam.z, vh = H / cam.z;
-  cx = vw >= M.w ? M.w / 2 : clamp(cx, vw / 2, M.w - vw / 2);
-  cy = vh >= M.h ? M.h / 2 : clamp(cy, vh / 2, M.h - vh / 2);
-  cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k;
+  cx = vw >= M.w ? M.w / 2 : clamp(camZiel.x, vw / 2, M.w - vw / 2);
+  cy = vh >= M.h ? M.h / 2 : clamp(camZiel.y, vh / 2, M.h - vh / 2);
+  cam.x += (cx - cam.x) * k2; cam.y += (cy - cam.y) * k2;
 }
 const view = () => { const hw = W / 2 / cam.z, hh = H / 2 / cam.z; return { x0: cam.x - hw, x1: cam.x + hw, y0: cam.y - hh, y1: cam.y + hh }; };
 const toScreen = (x, y) => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2];
@@ -524,7 +546,7 @@ function shoot(p) {
   for (let k = 0; k < w.pellets; k++) {
     const a = aim + (w.pellets > 1 ? (k / (w.pellets - 1) - 0.5) * w.spread + (Math.random() - 0.5) * 0.06 : 0);
     const spd = w.spd * (w.pellets > 1 ? 0.85 + Math.random() * 0.3 : 1);
-    bullets.push({ x: mx, y: my, vx: dir * Math.cos(a) * spd, vy: Math.sin(a) * spd, owner: p.i, life: w.life * (w.pellets > 1 ? 0.8 + Math.random() * 0.4 : 1),
+    bullets.push({ x: mx, y: my, vorX: mx, vorY: my, vx: dir * Math.cos(a) * spd, vy: Math.sin(a) * spd, owner: p.i, life: w.life * (w.pellets > 1 ? 0.8 + Math.random() * 0.4 : 1),
       w: p.wpn, dmg: w.dmg, kb: w.kb, kbStack: w.kbStack, bounces: w.bounces, bounced: 0, r: w.br, burst });
   }
   p.cd = w.cd; p.recoilT = 0.08;
@@ -687,7 +709,7 @@ function stepBullet(b, dt) {
 function spawnPickup() {
   const surf = [...M.solids, ...M.plats], s = surf[Math.floor(Math.random() * surf.length)];
   const x = s.x + 30 + Math.random() * (s.w - 60);
-  pickups.push({ x, y: s.y - 520, ty: s.y - 17, vy: 0, w: PICKUPS[Math.floor(Math.random() * PICKUPS.length)],
+  pickups.push({ x, y: s.y - 520, vorY: s.y - 520, ty: s.y - 17, vy: 0, w: PICKUPS[Math.floor(Math.random() * PICKUPS.length)],
     t: 0, life: T.pickupLife, landed: false, tilt: (Math.random() - 0.5) * 0.3 });
 }
 function stepPickups(dt) {
@@ -704,14 +726,21 @@ function stepPickups(dt) {
     for (const p of players) {
       if (p.dead || k.dead || Math.hypot(p.x - k.x, p.y - k.y) > p.r + 18) continue;
       p.wpn = k.w; p.ammo = WPN[k.w].mag; p.reload = 0; p.cd = 0.12; k.dead = true;
-      emit('sfx', 'pickup'); emit('say', p.x, p.y - p.r - 30, WPN[k.w].name, p.i);
+      emit('sfx', 'pickup'); emit('nimm', k.x, k.y, p.i); emit('say', p.x, p.y - p.r - 30, WPN[k.w].name, p.i);
     }
   }
   pickups = pickups.filter(k => !k.dead && k.life > 0);
 }
 
+// Vor jedem Schritt den Ort merken: gezeichnet wird zwischen dem vorigen und dem letzten Schritt (zeichenOrte)
+function merkeOrte() {
+  for (const p of players) { p.vorX = p.x; p.vorY = p.y; }
+  for (const b of bullets) { b.vorX = b.x; b.vorY = b.y; }
+  for (const k of pickups) k.vorY = k.y;
+}
 function step(dt) {
   time += dt;
+  merkeOrte();
   if (hitstop > 0) { hitstop -= dt; return; }
   for (const p of players) stepPlayer(p, dt);
   // Die beiden schieben sich sanft auseinander
@@ -723,17 +752,56 @@ function step(dt) {
   for (const bl of bullets) stepBullet(bl, dt);
   bullets = bullets.filter(b => !b.dead);
   stepPickups(dt);
-  stepFx(dt);
 }
-// Nur Optik (Partikel, Kleckse, Schriftzüge, angezeigte Prozent): läuft auch beim Online-Freund, der sonst nichts rechnet
+// Nur Optik (Partikel, Kleckse, Schriftzüge, angezeigte Prozent): einmal je Bild mit der echten Zeit, auch beim Online-Freund,
+// der sonst nichts rechnet
 function stepFx(dt) {
-  for (const q of parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += q.g * dt; q.vx *= Math.exp(-3 * dt); q.life -= dt; }
-  parts = parts.filter(q => q.life > 0);
+  const brems = Math.exp(-3 * dt);
+  let n = 0;
+  for (const q of parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += q.g * dt; q.vx *= brems; q.life -= dt; if (q.life > 0) parts[n++] = q; }
+  parts.length = n;
+  if (wellen.length) { for (const w of wellen) w.t += dt; wellen = wellen.filter(w => w.t < w.dauer); }
   for (const s of splats) s.t += dt;
   splats = splats.filter(s => s.t < 4);
   for (const t of texts) { t.t += dt; t.y -= 40 * dt; }
   texts = texts.filter(t => t.t < 1.1);
-  for (const p of players) p.shown += (p.pct - p.shown) * Math.min(1, dt * 14);
+  for (const p of players) {
+    p.shown = Apfel.weich(p.shown, p.pct, dt, 0.07);
+    p.blick = Apfel.weich(p.blick, p.face, dt, 0.035); p.ziel = Apfel.weich(p.ziel, p.dn ? T.aimDown : 0, dt, 0.035);
+    p.hupf = Math.max(0, p.hupf - dt * 4); p.lebT = Math.max(0, p.lebT - dt * 1.8); p.ein = Math.max(0, p.ein - dt * 3.2); p.weg = Math.max(0, p.weg - dt);
+  }
+}
+
+// ================== Gezeichneter Ort ==================
+// Gerechnet wird in festen Schritten (120 je Sekunde), gezeichnet, wann der Bildschirm will. Auf 144 Hz fiele sonst in jedes
+// sechste Bild kein Schritt und alles ruckte. Hier rechnet, also Gastgeber und offline: zwischen den letzten beiden Schritten
+// mischen. Beim Online-Freund: die Zeit seit dem Schnappschuss mit der Geschwindigkeit weiterführen (keine Verzögerung);
+// was der nächste Schnappschuss anders sagt, wird in wenigen Bildern ausgeglichen (fx, fy).
+const VORAUS = 0.06;   // höchstens so weit (s) über den letzten Schnappschuss hinaus
+function zeichenOrte(dt, now) {
+  if (net && net.role === 'client') return gastOrte(dt, now);
+  const a = state === 'play' ? clamp(acc / DT, 0, 1) : 1;
+  for (const p of players) { p.zx = p.vorX + (p.x - p.vorX) * a; p.zy = p.vorY + (p.y - p.vorY) * a; }
+  for (const b of bullets) { b.zx = b.vorX + (b.x - b.vorX) * a; b.zy = b.vorY + (b.y - b.vorY) * a; }
+  for (const k of pickups) k.zy = k.vorY + (k.y - k.vorY) * a;
+}
+const gastAlter = now => state !== 'play' || net.steht ? 0 : clamp((now - net.uhr - net.simZeit) / 1000, 0, VORAUS);
+function gastOrte(dt, now) {
+  const t = gastAlter(now), k = Math.exp(-dt / 0.045);
+  for (const p of players) {
+    p.fx *= k; p.fy *= k;
+    const [x, y] = gastOrt(p, t);
+    p.zx = x + p.fx; p.zy = y + p.fy;
+  }
+  for (const b of bullets) { b.zx = b.x + b.vx * t; b.zy = b.y + b.vy * t; if (b.bounces) { b.zx = clamp(b.zx, 0, M.w); b.zy = Math.max(0, b.zy); } }
+  for (const q of pickups) q.zy = q.landed ? q.y : Math.min(q.ty, q.y + 1400 * q.t * t);
+}
+// weitergeführter Ort eines Spielers, ohne durch den Boden unter ihm zu sinken
+function gastOrt(p, t) {
+  if (p.dead || !t) return [p.x, p.y];
+  let y = p.y + p.vy * t;
+  if (p.vy > 0) { const s = surfaceBelow(p.x, p.y + p.r); if (s) y = Math.min(y, s.y - p.r); }
+  return [p.x + p.vx * t, y];
 }
 
 // ================== Computergegner ==================
@@ -877,9 +945,11 @@ const pcol = i => C.pc[i] || C.ink;
 const FX = {
   sfx: (k, a) => { if (Object.prototype.hasOwnProperty.call(SFX, k)) SFX[k](a); },
   shoot: (x, y, dir, n) => { for (let k = 0; k < 4 + Math.min(n, 8); k++) puff(x, y, dir * (120 + R() * 160), (R() - 0.5) * 140, 0.15, 2.5, C.ink); },
-  hit: (x, y, dir, i) => { for (let k = 0; k < 10; k++) puff(x, y, dir * (80 + R() * 260), (R() - 0.6) * 300, 0.35, 3.5, pcol(i)); },
+  hit: (x, y, dir, i) => { if (players[i]) players[i].hupf = 1; for (let k = 0; k < 10; k++) puff(x, y, dir * (80 + R() * 260), (R() - 0.6) * 300, 0.35, 3.5, pcol(i)); },
   ko: (x, y, i, r, seed) => {
     splats.push({ x, y, i, t: 0, seed, r });
+    wellen.push({ x, y, i, t: 0, dauer: 0.55, von: 20, bis: 190 });
+    if (players[i]) { players[i].lebT = 1; players[i].weg = 1.2; }
     for (let k = 0; k < 26; k++) {
       const a = Math.atan2(cam.y - y, cam.x - x) + (R() - 0.5) * 2.2, s = 200 + R() * 700;
       puff(x, y, Math.cos(a) * s, Math.sin(a) * s, 0.6, 3 + R() * 5, pcol(i));
@@ -890,6 +960,8 @@ const FX = {
   spark: (x, y, dir) => { for (let k = 0; k < 5; k++) puff(x, y, -dir * R() * 200, (R() - 0.5) * 240, 0.2, 2, C.ink); },
   bounce: (x, y, i) => { SFX.bounce(); for (let k = 0; k < 3; k++) puff(x, y, (R() - 0.5) * 160, (R() - 0.5) * 160, 0.18, 2, pcol(i), 0); },
   drop: (x, y) => { SFX.drop(); for (let k = 0; k < 5; k++) puff(x + (R() - 0.5) * 30, y, (R() - 0.5) * 160, -R() * 60, 0.25, 2, C.muted, 300); },
+  rein: (x, y, i) => { if (players[i]) { players[i].ein = 1; players[i].weg = 0; } wellen.push({ x, y, i, t: 0, dauer: 0.5, von: 70, bis: 16 }); },
+  nimm: (x, y, i) => wellen.push({ x, y, i, t: 0, dauer: 0.32, von: 14, bis: 46 }),
   trail: (x, y, r, i) => puff(x, y, 0, 0, 0.4, r * 0.55, pcol(i), 0),
   say: (x, y, txt, c) => texts.push({ x, y, txt: String(txt).slice(0, 30), c, t: 0 }),
 };
@@ -966,29 +1038,52 @@ function wpnGlyph(w, x, y, s, col) {
   g.stroke(); g.restore();
 }
 
+// Wellen: ein Ring, der sich öffnet (Rauswurf, Waffe genommen) oder schließt (Wiedereinstieg)
+function drawWellen() {
+  for (const w of wellen) {
+    const f = w.t / w.dauer, r = w.von + (w.bis - w.von) * (1 - (1 - f) ** 3);
+    g.globalAlpha = 0.7 * (1 - f); g.lineWidth = 2 + 6 * (1 - f); g.strokeStyle = pcol(w.i);
+    g.beginPath(); g.arc(w.x, w.y, r, 0, 7); g.stroke();
+  }
+  // Wer gerade draußen ist: am Einstieg läuft ein Ring, bis er wieder da ist
+  g.lineCap = 'round';
+  for (const p of players) if (p.dead && p.weg > 0 && p.stocks > 0 && winner < 0) {
+    g.globalAlpha = 0.55; g.lineWidth = 4; g.strokeStyle = C.pc[p.i];
+    g.beginPath(); g.arc(M.respawn.x + (p.i ? 1 : -1) * (players[1 - p.i].dead ? 30 : 0), M.respawn.y, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.weg / 1.2)); g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+
 function drawPickups() {
   for (const k of pickups) {
-    if (k.life < 3 && Math.sin(k.t * 20) > 0.4) continue;
-    const bob = k.landed ? Math.sin(k.t * 3) * 2 : 0;
-    g.save(); g.translate(k.x, k.y + bob); g.rotate(k.tilt + (k.landed ? 0 : Math.sin(k.t * 9) * 0.25));
+    const bob = k.landed ? Math.sin(k.t * 3) * 2 : 0, y = k.zy + bob;
+    // fällt ein: blendet auf; gleich weg: pulsiert weich
+    g.save(); g.globalAlpha = Math.min(1, k.t * 5) * (k.life < 3 ? 0.6 + 0.4 * Math.cos(k.t * 14) : 1);
+    g.translate(k.x, y); g.rotate(k.tilt + (k.landed ? 0 : Math.sin(k.t * 9) * 0.25));
     g.fillStyle = C.sheet; g.strokeStyle = C.ink; g.lineWidth = 2;
     g.beginPath(); g.roundRect(-16, -16, 32, 32, 5); g.fill(); g.stroke();
+    g.setTransform(tief.a, tief.b, tief.c, tief.d, tief.e, tief.f);
+    wpnGlyph(k.w, k.x, y, 1, C.ink);
     g.restore();
-    wpnGlyph(k.w, k.x, k.y + bob, 1, C.ink);
   }
 }
 
 function drawPlayer(p) {
   if (p.dead) return;
-  if (p.inv > 0 && Math.sin(time * 30) > 0.3) return;
-  const col = p.flash > 0 ? C.ink : C.pc[p.i];
+  const col = p.flash > 0 ? C.ink : C.pc[p.i], ruhig = Apfel.ruhig();
+  // Der Sieger hüpft dreimal, wenn er steht
+  const hopp = siegT > 0 && siegT < 1.35 && winner === p.i && Math.abs(p.vy) < 1 && !ruhig ? Math.abs(Math.sin(siegT / 0.45 * Math.PI)) : 0;
   // Strecken beim Springen, Plattdrücken beim Landen
-  const sq = 1 + p.stretch * 0.18 - p.land * 0.28, sx = 1 / Math.sqrt(Math.max(0.5, sq)), sy = sq;
-  g.save(); g.translate(p.x, p.y + p.r * (1 - sy));
+  const sq = 1 + p.stretch * 0.18 - p.land * 0.28 + hopp * 0.12, sx = 1 / Math.sqrt(Math.max(0.5, sq)), sy = sq;
+  g.save();
+  // unverwundbar nach dem Wiedereinstieg: pulsiert weich; dabei wächst er herein
+  if (p.inv > 0 && state !== 'over') g.globalAlpha = ruhig ? 0.6 : 0.62 + 0.38 * Math.cos(time * 22) * Math.min(1, p.inv * 2);
+  g.translate(p.zx, p.zy + p.r * (1 - sy) - hopp * 34);
+  if (p.ein > 0 && !ruhig) { const w = 1 - p.ein ** 3; g.scale(w, w); }
   // Waffe: Form je nach Art, zeigt schräg nach unten, wenn man so zielt
-  const rec = p.recoilT > 0 ? -4 : 0, aim = p.dn ? T.aimDown : 0;
+  const rec = p.recoilT > 0 ? -7 * p.recoilT / 0.08 : 0, aim = p.ziel;
   const gun = { schubser: [22, 8], abprall: [34, 6], puster: [20, 12] }[p.wpn];
-  g.save(); g.scale(p.face, 1); g.rotate(aim);
+  g.save(); g.scale(Math.abs(p.blick) < 0.15 ? 0.15 * p.face : p.blick, 1); g.rotate(aim);
   g.fillStyle = C.ink;
   g.beginPath(); g.roundRect(p.r - 8 + rec, -gun[1] / 2 + 2, gun[0], gun[1], 2); g.fill();
   if (p.wpn !== 'schubser') { g.fillStyle = C.pc[p.i]; g.fillRect(p.r - 2 + rec, -gun[1] / 2 + 3.5, 6, gun[1] - 3); }
@@ -998,7 +1093,7 @@ function drawPlayer(p) {
   g.fillStyle = col; g.fill();
   g.lineWidth = 2.5; g.strokeStyle = C.ink; g.stroke();
   // Augen schauen in Laufrichtung; nach einem Treffer: Kreuze
-  const ex = p.face * 5;
+  const ex = p.blick * 5;
   if (p.stun > 0) {
     g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.lineCap = 'round';
     for (const o of [-6, 6]) { g.beginPath(); g.moveTo(ex + o - 3, -7); g.lineTo(ex + o + 3, -1); g.moveTo(ex + o + 3, -7); g.lineTo(ex + o - 3, -1); g.stroke(); }
@@ -1006,7 +1101,7 @@ function drawPlayer(p) {
     const blink = (time + p.blink) % 3.2 < 0.1;
     for (const o of [-6, 6]) {
       g.fillStyle = '#fff'; g.beginPath(); g.ellipse(ex + o, -4, 4.2, blink ? 0.8 : 5.4, 0, 0, 7); g.fill();
-      if (!blink) { g.fillStyle = '#1f1b16'; g.beginPath(); g.arc(ex + o + p.face * 1.6, -3 + aim * 3, 2.3, 0, 7); g.fill(); }
+      if (!blink) { g.fillStyle = '#1f1b16'; g.beginPath(); g.arc(ex + o + p.blick * 1.6, -3 + aim * 3, 2.3, 0, 7); g.fill(); }
     }
   }
   g.restore();
@@ -1015,11 +1110,11 @@ function drawPlayer(p) {
   const mag = WPN[p.wpn].mag;
   if (p.reload > 0) {
     g.strokeStyle = C.ink; g.lineWidth = 2.5;
-    g.beginPath(); g.arc(p.x, p.y - p.r - 14, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.reload / WPN.schubser.reload)); g.stroke();
+    g.beginPath(); g.arc(p.zx, p.zy - p.r - 14, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.reload / WPN.schubser.reload)); g.stroke();
   } else {
     g.fillStyle = p.wpn === 'schubser' ? C.ink : C.pc[p.i];
     const rr = p.wpn === 'schubser' ? 2 : 2.8;
-    for (let k = 0; k < p.ammo; k++) { g.beginPath(); g.arc(p.x - (mag - 1) * 3.5 + k * 7, p.y - p.r - 12, rr, 0, 7); g.fill(); }
+    for (let k = 0; k < p.ammo; k++) { g.beginPath(); g.arc(p.zx - (mag - 1) * 3.5 + k * 7, p.zy - p.r - 12, rr, 0, 7); g.fill(); }
   }
   g.restore();
 }
@@ -1028,11 +1123,11 @@ function drawBullets() {
   for (const b of bullets) {
     const sp = Math.hypot(b.vx, b.vy) || 1, tl = b.w === 'puster' ? 14 : 26;
     g.strokeStyle = C.ink; g.lineCap = 'round';
-    g.globalAlpha = 0.25; g.lineWidth = b.r * 0.6; g.beginPath(); g.moveTo(b.x - b.vx / sp * tl, b.y - b.vy / sp * tl); g.lineTo(b.x, b.y); g.stroke();
+    g.globalAlpha = 0.25; g.lineWidth = b.r * 0.6; g.beginPath(); g.moveTo(b.zx - b.vx / sp * tl, b.zy - b.vy / sp * tl); g.lineTo(b.zx, b.zy); g.stroke();
     g.globalAlpha = 1; g.fillStyle = C.pc[b.owner]; g.lineWidth = b.r > 4 ? 2 : 1.2;
-    g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill(); g.stroke();
+    g.beginPath(); g.arc(b.zx, b.zy, b.r, 0, 7); g.fill(); g.stroke();
     // Abprall-Kugel: ein Ring pro übrigem Abprall
-    if (b.bounces) for (let k = 0; k < b.bounces - b.bounced; k++) { g.lineWidth = 1; g.globalAlpha = 0.5; g.beginPath(); g.arc(b.x, b.y, b.r + 3 + k * 3, 0, 7); g.stroke(); }
+    if (b.bounces) for (let k = 0; k < b.bounces - b.bounced; k++) { g.lineWidth = 1; g.globalAlpha = 0.5; g.beginPath(); g.arc(b.zx, b.zy, b.r + 3 + k * 3, 0, 7); g.stroke(); }
     g.globalAlpha = 1;
   }
 }
@@ -1047,14 +1142,16 @@ function drawParts() {
 
 function drawTexts() {
   g.font = '700 22px ' + Apfel.SCHRIFT; g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (const t of texts) { g.globalAlpha = Math.min(1, (1.1 - t.t) * 3); g.fillStyle = t.c === 'm' ? C.muted : pcol(t.c); g.fillText(t.txt, t.x, t.y); }
+  for (const t of texts) { g.globalAlpha = Math.min(1, (1.1 - t.t) * 3); g.fillStyle = t.c === 'm' ? C.muted : pcol(t.c);
+    const w = Math.min(1, t.t / 0.14), gr = Apfel.ruhig() ? 1 : 0.5 + 0.5 * w + 0.18 * Math.sin(w * Math.PI);   // springt auf
+    g.save(); g.translate(t.x, t.y); g.scale(gr, gr); g.fillText(t.txt, 0, 0); g.restore(); }
   g.globalAlpha = 1;
 }
 
 // Wer außerhalb des Bildes ist, bleibt als Pfeil am Rand sichtbar (Bildschirmkoordinaten)
 function drawOffscreen(p) {
   if (p.dead) return;
-  const [sx, sy] = toScreen(p.x, p.y), m = 22;
+  const [sx, sy] = toScreen(p.zx, p.zy), m = 22;
   if (sx > -p.r && sx < W + p.r && sy > -p.r && sy < H + p.r) return;
   const x = clamp(sx, m, W - m), y = clamp(sy, m, H - m), a = Math.atan2(sy - y, sx - x);
   g.save(); g.translate(x, y); g.rotate(a);
@@ -1066,20 +1163,29 @@ function drawOffscreen(p) {
 // Mit dem Finger liegt der Punktestand oben (unten sind die Daumen), auf kleinen Handys hochkant etwas größer
 const hudGross = () => clamp(0.62 / scale, 1, 1.7);
 function drawHud() {
-  const oben = touchGeraet(), gross = oben ? hudGross() : 1;
+  const oben = touchGeraet(), gross = oben ? hudGross() : 1, ruhig = Apfel.ruhig();
+  // Auftakt: die Anzeigen gleiten vom nächsten Rand herein
+  const rein = ruhig ? 0 : auftakt ** 3 * (oben ? -150 : 150);
   players.forEach((p, i) => {
     const cx = 170 * (i ? 1 : -1), cy = 0;
-    g.save(); g.translate(W / 2, oben ? 10 + 56 * gross : 660); g.scale(gross, gross); g.globalAlpha = p.dead && p.stocks <= 0 ? 0.35 : 1;
+    g.save(); g.translate(W / 2, (oben ? 10 + 56 * gross : 660) + rein); g.scale(gross, gross); g.globalAlpha = p.dead && p.stocks <= 0 ? 0.35 : 1;
     // Anzeige als Glas-Kapsel über dem Spiel
     Apfel.glas(g, cx - 94, cy - 56, 204, 94, 30);
     g.fillStyle = C.pc[i];
     g.beginPath(); g.arc(cx - 62, cy - 6, 14, 0, 7); g.fill();
     // Prozent: wird mit steigendem Wert heißer und zittert beim Treffer
     const v = Math.round(p.shown), heat = Math.min(1, p.pct / 140);
-    const jit = p.flash > 0 ? (Math.random() - 0.5) * 6 : 0;
+    const jit = p.flash > 0 && !ruhig ? (Math.random() - 0.5) * 6 : 0;
     g.font = '700 44px ' + Apfel.SCHRIFT; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     g.fillStyle = mix(C.ink, C.hot, heat);
-    g.fillText(v + '%', cx - 38 + jit, cy + 12 + jit);
+    // beim Treffer springt die Zahl auf und federt zurück
+    const h = ruhig ? 0 : p.hupf * p.hupf * 0.34;
+    g.save(); g.translate(cx - 38 + jit, cy + 12 + jit); g.scale(1 + h, 1 + h); g.fillText(v + '%', 0, 0); g.restore();
+    // verlorenes Leben: der Punkt platzt als Ring auf
+    if (p.lebT > 0 && !ruhig) {
+      g.save(); g.globalAlpha *= p.lebT; g.lineWidth = 3 * p.lebT; g.strokeStyle = C.pc[i];
+      g.beginPath(); g.arc(cx - 70 + p.stocks * 16, cy + 22, 5 + 18 * (1 - p.lebT ** 3), 0, 7); g.stroke(); g.restore();
+    }
     for (let k = 0; k < T.stocks; k++) {
       g.beginPath(); g.arc(cx - 70 + k * 16, cy + 22, 5, 0, 7);
       if (k < p.stocks) { g.fillStyle = C.pc[i]; g.fill(); }
@@ -1103,17 +1209,19 @@ function drawHud() {
 
 function drawCount() {
   if (state !== 'count' && !(state === 'play' && countT > -0.6)) return;
-  const n = Math.ceil(countT / 0.8), txt = countT > 0 ? String(n) : 'Los!';
-  const f = countT > 0 ? (countT % 0.8) / 0.8 : 1 + countT / 0.6;
-  g.save(); g.globalAlpha = Math.min(1, f * 2.5);
+  const n = Math.ceil(countT / 0.8), los = countT <= 0;
+  const f = los ? -countT / 0.6 : 1 - (countT - (n - 1) * 0.8) / 0.8;   // 0 → 1 je Zahl
+  // Zahl fällt von groß an ihren Platz und blendet am Ende aus, „Los!“ fliegt auf einen zu
+  const an = Math.min(1, f / 0.22), aus = clamp((1 - f) / 0.3, 0, 1), sanft = 1 - (1 - an) ** 3;
+  const gr = Apfel.ruhig() ? 1 : los ? 0.8 + 0.25 * sanft + 0.5 * f * f : 1.55 - 0.55 * sanft - 0.12 * (1 - aus);
+  g.save(); g.globalAlpha = an * aus;
   g.font = '700 150px ' + Apfel.SCHRIFT; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = C.ink; g.translate(W / 2, H / 2 - 120);
-  // Zoom nur ohne „Bewegung reduzieren“
-  if (!(window.Apfel && Apfel.ruhig && Apfel.ruhig())) g.scale(0.8 + f * 0.25, 0.8 + f * 0.25);
-  g.fillText(txt, 0, 0);
+  g.fillStyle = C.ink; g.translate(W / 2, H / 2 - 120); g.scale(gr, gr);
+  g.fillText(los ? 'Los!' : String(n), 0, 0);
   g.restore();
 }
 
+let tief = null;   // Abbildung der Welt auf die Zeichenfläche (für Teile, die sich nicht mitdrehen)
 function draw() {
   const base = dpr * scale;
   // Bei „Bewegung reduzieren“ kein Bildschirmwackeln
@@ -1121,9 +1229,13 @@ function draw() {
   const sx = wk ? (Math.random() - 0.5) * wk : 0, sy = wk ? (Math.random() - 0.5) * wk : 0;
   g.setTransform(base, 0, 0, base, 0, 0);
   g.save();
-  g.translate(W / 2 + sx, H / 2 + sy); g.scale(cam.z, cam.z); g.translate(-cam.x, -cam.y);
+  // Auftakt: die Arena rückt beim Start einen Hauch heran
+  const nah = cam.z * (1 + (Apfel.ruhig() ? 0 : 0.07 * auftakt ** 3));
+  g.translate(W / 2 + sx, H / 2 + sy); g.scale(nah, nah); g.translate(-cam.x, -cam.y);
+  tief = g.getTransform();
   drawPaper();
   drawSplats();
+  drawWellen();
   drawArena();
   drawPickups();
   drawParts();
@@ -1257,10 +1369,11 @@ function onNetData(m) {
 function sendSnap() {
   netSend({
     t: 's', st: state, ct: r2(countT), wn: winner, mp: mapKey, sh: r1(shake),
+    z: r1(last - acc * 1000), hs: hitstop > 0 ? 1 : 0,   // Zeitpunkt dieses Schritts und ob das Bild gerade kurz steht: damit der Freund weiterführen kann
     P: players.map(p => [r1(p.x), r1(p.y), r1(p.vx), r1(p.vy), p.face, r1(p.pct), p.stocks, p.wpn, p.ammo, r2(Math.max(0, p.reload)),
       r2(Math.max(0, p.stun)), r2(Math.max(0, p.inv)), p.dead ? 1 : 0, r2(p.land), r2(p.stretch), p.recoilT > 0 ? 1 : 0, p.flash > 0 ? 1 : 0, p.dn ? 1 : 0]),
     B: bullets.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), b.owner, b.w, b.bounces - b.bounced]),
-    K: pickups.map(k => [r1(k.x), r1(k.y), k.w, r1(k.life), k.landed ? 1 : 0, r2(k.tilt), r1(k.t)]),
+    K: pickups.map(k => [r1(k.x), r1(k.y), k.w, r1(k.life), k.landed ? 1 : 0, r2(k.tilt), r1(k.t), r1(k.ty)]),
     E: netEvents,
   });
   netEvents = [];
@@ -1271,30 +1384,45 @@ const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.c
 function applySnap(m) {
   if (own(MAPS, m.mp) && M !== MAPS[m.mp]) { M = MAPS[m.mp]; players = []; const a = card.querySelector('#arena'); if (a) a.textContent = M.name; }   // Arena des Gastgebers (die eigene Wahl bleibt gespeichert)
   if (players.length !== 2) players = [mkPlayer(0), mkPlayer(1)];
-  const first = !net.gotSnap, prev = state;
+  const first = !net.gotSnap, prev = state, jetzt = performance.now();
   net.gotSnap = true;
+  // Uhr des Gastgebers: das schnellste Paket zählt (langsame kamen verspätet), wandert langsam mit
+  const z = Number.isFinite(m.z) ? m.z : jetzt, ab = jetzt - z;
+  net.uhr = first || !Number.isFinite(net.uhr) || Math.abs(ab - net.uhr) > 500 ? ab : ab < net.uhr ? ab : net.uhr + (ab - net.uhr) * 0.02;
+  net.simZeit = z; net.steht = !!m.hs;
   countT = num(m.ct); winner = m.wn === 0 || m.wn === 1 ? m.wn : -1; shake = Math.max(shake, clamp(num(m.sh), 0, 30));
   (Array.isArray(m.P) ? m.P : []).slice(0, 2).forEach((a, i) => {
     if (!Array.isArray(a)) return;
-    Object.assign(players[i], { x: num(a[0]), y: num(a[1]), vx: num(a[2]), vy: num(a[3]), face: a[4] === -1 ? -1 : 1, pct: num(a[5]),
+    const p = players[i], rueck = p.recoilT;
+    Object.assign(p, { x: num(a[0]), y: num(a[1]), vx: num(a[2]), vy: num(a[3]), face: a[4] === -1 ? -1 : 1, pct: num(a[5]),
       stocks: clamp(Math.round(num(a[6])), 0, T.stocks), wpn: own(WPN, a[7]) ? a[7] : 'schubser', ammo: clamp(Math.round(num(a[8])), 0, 6),
       reload: num(a[9]), stun: num(a[10]), inv: num(a[11]), dead: !!a[12], land: num(a[13]), stretch: num(a[14]),
-      recoilT: a[15] ? 0.05 : 0, flash: a[16] ? 0.1 : 0, dn: !!a[17] });
+      recoilT: a[15] ? (rueck > 0 ? rueck : 0.08) : 0, flash: a[16] ? 0.1 : 0, dn: !!a[17] });
   });
   bullets = (Array.isArray(m.B) ? m.B : []).filter(a => Array.isArray(a) && own(WPN, a[5]) && (a[4] === 0 || a[4] === 1)).slice(0, 200)
     .map(a => ({ x: num(a[0]), y: num(a[1]), vx: num(a[2]), vy: num(a[3]), owner: a[4], w: a[5], r: WPN[a[5]].br, bounces: clamp(num(a[6]), 0, 3), bounced: 0 }));
   pickups = (Array.isArray(m.K) ? m.K : []).filter(a => Array.isArray(a) && own(WPN, a[2])).slice(0, 4)
-    .map(a => ({ x: num(a[0]), y: num(a[1]), w: a[2], life: num(a[3]), landed: !!a[4], tilt: num(a[5]), t: num(a[6]) }));
+    .map(a => ({ x: num(a[0]), y: num(a[1]), w: a[2], life: num(a[3]), landed: !!a[4], tilt: num(a[5]), t: num(a[6]), ty: Number.isFinite(a[7]) ? a[7] : num(a[1]), zy: num(a[1]) }));
   for (const e of (Array.isArray(m.E) ? m.E : []).slice(0, 300)) {
     if (!Array.isArray(e) || !own(FX, e[0])) continue;
     try { FX[e[0]](...e.slice(1, 6)); } catch (err) {}
   }
   state = SNAP_STATES.includes(m.st) ? m.st : state;
+  // Was der neue Schnappschuss anders sagt als das Bild gerade zeigt, gleicht gastOrte weich aus; echte Sprünge gelten sofort
+  const alter = gastAlter(jetzt);
+  players.forEach((p, i) => {
+    const [x, y] = gastOrt(p, alter);
+    p.fx = p.zx - x; p.fy = p.zy - y;
+    if (first || p.dead || p.warTot || Math.hypot(p.fx, p.fy) > 130) p.fx = p.fy = 0;
+    p.warTot = p.dead;
+  });
+  for (const b of bullets) { b.zx = b.x; b.zy = b.y; }
   if (state !== prev || first) {
-    if (state === 'over') showCard('over');
+    if (state === 'count' && prev !== 'pause') { auftakt = 1; siegT = 0; }
+    if (state === 'over') { showCard('over'); feiern(); }
     else if (state === 'pause') showCard('pause');
     else ov.hidden = true;
-    if (first || prev === 'over') { splats = []; texts = []; updateCam(1, true); }
+    if (first || prev === 'over') { splats = []; texts = []; wellen = []; players.forEach(p => { p.zx = p.x; p.zy = p.y; p.shown = p.pct; }); updateCam(1, true); }
   }
 }
 let lastSnap = 0, lastPing = 0, lastIn = 0;
@@ -1347,8 +1475,15 @@ const zeigen = menue => { ov.className = menue ? 'menue' : 'dialog a-abdunkeln';
 // Karte einblenden; eine andere als zuletzt beginnt oben (das Menü war vielleicht gescrollt)
 let karteIst = '';
 function karteAuf(kind) {
+  const war = karteIst, zu = ov.hidden;
   ov.hidden = false;
   if (kind !== karteIst) { karteIst = kind; ov.scrollTop = 0; }
+  // Zurück ins Menü (aus Pause, Ende, Online): es blendet über dem Spiel auf; beim ersten Laden übernimmt der Seitenwechsel
+  if (kind === 'menu' && war && (zu || war !== 'menu') && !Apfel.ruhig() && !document.hidden) {
+    ov.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+    Apfel.auftritt([...card.children].filter(x => !x.matches('.a-leiste,.a-los')), { weg: 18, abstand: 30 });
+  }
+  if (kind === 'over') Apfel.auftritt(card.children, { start: 140, abstand: 55, weg: 12 });
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
 }
 const zurueck = (href, text) => `<a class="rw-zur" href="${href}" id="back">${Apfel.symbol('chevronLinks', 16)}${text}</a>`;
@@ -1410,6 +1545,19 @@ function menuHinterZeigen(an) {
 }
 // Spiel startet (Ebene verschwindet): Kopie weg
 new MutationObserver(() => { if (ov.hidden) menuHinterZeigen(false); }).observe(ov, { attributes: true, attributeFilter: ['hidden'] });
+// Sieg eines Menschen an diesem Gerät: Konfetti in seiner Farbe (gegen den Computer und online nur, wenn man selbst gewinnt)
+function feiern() {
+  if (winner < 0 || (net ? winner !== myIdx() : vsAI() && winner !== 0)) return;
+  Apfel.konfetti({ farben: [C.pc[winner], C.pc[winner], C.F.gelb, C.dark ? '#FFFFFF' : C.F.grau3] });
+}
+// Arena oder Gegner gewählt: nur das Häkchen und die Tabelle wechseln, die Karte bleibt stehen
+function wahlZeigen(kind) {
+  card.querySelectorAll('[data-map]').forEach(b => b.setAttribute('aria-pressed', b.dataset.map === mapKey));
+  card.querySelectorAll('[data-opp]').forEach(b => b.setAttribute('aria-pressed', b.dataset.opp === opp));
+  card.querySelectorAll('.rw-tabelle').forEach(x => { x.innerHTML = keyTable(); });
+  if (kind === 'menu') { letztesMenu = card.innerHTML; menuBuehne(); }
+}
+const menuBuehne = () => { players = [mkPlayer(0), mkPlayer(1)]; bullets = []; pickups = []; wellen = []; winner = -1; siegT = 0; updateCam(1, true); notice = ''; };
 function showCard(kind) {
   touchLoslassen();   // Karte über dem Spiel: kein Finger bleibt auf Laufen oder Schießen hängen
   menuHinterZeigen(kind === 'online' || kind === 'wait' || kind === 'joined');
@@ -1469,23 +1617,27 @@ function showCard(kind) {
   link('online', openOnline);
   link('tolobby', () => toLobby());
   link('leave', () => leaveOnline());
-  card.querySelectorAll('[data-map]').forEach(b => b.addEventListener('click', () => { setMap(b.dataset.map); SFX.click(); showCard(kind); card.querySelector(`[data-map="${mapKey}"]`).focus(); }));
-  card.querySelectorAll('[data-opp]').forEach(b => b.addEventListener('click', () => { setOpp(b.dataset.opp); SFX.click(); showCard('menu'); card.querySelector(`[data-opp="${opp}"]`).focus(); }));
+  card.querySelectorAll('[data-map]').forEach(b => b.addEventListener('click', () => { setMap(b.dataset.map); SFX.click(); wahlZeigen(kind); }));
+  card.querySelectorAll('[data-opp]').forEach(b => b.addEventListener('click', () => { setOpp(b.dataset.opp); SFX.click(); wahlZeigen('menu'); }));
   link('restart', startMatch);
   link('tomenu', () => { state = 'menu'; showCard('menu'); });
-  if (kind === 'menu') { players = [mkPlayer(0), mkPlayer(1)]; bullets = []; pickups = []; updateCam(1, true); notice = ''; }
+  if (kind === 'menu') menuBuehne();
 }
 
 // ================== Schleife ==================
-const DT = 1 / 120;
-let last = performance.now(), acc = 0;
+let last = performance.now();
 // drawIt = false: Gastgeber-Tab im Hintergrund, die Tasten des Freundes treiben das Spiel ohne Zeichnen weiter
 function tick(now, drawIt = true) {
   const dt = clamp((now - last) / 1000, 0, 0.05); last = Math.max(last, now);
   if (net && net.role === 'client') {
     // Der Freund rechnet nichts selbst: nur Uhr, Optik und Kamera; alles andere kommt mit dem Schnappschuss
     time += dt;
-    if (net.gotSnap) { stepFx(dt); updateCam(dt); }
+    if (net.gotSnap && state !== 'pause') {
+      if (state === 'count' || state === 'play') countT -= dt;   // zwischen den Paketen läuft der Countdown weiter
+      for (const p of players) { p.recoilT -= dt; p.stretch = Math.max(0, p.stretch - dt * 3); p.land = Math.max(0, p.land - dt * 6); }
+      for (const k of pickups) k.t += dt;
+      zeichenOrte(dt, now); stepFx(dt); updateCam(dt);
+    }
   } else if (state === 'count' || state === 'play') {
     if (countT > -0.6) {
       const before = countT; countT -= dt;
@@ -1495,16 +1647,27 @@ function tick(now, drawIt = true) {
     if (state === 'play') {
       acc += dt;
       while (acc >= DT) { step(DT); acc -= DT; }
-      if (winner >= 0 && (overT -= dt) <= 0) { state = 'over'; emit('sfx', 'win'); showCard('over'); }
+      if (winner >= 0 && (overT -= dt) <= 0) { state = 'over'; emit('sfx', 'win'); showCard('over'); feiern(); }
+      if (hitstop <= 0) stepFx(dt);
     }
+    zeichenOrte(dt, now);
     updateCam(dt);
-  }
+  } else if (state === 'over') { time += dt; stepFx(dt); zeichenOrte(dt, now); updateCam(dt); }   // Welt steht, Partikel und Kamera laufen aus
+  else zeichenOrte(dt, now);
+  if (state === 'over') siegT += dt;
+  if (state !== 'pause') auftakt = Math.max(0, auftakt - dt / 0.7);
   shake = Math.max(0, shake - dt * 40);
   netTick(now);
   if (drawIt) draw();
 }
-let lastFrame = 0;
-function frame(now) { lastFrame = performance.now(); touchSync(); tick(now); requestAnimationFrame(frame); }
+let lastFrame = 0, vorBild = 0;
+function frame(now) {
+  lastFrame = performance.now();
+  const g0 = Apfel.guete.stufe;
+  if (Apfel.guete.melde(now - vorBild) !== g0) resize();
+  vorBild = now;
+  touchSync(); tick(now); requestAnimationFrame(frame);
+}
 showCard('menu');
 // Einladungslink: ?join=CODE tritt automatisch bei (wartet bis zu 5 Minuten auf den Gastgeber).
 // Startmenü (index.html): ?host=CODE eröffnet das Spiel mit genau dem Code, den der Freund schon hat.

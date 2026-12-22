@@ -261,4 +261,28 @@ test('Spielabend an einem Gerät: Namen, Farben und Sieger zu zweit; allein zäh
     G(`document.querySelector('input[name=mode][value="1"]').checked = true; startGame()`); ok(G(`pfPlaetze === null || !pfPlaetze[1] || pfPlaetze[1].name === null`), 'allein mit Abend-Namen');
   } finally { G(`Profil.geraetEnde(); toStart()`); }
 });
+// ---------- Bewegung ----------
+test('Ziehen ändert nur die Lage: dieselben Teile bleiben stehen, die Größe sitzt sofort', () => {
+  runde(1); G(`window.__teil = document.querySelector('.item.live'); setK(k * 1.05)`);
+  ok(G(`__teil === document.querySelector('.item.live')`), 'Bühne beim Ziehen neu aufgebaut');
+  ok(G(`__teil.getAttribute('transform').includes('scale(' + k + ')')`), 'Größe nicht direkt am Finger'); G(`toStart()`);
+});
+test('Auflösung: der Umriss wächst von der Schätzung zur echten Größe, die Punkte stehen am Ende richtig', () => {
+  runde(1); G(`cur.kMax = cur.kTrue * 3; setK(cur.kTrue * 0.5); lockIn()`);
+  if (!G(`bewegt()`)) return;   // „Bewegung reduzieren“ auf diesem Rechner
+  const mass = t => G(`(() => { enthBild(enth.t0 + ${t}); return +/scale\\(([\\d.e-]+)\\)/.exec(document.querySelector('.item.truth').getAttribute('transform'))[1] / cur.kTrue; })()`);
+  ok(Math.abs(mass(0) - 0.5) < 0.01, 'beginnt nicht bei der Schätzung'); const m = mass(650); ok(m > 0.55 && m < 0.98, 'wächst nicht: ' + m);
+  ok(Math.abs(mass(5000) - 1) < 1e-9, 'endet nicht bei der echten Größe'); ok(G(`enth === null`));
+  G(`next()`); eq(G(`[round, cur.phase, document.querySelector('#score b').dataset.w]`), [1, 'guess', '' + G(`totals[0]`)], 'Weiter mitten in der Bewegung');
+  G(`toStart()`);
+});
+test('Auflösung: schnell zum Ergebnis, hinter dem Endblatt steht sie fertig', () => {
+  runde(1); G(`cur.kMax = cur.kTrue * 3; setK(cur.kTrue * 0.5); lockIn(); show('end')`);
+  eq(G(`[teile.truth.style.opacity || '1', teile.pille.style.opacity || '1', teile.pille.lastElementChild.textContent === measure(cur.tar, cur.tar.size)]`), ['1', '1', true]); G(`toStart()`);
+});
+test('Neue Runde: das alte Paar gleitet als stille Kopie weg, das neue ist sofort bedienbar', () => {
+  runde(1); G(`lockIn(); next()`);
+  if (G(`bewegt()`)) ok(G(`!!document.querySelector('.stage .geist') && getComputedStyle(document.querySelector('.stage .geist')).pointerEvents === 'none'`), 'keine Kopie');
+  G(`lockIn()`); eq(G(`cur.phase`), 'reveal'); eq(G(`document.querySelectorAll('.stage .geist').length`), 0); G(`toStart()`);
+});
 test('aufräumen', () => { G(`net = null; mode = 1`); speicherLeeren(); });
