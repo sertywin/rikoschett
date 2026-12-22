@@ -45,7 +45,7 @@ Mit mehr als zwei Panzern fährt alle Plätze über die Menschen hinaus der Comp
 - **Schild:** Jeder startet mit einem, das bis zum ersten Treffer hält; danach ist man 1,5 Sekunden geschützt.
 - **Computer:** Sie sehen nicht weiter als ein Mensch auf seinem Ausschnitt, am Anfang lauern und sammeln sie und werden mit jeder Stufe der Zone angriffslustiger. Gemessen Computer gegen Computer: 50 bis 75 Sekunden je Runde, erster Abschuss nach rund 10 Sekunden.
 - **Ton und Wackeln** nur von dem, was in der Nähe passiert (`nah`). Sind alle Menschen ausgeschieden, läuft der Rest im Zeitraffer.
-- **Online** bis zu vier Menschen, den Rest fährt der Computer. Der Schnappschuss enthält zusätzlich die Zone (`Z`) und geht nur jedes zweite Bild raus, weil er doppelt so groß ist.
+- **Online** bis zu vier Menschen, den Rest fährt der Computer. Zu dritt und zu viert geht es über die Spiele-Lobby; gespielt wird, was der Gastgeber zuletzt im Rikoschett-Menü gewählt hat (gespeichert unter `rikoschett-wahl`). Der Schnappschuss enthält zusätzlich die Zone (`Z`) und geht nur jedes zweite Bild raus, weil er doppelt so groß ist.
 
 ## Eigener Panzer
 Nach jedem Einstieg (Rundenstart und Wiedereinstieg) ziehen sich zwei Ringe auf den eigenen Panzer zusammen, danach bleibt rund

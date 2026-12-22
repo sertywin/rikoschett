@@ -307,7 +307,7 @@
     <ul class="regeln a-liste">
       <li class="a-zeile"><span class="nr">1</span><span>Jeder setzt 5 bis 25 Chips und bekommt zwei Karten. Wer genau 21 hat, hat Blackjack.</span></li>
       <li class="a-zeile"><span class="nr">2</span><span>Alle ziehen gleichzeitig: Karte oder Stehen, bis keiner mehr will.</span></li>
-      <li class="a-zeile"><span class="nr">3</span><span>Dann schießt jeder verdeckt einem anderen seine niedrigste Karte zu. Kommt der über 21, bekommst du so viel, wie du gesetzt hast.</span></li>
+      <li class="a-zeile"><span class="nr">3</span><span>Dann schießt jeder verdeckt einem anderen seine niedrigste Karte zu. Kommt der über 21, bekommst du so viel, wie du gesetzt hast, höchstens aber seinen Einsatz. Treffen ihn mehrere, wird geteilt.</span></li>
       <li class="a-zeile"><span class="nr">4</span><span>Zum Schluss zieht der Dealer bis 17. Nach 10 Runden gewinnt, wer die meisten Chips hat.</span></li>
     </ul>
     <div id="goWrap" class="a-los"><button class="a-knopf" id="los" type="button">Los geht’s<kbd class="hide-sm">Enter</kbd></button></div>
@@ -612,11 +612,13 @@ function statusText(s, sp, i) {
   return NAMEN_STATUS[sp.status] || '';
 }
 
+// mehr als die übrigen Chips lässt sich nicht wählen; unter 5 Chips geht nur noch alles (dann ist jeder Knopf recht)
+const einsatzPasst = (b, chips) => chips >= 5 ? Math.min(b, Math.floor(chips / 5) * 5) : b;
 function aktion(s, sp, i, ich) {
   const darf = !T.vorbei && !T.busy && steuert(i) && entscheider(s).includes(i) && !T.gewaehlt[i];
   const hier = [];
   if (s.phase === 'einsatz' && darf && (T.modus !== 'geraet' || true)) {
-    const sel = T.auswahl.einsatz[i];
+    const sel = T.auswahl.einsatz[i] = einsatzPasst(T.auswahl.einsatz[i], sp.chips);
     for (const b of [5, 10, 15, 20, 25]) hier.push(`<button type="button" class="chip${b === sel ? ' an' : ''}" data-einsatz="${b}" data-p="${i}"${b > sp.chips && sp.chips >= 5 ? ' disabled' : ''}>${b}</button>`);
     hier.push(`<button type="button" class="chip voll setzen" data-p="${i}">Setzen</button>`);
     hier.push(uhrHtml());
@@ -732,11 +734,13 @@ $('again').onclick = nochmal;
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const knopf = e.target && /^(BUTTON|A|SELECT|INPUT)$/.test(e.target.tagName || '');
+  // mit Tab auf einen Knopf gegangen: Enter drückt ihn (nach einem Mausklick bleibt Enter die Spieltaste)
+  if (e.key === 'Enter' && knopf && /^(BUTTON|A)$/.test(e.target.tagName) && e.target.matches(':focus-visible')) return;
   const los = e.key === 'Enter' || (UI_NEU && e.key === ' ' && !knopf);
   if (!$('start').hidden && los && modusWahl() !== 'online' && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); startKlick(); }
-  else if (T && T.vorbei && !$('ende').hidden && UI_NEU && e.key === ' ' && !knopf) { e.preventDefault(); nochmal(); }
+  else if (T && T.vorbei && !$('ende').hidden && UI_NEU && e.key === ' ' && !knopf) { e.preventDefault(); $('again').click(); }
   else if (T && T.vorbei && !$('ende').hidden && e.key.toLowerCase() === 'l' && !$('toLobby').hidden) toLobby();
-  else if (T && T.vorbei && !$('ende').hidden && e.key === 'Enter') { e.preventDefault(); nochmal(); }
+  else if (T && T.vorbei && !$('ende').hidden && e.key === 'Enter') { e.preventDefault(); $('again').click(); }
   else if (T && !T.vorbei && !$('tisch').hidden) spielTaste(e);
 });
 // Tasten im Spiel: Setzen 1–5 und Enter, Ziehen K/S, Sabotage 1–3, Enter, P; an einem Gerät Enter = Bereit

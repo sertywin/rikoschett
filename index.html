@@ -705,6 +705,7 @@
     groessen:   { name: 'Größen schätzen', dir: './',           page: 'groessen.html', key: 'g', online: true, max: 4 },
     hakenschlag: { name: 'Hakenschlag',    dir: './',           page: 'hakenschlag.html', key: 'h', online: true, max: 4 },
   };
+  Object.setPrototypeOf(GAMES, null);   // Spielnamen kommen auch aus dem Netz: „constructor“ ist keins
   const $ = id => document.getElementById(id);
   const playUrl = (g, q) => new URL(GAMES[g].dir + GAMES[g].page + '?' + q, location.href).href;
   const REDUCED = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
@@ -779,7 +780,10 @@
     document.querySelector('.desk').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
   }
   // Freund: Leitung zum Gastgeber (Daten hört er schon ab dem Aufbau mit, siehe joinLobby)
+  // Reißt die Leitung hart ab (Gerät aus, Netz weg), meldet PeerJS nichts, nur der Browser: dann schließen, das löst „close“ aus
+  const abrissMelden = c => { const p = c.peerConnection; if (p) p.addEventListener('connectionstatechange', () => { if (p.connectionState === 'failed') c.close(); }); };
   function wireLobby(c) {
+    abrissMelden(c);
     // nur eine bestätigte Verbindung zählt; nach dem Ergebnis ist der Gastgeber schon im Spiel
     const gone = () => { if (lobby && lobby.conn === c && lobby.connected && !lobby.going) leaveLobby(hostLeftText()); };
     c.on('close', gone); c.on('error', gone);
@@ -825,6 +829,8 @@
           && /^[A-Z0-9]{5}$/.test(m.code)) {
           const dm = m.dm === true && l.hostDm, demo = m.demo === true;
           if (dm && m.sitze && typeof m.sitze === 'object') sitzNehmen(m.code, m.sitze[l.me]);
+          // der Gastgeber öffnet die Lobby später unter dem Code dieses Spiels: „Wieder in die Lobby“ muss denselben nehmen
+          try { const g = JSON.parse(sessionStorage.getItem('spiele-abend-gast')); if (g) sessionStorage.setItem('spiele-abend-gast', JSON.stringify({ ...g, code: m.code })); } catch (e) {}
           showResult(m, () => { merkeZuletzt(m.win); navigateTo(playUrl(m.win, 'join=' + m.code + (demo ? '&demo' : ''))); });
         }
         break;
@@ -893,7 +899,8 @@
     const peer = new Peer(LOBBY_PREFIX + code, { debug: 0 });
     const me = lobby = newLobby('host', code, peer);
     me.profile.host = Profil.laden();
-    abend = abend && abend.code === code ? abend : abendLaden(code);
+    // neuer Code, aber es läuft noch ein Abend: der Stand geht mit (löschen tut ihn nur „Abend beenden“)
+    if (!(abend && abend.code === code)) { const alt = fixed ? null : abendGespeichert(); abend = alt ? Object.assign(alt, { code }) : abendLaden(code); }
     if (abend) { abendTeilnehmer(me); }
     peer.on('open', () => {
       if (lobby !== me) return;
@@ -908,12 +915,14 @@
       c.on('open', () => {
         if (lobby !== me) return;
         if (me.going || me.locked || me.players.length >= MAX_PLAYERS) { send(c, { t: 'full', why: me.going || me.locked ? 'started' : 'full' }); setTimeout(() => c.close(), 1000); return; }
-        send(c, { t: 'hello', dm: true, demo: demoAn() });
+        abrissMelden(c); send(c, { t: 'hello', dm: true, demo: demoAn() });
       });
       // nach dem Auslosen schließt sich die Leitung, weil der Freund ins Spiel wechselt: das ist kein Abgang (nur ein „bye“ zählt)
       const gone = () => { if (lobby === me && c.lobbyId && !me.going) guestLeft(c.lobbyId); };
       c.on('close', gone); c.on('error', gone);
     });
+    // Vermittlung weg (Handy kurz in einer anderen App): neu anmelden, sonst finden die Freunde den Code nicht mehr
+    peer.on('disconnected', () => setTimeout(() => { try { if (lobby === me && !peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 1500));
     peer.on('error', e => {
       if (lobby !== me) return;
       if (e.type === 'unavailable-id') { // fester Code (Rückkehr aus dem Spiel): kurz noch belegt, die Freunde warten auf genau diesen
@@ -1047,7 +1056,10 @@
       for (const id of Object.keys(m.stimmen)) if (LID.test(id) && GAMES[m.stimmen[id]]) st[id] = m.stimmen[id];
     l.stimmen = st;
     leseAbend(l, l.hostDm ? m.abend : null);
-    if (l.abend && l.abend.liste.length) try { sessionStorage.setItem('spiele-abend-gast', JSON.stringify({ code: l.code, stand: l.abend.stand, liste: l.abend.liste })); } catch (e) {}
+    if (l.abend) try {
+      if (l.abend.liste.length) sessionStorage.setItem('spiele-abend-gast', JSON.stringify({ code: l.code, stand: l.abend.stand, liste: l.abend.liste }));
+      else sessionStorage.removeItem('spiele-abend-gast');   // der Gastgeber hat den Abend beendet
+    } catch (e) {}
     if (vorher !== l.hostDm) renderProfil();
   }
   const leuteJetzt = () => !lobby ? [] : lobby.role === 'host' ? lobbyLeute(lobby) : (lobby.leute || []);
@@ -1146,6 +1158,17 @@
     if (Array.isArray(a.gezaehlt)) o.gezaehlt = a.gezaehlt.filter(x => typeof x === 'string').slice(-200);
     return o;
   }
+  // der gespeicherte Abend des Gastgebers mit mindestens einer Partie, sonst null
+  function abendGespeichert() {
+    let roh = null;
+    try { roh = JSON.parse(sessionStorage.getItem('spiele-abend')); } catch (e) {}
+    if (!roh || typeof roh.code !== 'string' || !/^[A-Z0-9]{5}$/.test(roh.code)) return null;
+    const a = abendLaden(roh.code);
+    abendEintragen(a, Profil.ergebnisseHolen(a.code));   // nicht über „Zur Lobby“ zurückgekommen: die Partie zählt trotzdem
+    if (!a.liste.length) return null;
+    try { sessionStorage.setItem('spiele-abend', JSON.stringify(a)); } catch (e) {}
+    return a;
+  }
   function abendSpeichern() { try { if (abend) sessionStorage.setItem('spiele-abend', JSON.stringify(abend)); } catch (e) {} }
   function abendEnde() { abend = null; try { sessionStorage.removeItem('spiele-abend'); } catch (e) {} }
   // Ergebnisse aus den Spielen eintragen: jede Partie (uid) genau einmal, Punkte nur für Leute dieses Abends
@@ -1195,7 +1218,8 @@
     const rang = el('ol', 'rang');
     stand.forEach((z, i) => {
       const li = el('li'), d = el('span', 'fig'); d.innerHTML = Apfel.figur(z.farbe, 24);
-      li.append(el('span', 'platz', String(i + 1)), d, el('span', 'nm', z.name), ' ', el('span', 'pkt', String(z.punkte)));
+      li.append(el('span', 'platz', String(stand.filter(y => y.punkte > z.punkte).length + 1)), d,   // gleich viele Siege, gleicher Platz
+        el('span', 'nm', z.name), ' ', el('span', 'pkt', String(z.punkte)));
       rang.append(li);
     });
     const partien = el('ol', 'partien');
@@ -1256,7 +1280,7 @@
     const ok = knopf(fertig ? 'Abend beenden' : 'Fertig', () => { ehrungZu(); if (fertig) fertig(); }, '');
     $('ehrungBlatt').replaceChildren(...teile, row);
     if ($('ehrung').hidden) ehrungVorher = document.activeElement;
-    $('ehrung').hidden = false; ok.focus();
+    $('ehrung').hidden = false; ok.focus({ preventScroll: true }); $('ehrungBlatt').scrollTop = 0;   // kleines Handy: beim Sieger anfangen, nicht beim Knopf
   }
   function ehrungZu() {
     if ($('ehrung').hidden) return;
@@ -1281,7 +1305,9 @@
     if (!code) lobbySend({ t: 'ehrung', stand, partien: n });
     ehrungZeigen(stand, n, () => {
       if (code || !lobby || lobby.role !== 'host') { abendEnde(); renderZettel(); return; }
-      abend = abendNeu(lobby.code); abendTeilnehmer(lobby); abendSpeichern(); hostUpdate();
+      // ist schon ausgelost, gehört der neue Abend zum Code des Spiels, das gleich startet
+      abend = abendNeu(lobby.going && abend ? abend.code : lobby.code); abendTeilnehmer(lobby); abendSpeichern();
+      if (lobby.locked || lobby.going) renderAbend(); else hostUpdate();
     });
   }
 
@@ -1324,7 +1350,7 @@
     const dm = demoStand(l);
     l.guests.forEach((c, id) => send(c, Object.assign({ t: 'state', players: l.players, voted, locked: l.locked, mine: l.votes[id] || null, dropped: dropped.has(id) }, dm)));
     renderVotes(); renderSeats();
-    if (all) onAllVoted();
+    if (all && !l.going) onAllVoted();
   }
   // ---------- Ergebnis: die meisten Stimmen gewinnen, bei Gleichstand der Zufall; dann gemeinsam ins Spiel ----------
   // Zufall des Gastgebers (für Tests austauschbar); die Freunde würfeln nie selbst, sie zeigen nur das Ergebnis
@@ -1427,7 +1453,7 @@
   // Blätter, die gerade zu sehen sind (Spiele mit demo: true nur in der Demo)
   const sichtbareBlaetter = () => sheets.filter(s => !(s.closest('li') && s.closest('li').hidden));
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.invite, .profil, .geraet')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || !$('einstellungen').hidden || e.target.closest('.invite, .profil, .geraet')) return;
     const k = e.key.toLowerCase();
     const sichtbar = sichtbareBlaetter();
     const hit = !document.documentElement.classList.contains('ui-neu') && sichtbar.find(s => s.dataset.key === k);
@@ -1460,7 +1486,7 @@
     const sicht = sichtbareBlaetter();
     waehle(sicht.find(s => gameOf(s) === z) || sicht[0]);
     addEventListener('keydown', e => {
-      if (e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, button, .invite, .profil, .geraet')) return;
+      if (e.key !== ' ' || !$('einstellungen').hidden || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, button, .invite, .profil, .geraet')) return;
       const s = sichtbareBlaetter().find(x => x.classList.contains('on'));
       if (s) { e.preventDefault(); s.click(); }
     });
@@ -1744,12 +1770,8 @@
   // Gastgeber: der gespeicherte Abend; Freund: der zuletzt vom Gastgeber gesehene Stand. In einer Lobby zeigt die Lobby selbst den Stand.
   function zettelDaten() {
     if (!profilAn() || lobby) return null;
-    let roh = null;
-    try { roh = JSON.parse(sessionStorage.getItem('spiele-abend')); } catch (e) {}
-    if (roh && typeof roh.code === 'string' && /^[A-Z0-9]{5}$/.test(roh.code)) {
-      const a = abendLaden(roh.code);
-      if (a.liste.length) return { rolle: 'host', code: a.code, stand: abendStand(a), liste: a.liste };
-    }
+    const a = abendGespeichert();
+    if (a) return { rolle: 'host', code: a.code, stand: abendStand(a), liste: a.liste };
     let g = null;
     try { g = JSON.parse(sessionStorage.getItem('spiele-abend-gast')); } catch (e) {}
     if (g && typeof g.code === 'string' && /^[A-Z0-9]{5}$/.test(g.code)) {

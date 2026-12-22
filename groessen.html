@@ -774,9 +774,11 @@ function render() {
     s += itemG(tar, tp.x, k, 'live', '', tp.y, 'tar');
     const cx = tp.x + tar.bb.w * k, cy = tp.y - tar.bb.h * k;
     // Griff wie der Knopf eines iOS-Schiebereglers: 28 px im Fenster, gleich wie groß die Bühne gerade ist
-    s += `<circle class="knob" cx="${cx}" cy="${cy}" r="${14 * upx}"/>`;
+    // sehr kleine Dinge am Handy: der Knopf rückt schräg nach außen, sonst deckt er sie ganz zu
+    const fi = Finger.aktiv(), raus = fi ? Math.max(0, 14 * upx - Math.max(tar.bb.w, tar.bb.h) * k * 0.35) : 0;
+    s += `<circle class="knob" cx="${cx + raus}" cy="${cy - raus}" r="${14 * upx}"/>`;
     // mit dem Finger: größere Trefffläche, nach außen versetzt. Man fasst neben den Griff und sieht ihn noch
-    const fi = Finger.aktiv(), ab = fi ? 10 * upx : 0;
+    const ab = fi ? 10 * upx + raus : 0;
     s += `<circle data-drag="size" cx="${cx + ab}" cy="${cy - ab}" r="${fi ? Math.max(24, 34 * upx) : Math.max(24, 22 * upx)}" fill="transparent"/>`;
   } else {
     // Auflösung: Schätzungen halbdurchsichtig, die echte Größe gestrichelt darüber
@@ -1059,6 +1061,8 @@ try {
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const onButton = e.target.tagName === 'BUTTON' || e.target.tagName === 'A';
+  // gehaltene Taste: nicht durch mehrere Runden laufen, auch nicht über den Knopf mit dem Fokus
+  if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.type !== 'text') { e.preventDefault(); return; }
   if (!$('start').hidden) {
     if (e.target.type === 'text') return; // Code tippen
     if (!UI_NEU && (e.key === '1' || e.key === '2' || e.key === '3')) selectMode(e.key === '3' ? 'online' : e.key);
@@ -1106,6 +1110,7 @@ function stopOnline() {
   onlineView('start'); netStatus(''); $('btnStop').hidden = true; $('btnGoNow').hidden = true;
 }
 function leaveOnline(msg = '') {
+  profilAbbruch();   // mitten in der Partie: in der Abend-Wertung steht „–“
   if (net && net.connected) netSend({ t: 'bye' });
   teardownNet(); joinPatience = 0; $('btnStop').hidden = true; $('btnGoNow').hidden = true;
   if (mode === 'online') mode = 2;
@@ -1228,7 +1233,7 @@ function acceptStart(m) {
   if (!d.every(pair => pair[0] && pair[1]) || !m.params.every(okP)) return bad();
   net.me = m.you; net.n = m.n;
   net.pf = null;
-  if (DEMO && m.pf) profilAusStart(m.pf.length === m.n ? m.pf : null);
+  if (Array.isArray(m.pf)) profilAusStart(m.pf.length === m.n ? m.pf : null);
   startOnlineGame(d, m.params.map(q => ({ pr: q.pr, sf: q.sf })));
 }
 // je Runde: Schätzungen und „Weiter“ der anderen (beim Gastgeber, nach Runde, damit nichts durcheinanderkommt)
@@ -1313,7 +1318,11 @@ function hostOnline(fixed, n) {
     daten: (c, m) => onHostData(c, m),
     weg: c => { if (c.slot && me.guests.get(c.slot) === c) guestGone(c.slot); },
     fehler: e => {
-      if (e.type === 'unavailable-id') { hostOnline(undefined, me.n); return; }
+      if (e.type === 'unavailable-id') {
+        // aus der Lobby warten die anderen auf genau diesen Code: nicht still wechseln, sondern melden
+        if (fixed) { teardownNet(); onlineView('start'); netStatus('Das Spiel ' + code + ' ist schon offen, vermutlich in einem anderen Tab. Geht zurück in die Lobby und startet neu.'); return; }
+        hostOnline(undefined, me.n); return;
+      }
       if (me.connected) return;
       teardownNet(); onlineView('start');
       netStatus('Das Spiel konnte nicht erstellt werden (' + e.type + '). Bitte nochmal versuchen.');

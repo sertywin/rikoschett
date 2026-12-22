@@ -134,6 +134,7 @@
   .wahlgruppe .optrow + .optrow::before{content:"";position:absolute;left:0;right:-12px;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
   .optrow .label{margin:0;padding:0;text-transform:none;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label)}
   .optrow .a-segmente span{padding:0 12px}
+  @media (max-width:360px){.optrow .a-segmente span{padding:0 7px;min-width:36px}}
   .card #start{margin-top:24px}
   .card .opt kbd{font-size:11px}
   kbd{white-space:nowrap}
@@ -799,7 +800,10 @@ addEventListener('keydown', e => {
   if (e.code === 'Tab' && imSpiel) { e.preventDefault(); showBoard = true; }
   if (e.repeat) return;
   held.add(e.code);
-  const startKey = e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter';
+  // mit Tab auf einen Knopf gegangen: Enter und Leertaste gehören ihm (nach einem Mausklick nicht, da startet die Leertaste)
+  const fokus = e.target.closest && e.target.closest('a,button'), knopfTaste = !!fokus && fokus.matches(':focus-visible');
+  const startKey = (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') && !knopfTaste;
+  if (state === 'menu' && (e.ctrlKey || e.metaKey)) return;   // Strg+C und Strg+S sind keine Spieltasten
   if (state === 'lobby') {
     // Lobby: Esc verlässt; beim Gastgeber startet die Leertaste die Runde
     if (e.code === 'Escape') leaveOnline();
@@ -826,7 +830,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (state === 'pause') {
-    if (e.code === 'Escape' || e.code === 'Space') { e.preventDefault(); resume(); }
+    if (e.code === 'Escape' || (e.code === 'Space' && !knopfTaste)) { e.preventDefault(); resume(); }
     return;
   }
   // Online gibt es keine Pause: Esc öffnet nur ein Blatt, die Runde läuft weiter
@@ -1298,10 +1302,11 @@ const haelt = {
   haken: () => held.has('Mouse2') || held.has('KeyE') || held.has('PadHaken') || held.has('TouchHaken')
 };
 function readHuman(p) {
-  p.left = haelt.links();
-  p.right = haelt.rechts();
-  p.fire = haelt.feuer();
-  p.hookHeld = haelt.haken();
+  const frei = ov.hidden;   // liegt ein Blatt darüber (online läuft die Runde weiter), steht die eigene Figur still
+  p.left = frei && haelt.links();
+  p.right = frei && haelt.rechts();
+  p.fire = frei && haelt.feuer();
+  p.hookHeld = frei && haelt.haken();
   const [wx, wy] = toWorld(mouse.x, mouse.y);
   const dx = wx - p.x, dy = wy - p.y, d = Math.hypot(dx, dy);
   if (d > 4) { p.ax = dx / d; p.ay = dy / d; }
@@ -1470,12 +1475,14 @@ function hurt(q, dmg, by, w) {
 }
 function die(q, by, w) {
   // Selbst reingefallen, aber kurz vorher getroffen oder gezogen worden? Dann zählt es für den anderen.
-  if (!by && q.lastHit && time - q.lastHit.t < 3 && q.lastHit.by !== q.i) { by = players[q.lastHit.by]; w = w === 'death' ? 'death' : q.lastHit.w; }
-  q.dead = true; q.respawnT = T.respawn; q.hp = 0; q.deaths++;
+  // (nicht für einen Mitspieler, der ihn mit dem Haken gezogen hat)
+  if (!by && q.lastHit && time - q.lastHit.t < 3 && q.lastHit.by !== q.i && !mates(players[q.lastHit.by], q)) { by = players[q.lastHit.by]; w = w === 'death' ? 'death' : q.lastHit.w; }
+  const zaehlt = winner === null;   // nach dem Rundenende steht der Stand fest
+  q.dead = true; q.respawnT = T.respawn; q.hp = 0; if (zaehlt) q.deaths++;
   q.hook.st = 'idle'; q.hook.tgt = null;
   for (const o of players) if (o.hook.tgt === q) { o.hook.st = 'back'; o.hook.tgt = null; }
-  if (by && by !== q) { by.score++; by.kills++; if (!by.ai) personal(by.i, 'kill'); }
-  else q.score--;
+  if (by && by !== q) { if (zaehlt) { by.score++; by.kills++; } if (!by.ai) personal(by.i, 'kill'); }
+  else if (zaehlt) q.score--;
   emit('feed', by ? by.i : null, q.i, w || 'death');
   emit('splat', q.x, q.y, q.i);
   sfxAt('die', q.x, q.y);
@@ -1752,7 +1759,8 @@ function aiThink(p) {
   }
 
   // Laufen: zum Wegpunkt; im Kampf auf Abstand halten und hin und her
-  a.dir = Math.abs(dx) > 8 ? Math.sign(dx) : 0;
+  // geht es genau unter ihm in einen engen Schacht, muss er fast genau darüber stehen, sonst hält ihn die Kante
+  a.dir = Math.abs(dx) > (dy > 20 && onGround(p) ? 1 : 8) ? Math.sign(dx) : 0;
   if (!gi && !rush && vis && dT < prefRange(p.wpn) + 60) {
     if (time > a.strafeT) { a.strafe = R() < 0.5 ? -1 : 1; a.strafeT = time + 0.8 + R() * 0.9; }
     a.dir = p.wpn === 'hammer' || p.wpn === 'shotgun' ? Math.sign(best.x - p.x) || a.strafe : a.strafe;
@@ -1782,7 +1790,8 @@ function aiThink(p) {
     a.hookAim = null; a.hookPress = true; a.hookHold = true; a.grabbing = true;
   }
   if (a.grabbing && (p.hook.st === 'back' || p.hook.st === 'idle' && !a.hookPress)) { a.grabbing = false; a.hookHold = false; }
-  if (a.grabbing && p.hook.st === 'grab' && p.hook.tgt && p.hook.t > 0.7) { a.hookHold = false; a.grabbing = false; }
+  // Wand statt Gegner erwischt: gleich loslassen, sonst hängt er dort fest
+  if (a.grabbing && p.hook.st === 'grab' && (!p.hook.tgt || p.hook.t > 0.7)) { a.hookHold = false; a.grabbing = false; }
 
   // Waffe und Schuss
   if (best) p.want = chooseWeapon(p, dT, best);
@@ -2320,7 +2329,7 @@ function drawHud() {
       g.globalAlpha = p.dead ? 0.4 : 1;
       namensPunkt(p.i, px + 41, y, 5, 18); g.globalAlpha = 1;
       g.font = (isMe ? '600' : '400') + ' 14px ' + SF; g.fillStyle = C.ink;
-      g.fillText(nameOf(p), px + 57, y);
+      g.fillText(nameOf(p), px + 57, y, pw - 57 - 46);
       g.font = '600 14px ' + SF; g.textAlign = 'right';
       g.fillText(p.score, px + pw - 16, y);
     });
@@ -2584,6 +2593,7 @@ function teardown() {
   tempo = TEMPOS[tempoKey].v; mode = modeKey; M = buildMap(mapKey); mapCv = null;   // als Freund galten Karte, Tempo und Spielart des Gastgebers
 }
 function leaveOnline(msg = '') {
+  if (state === 'play' || state === 'count') profilAbbruch();   // in der Abend-Wertung steht „–“
   if (net) { netAll({ t: 'bye' }); if (net.conn) send(net.conn, { t: 'bye' }); }
   teardown(); Finger.drehbar(); notice = msg; players = []; shots = [];
   state = 'menu'; showCard('menu');
@@ -2634,7 +2644,7 @@ function hostGame(fixed, auto = false) {
     c.on('open', () => {
       if (net !== me) return;
       if (me.clients.length >= MAX_PLAYERS - 1) { send(c, { t: 'full' }); setTimeout(() => { try { c.close(); } catch (e) {} }, 400); return; }
-      me.clients.push(cl); roomChanged();
+      abrissMelden(c); me.clients.push(cl); roomChanged();
     });
     c.on('data', d => { if (net === me && me.clients.includes(cl)) onHostData(cl, d); });
     c.on('close', () => dropClient(cl)); c.on('error', () => dropClient(cl));
@@ -2645,8 +2655,10 @@ function hostGame(fixed, auto = false) {
     if (e && e.type === 'unavailable-id' && !auto) return hostGame();   // Code schon vergeben: neuer
     state = 'lobby'; showCard('online'); lobbyStatus('Spiel konnte nicht erstellt werden – bist du mit dem Internet verbunden?');
   });
-  peer.on('disconnected', () => { try { if (net === me && !peer.destroyed) peer.reconnect(); } catch (e) {} });
+  peer.on('disconnected', () => setTimeout(() => { try { if (net === me && !peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 1500));
 }
+// Reißt die Leitung hart ab (Gerät aus, Netz weg), meldet PeerJS nichts, nur der Browser: dann schließen, das löst „close“ aus
+const abrissMelden = c => { const p = c.peerConnection; if (p) p.addEventListener('connectionstatechange', () => { if (p.connectionState === 'failed') c.close(); }); };
 function dropClient(cl) {
   if (!net || net.role !== 'host') return;
   const k = net.clients.indexOf(cl);
@@ -2687,6 +2699,7 @@ function joinRunning(cl) {
     farbenVerteilen(order, order.map(q => q === p ? cl.pf && cl.pf.farbe : q.farbe));
   }
   for (const o of players) if (o.hook.tgt === p) { o.hook.st = 'back'; o.hook.tgt = null; }
+  for (const fl of flags) if (fl.by === p) { fl.st = 'dropped'; fl.by = null; fl.x = p.x; fl.y = p.y; fl.t = 20; }   // trug der Computer die Flagge, bleibt sie liegen
   spawn(p);
   const pl = players.map(q => Object.assign({ name: q.name, ai: !!q.ai }, q.farbe ? { f: q.farbe } : null));
   for (const o of net.clients) send(o.conn, o === cl ? { t: 'start', map: mapKey, tempo, mode, you: cl.idx, pl } : { t: 'roster', pl });
@@ -2718,7 +2731,8 @@ function onHostData(cl, d) {
 }
 // Eingaben eines Freundes auf seine Figur legen (wie readHuman für die eigene)
 function readRemote(p) {
-  const cl = p.remote, I = cl.rin;
+  // seit über einer Sekunde nichts gehört (Verbindung hängt, Tab im Hintergrund): nichts gedrückt, statt mit der letzten Taste weiterzulaufen
+  const cl = p.remote, I = performance.now() - (cl.inAt || 0) > 1000 ? { ...cl.rin, l: false, r: false, f: false, h: false } : cl.rin;
   p.left = !!I.l; p.right = !!I.r; p.fire = !!I.f; p.hookHeld = !!I.h;
   if (Number.isFinite(I.a)) { p.ax = Math.cos(I.a); p.ay = Math.sin(I.a); }
   if (I.jc !== undefined && I.jc !== cl.jc) { cl.jc = I.jc; p.buf = T.buffer; }
@@ -2764,7 +2778,7 @@ function joinGame(raw, patient = 0) {
   peer.on('open', () => {
     if (net !== me) return;
     const c = me.conn = peer.connect(PEER_PREFIX + code, { reliable: true });
-    c.on('open', () => { if (net !== me) return; me.connected = true; send(c, Object.assign({ t: 'hi', name: meinName() }, PF ? { p: meinProfil() } : null)); });
+    c.on('open', () => { if (net !== me) return; me.connected = true; abrissMelden(c); send(c, Object.assign({ t: 'hi', name: meinName() }, PF ? { p: meinProfil() } : null)); });
     c.on('data', d => { if (net === me) onClientData(d); });
     c.on('close', () => { if (net === me) leaveOnline(me.connected ? 'Die Verbindung zum Gastgeber wurde getrennt.' : 'Verbindung fehlgeschlagen.'); });
     c.on('error', () => { if (net === me) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
@@ -2779,7 +2793,9 @@ function onClientData(d) {
   else if (d.t === 'room') {
     net.room = { names: (Array.isArray(d.names) ? d.names : []).slice(0, MAX_PLAYERS).map(cleanName), you: num(d.you, -1), map: own(MAP_SRC, d.map) ? d.map : '',
       total: clamp(num(d.total, 2), 1, MAX_PLAYERS), level: own(AI_LEVELS, d.level) ? d.level : '', tempo: own(TEMPOS, d.tempo) ? d.tempo : '', mode: own(MODES, d.mode) ? d.mode : 'dm', playing: !!d.playing };
-    if (state === 'lobby' || (state === 'over' && d.lobby)) { state = 'lobby'; showCard('joined'); }
+    // auch mitten in der Runde: der Gastgeber hat sie abgebrochen
+    if (d.lobby && (state === 'play' || state === 'count')) { players = []; shots = []; winner = null; }
+    if (state === 'lobby' || d.lobby) { state = 'lobby'; showCard('joined'); }
   }
   else if (d.t === 'start') beginClient(d);
   else if (d.t === 'over') {
@@ -2803,7 +2819,7 @@ function onClientData(d) {
     });
   }
   else if (d.t === 'gone') { const p = players[d.i]; if (p) { p.name = cleanName(d.name) || p.name; p.ai = {}; } }
-  else if (d.t === 'spielelobby') { if (DEMO && net.code) { net.toSpiele = true; location.href = lobbyZiel(); } }   // Demo: der Gastgeber geht zurück in die Spiele-Lobby
+  else if (d.t === 'spielelobby') { if (net.code) { net.toSpiele = true; location.href = lobbyZiel(); } }   // der Gastgeber geht zurück in die Spiele-Lobby
   else if (d.t === 'full') leaveOnline('Das Spiel ist voll (sechs Spieler).');
   else if (d.t === 'bye') leaveOnline('Der Gastgeber hat das Spiel beendet.');
 }

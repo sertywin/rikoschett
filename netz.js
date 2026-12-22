@@ -37,6 +37,12 @@
       try { n.peer && n.peer.destroy(); } catch (e) {}
     },
 
+    // Reißt die Leitung hart ab (Gerät aus, Netz weg), meldet PeerJS nichts, nur der Browser: dann schließen, das löst „close“ aus
+    abrissMelden: function (c) {
+      var p = c.peerConnection;
+      if (p) p.addEventListener('connectionstatechange', function () { if (p.connectionState === 'failed') c.close(); });
+    },
+
     // Gastgeber. o = { id, aktuell(), offen(), voll(), daten(c, m), weg(c), fehler(e) } → Peer
     // offen: Code ist vergeben, Einladen geht los; voll: neue Leitung ablehnen?; weg: Leitung zu oder kaputt.
     gastgeben: function (o) {
@@ -50,10 +56,16 @@
         c.on('open', function () {
           if (!o.aktuell()) return;
           if (o.voll()) { Netz.abweisen(c); return; }
+          Netz.abrissMelden(c);
           Netz.senden(c, { t: 'hello' });
         });
         var weg = function () { if (o.aktuell()) o.weg(c); };
         c.on('close', weg); c.on('error', weg);
+      });
+      // Vermittlung weg (Handy kurz in einer anderen App): neu anmelden, sonst findet niemand mehr den Code
+      peer.on('disconnected', function () {
+        // kurz warten: „disconnected“ kommt auch, wenn die Seite den Peer gerade selbst schließt
+        setTimeout(function () { try { if (o.aktuell() && !peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 1500);
       });
       peer.on('error', function (e) { if (o.aktuell()) o.fehler(e); });
       return peer;
@@ -74,7 +86,7 @@
         c.on('data', function (m) { if (o.aktuell()) o.daten(m); });
         c.on('open', function () {
           if (!o.aktuell()) return;
-          offen = true; o.offen(c);
+          offen = true; Netz.abrissMelden(c); o.offen(c);
           setTimeout(function () {
             if (o.aktuell() && !o.verbunden()) { offen = false; o.scheitern('Keine Antwort vom Spiel. Bitte nochmal versuchen.'); }
           }, 15000);

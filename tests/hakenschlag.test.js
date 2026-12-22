@@ -569,3 +569,33 @@ test('Finger: Tipps und Tabelle erklären die Bildschirmsteuerung', () => {
     const t = G(`keyTable()`); ok(t.includes('Daumen') && !/<kbd>|Maus|Stick/.test(t), t);
   } finally { G(`Finger.aktiv = __aktiv`); }
 });
+// ---------- Fehlersuche 2026-12-22 ----------
+const HK_ENDE = () => G(`net = null; myIdx = 0; setMode('dm'); setBots(3); state = 'menu'; players = []; shots = []; winner = null; showCard('menu')`);
+const HK_TASTE = (sel, code) => G(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.focus({ focusVisible: true }); if (!e.matches(':focus-visible')) return 'kein Fokus'; e.dispatchEvent(new KeyboardEvent('keydown', { code: '${code}', bubbles: true, cancelable: true })); held.delete('${code}'); return state; })()`);
+test('Nach dem Rundenende ändern sich die Punkte nicht mehr', () => {
+  try { G(`setMode('dm'); setBots(3); startMatch(); state = 'play'; players[0].score = T.frags; endMatch(); const v = 0; window.__v = players.map(p => [p.score, p.kills, p.deaths]) + ''; die(players[0], null, 'death'); die(players[1], players[2], 'hammer')`);
+    eq(G(`players.map(p => [p.score, p.kills, p.deaths]) + ''`), G(`__v`)); } finally { HK_ENDE(); }
+});
+test('Flagge: einen Mitspieler in den Rotstift zu ziehen gibt keinen Punkt, einen Gegner schon', () => {
+  try { G(`setMode('ctf'); setBots(3); startMatch(); state = 'play'; window.__m = players.find(p => mates(p, players[0])); window.__g = players.find(p => p.i && !mates(p, players[0])); for (const q of [__m, __g]) q.lastHit = { by: 0, t: time, w: 'hook' }`);
+    G(`die(__m, null, 'death')`); eq(G(`[players[0].score, __m.score]`), [0, -1]); G(`die(__g, null, 'death')`); eq(G(`players[0].score`), 1); } finally { HK_ENDE(); }
+});
+test('Tastatur: Enter auf einem Knopf mit Fokus startet keine Runde, sonst schon; Strg+C ändert nichts', () => {
+  try { HK_ENDE();
+    for (const [s, c] of [['#online', 'Enter'], ['.a-zurueck', 'Enter'], ['button[data-map]', 'Space']]) eq(HK_TASTE(s, c), 'menu', s);
+    const l = G(`level`); G(`dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC', ctrlKey: true }))`); eq(G(`level`), l);
+    G(`document.activeElement.blur(); dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); held.clear()`); ok(['count', 'play'].includes(G(`state`))); } finally { HK_ENDE(); }
+});
+test('Online: liegt „Kurz raus?“ darüber, steht die eigene Figur still', () => {
+  try { G(`startMatch(); state = 'play'; ov.hidden = false; held.add('KeyD'); held.add('Mouse0'); readHuman(players[0])`); eq(G(`[players[0].right, players[0].fire]`), [false, false]);
+    G(`ov.hidden = true; readHuman(players[0])`); eq(G(`[players[0].right, players[0].fire]`), [true, true]); } finally { G(`held.clear()`); HK_ENDE(); }
+});
+test('Online: bricht der Gastgeber die Runde ab, landet der Freund im Wartezimmer; „Zur Spiele-Lobby“ gilt ohne Demo', () => {
+  try { G(`startMatch(); state = 'play'; net = { role: 'client', code: 'ABCDE', jc: 0, hc: 0, fc: 0, wc: 0, sent: [], hist: [] }; onClientData({ t: 'room', names: ['A', 'B'], you: 1, map: mapKey, mode: 'dm', total: 2, playing: false, lobby: true })`);
+    eq(G(`[state, players.length, ov.hidden]`), ['lobby', 0, false]);
+    ok(G(`!/DEMO && net\\.code/.test(onClientData + '')`)); } finally { HK_ENDE(); }
+});
+test('Online: hört der Gastgeber länger nichts, gilt keine Taste mehr als gedrückt', () => {
+  const lies = alt => G(`(() => { const p = players[1]; p.ai = null; p.remote = { rin: { l: false, r: true, f: true, h: true, a: 0, jc: 0, hc: 0, fc: 0, wc: 0, w: '' }, jc: 0, hc: 0, fc: 0, wc: 0, idx: 1, inAt: performance.now() - ${alt} }; readRemote(p); return [p.right, p.fire, p.hookHeld]; })()`);
+  try { G(`startMatch(); state = 'play'`); eq(lies(50), [true, true, true]); eq(lies(3000), [false, false, false]); } finally { HK_ENDE(); }
+});

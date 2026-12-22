@@ -252,3 +252,18 @@ test('Beide Arenen lassen sich zeichnen, hell und dunkel (der Falz der Doppelsei
     for (const t of ['light', 'dark']) for (const k of ['heft', 'doppel']) G(`applyTheme('${t}'); net = null; opp = 'leicht'; M = MAPS.${k}; startMatch(); draw()`);
   } finally { G(`M = MAPS[mapKey]; applyTheme(${JSON.stringify(alt)})`); ende(); }
 });
+
+test('Sieger bleibt, wer zuerst gewonnen hat, auch wenn er danach selbst fällt', () => {
+  try { partie(false); G(`players[0].stocks = players[1].stocks = 1; ko(players[1]); ko(players[0])`); eq(G(`winner`), 0); } finally { G(`winner = -1`); ende(); }
+});
+test('Computer: klettert zu einem stillstehenden Gegner ganz oben und geht von der Brücke zu ihm hinunter', () => {
+  const nah = (x0, y0, x1, y1, wpn) => G(`(() => { M = MAPS.doppel; opp = 'mittel'; startMatch(); state = 'play'; countT = -1; const [a, b] = players; pickT = 999;
+    Object.assign(a, { x: ${x0}, y: ${y0}, inv: 0 }); Object.assign(b, { x: ${x1}, y: ${y1}, wpn: '${wpn}', ammo: 4 }); let best = 9999, t = 0; a.pct = 0;
+    for (; t < 25 && a.pct === 0 && a.stocks === 3 && b.stocks === 3; t += 1 / 120) { step(1 / 120); best = Math.min(best, Math.hypot(a.x - b.x, a.y - b.y)); } return [a.pct > 0 || a.stocks < 3, Math.round(best), Math.round(t)]; })()`);
+  try { for (const w of ['puster', 'schubser']) { ok(nah(1000, 300, 1000, 575, w)[0], 'oben, ' + w); ok(nah(883, 680, 941, 580, w)[0], 'Brücke, ' + w); } } finally { G(`setMap('heft')`); ende(); }
+});
+test('Tastatur: Enter auf einem Knopf mit Fokus startet keine Partie, sonst schon', () => {
+  const t = (sel, code) => G(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.focus({ focusVisible: true }); if (!e.matches(':focus-visible')) return 'kein Fokus'; e.dispatchEvent(new KeyboardEvent('keydown', { code: '${code}', bubbles: true, cancelable: true })); held.clear(); return state; })()`);
+  try { ende(); for (const s of ['[data-map="doppel"]', '[data-opp="schwer"]', '#online', '.a-zurueck']) eq(t(s, 'Enter'), 'menu', s);
+    G(`document.activeElement.blur(); dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); held.clear()`); ok(G(`state`) !== 'menu', 'Leertaste startet nicht'); } finally { ende(); }
+});

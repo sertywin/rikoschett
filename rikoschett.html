@@ -483,7 +483,7 @@ function touchSync() {
     const zwei = !net && !vsAI;
     touchUi.classList.toggle('zwei', zwei);
     for (const id of ['touchFeld1', 'touchFeuer1']) document.getElementById(id).hidden = !zwei;
-    if (zwei) { touchUi.style.setProperty('--touch-p1', PDEF[0].ink); touchUi.style.setProperty('--touch-p2', PDEF[1].ink); }
+    if (zwei) { touchUi.style.setProperty('--touch-p1', players[0].def.ink); touchUi.style.setProperty('--touch-p2', players[1].def.ink); }
     // oben links läge der Knopf auf der Punktekapsel (sie beginnt bei Spielkoordinate 26, 4)
     touchPause.classList.toggle('mitte', VX + 26 * K < Math.max(12, sicher.l) + 48 && VY + 4 * K < Math.max(12, sicher.o) + 48 && !(innerHeight > innerWidth));
   }
@@ -493,7 +493,7 @@ function touchSync() {
   touchKnoepfe.firstElementChild.replaceChildren(...ks.map(([t, code, voll]) => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (voll) b.className = 'voll';
     // wer am Rundenende noch schießt, soll nicht aus Versehen „Noch mal“ treffen
-    Finger.tipp(b, () => { if (performance.now() - touchLeisteSeit < 500) return; audioInit(); pressed.add(code); });
+    Finger.tipp(b, () => { if (performance.now() - touchLeisteSeit < (state === 'over' ? 750 : 500)) return; audioInit(); pressed.add(code); });
     return b;
   }));
 }
@@ -1487,8 +1487,9 @@ function updClones(dt) {
     for (const q of [...players.filter(q => q.alive), ...clones.filter(k => k !== c && k.alive)]) {
       const dx = c.x - q.x, dy = c.y - q.y, dd = Math.hypot(dx, dy);
       if (dd >= TR * 2) continue;
-      const ux = dd > 0.01 ? dx / dd : 1, uy = dd > 0.01 ? dy / dd : 0;
+      const ux = dd > 0.01 ? dx / dd : 1, uy = dd > 0.01 ? dy / dd : 0, vx = c.x, vy = c.y;
       c.x += ux * (TR * 2 - dd); c.y += uy * (TR * 2 - dd); pushOut(c, TR);
+      if (!clearLine(vx, vy, c.x, c.y)) { c.x = vx; c.y = vy; }   // in der engen Ecke nicht durch die Wand schieben
     }
   }
 }
@@ -1613,7 +1614,7 @@ function nearestEnemy(p, { alive = true, sight = false, from = p } = {}) {
   let best = null, bd = Infinity;
   for (const q of enemies(p)) {
     if (alive && !q.alive) continue;
-    if (sight && !clearLine(from.x, from.y, q.x, q.y)) continue;
+    if (sight && ((demo && q.ghostT > 0) || !clearLine(from.x, from.y, q.x, q.y))) continue;   // Demo-Geist: ganz unsichtbar, auch für die Rakete
     const d = Math.hypot(q.x - from.x, q.y - from.y);
     if (d < bd) { bd = d; best = q; }
   }
@@ -1671,7 +1672,12 @@ function fire(p) {
     return;
   }
   if (w === 'mine') {
-    const m = { x: p.x - Math.cos(p.a) * (TR + 12), y: p.y - Math.sin(p.a) * (TR + 12), owner: p, age: 0, armed: false };
+    // hinter den Panzer, mit dem Heck an der Wand so weit nach hinten, wie Platz ist (sonst läge sie hinter der Wand)
+    const m = { x: p.x, y: p.y, owner: p, age: 0, armed: false };
+    for (const d of [TR + 12, TR, TR / 2]) {
+      const x = p.x - Math.cos(p.a) * d, y = p.y - Math.sin(p.a) * d;
+      if (clearLine(p.x, p.y, x, y)) { m.x = x; m.y = y; break; }
+    }
     pushOut(m, MINE_R);
     mines.push(m); sfx('mine');
     return;
@@ -1694,6 +1700,7 @@ function fire(p) {
 // bn: so oft ist der Schuss vorher abgeprallt (zählt für die Spuren)
 function hit(p, by = null, bn = 0) {
   if (!p.alive || p.protT > 0) return;
+  if (royale() && endT > 0) return;   // der Letzte hat gewonnen: was noch fliegt, trifft ihn nicht mehr
   ort = p;
   if (p.shieldT > 0) {
     p.shieldT = 0; burst(p.x, p.y, PUPS.shield.color, 30, 300, 0.5, 3);
@@ -2349,7 +2356,7 @@ function aiReset(c) {
     // sense versetzt je Platz: sonst denken alle Computer im selben Bild nach (alle 0,1 s eine Rechenspitze)
     round, state: 'warten', stateT: 0, sense: c.i / Math.max(6, players.length) * (royale() ? 0.16 : 0.1), evT: 0, fireT: 0.4, shotSince: 0, shotSeen: -9, aimA: 0, noise: 0,
     evade: null, evadeUntil: 0, ruhe: 0, unstuckT: 0, unstuckRot: 1, stuckClock: 0, sx: 0, sy: 0, confAt: -1,
-    weaponT: 0, lastWeapon: null, wander: -1, trans: 0, moveT: 0, aimClock: 0, volley: 0, target: null,
+    weaponT: 0, lastWeapon: null, wander: -1, trans: 0, moveT: 0, nahT: 0, aimClock: 0, volley: 0, target: null,
     bb: { ex: 0, ey: 0, ea: 0, ev: 0, seen: -9, vis: false, shot: null, drop: false, goal: null, path: null },
   });
 }
@@ -2371,8 +2378,8 @@ function aiThink(c, dt) {
   const o = c.target || { x: p.x, y: p.y, a: 0, v: 0, alive: false };
   // Stellungswechsel: nach einer Salve ohne Treffer oder 3 s Zielen ohne Schuss kurz auf den Gegner zufahren,
   // statt ewig aus derselben Ecke zu schießen (bricht Pattsituationen auf)
-  c.moveT -= dt;
-  if (c.moveT > 0 && o.alive && Math.hypot(o.x - p.x, o.y - p.y) < 150) c.moveT = 0; // aus nächster Nähe wird geschossen
+  c.moveT -= dt; c.nahT -= dt;
+  if (c.moveT > 0 && !(c.nahT > 0) && o.alive && Math.hypot(o.x - p.x, o.y - p.y) < 150) c.moveT = 0; // aus nächster Nähe wird geschossen
   const bb = c.bb, rush = bb.goal && bb.goal.rush && !(o.alive && Math.hypot(o.x - p.x, o.y - p.y) < 220);
   const shot = c.moveT > 0 || rush ? null : bb.shot;
   // Grundabsicht
@@ -2404,7 +2411,8 @@ function aiThink(c, dt) {
     }
   }
   aiSetState(c, st);
-  if (st === 'zielen') { c.aimClock += dt; if (c.aimClock > 3) { c.moveT = 1.2; c.aimClock = 0; } } else c.aimClock = 0;
+  // 3 s gezielt und nie geschossen: auch aus nächster Nähe weg da und neu zielen, sonst stehen sich zwei Computer für immer gegenüber
+  if (st === 'zielen') { c.aimClock += dt; if (c.aimClock > 3) { c.moveT = c.nahT = 1.2; c.aimClock = 0; c.noise = rnd(-1, 1) * L.noise; } } else c.aimClock = 0;
   // Feststecken: kommt sie beim Fahren 1,2 s kaum vom Fleck, kurz zurücksetzen und drehen
   if (st === 'jagen' || st === 'sammeln' || st === 'suchen' || st === 'erobern') {
     c.stuckClock += dt;
@@ -2823,7 +2831,7 @@ function drawTank(p) {
   tankBody(p);
   ctx.restore();
   // Verwirrung: kreisende Punkte über dem Panzer
-  if (p.confT > 0) {
+  if (p.confT > 0 && !(ghost && !ghostAlpha(p))) {
     ctx.save(); ctx.fillStyle = PUPS.confuse.color;
     for (let k = 0; k < 3; k++) {
       const a = time * 6 + k * 2.094;
@@ -3028,9 +3036,11 @@ function drawHudMulti() {
     ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(x0 + 12, 22, 11, 0, 6.2832); ctx.fill();
     ctx.fillStyle = p.def.ink; ctx.beginPath(); ctx.arc(x0 + 12, 22, 8, 0, 6.2832); ctx.fill();
     text(String(p.num), x0 + 12, 22.5, 12, SHEET, 700, 'center', MONO);
-    text(p.def.name, x0 + 30, 22, 15, dim ? MUTED : p.def.ink, 600, 'left');
+    // kleine Fenster (Mindestschrift): für eine dritte Zeile ist kein Platz, die Wartezeit steht dann statt des Namens da
+    const wartet = !p.alive && p.respawnT > 0, eng = K < 0.85, waffeW = p.alive && p.weapon ? (p.ammo > 1 ? textW('×' + p.ammo, 12, 600) + 24 : 20) : 0;
+    textFit(wartet && eng ? 'in ' + Math.ceil(p.respawnT) + ' s' : p.def.name, x0 + 30, 22, 15, dim ? MUTED : p.def.ink, 600, 'left', UI, right - x0 - 34 - waffeW);
     ctx.restore();
-    if (!p.alive && p.respawnT > 0) text('zurück in ' + p.respawnT.toFixed(1) + ' s', x0 + 6, 66, 11, TEXT2, 500, 'left');
+    if (wartet && !eng) text('zurück in ' + p.respawnT.toFixed(1) + ' s', x0 + 6, 66, 11, TEXT2, 500, 'left');
     if (p.alive && p.weapon) {
       if (p.ammo > 1) text('×' + p.ammo, right, 22, 12, PUPS[p.weapon].ink, 600, 'right');
       drawPupIcon(p.weapon, right - (p.ammo > 1 ? textW('×' + p.ammo, 12, 600) + 12 : 8), 22, 0.8);
@@ -3098,9 +3108,10 @@ function drawHudTeams() {
       ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(cx + 12, 47, 11, 0, 6.2832); ctx.fill();
       ctx.fillStyle = p.def.ink; ctx.beginPath(); ctx.arc(cx + 12, 47, 8, 0, 6.2832); ctx.fill();
       text(String(p.num), cx + 12, 47.5, 12, SHEET, 700, 'center', MONO);
-      text(p.def.name, cx + 30, 47, 14, dead ? MUTED : p.def.ink, 600, 'left');
+      const eng = K < 0.85, waffeW = !dead && p.weapon ? (p.ammo > 1 ? textW('×' + p.ammo, 12, 600) + 24 : 20) : 0;
+      textFit(wait && eng ? 'in ' + Math.ceil(p.respawnT) + ' s' : p.def.name, cx + 30, 47, 14, dead ? MUTED : p.def.ink, 600, 'left', UI, right - cx - 34 - waffeW);
       ctx.restore();
-      if (wait) text('zurück in ' + p.respawnT.toFixed(1) + ' s', cx + 2, 66, 11, TEXT2, 500, 'left');
+      if (wait && !eng) text('zurück in ' + p.respawnT.toFixed(1) + ' s', cx + 2, 66, 11, TEXT2, 500, 'left');
       if (!dead) {
         if (p.weapon) {
           if (p.ammo > 1) text('×' + p.ammo, right, 47, 12, PUPS[p.weapon].ink, 600, 'right');
@@ -3131,14 +3142,18 @@ function drawHudHoch() {
     }
     const bw = (B - kopf + 6) / ps.length;
     ps.forEach((p, i) => {
-      const x = L + kopf + i * bw, w = bw - 6, cy = y + rh / 2, punkte = teamMode ? '' : target > 10 ? p.score + '/' + target : String(p.score);
+      const x = L + kopf + i * bw, w = bw - 6, cy = y + rh / 2, waffe = p.alive && p.weapon ? 22 : 0;
+      // wenig Platz: nur die Punkte (das Ziel steht in der Zeile darunter), notfalls ohne Namen (die Nummer bleibt)
+      const frei = t => w - 44 - waffe - (t ? textW(t, 15, 700, MONO) + 6 : 0);
+      let punkte = teamMode ? '' : target > 10 ? p.score + '/' + target : String(p.score);
+      if (punkte && frei(punkte) < 40) punkte = String(p.score);
       glas(x, y, w, rh, rh / 2);
       ctx.save(); if (!p.alive) ctx.globalAlpha = 0.5;
       ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(x + 17, cy, 11, 0, 6.2832); ctx.fill();
       ctx.fillStyle = p.def.ink; ctx.beginPath(); ctx.arc(x + 17, cy, 8, 0, 6.2832); ctx.fill();
       text(String(p.num), x + 17, cy + 0.5, 12, SHEET, 700, 'center', MONO);
-      const pw = punkte ? textW(punkte, 15, 700, MONO) + 6 : 0, warten = !p.alive && p.respawnT > 0, waffe = p.alive && p.weapon ? 22 : 0;
-      textFit(warten ? Math.ceil(p.respawnT) + ' s' : p.def.name, x + 32, cy + 0.5, 13, p.def.ink, 600, 'left', UI, Math.max(10, w - 32 - 12 - pw - waffe));
+      const pw = punkte ? textW(punkte, 15, 700, MONO) + 6 : 0, warten = !p.alive && p.respawnT > 0;
+      if (frei(punkte) >= 24) textFit(warten ? Math.ceil(p.respawnT) + ' s' : p.def.name, x + 32, cy + 0.5, 13, p.def.ink, 600, 'left', UI, frei(punkte));
       if (waffe) drawPupIcon(p.weapon, x + w - 12 - pw - 10, cy, 0.8);
       if (punkte) text(punkte, x + w - 12, cy + 0.5, 15, INK, 700, 'right', MONO);
       ctx.restore();
@@ -3317,12 +3332,12 @@ function drawRoyaleHoch() {
   textFit(sturmText(), L + 4, top + 32, 14, sturm && sturm.zieht ? TH.bad : TEXT2, 500, 'left', UI, B);
   let x = L + 4;
   for (const p of ich) {
-    const st = p.alive ? [...(p.weapon ? [p.weapon] : []), ...STATUS_T.filter(([, f]) => p[f] > 0).map(([k]) => k)] : [];
+    const st = p.alive ? [...(p.weapon ? [p.weapon] : []), ...STATUS_T.filter(([, f]) => p[f] > 0).map(([k]) => k)] : [], bis = x + B / ich.length;   // zu zweit jedem die Hälfte
     ctx.save(); if (!p.alive) ctx.globalAlpha = 0.5;
     ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(x + 6, top + 53, 6, 0, 6.2832); ctx.fill();
     const t = ich.length > 1 ? p.def.name : abschuesse(p.kills || 0), tw = Math.min(textW(t, 13, 600), B / ich.length - 24);
     textFit(t, x + 18, top + 53.5, 13, p.def.ink, 600, 'left', UI, tw); x += 18 + tw + 14;
-    for (const k of st) if (x + 18 < L + B) { drawPupIcon(k, x + 4, top + 53, 0.72); x += 22; }
+    for (const k of st) if (x + 18 < Math.min(L + B, bis)) { drawPupIcon(k, x + 4, top + 53, 0.72); x += 22; }
     ctx.restore(); x += 4;
   }
   drawMinikarte(R - mw, top, mw);
@@ -4346,7 +4361,7 @@ const SPUR_ZEIT = 1.6, SPUR_ABSTAND = 6, spuren = [], spurLetzt = new WeakMap();
 function drawTracks() {
   if (!demo) { spuren.length = 0; return; }
   for (const p of players) {
-    if (!p.alive) { spurLetzt.delete(p); continue; }
+    if (!p.alive || p.ghostT > 0) { spurLetzt.delete(p); continue; }   // ein Geist verrät sich nicht durch seine Spur
     const l = spurLetzt.get(p), d = l ? Math.hypot(p.x - l.x, p.y - l.y) : Infinity;
     if (d > 40) spurLetzt.set(p, { x: p.x, y: p.y });   // neu aufgestellt (Runde, Wiederbelebung): kein Strich quer übers Feld
     else if (d >= SPUR_ABSTAND) { spuren.push({ x: p.x, y: p.y, a: p.a, t: time, n: spuren.length }); spurLetzt.set(p, { x: p.x, y: p.y }); }
@@ -4616,7 +4631,23 @@ function cycleMap(d) {
   mapKind = MAP_KEYS[(MAP_KEYS.indexOf(mapKind) + d + MAP_KEYS.length) % MAP_KEYS.length];
   SFX.click(); genMaze();
 }
+// Wer beim Sieg noch schießt (Leertaste, Enter, A), soll nicht gleich die Revanche starten: kurz sperren
+let overSeit = -Infinity;
+// Die Menüwahl bleibt gespeichert: So spielt ihr auch aus der Spiele-Lobby (?host=, bis zu vier) den zuletzt gewählten Modus
+const K_WAHL = 'rikoschett-wahl';
+function wahlMerken() { try { localStorage.setItem(K_WAHL, JSON.stringify({ modeKey, mapKind, target, tankCount, teamMode, aiLevel })); } catch (e) {} }
+function wahlLaden() {
+  let w = null; try { w = JSON.parse(localStorage.getItem(K_WAHL)); } catch (e) {}
+  if (!w || typeof w !== 'object' || !MODE_KEYS.includes(w.modeKey)) return;
+  modeKey = w.modeKey; target = MODE().target;
+  if (MAP_KEYS.includes(w.mapKind)) mapKind = w.mapKind;
+  if (Number.isInteger(w.target)) target = clamp(w.target, 1, 30);
+  if (AI_LEVELS[w.aiLevel]) aiLevel = w.aiLevel;
+  const wahl = (modeKey === 'ctf' ? TANK_OPTS.filter(([n, t]) => n === 2 || t) : tankOpts()).find(([n, t]) => n === w.tankCount && t === w.teamMode);
+  if (wahl) [tankCount, teamMode] = wahl; else if (royale()) tankCount = MAX_TANKS;
+}
 function handleMeta() {
+  if (state !== 'over') overSeit = performance.now();
   if (sb.open && (!sbAllowed() || paused)) sb.open = false;   // Runde vorbei, Pause, Menü: Leiste zu
   if (pressed.has('KeyM')) { muted = !muted; if (!muted) SFX.click(); }
   // zurück zur Spieleauswahl (Titel, Pause, Spielende); online vorher sauber abmelden
@@ -4663,12 +4694,14 @@ function handleMeta() {
       if (pressed.has('Escape')) { sb.open = false; SFX.click(); return; }   // Esc schließt nur die Leiste, keine Pause
     }
     if (pressed.has('Escape') || pressed.has('KeyP') || pads.some(p => p.edge(9))) {
+      // vom Gastgeber kommt nichts mehr: dann kann auch niemand pausieren, also hinaus
+      if (client && performance.now() - (net.snapAt || 0) > 4000) { leaveOnline('Der Gastgeber antwortet nicht mehr'); return; }
       if (client) netSend({ t: 'pause' }); else { paused = !paused; SFX.click(); }
     }
     if (paused && pressed.has('KeyQ')) { if (net) leaveOnline(); else { state = 'title'; paused = false; genMaze(); } }
   } else if (state === 'over') {
     if (net && net.toLobby) return; // schon auf dem Weg in die Lobby
-    if (startPressed()) { if (client) netSend({ t: 'rematch' }); else newGame(); }
+    if (startPressed()) { if (performance.now() - overSeit > 700) { if (client) netSend({ t: 'rematch' }); else newGame(); } }
     else if (pressed.has('KeyL') && net && net.connected) toLobby();
     else if (pressed.has('Escape')) { if (net) leaveOnline(); else { state = 'title'; genMaze(); } }
   }
@@ -4687,7 +4720,8 @@ function openLobby() {
 }
 function closeLobby() {
   $('lobby').hidden = true; joinPatience = 0;
-  if (net && !net.connected) teardown();
+  // auch, wenn von mehreren schon jemand da ist: der Gastgeber hat noch nicht gestartet, also ist das Spiel damit zu
+  if (net && (net.role === 'host' ? !net.started : !net.connected)) { if (net.connected) netSend({ t: 'bye' }); teardown(); $('btnGoNow').hidden = true; }
 }
 function teardown() {
   if (!net) return;
@@ -4697,6 +4731,7 @@ function teardown() {
   try { n.peer && n.peer.destroy(); } catch (e) {}
 }
 function leaveOnline(msg) {
+  profilAbbruch();   // mitten in der Partie: in der Abend-Wertung steht „–“
   if (net && net.connected) netSend({ t: 'bye' });
   if (net && net.menuTeam !== undefined) teamMode = net.menuTeam;   // Teamwahl des Gastgebers verlässt das Menü des Freundes nicht
   if (net && net.menuDemo !== undefined) demo = net.menuDemo;   // ebenso die Demo-Einstellung
@@ -4730,7 +4765,10 @@ function netSend(m) {
 }
 function genCode() { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[Math.random() * CODE_CHARS.length | 0]; return s; }
 // Freund: Leitung zum Gastgeber (Daten hört er schon ab dem Aufbau mit, siehe joinGame)
+// Reißt die Leitung hart ab (Gerät aus, Netz weg), meldet PeerJS nichts, nur der Browser: dann schließen, das löst „close“ aus
+const abrissMelden = c => { const p = c.peerConnection; if (p) p.addEventListener('connectionstatechange', () => { if (p.connectionState === 'failed') c.close(); }); };
 function wireConn(c) {
+  abrissMelden(c);
   c.on('close', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Die Verbindung zu deinem Freund wurde getrennt'); });
   c.on('error', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
 }
@@ -4758,8 +4796,9 @@ function guestGone(slot) {
   me.connected = me.guests.size > 0;
   if (!me.started) { hostWaiting(); return; }
   if (!me.guests.size) return leaveOnline('Dein Freund hat das Spiel verlassen');
-  if (players[slot]) aiCtl[slot] = aiNew(slot, aiLevel);
-  notice = { text: (players[slot] ? players[slot].def.name : 'Ein Spieler') + ' hat das Spiel verlassen – der Computer übernimmt', t: 6 };
+  const name = players[slot] ? players[slot].def.name : 'Ein Spieler';
+  if (players[slot]) { aiCtl[slot] = aiNew(slot, aiLevel); profilDefs(); }   // heißt ab jetzt überall „Computer“
+  notice = { text: name + ' hat das Spiel verlassen – der Computer übernimmt', t: 6 };
 }
 // fixed: Code aus dem Startmenü (index.html), sonst ein neuer; n: so viele Spieler erwartet der Gastgeber (aus der Lobby), sonst zwei
 function hostGame(fixed, n) {
@@ -4784,15 +4823,21 @@ function hostGame(fixed, n) {
       if (me.started || me.guests.size >= me.n - 1) { sendTo(c, { t: 'full' }); setTimeout(() => c.close(), 500); return; }
       let slot = 1; while (me.guests.has(slot)) slot++;
       c.slot = slot; me.guests.set(slot, c); me.remoteIns[slot] = { thr: 0, rot: 0, fire: 0 }; me.connected = true;
-      sendTo(c, { t: 'you', slot });
+      abrissMelden(c); sendTo(c, { t: 'you', slot });
       if (me.guests.size === me.n - 1) startHosted(); else hostWaiting();
     });
     const gone = () => { if (net === me && c.slot && me.guests.get(c.slot) === c && !me.toLobby) guestGone(c.slot); };
     c.on('close', gone); c.on('error', gone);
   });
+  // Vermittlung weg (Handy kurz in einer anderen App): neu anmelden, sonst findet der Freund den Code nicht mehr
+  peer.on('disconnected', () => setTimeout(() => { try { if (net === me && !peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 1500));
   peer.on('error', e => {
     if (net !== me) return;
-    if (e.type === 'unavailable-id') { hostGame(undefined, me.n); return; }
+    if (e.type === 'unavailable-id') {
+      // aus der Lobby warten die anderen auf genau diesen Code: nicht still wechseln, sondern melden
+      if (fixed) { teardown(); $('lobbyMain').hidden = false; $('lobbyWait').hidden = true; setStatus('Das Spiel ' + code + ' ist schon offen, vermutlich in einem anderen Tab. Geht zurück in die Lobby und startet neu.'); return; }
+      hostGame(undefined, me.n); return;
+    }
     if (me.connected) return;
     setStatus('Fehler beim Erstellen (' + e.type + '). Bitte nochmal versuchen.');
     teardown(); $('lobbyMain').hidden = false; $('lobbyWait').hidden = true;
@@ -4870,7 +4915,7 @@ function onNetData(m, c) {
       if (host) {
         if (!c || !c.slot) break;
         c.pf = PF.pruefen(m.p);
-        if (net.started && demo) { profileVerteilen(); profilDefs(); }   // kam nach dem Start an
+        if (net.started) { profileVerteilen(); profilDefs(); }   // kam nach dem Start an (beim zuletzt Beigetretenen immer)
       } else if (Array.isArray(m.l) && m.l.length <= MAX_TANKS) {
         net.pf = m.l.map(x => Array.isArray(x) && PF.FARBEN.includes(x[1]) ? { id: null, name: PF.name(x[0]) || null, farbe: x[1] } : null);
         profilDefs();
@@ -4919,7 +4964,7 @@ function sendSnap() {
   netSend(m);
 }
 function applySnap(m) {
-  net.gotSnap = true;
+  net.gotSnap = true; net.snapAt = performance.now();
   const vorbei = m.st === 'over' && state !== 'over';
   if (vorbei) fwT = 0;
   state = m.st; paused = !!m.pa; round = m.rd; target = m.tg; freezeT = m.fz; goT = m.go; endT = m.en;
@@ -5044,7 +5089,9 @@ function step(now, draw) {
   const dt = clamp((now - last) / 1000, 0, 0.033); last = Math.max(last, now); time += dt;
   pollPads();
   padMenue(now);
+  const imMenue = state === 'title' && !net && pressed.size > 0;
   handleMeta();
+  if (imMenue && !net) wahlMerken();
   touchSync();
   if (net && net.role === 'client') {
     // Client simuliert nicht selbst – er zeigt nur den Zustand des Hosts an
@@ -5065,7 +5112,7 @@ addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) n
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && net && net.role === 'client') netSend({ t: 'in', thr: 0, rot: 0, f: 0 });
 });
-mkPlayers(); genMaze(); resize();
+wahlLaden(); mkPlayers(); genMaze(); resize();
 // Titel-Kacheln mit der Maus: Klick löst dieselbe Taste aus wie die Tastatur
 function canvasPos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - VX) / K, (e.clientY - r.top - VY) / K]; }
 function hotspotAt(e) {

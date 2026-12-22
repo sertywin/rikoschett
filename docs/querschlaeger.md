@@ -1,5 +1,5 @@
 # Querschläger (Demo)
-Ein Kartenspiel: Blackjack gegen einen Bot-Dealer, aber nach dem Ziehen schießt jeder gleichzeitig und verdeckt einem Mitspieler seine niedrigste Karte zu. Wer dadurch über 21 kommt, verliert seinen Einsatz, der Schütze bekommt so viel, wie er selbst gesetzt hat. Nach 10 Runden gewinnt, wer die meisten Chips hat.
+Ein Kartenspiel: Blackjack gegen einen Bot-Dealer, aber nach dem Ziehen schießt jeder gleichzeitig und verdeckt einem Mitspieler seine niedrigste Karte zu. Wer dadurch über 21 kommt, verliert seinen Einsatz, der Schütze bekommt so viel, wie er selbst gesetzt hat, höchstens aber den Einsatz des Getroffenen (bei mehreren Treffern geteilt). Nach 10 Runden gewinnt, wer die meisten Chips hat.
 
 - **Spielen:** https://sertywin.github.io/rikoschett/querschlaeger.html?demo (ohne Demo: https://sertywin.github.io/rikoschett/querschlaeger.html). Steht nicht im Startmenü und nicht in der Lobby, nur per Link.
 - **Allein gegen Bots** (1–3, einfach oder schwer), **an einem Gerät** (2–4, vor der Sabotage wird das Gerät reihum weitergegeben) oder **online** bis vier über Code oder Link.
