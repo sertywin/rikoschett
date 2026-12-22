@@ -49,6 +49,7 @@ async function lauf(u) {
   await new Promise(r => ws.onopen = r);
   const call = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
   await call('Network.enable'); await call('Network.setCacheDisabled', { cacheDisabled: true });
+  await call('Emulation.setFocusEmulationEnabled', { enabled: true });   // sonst gilt :focus-visible ohne sichtbares Fenster nie
   await call('Page.navigate', { url: u });
   const end = Date.now() + 180000; let text = '';
   while (Date.now() < end) {

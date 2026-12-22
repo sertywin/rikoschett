@@ -7,7 +7,8 @@ Belege „Simulation“: Computer (Stufe Schwer) gegen Computer, direkt im Spiel
 
 ## Fehler
 
-### F4 · Rakete findet den unsichtbaren Geist (Demo) · 2026-12-10
+### F4 · Rakete findet den unsichtbaren Geist (Demo) · 2026-12-10 · erledigt 2026-12-22
+- **Behoben:** `nearestEnemy` überspringt mit Sichtprüfung den Demo-Geist; er zieht auch keine Kettenspur mehr und zeigt keine Verwirrungspunkte.
 - **Was:** Im Demo-Modus ist der Geist „ganz unsichtbar“, und auch der Tintenfresser sieht ihn nicht. Die Rakete lenkt aber trotzdem auf ihn zu (`nearestEnemy` mit Sichtprüfung, ohne Geist-Prüfung).
 - **Sinn? Ja.** Eine Regel („unsichtbar“) sollte für alles gelten, sonst verrät die Rakete, wo der Geist ist.
 - **Aufwand:** klein.

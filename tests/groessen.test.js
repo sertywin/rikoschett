@@ -231,6 +231,24 @@ test('Großer Bildschirm: Menü größer und breiter, weniger leere Fläche', ()
     ok(r.breite >= 1100, 'Menü schmal: ' + Math.round(r.breite));
   } finally { frame.style.width = alt[0]; frame.style.height = alt[1]; }
 });
+test('Gehaltenes Enter legt nicht mehrmals fest', () => {
+  G(`net = null; document.querySelector('input[name=mode][value="2"]').checked = true; startGame()`);
+  G(`document.activeElement.blur(); for (let i = 0; i < 12; i++) dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: i > 0, cancelable: true }))`);
+  eq(G(`[round, cur.phase, cur.step]`), [0, 'guess', 1]); G(`toStart()`);
+});
+test('Online: Namen und Farben vom Gastgeber gelten auch ohne Demo', () => {
+  const dm = G(`DEMO`);
+  try {
+    G(`DEMO = false; net = { role: 'guest', me: 0, n: 2, code: 'ABCDE', connected: true, guests: new Map() }`);
+    G(`(() => { const d = buildDeck(); acceptStart({ deck: d.map(([a, b]) => [a.name, b.name]), params: d.map(() => ({ pr: 0.9, sf: 0.6 })), n: 2, you: 1, pf: [['Ben', 'lila'], ['Robin', 'rot']] }); })()`);
+    eq(G(`[who(0).name, who(1).name, pfPlaetze && pfPlaetze[0].farbe]`), ['Ben', 'Du', 'lila']);
+  } finally { G(`DEMO = ${dm}; net = null; mode = 1; toStart()`); }
+});
+test('Touch: der Griff deckt sehr kleine Dinge nicht zu', () => mitFinger(390, 844, () => {
+  for (let i = 0; i < 25; i++) { runde(2); G(`setK(cur.kMin)`);
+    const r = G(`(() => { const g = document.querySelector('.item.live').getBoundingClientRect(), n = document.querySelector('.knob').getBoundingClientRect(), x = n.left + n.width / 2, y = n.top + n.height / 2, r = n.width / 2;
+      return Math.hypot(g.left - x, g.bottom - y) > r; })()`); ok(r, 'Runde ' + i + ' ganz verdeckt'); }
+}));
 test('Spielabend an einem Gerät: Namen, Farben und Sieger zu zweit; allein zählt nicht', () => {
   G(`net = null; Profil.geraetEnde(); Profil.geraetLeute([{ name: 'Anna', farbe: 'lila' }, { name: 'Max', farbe: 'gelb' }])`);
   try {

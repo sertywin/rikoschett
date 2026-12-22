@@ -695,3 +695,32 @@ test('Lobby: Siegerehrung geht an die Freunde, danach beginnt ein neuer Abend; i
   EHRUNG_KNOPF('Fertig'); G(`lobby.connected = false; teardownLobby(); leaveLobby(''); sessionStorage.removeItem('spiele-abend')`);
   ok(G(`!$('geraet').hidden`));
 });
+// ---------- Fehlersuche 2026-12-22 ----------
+const ABEND_DA = `(() => { const a = abendNeu('ALTER'); a.reihenfolge = ['aaaaaaaaaaaa', 'bbbbbbbbbbbb']; a.leute = { aaaaaaaaaaaa: { name: 'Robin', farbe: 'blau' }, bbbbbbbbbbbb: { name: 'Max', farbe: 'rot' } }; a.punkte = { bbbbbbbbbbbb: 1 }; a.liste = [{ spiel: 'rikoschett', text: 'Max' }]; return a; })()`;
+const ABEND_WEG = () => G(`if (lobby) lobby.connected = false; teardownLobby(); leaveLobby(''); abend = null; for (const k of ['spiele-abend', 'spiele-abend-gast', 'spiele-ergebnisse']) sessionStorage.removeItem(k); ehrungZu(); renderZettel()`);
+test('Abend: Ergebnis zählt auch, wenn der Gastgeber nicht über „Zur Lobby“ zurückkommt', () => {
+  try { G(`abend = ${ABEND_DA}; abend.liste = []; abend.punkte = {}; abendSpeichern(); abend = null; Profil.setzeLobbyspiel('ALTER'); Profil.ergebnis('ALTER', { spiel: 'formklau', sieger: ['bbbbbbbbbbbb'], text: 'Max' }); renderZettel()`);
+    ok(G(`!$('zettel').hidden && $('zettel').textContent.includes('Max 1')`), G(`$('zettel').textContent`)); G(`renderZettel()`); ok(G(`$('zettel').textContent.includes('Max 1')`), 'doppelt gezählt'); } finally { ABEND_WEG(); }
+});
+test('Abend: neue Lobby löscht den gespeicherten Abend nicht, sondern führt ihn weiter', () => {
+  try { G(`abend = ${ABEND_DA}; abendSpeichern(); abend = null; window.__p = window.Peer; window.Peer = function () { this.on = () => {}; this.destroy = () => {}; }; openLobby()`);
+    eq(G(`[abend.liste.length, abend.code === lobby.code, JSON.parse(sessionStorage.getItem('spiele-abend')).punkte.bbbbbbbbbbbb]`), [1, true, 1]); } finally { G(`window.Peer = __p`); ABEND_WEG(); }
+});
+test('Abend: beendet während der Auslosung lost nicht noch einmal aus, der neue Abend gehört zum laufenden Spiel', () => {
+  try { G(`abend = ${ABEND_DA}; abend.code = 'SPIEL'; window.__n = 0; window.__o = onAllVoted; onAllVoted = () => { __n++; }; lobby = newLobby('host', 'LOBBY', null); Object.assign(lobby, { connected: true, players: ['host', 'g1'], locked: true, going: true, votes: { host: 'rikoschett', g1: 'rikoschett' } }); lobby.guests.set('g1', { send() {}, close() {} }); abendEhren(false)`);
+    EHRUNG_KNOPF('Abend beenden'); eq(G(`[__n, abend.code, abend.liste.length]`), [0, 'SPIEL', 0]); } finally { G(`onAllVoted = __o`); ABEND_WEG(); }
+});
+test('Abend beim Freund: Code des Spiels übernehmen, nach dem Ende des Abends kein alter Stand', () => {
+  try { G(`window.__nav = navigateTo; navigateTo = () => {}; window.__sr = showResult; showResult = () => {}; lobby = newLobby('guest', 'LOBBY', null); Object.assign(lobby, { connected: true, me: 'g1', players: ['host', 'g1'], hostDm: true }); const s = { t: 'state', players: ['host', 'g1'], voted: [], locked: false, mine: null, dm: true, demo: false, leute: [], stimmen: {} };
+       window.__s = s; onLobbyData({ ...s, abend: { stand: [{ name: 'Max', farbe: 'rot', punkte: 1 }], liste: [{ spiel: 'rikoschett', text: 'Max' }] } }); onLobbyData({ t: 'result', votes: ['rikoschett'], win: 'rikoschett', path: ['rikoschett'], code: 'NEU42', dm: true })`);
+    eq(G(`JSON.parse(sessionStorage.getItem('spiele-abend-gast')).code`), 'NEU42'); G(`onLobbyData({ ...__s, abend: { stand: [{ name: 'Max', farbe: 'rot', punkte: 0 }], liste: [] } })`); eq(G(`sessionStorage.getItem('spiele-abend-gast')`), null);
+  } finally { G(`navigateTo = __nav; showResult = __sr`); ABEND_WEG(); }
+});
+test('Einstellungen offen: Pfeiltasten und Buchstaben bedienen nicht die Seite dahinter', () => {
+  try { G(`einstAuf(); window.__e = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }); document.activeElement.dispatchEvent(__e)`); eq(G(`[__e.defaultPrevented, !!document.activeElement.closest('#einstellungen')]`), [false, true]); } finally { G(`einstZu()`); }
+});
+test('Siegerehrung am Handy quer beginnt oben; gleich viele Siege, gleicher Platz', () => {
+  const alt = [frame.style.width, frame.style.height];
+  try { frame.style.width = '667px'; frame.style.height = '375px'; G(`ehrungZeigen([1, 2, 3, 4, 5, 6].map(i => ({ name: 'Person ' + i, farbe: 'blau', punkte: i < 3 ? 2 : 1 })), 9, () => {})`); eq(G(`$('ehrungBlatt').scrollTop`), 0); ok(G(`$('ehrungTitel').getBoundingClientRect().top`) >= 0);
+    eq(G(`[...abendListen([{ name: 'A', farbe: 'blau', punkte: 2 }, { name: 'B', farbe: 'rot', punkte: 2 }, { name: 'C', farbe: 'gelb', punkte: 1 }], [])[0].querySelectorAll('.platz')].map(e => e.textContent)`), ['1', '1', '3']); } finally { G(`ehrungZu()`); frame.style.width = alt[0]; frame.style.height = alt[1]; }
+});

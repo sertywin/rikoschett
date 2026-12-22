@@ -1615,7 +1615,8 @@ test('Controller Menü: Ende startet nicht mit gehaltenem A', () => {
     eq(G(`state`), 'over', 'gehaltenes A startet die Revanche');
     eq(G(`padFokus`), 'Space', 'Fokus nicht auf Revanche');
     knopf(0, false); bild();
-    tippe(0);
+    tippe(0); eq(G(`state`), 'over', 'gleich nach dem Sieg gedrückt'); knopf(0, false); bild();
+    G(`overSeit = -Infinity`); tippe(0);
     eq(G(`state`), 'play', 'neues A startet die Revanche nicht');
   } finally { padAufraeumen(); }
 });
@@ -2064,4 +2065,71 @@ test('Online verlassen: Panzerzahl passt wieder zum Modus (kein Absturz mit zwö
 test('Battle Royale: die Meldung einer neuen Spur steht im Bild', () => ROYALE(() => {
   const y = G(`(() => { const alt = glas; let y = null; notice = { text: 'Neue Spur: Funken', t: 3 }; glas = (x, a, w, h) => { y = a + h; }; try { drawSpurNeu(); } finally { glas = alt; notice = null; } return y; })()`);
   ok(y > 0 && y <= 720, 'y ' + y);
+}));
+// ---------- Fehlersuche 2026-12-22 ----------
+const NACHHER = code => { const vor = G(`({ modeKey, mapKind, tankCount, teamMode, target, aiLevel, demo })`); try { code(); } finally { G(`({ modeKey, mapKind, tankCount, teamMode, target, aiLevel, demo } = ${JSON.stringify(vor)}); vsAI = false; net = null; aiCtl = [null, null]; walls = []; state = 'title'; mkPlayers(); genMaze()`); } };
+test('KI: wer 3 s zielt und nie schießt, bewegt sich auch aus nächster Nähe und zielt neu', () => NACHHER(() => {
+  G(`modeKey = 'classic'; tankCount = 3; teamMode = false; newGame(true); freezeT = 0; walls = walls.filter(w => w.border); nav.walls = null; players[0].alive = false;
+     Object.assign(players[1], { x: 500, y: 400, a: 0, cd: 0 }); Object.assign(players[2], { x: 600, y: 400, a: Math.PI, cd: 0 }); aiCtl[1] = aiNew(1, 1); aiThink(aiCtl[1], 1 / 60)`);
+  eq(G(`(() => { const c = aiCtl[1], p = players[1]; c.sense = 9; c.evT = 9; c.fireT = 99; c.target = players[2]; c.bb.shot = { a: 0, tol: 0.02, r: { len: 100, bounces: 0 } }; c.bb.vis = true; c.aimA = 0; c.noise = 0.5; c.aimClock = 2.99; c.moveT = 0;
+    aiThink(c, 0.05); const n = c.noise, bleibt = c.moveT; aiThink(c, 0.05); return [n !== 0.5, bleibt > 1, c.moveT > 1]; })()`), [true, true, true]);
+}));
+test('Ende: Leertaste gleich nach dem Sieg startet keine Revanche', () => NACHHER(() => {
+  G(`modeKey = 'classic'; tankCount = 2; newGame(false); handleMeta(); players[0].score = target; finishRound(); pressed.add('Space'); handleMeta(); pressed.clear()`); eq(G(`state`), 'over');
+  G(`overSeit = -Infinity; pressed.add('Space'); handleMeta(); pressed.clear()`); eq(G(`state`), 'play');
+}));
+test('Battle Royale: der Letzte gewinnt, auch wenn noch eine Kugel fliegt', () => ROYALE(() => {
+  G(`players.forEach((p, i) => { p.shieldT = p.protT = 0; if (i > 1) p.alive = false; }); hit(players[1], players[0]); hit(players[0], players[1])`);
+  eq(G(`[uebrig(), players[0].alive]`), [1, true]); G(`while (state === 'play') { time += 1 / 60; simulate(1 / 60); }`); eq(G(`[state, winner]`), ['over', 0]);
+}));
+test('Mine: mit dem Heck an der Wand bleibt sie auf der eigenen Seite', () => NACHHER(() => {
+  G(`modeKey = 'classic'; tankCount = 2; newGame(false); freezeT = 0; walls = [...walls.filter(w => w.border), { x: 336, y: 296, w: 8, h: 208 }]; nav.walls = null`);
+  for (const x of [359, 40 + 19]) { G(`mines = []; Object.assign(players[0], { x: ${x}, y: 400, a: 0, weapon: 'mine', ammo: 3, cd: 0 }); fire(players[0])`);
+    const m = G(`[mines[0].x, hitsWall(mines[0].x, mines[0].y, MINE_R - 1)]`); ok(m[0] > (x === 359 ? 344 : 44) && !m[1], x + ': ' + m); }
+  G(`mines = []; Object.assign(players[0], { x: 700, y: 400, a: 0, weapon: 'mine', ammo: 3, cd: 0 }); fire(players[0])`); eq(G(`mines[0].x`), 673, 'mit Platz wie bisher');
+}));
+test('Demo-Geist: Rakete findet ihn nicht, keine Kettenspur, keine Verwirrungspunkte', () => NACHHER(() => {
+  G(`demo = true; modeKey = 'classic'; tankCount = 2; newGame(false); freezeT = 0; walls = walls.filter(w => w.border); Object.assign(players[0], { x: 300, y: 400 }); Object.assign(players[1], { x: 600, y: 400, ghostT: 20, confT: 3 })`);
+  eq(G(`nearestEnemy(players[0], { sight: true })`), null); G(`players[1].ghostT = 0`); ok(G(`nearestEnemy(players[0], { sight: true }) === players[1]`));
+  G(`players[1].ghostT = 20; spuren.length = 0; for (let k = 0; k < 20; k++) { players[1].x += 8; time += 0.02; drawTracks(); }`); eq(G(`spuren.length`), 0);
+}));
+test('Touch zu zweit: Schussknöpfe in den Farben der Spieler', () => NACHHER(() => {
+  const p = G(`localStorage.getItem('spiele-profil')`);
+  try {
+    G(`Profil.speichern({ name: 'Robin', farbe: 'rot' }); window.__aktiv = Finger.aktiv; Finger.aktiv = () => true; modeKey = 'classic'; tankCount = 2; teamMode = false; newGame(false); touchSync()`);
+    eq(G(`[touchUi.style.getPropertyValue('--touch-p1'), touchUi.style.getPropertyValue('--touch-p2')]`), G(`players.map(p => p.def.ink)`)); ok(G(`players[0].def.ink !== PDEF[0].ink`));
+  } finally { G(`Finger.aktiv = __aktiv; ${p == null ? `localStorage.removeItem('spiele-profil')` : `localStorage.setItem('spiele-profil', ${JSON.stringify(p)})`}; state = 'title'; touchSync()`); }
+}));
+test('Kopfzeile: Name überdeckt nie Waffe oder Punkte, auch klein und mit langem Namen', () => NACHHER(() => {
+  const alt = [frame.style.width, frame.style.height];
+  try {
+    for (const [w, h, ziel] of [[844, 390, 10], [1280, 720, 10], [390, 844, 30], [320, 568, 30]]) {
+      frame.style.width = w + 'px'; frame.style.height = h + 'px';
+      G(`modeKey = '${ziel === 30 ? 'king' : 'hunt'}'; target = ${ziel}; teamMode = false; tankCount = 6; newGame(false); freezeT = 0; window.__a = Finger.aktiv; Finger.aktiv = () => ${w < 1000}; resize();
+         players.forEach(p => { p.def = Object.create(p.def, { name: { value: 'Maximilian12' } }); p.weapon = 'mine'; p.ammo = 3; p.score = 12; }); players[1].alive = false; players[1].respawnT = 1.7`);
+      const eng = G(`(() => { const n = [], ic = [], tf = textFit, di = drawPupIcon, tx = text; textFit = (t, x, y, s, c, wg, al, f, mw) => { if (/^(Max|in |\\d+ s)/.test(t)) n.push([x, x + Math.min(mw, 9999), y]); }; drawPupIcon = (k, x, y) => ic.push([x, y]); text = () => {};
+        try { if (!drawHudHoch()) drawHudMulti(); } finally { textFit = tf; drawPupIcon = di; text = tx; } return n.filter(([a, b, y]) => b < a || ic.some(([x, i]) => Math.abs(i - y) < 5 && x > a && x < b + 6)); })()`);
+      G(`Finger.aktiv = __a`); eq(eng, [], w + '×' + h);
+    }
+  } finally { frame.style.width = alt[0]; frame.style.height = alt[1]; G(`state = 'title'; resize()`); }
+}));
+test('Online: Profil des zuletzt Beigetretenen gilt auch ohne Demo; geht er, heißt sein Platz überall Computer', () => NACHHER(() => {
+  const p = G(`localStorage.getItem('spiele-profil')`), sende = G(`window.__ns = netSend, netSend = () => {}, 1`);
+  try {
+    G(`demo = false; modeKey = 'classic'; tankCount = 3; Profil.speichern({ name: 'Anna', farbe: 'blau' }); window.__c1 = { slot: 1, send() {}, close() {} }; window.__c2 = { slot: 2, send() {}, close() {} };
+       net = { role: 'host', n: 3, code: 'ABCDE', guests: new Map([[1, __c1], [2, __c2]]), remoteIns: { 1: {}, 2: {} }, connected: true, started: true, ping: 0 }; newGame(false); onNetData({ t: 'pf', p: { id: 'bbbbbbbbbbbb', name: 'Ben', farbe: 'gruen' } }, __c1)`);
+    eq(G(`[players[1].def.name, players[1].def.color === TH.pf.gruen[0], net.pf[1].id]`), ['Ben', true, 'bbbbbbbbbbbb']);
+    G(`guestGone(1)`); eq(G(`[players[1].def.name, notice.text.startsWith('Ben hat')]`), ['Computer', true]);
+  } finally { G(`netSend = __ns; notice = null; ${p == null ? `localStorage.removeItem('spiele-profil')` : `localStorage.setItem('spiele-profil', ${JSON.stringify(p)})`}`); }
+}));
+test('Online: Zurück im Warten baut das Spiel ab, auch wenn schon jemand da ist', () => NACHHER(() => {
+  G(`window.__m = []; net = { role: 'host', n: 3, guests: new Map([[1, { send: m => __m.push(m.t), close() {} }]]), remoteIns: {}, connected: true, started: false }; closeLobby()`); eq(G(`[net, __m[0]]`), [null, 'bye']);
+}));
+test('Menüwahl bleibt gespeichert und wird geprüft', () => NACHHER(() => {
+  const w = G(`localStorage.getItem(K_WAHL)`);
+  try {
+    G(`modeKey = 'royale'; mapKind = 'fort'; target = 2; tankCount = 10; teamMode = false; wahlMerken(); modeKey = 'classic'; mapKind = 'maze'; target = 5; tankCount = 2; wahlLaden()`); eq(G(`[modeKey, mapKind, target, tankCount]`), ['royale', 'fort', 2, 10]);
+    for (const x of ['{kaputt', '{"modeKey":"constructor"}', '[]']) { G(`modeKey = 'classic'; tankCount = 2; localStorage.setItem(K_WAHL, ${JSON.stringify(x)}); wahlLaden()`); eq(G(`[modeKey, tankCount]`), ['classic', 2], x); }
+    G(`localStorage.setItem(K_WAHL, '{"modeKey":"hunt","tankCount":99,"target":"x","mapKind":5}'); wahlLaden()`); eq(G(`[modeKey, tankCount, target]`), ['hunt', 2, 10]);
+  } finally { G(w == null ? `localStorage.removeItem(K_WAHL)` : `localStorage.setItem(K_WAHL, ${JSON.stringify(w)})`); }
 }));

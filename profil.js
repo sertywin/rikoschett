@@ -165,7 +165,7 @@
   }
   const geraetStand = a => a.leute.map(x => ({ id: x.id, name: x.name, farbe: x.farbe, punkte: a.punkte[x.id] || 0 })).sort((x, y) => y.punkte - x.punkte);
   // kurzer Stand im Spiel, oben in der Mitte; fängt keine Klicks ab
-  let meldungT = 0;
+  let meldungT = 0, meldungSeit = 0;
   function geraetMeldung(a) {
     let e = document.getElementById('abendMeldung');
     if (!e) {
@@ -174,7 +174,13 @@
         + 'box-sizing:border-box;max-width:calc(100vw - 32px);padding:8px 16px;border-radius:999px;background:var(--a-flaeche,#fff);color:var(--a-label,#000);'
         + 'font:600 15px/20px var(--a-schrift,sans-serif);letter-spacing:-.24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 24px rgba(0,0,0,.22)';
       document.body.append(e);
+      // spielt schon jemand weiter, ist der Stand gelesen und verdeckt nur noch
+      const weg = () => { if (!e.hidden && performance.now() - meldungSeit > 1200) e.hidden = true; };
+      addEventListener('pointerdown', weg, true); addEventListener('keydown', weg, true);
     }
+    // schmales Fenster: unter die Leiste, sonst liegt sie auf „Alle Spiele“
+    e.style.top = innerWidth < 700 ? 'calc(max(12px, env(safe-area-inset-top)) + 56px)' : 'max(12px, env(safe-area-inset-top))';
+    meldungSeit = performance.now();
     e.textContent = 'Spielabend: ' + geraetStand(a).slice(0, 3).map(x => x.name + ' ' + x.punkte).join(' · ');
     e.hidden = false;
     clearTimeout(meldungT); meldungT = setTimeout(() => { e.hidden = true; }, 6000);

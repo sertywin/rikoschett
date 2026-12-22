@@ -359,7 +359,9 @@ addEventListener('keydown', e => {
   if (GAME_KEYS.has(e.code) && !(e.target.closest && e.target.closest('a,button'))) e.preventDefault();
   if (e.repeat) return;
   held.add(e.code);
-  const client = net && net.role === 'client', startKey = e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter';
+  const client = net && net.role === 'client', 
+    // mit Tab auf einen anderen Knopf gegangen: Enter und Leertaste gehören ihm (nach einem Mausklick nicht, da startet die Leertaste)
+    fokus = e.target.closest && e.target.closest('a,button'), startKey = (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') && !(fokus && fokus.id !== 'go' && fokus.matches(':focus-visible'));
   if (state === 'lobby') { if (e.code === 'Escape') backToMenu(); return; }
   if (state === 'menu') {
     if (!UI_NEU && (e.code === 'Digit1' || e.code === 'Digit2')) { setMap(Object.keys(MAPS)[+e.code.slice(-1) - 1]); SFX.click(); showCard('menu'); return; }
@@ -565,7 +567,7 @@ function ko(p) {
   emit('ko', x, y, p.i, 46 + Math.min(40, p.pct * 0.25), Math.random() * 1000);
   shake = 20; hitstop = 0.08;
   emit('sfx', 'ko');
-  if (p.stocks <= 0) { winner = 1 - p.i; overT = 1.3; }
+  if (p.stocks <= 0 && winner < 0) { winner = 1 - p.i; overT = 1.3; }   // wer zuerst raus ist, hat verloren, auch wenn der andere gleich hinterherfällt
 }
 
 function stepPlayer(p, dt) {
@@ -779,10 +781,20 @@ function aiDecide(p, a, o, jump) {
     goal = { x: pk.x, y: pk.y, kind: 'pickup' };
   if (!goal && !o.dead) goal = { x: o.x, y: o.y, kind: 'fight' };
   if (!goal) return;
+  // Zu hoch für einen Doppelsprung: erst auf die nächste Stufe dazwischen (bleibt das Ziel, bis er wieder steht)
+  if (p.ground) {
+    a.stufe = null;
+    if (goal.y + p.r < feet - 240) {
+      const kosten = s => gapTo(s, p.x) + gapTo(s, goal.x) + s.y * 1.5;
+      a.stufe = surfaces().filter(s => s.y < feet - 30 && s.y > feet - 240 && gapTo(s, p.x) < 400).sort((u, v) => kosten(u) - kosten(v))[0] || null;
+    }
+  }
+  if (a.stufe) goal = { x: clamp(p.x, a.stufe.x + 30, a.stufe.x + a.stufe.w - 30), y: a.stufe.y - p.r, kind: 'stufe' };
   a.goalX = goal.x;
   const dx = goal.x - p.x, dy = goal.y - p.y, adx = Math.abs(dx), dir = Math.sign(dx) || p.face;
 
-  if (goal.kind === 'pickup') { a.left = dir < 0; a.right = dir > 0; }
+  if (goal.kind === 'stufe') { a.left = dx < -12; a.right = dx > 12; }
+  else if (goal.kind === 'pickup') { a.left = dir < 0; a.right = dir > 0; }
   else {
     // Abstand je nach Waffe: mit dem Puster ganz nah ran, sonst lieber auf Distanz. Steht der Gegner auf einer
     // anderen Höhe oder kam länger kein Schuss, geht er näher ran, sonst warten beide ewig aufeinander.
@@ -802,10 +814,13 @@ function aiDecide(p, a, o, jump) {
     }
   }
   // Hoch und runter: zu höheren Zielen springen (Plattformen lassen einen von unten durch), zu tieferen durchfallen
-  if (dy < -60) {
+  if (dy < -55) {
     if (p.ground && adx < 280) jump(0.4);
     else if (!p.ground && p.jumps > 0 && p.vy > -80 && p.y - goal.y > 50) jump(0.35);
-  } else if (dy > 60 && p.ground && !M.solids.includes(p.ground) && adx < 300 && surfaceBelow(p.x, p.ground.y + 12)) p.dropReq = true;
+  } else if (dy > 55 && p.ground && !M.solids.includes(p.ground) && adx < 300) {
+    if (surfaceBelow(p.x, p.ground.y + 12)) p.dropReq = true;
+    else { a.left = dx < 0; a.right = dx > 0; }   // unter der Brücke ist nur Abgrund: zum Ziel hin von der Kante gehen
+  }
 }
 
 // Nicht aus Versehen über die Kante laufen; eine Lücke zum Ziel hin wird übersprungen
@@ -1154,7 +1169,10 @@ function toLobby(fromFriend = false) {
   const href = new URL('index.html?' + (net.role === 'host' ? 'lobbyhost=' : 'lobby=') + net.code, location.href).href;
   setTimeout(() => { location.href = href; }, fromFriend ? 0 : 250);   // kurz warten, damit die Nachricht noch rausgeht
 }
+// Reißt die Leitung hart ab (Gerät aus, Netz weg), meldet PeerJS nichts, nur der Browser: dann schließen, das löst „close“ aus
+const abrissMelden = c => { const p = c.peerConnection; if (p) p.addEventListener('connectionstatechange', () => { if (p.connectionState === 'failed') c.close(); }); };
 function wireConn(c) {
+  abrissMelden(c);
   c.on('data', onNetData);
   c.on('close', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Die Verbindung zu deinem Freund wurde getrennt.'); });
   c.on('error', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
@@ -1169,13 +1187,18 @@ function hostGame(fixed) {
   const me = net = { role: 'host', peer, conn: null, connected: false, code, rin: {}, jc: 0, dc: 0, ping: 0 };
   peer.on('open', () => { if (net === me) { showCard('wait'); lobbyStatus('Warte auf deinen Freund…'); } });
   peer.on('connection', c => {
-    if (net !== me || me.conn) { c.on('open', () => c.close()); return; }
-    me.conn = c;
-    c.on('open', () => { if (net !== me) return; me.connected = true; wireConn(c); notice = ''; startMatch(); });
+    // belegt ist der Platz erst mit offener Leitung: ein gescheiterter Versuch darf den nächsten nicht aussperren
+    c.on('open', () => { if (net !== me || me.conn) { c.close(); return; } me.conn = c; me.connected = true; wireConn(c); notice = ''; startMatch(); });
   });
+  // Vermittlung weg (Handy kurz in einer anderen App): neu anmelden, sonst findet der Freund den Code nicht mehr
+  peer.on('disconnected', () => setTimeout(() => { try { if (net === me && !peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 1500));
   peer.on('error', e => {
     if (net !== me) return;
-    if (e.type === 'unavailable-id') { hostGame(); return; }
+    if (e.type === 'unavailable-id') {
+      // aus der Lobby wartet der Freund auf genau diesen Code: nicht still wechseln, sondern melden
+      if (fixed) { teardown(); showCard('online'); lobbyStatus('Das Spiel ' + code + ' ist schon offen, vermutlich in einem anderen Tab. Geht zurück in die Lobby und startet neu.'); return; }
+      hostGame(); return;
+    }
     if (me.connected) return;
     teardown(); showCard('online'); lobbyStatus('Fehler beim Erstellen (' + e.type + '). Bitte nochmal versuchen.');
   });
@@ -1246,7 +1269,7 @@ function sendSnap() {
 const SNAP_STATES = ['count', 'play', 'pause', 'over'];
 const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 function applySnap(m) {
-  if (own(MAPS, m.mp) && M !== MAPS[m.mp]) { M = MAPS[m.mp]; players = []; }   // Arena des Gastgebers (die eigene Wahl bleibt gespeichert)
+  if (own(MAPS, m.mp) && M !== MAPS[m.mp]) { M = MAPS[m.mp]; players = []; const a = card.querySelector('#arena'); if (a) a.textContent = M.name; }   // Arena des Gastgebers (die eigene Wahl bleibt gespeichert)
   if (players.length !== 2) players = [mkPlayer(0), mkPlayer(1)];
   const first = !net.gotSnap, prev = state;
   net.gotSnap = true;
@@ -1422,7 +1445,7 @@ function showCard(kind) {
   else if (net) card.innerHTML = `
     <h2 class="a-titel2">${winner === myIdx() ? `<span class="p${winner + 1}">Du</span> gewinnst!` : `<span class="p${winner + 1}">Dein Freund</span> gewinnt!`}</h2>
     <p>${winner === myIdx() ? 'Dein Freund ist' : 'Du bist'} vom Blatt geflogen.</p>
-    ${client ? `<p class="label">Arena: ${MAPS[Object.keys(MAPS).find(k => MAPS[k] === M)].name} <small>(wählt dein Freund)</small></p>` : mapButtons()}
+    ${client ? `<p class="label">Arena: <span id="arena">${M.name}</span> <small>(wählt dein Freund)</small></p>` : mapButtons()}
     <button id="go" class="a-knopf breit">${go}</button>
     <div class="a-liste wege"><a class="a-zeile" href="#" id="tolobby">Zur Lobby <kbd>L</kbd></a><a class="a-zeile rot" href="#" id="leave">Spiel verlassen</a></div>`;
   else card.innerHTML = `

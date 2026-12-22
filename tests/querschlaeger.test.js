@@ -359,4 +359,12 @@ test('Touch: Handy quer zeigt Dealer und drei Spieler ohne Scrollen, Auswahllist
     ok(G(`[...document.querySelectorAll('.a-segmente span')].every(s => s.scrollWidth <= s.clientWidth)`), 'Modus abgeschnitten');
   });
 });
+test('Einsatz: mit wenig Chips ist nie ein gesperrter Knopf gewählt', () => {
+  G(`starte({ modus: 'allein', bots: 1, seed: 7 }); T.z.spieler[0].chips = 8; T.s = Q.sicht(T.z); T.auswahl.einsatz[0] = 10; render()`);
+  eq(G(`(() => { const an = document.querySelector('.chip.an[data-p="0"]'); return [an.textContent, an.disabled, T.auswahl.einsatz[0]]; })()`), ['5', false, 5]);
+});
+test('Enter auf einem Knopf mit Fokus drückt diesen Knopf, nicht die Spieltaste', () => {
+  G(`T = null; zeigeStart('allein')`);
+  ok(G(`(() => { const a = document.querySelector('.a-zurueck, a[href="index.html"]'); a.focus({ focusVisible: true }); a.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); return !$('start').hidden && a.matches(':focus-visible'); })()`), 'Partie gestartet');
+});
 test('aufräumen', () => { G(`T = null`); speicherLeeren(); });
