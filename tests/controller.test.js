@@ -191,3 +191,31 @@ test('Controller: aufräumen', () => {
   schritt();
   ok(true);
 });
+
+// ---------- Bewegung (apfel.js) ----------
+test('Bewegung: Zahl und Text gelten sofort', () => {
+  G(`(() => { const e = document.createElement('b'); e.id = 'bz'; e.textContent = '3'; document.body.append(e); Apfel.zahl(e, 12); })()`); eq(G(`document.getElementById('bz').textContent`), '12');
+  G(`Apfel.zahl(document.getElementById('bz'), 40, { text: n => n + ' Punkte' })`); eq(G(`document.getElementById('bz').textContent`), '40 Punkte'); G(`document.getElementById('bz').remove()`);
+});
+test('Bewegung: Feder und weich kommen bei jeder Bildrate am Ziel an und schießen kaum über', () => {
+  for (const fps of [30, 60, 144]) {
+    const r = G(`(() => { const f = Apfel.feder({ x: 0 }); f.ziel = 100; let max = 0; for (let i = 0; i < ${fps}; i++) max = Math.max(max, f.schritt(1 / ${fps})); let w = 0; for (let i = 0; i < ${fps} / 2; i++) w = Apfel.weich(w, 100, 1 / ${fps}, 0.1); return [f.x, max, w]; })()`);
+    if (G(`Apfel.ruhig()`)) { eq(r, [100, 100, 100]); continue; }
+    ok(Math.abs(r[0] - 100) < 1 && r[1] < 125 && Math.abs(r[2] - 99.3) < 0.3, fps + ': ' + r);
+  }
+});
+test('Bewegung: Güte schaltet erst nach längerem Ruckeln herunter und lässt eine feste 30er-Bildrate in Ruhe', () => {
+  const alt = G(`JSON.stringify(Apfel.guete)`);
+  const lauf = (ms, n) => G(`(() => { for (let i = 0; i < ${n}; i++) Apfel.guete.melde(${ms}); return Apfel.guete.stufe; })()`);
+  try {
+    eq(lauf(7, 500), 0); eq(lauf(60, 3), 0, 'einzelne Ruckler'); lauf(7, 200); ok(lauf(30, 160) >= 1, 'dauernd langsam');
+    ok(lauf(33, 600) === 0 && G(`Apfel.guete.fest`), 'gedrosseltes Gerät'); eq(lauf(5000, 5), 0);
+  } finally { G(`Object.assign(Apfel.guete, { seit: 0, vorher: undefined, fest: undefined }, ${alt})`); }
+});
+test('Bewegung: Segment gleitet auch, wenn die Knöpfe neu gebaut werden; danach kein Rest', () => {
+  G(`(() => { const d = document.createElement('div'); d.id = 'bs'; const bau = w => { d.innerHTML = '<div class="plan-chips">' + ['A', 'B', 'C'].map(t => '<button class="plan-chip" aria-pressed="' + (t === w) + '">' + t + '</button>').join('') + '</div>'; d.querySelectorAll('button').forEach(b => b.onclick = () => bau(b.textContent)); }; bau('A'); document.body.append(d); window.__raf = requestAnimationFrame; window.requestAnimationFrame = f => f(performance.now()); const b = d.querySelectorAll('button')[2]; b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); b.click(); window.requestAnimationFrame = __raf; })()`);
+  try {
+    if (!G(`Apfel.ruhig() || document.hidden`)) { ok(G(`!!document.querySelector('#bs .a-gleiter')`), 'kein Gleiter'); G(`document.querySelector('#bs .a-gleiter').getAnimations().forEach(a => a.cancel())`); }
+    eq(G(`document.querySelector('#bs [aria-pressed="true"]').textContent`), 'C');
+  } finally { G(`document.getElementById('bs').remove()`); }
+});
