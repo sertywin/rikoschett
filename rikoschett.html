@@ -1806,7 +1806,7 @@ const AI_LEVELS = [
   // react = Zeit vom Erkennen eines Schusses bis zum Abdrücken, noise = Zielfehler (rad), bounces = geplante Abpraller,
   // horizon = so weit (s) sieht sie Kugeln voraus, dodgeAge = so alt muss eine Kugel sein, bevor sie bemerkt wird,
   // lead = Vorhalt auf fahrende Gegner, verify = Schuss vor dem Abdrücken nachprüfen, adapt = merkt Verwirrung nach (s),
-  // obj = Anteil der Zeit, in der sie ein Modusziel verfolgt (Demo: Hügel, Fahnenraub)
+  // obj = Anteil der Zeit, in der sie ein Modusziel verfolgt (Hügel, Fahnenraub)
   { name: 'Leicht', react: 0.8,  noise: 0.12,  bounces: 1, fireGap: 1.4,  horizon: 0.25, dodgeAge: 0.4, lead: 0,   verify: false, adapt: 99,  greed: 0.5, obj: 0.55 },
   { name: 'Mittel', react: 0.5,  noise: 0.055, bounces: 1, fireGap: 0.85, horizon: 0.32, dodgeAge: 0.3,  lead: 0.3, verify: true,  adapt: 3,   greed: 0.85, obj: 0.8 },
   { name: 'Schwer', react: 0.28, noise: 0.022, bounces: 2, fireGap: 0.5,  horizon: 0.55, dodgeAge: 0.15, lead: 0.7, verify: true,  adapt: 1.5, greed: 1.1, obj: 0.95 },
@@ -2008,8 +2008,8 @@ function aiTargetScore(p, q) {
   if (q.protT > 0) s *= 0.2;
   else if (q.shieldT > 0) s *= 0.5;
   if (modeKey === 'king' && crown && crown.holder === q) s *= 2.5;   // König: alle jagen den Kronenträger
-  if (demo && modeKey === 'ctf' && flags.some(f => f.carrier === q)) s *= 2.5;   // Demo: Fahnenträger zuerst
-  if (demo && modeKey === 'koth' && Math.hypot(q.x - ZONE.x, q.y - ZONE.y) < ZONE.r) s *= 1.5;   // Demo: wer in der Zone steht
+  if (modeKey === 'ctf' && flags.some(f => f.carrier === q)) s *= 2.5;   // Fahnenträger zuerst
+  if (modeKey === 'koth' && Math.hypot(q.x - ZONE.x, q.y - ZONE.y) < ZONE.r) s *= 1.5;   // wer in der Zone steht
   return s;
 }
 // Trägheit: das bisherige Ziel bleibt, solange es lebt und kein anderes um mehr als 30 % besser ist.
@@ -2032,7 +2032,7 @@ function aiRetarget(c, p, t) {
   Object.assign(c, { shotSeen: -9, wander: -1, volley: 0, aimClock: 0 });
 }
 
-// ---- Modusziele (Demo): Hügel und Fahnenraub ----
+// ---- Modusziele: Hügel, Fahnenraub, Zone im Battle Royale ----
 // Wegziel { cell, x, y, kind, u } oder null (dann jagt die KI wie sonst). u = Wert wie bei Power-ups: ein Power-up wird
 // nur geholt, wenn es mehr wert ist; dringende Ziele (u ≥ 6) schlagen jedes. kind 'halten' = innerhalb von r stehen
 // bleiben und zum Gegner drehen; rush = auf dem Weg nicht für Fernschüsse anhalten (Fahnenläufe; aus der Nähe wird geschossen).
@@ -2108,8 +2108,8 @@ function aiSense(c, p, L) {
   }
   // Ziel wählen: Gegner (bzw. wo er zuletzt war) oder ein Power-up, wenn es sich lohnt
   let goal = null;
-  // Demo: Modusziel (Hügel-Zone, Fahnen) statt Gegnerjagd – auch, wenn gerade kein Gegner lebt
-  const obj = demo || royale() ? aiObjective(c, p, g, L) : null;
+  // Modusziel (Hügel-Zone, Fahnen, Battle-Royale-Zone) statt Gegnerjagd – auch, wenn gerade kein Gegner lebt
+  const obj = aiObjective(c, p, g, L);
   if (o.alive || obj) {
     const ec = o.alive ? cellOf(bb.ex, bb.ey) : -1;
     if (obj) goal = obj;
