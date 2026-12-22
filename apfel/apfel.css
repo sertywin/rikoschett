@@ -265,6 +265,12 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04),0 0 0 .5px rgba(0,0,0,.04)}
 .a-segmente input:focus-visible + span{outline:4px solid var(--a-fokus);outline-offset:1px}
 .a-segmente input:disabled + span{opacity:.35;cursor:default}
+/* Die Wahl gleitet wie in iOS zum neuen Segment (apfel.js): solange liegt der Gleiter unter der Schrift und trägt den Grund */
+.a-gleitet{position:relative}
+.a-gleitet > .a-gleiter{position:absolute;left:0;top:0;z-index:0;margin:0;border-radius:999px;pointer-events:none;background:var(--a-segment);
+  box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04),0 0 0 .5px rgba(0,0,0,.04)}
+:root:root:root .a-gleitet > :not(.a-gleiter){z-index:1}
+:root:root:root .a-gleitet input:checked + span,:root:root:root .a-gleitet > .plan-chip[aria-pressed="true"]{background:transparent;box-shadow:none;transition:none}
 
 /* Los (plan.css): große blaue Kapsel mit Lichtkante; Zweitknopf als Glas */
 :root:root .plan-go,.a-knopf{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:50px;padding:0 28px;box-sizing:border-box;
@@ -358,6 +364,17 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 ::view-transition-old(root){animation:a-aus .22s var(--a-feder) both;transform-origin:50% 50%}
 ::view-transition-new(root){animation:a-ein .22s var(--a-feder) both}
 @keyframes a-aus{to{opacity:0}}
+/* Seitenwechsel: überblenden statt weiß aufblitzen. Ins Spiel hinein kommt die neue Seite leicht aus der Tiefe, zurück zur
+   Startseite andersherum (Richtung setzt apfel.js). Browser ohne View Transitions wechseln wie bisher. */
+@view-transition{navigation:auto}
+:root:active-view-transition-type(hin)::view-transition-old(root){animation:a-vt-vor .26s var(--a-feder) both}
+:root:active-view-transition-type(hin)::view-transition-new(root){animation:a-vt-auf .32s var(--a-feder) both}
+:root:active-view-transition-type(zurueck)::view-transition-old(root){animation:a-vt-ab .26s var(--a-feder) both}
+:root:active-view-transition-type(zurueck)::view-transition-new(root){animation:a-vt-her .32s var(--a-feder) both}
+@keyframes a-vt-vor{to{opacity:0;transform:scale(1.05)}}
+@keyframes a-vt-auf{from{opacity:0;transform:scale(.96)}}
+@keyframes a-vt-ab{to{opacity:0;transform:scale(.96)}}
+@keyframes a-vt-her{from{opacity:0;transform:scale(1.05)}}
 
 /* ---------- Ringknauf: Zurück und Los ----------
    Runder, leicht gewölbter Knauf mit silbernem Symbol (Haus = zurück zu den Spielen, Play = Los), darum ein schillernder
@@ -493,6 +510,16 @@ html.a-controller-fokus .a-segmente input:focus + span{outline:4px solid var(--a
 :root[data-theme="dark"] .a-sheet{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 .5px rgba(255,255,255,.08),0 24px 64px rgba(0,0,0,.6)}
 @keyframes a-sheet{from{transform:translateY(48px);opacity:0}}
 @keyframes a-ein{from{opacity:0}}
+/* Schließen: Sheet und Menü verschwinden nicht schlagartig, sondern geben kurz nach und blenden aus. Klicks gehen dabei schon
+   durch. Abgedunkelt wird über die Farbe, nicht über die Deckkraft der Ebene (sonst verlöre das Sheet darin seine Unschärfe). */
+@media (prefers-reduced-motion:no-preference){
+  .a-abdunkeln{transition:background-color .2s,display .2s allow-discrete}
+  .a-abdunkeln[hidden]{background-color:transparent;pointer-events:none}
+  .a-abdunkeln > .a-sheet{transition:opacity .16s ease-out,scale .2s var(--a-feder)}   /* nur über einer Ebene: ein Sheet im Seitenfluss hielte sonst noch seinen Platz */
+  .a-abdunkeln[hidden] > .a-sheet{opacity:0;scale:.96;pointer-events:none}
+  .a-menue{transition:opacity .14s ease-out,scale .18s var(--a-feder),display .18s allow-discrete}
+  .a-menue[hidden]{opacity:0;scale:.9;pointer-events:none}
+}
 
 /* ---------- Farbflächen hinter dem Glas ----------
    Glas braucht etwas zum Brechen: über einem einfarbigen Grund wirkt es wie ein getöntes Rechteck. Hinter allen Seiten
@@ -553,5 +580,6 @@ html.apfel.a-ohne-glas,html.apfel.a-mehr-kontrast,html.apfel.a-ohne-glas[data-th
   :root:root .plan-tile[aria-pressed="true"]::after,:root:root .plan-tile.on::after,:root:root .a-kachel[aria-pressed="true"]::after,
   :root:root .a-kachel:has(input:checked)::after,.a-sheet,.a-abdunkeln{animation:none}
   ::view-transition-old(root),::view-transition-new(root){animation:none}
+  @view-transition{navigation:none}
   .a-zurueck::before,:root:root .a-los .plan-go:not(.zweit)::before,:root:root .a-los .a-knopf:not(.zweit):not(.glas)::before{animation:none}
 }

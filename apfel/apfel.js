@@ -17,6 +17,15 @@
 //   Apfel.naechstes(von, richtung, rechtecke): Index des nächsten Rechtecks in der Richtung (Controller), sonst -1
 //   Apfel.ohneGlas(an)           : „Transparenz reduzieren“ aus den Einstellungen lesen oder setzen (spiele-ohne-glas)
 //   Apfel.akzent(farbe)          : Profilfarbe für die Farbflächen hinter dem Glas (--a-akzent), sonst Blau
+//   Bewegung (alles hält sich selbst an „Bewegung reduzieren“):
+//   Apfel.auftritt(elemente, o)  : nacheinander von unten hereingleiten, o: { abstand (ms), weg (px), dauer (ms), start (ms) }
+//   Apfel.huepf(el, staerke)     : kurz aufhüpfen (Punktstand, Marke); Apfel.wackel(el): kurz den Kopf schütteln („geht nicht“)
+//   Apfel.zahl(el, wert, o)      : Zahl steht sofort, läuft ab dem nächsten Bild vom alten Wert hoch, o: { von, dauer, text(n) }
+//   Apfel.flip(eltern, aendern)  : aendern() ordnet Kinder um, sie gleiten an ihren neuen Platz (gleich: data-flip oder Element)
+//   Apfel.konfetti(o)            : Konfetti über der Seite, fängt keine Klicks ab, o: { farben, menge, x, y } (x, y: 0…1)
+//   Apfel.weich(ist, ziel, dt, t): für Zeichenflächen: Wert dem Ziel nähern, nach t Sekunden zu 63 %, bei jeder Bildrate gleich
+//   Apfel.feder(o)               : gedämpfte Feder für Zeichenflächen { x, v, ziel, schritt(dt), setz(x) }, o: { x, steif, daempf }
+//   Apfel.guete                  : melde(ms) je gezeichnetem Bild; stufe 0 voll, 1 und 2 sparsamer, wenn das Gerät nicht nachkommt
 //   Apfel.controller             : Controller bedient Menüs (schritt, menue(an), verbunden(), zuletzt()), siehe unten
 //   Von selbst: Sheets (.a-sheet) wachsen aus dem Knopf, der sie geöffnet hat; Scroll-Rand unter Leiste und Los;
 //   in Chromium brechen kleine Glasknöpfe das Licht am Rand (Safari behält die Unschärfe).
@@ -614,4 +623,175 @@
     };
     return api;
   })();
+})();
+
+// ---------- Bewegung ----------
+// Kleine Bausteine für alle Seiten, damit sich alles gleich anfühlt. Grundsatz: Der Endzustand gilt sofort (Text, Werte, Lage
+// im Dokument), nur die Darstellung holt weich nach. So wartet nichts auf eine Animation, und bei „Bewegung reduzieren“
+// bleibt einfach der Endzustand stehen.
+(function () {
+  'use strict';
+  var A = window.Apfel, doc = document;
+  var feder = function (n) { return getComputedStyle(doc.documentElement).getPropertyValue(n).trim() || 'ease-out'; };
+  var alle = function (x) { return !x ? [] : x.nodeType ? [x] : Array.prototype.slice.call(x); };
+  var still = function () { return A.ruhig() || doc.hidden; };
+
+  A.auftritt = function (elemente, o) {
+    o = o || {};
+    if (still()) return;
+    alle(elemente).filter(function (e) { return e && e.animate && e.getClientRects().length; }).forEach(function (e, i) {
+      e.animate([{ opacity: 0, transform: 'translateY(' + (o.weg === undefined ? 14 : o.weg) + 'px)' }, { opacity: 1, transform: 'none' }],
+        { duration: o.dauer || 420, delay: (o.start || 0) + Math.min(i, 12) * (o.abstand === undefined ? 35 : o.abstand), easing: feder('--a-morph'), fill: 'backwards' });
+    });
+  };
+  A.huepf = function (el, staerke) {
+    if (!el || !el.animate || still()) return;
+    el.animate([{ scale: 1 }, { scale: 1 + (staerke || 0.18), offset: 0.3 }, { scale: 1 }], { duration: 380, easing: 'cubic-bezier(.3,.7,.3,1)' });
+  };
+  A.wackel = function (el) {
+    if (!el || !el.animate || still()) return;
+    el.animate([0, -7, 6, -4, 2, 0].map(function (x) { return { translate: x + 'px 0' }; }), { duration: 340, easing: 'ease-out' });
+  };
+  var laeuft = new WeakMap();
+  A.zahl = function (el, wert, o) {
+    o = o || {};
+    if (!el) return;
+    var zeige = o.text || function (n) { return String(n); }, alt = laeuft.get(el);
+    var von = o.von !== undefined ? o.von : alt ? alt.wert : parseFloat(String(el.textContent).replace(/\./g, '').replace(',', '.'));
+    if (alt) cancelAnimationFrame(alt.bild);
+    el.textContent = zeige(wert);
+    var z = { wert: wert, bild: 0 };
+    laeuft.set(el, z);
+    if (still() || !isFinite(von) || von === wert) return;
+    var t0 = 0, dauer = o.dauer || Math.min(900, 280 + Math.abs(wert - von) * 12);
+    var lauf = function (t) {
+      if (!t0) t0 = t;
+      var k = Math.min(1, (t - t0) / dauer), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = zeige(k < 1 ? Math.round(von + (wert - von) * e) : wert);
+      if (k < 1 && el.isConnected) z.bild = requestAnimationFrame(lauf); else el.textContent = zeige(wert);
+    };
+    z.bild = requestAnimationFrame(lauf);
+  };
+  A.flip = function (eltern, aendern) {
+    var name = function (e) { return e.getAttribute('data-flip') || e; }, vor = new Map();
+    if (!still()) alle(eltern.children).forEach(function (e) { vor.set(name(e), e.getBoundingClientRect()); });
+    var r = aendern();
+    if (vor.size) alle(eltern.children).forEach(function (e) {
+      var a = vor.get(name(e)), b = e.getBoundingClientRect();
+      if (!a) { A.auftritt(e, { weg: 8, dauer: 300 }); return; }
+      var dx = a.left - b.left, dy = a.top - b.top;
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) e.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }], { duration: 440, easing: feder('--a-morph') });
+    });
+    return r;
+  };
+
+  // ---- Konfetti: eine Zeichenfläche über allem, verschwindet von selbst ----
+  var konfettiLeinwand = null;
+  A.konfetti = function (o) {
+    o = o || {};
+    if (still() || konfettiLeinwand) return;
+    var F = A.farben(), farben = o.farben && o.farben.length ? o.farben : [F.blau, F.rot, F.gruen, F.gelb, F.lila, F.orange];
+    var cv = konfettiLeinwand = doc.createElement('canvas'), w = innerWidth, h = innerHeight, d = Math.min(2, window.devicePixelRatio || 1);
+    if (A.guete.stufe) d = 1;
+    cv.className = 'a-konfetti'; cv.setAttribute('aria-hidden', 'true');
+    cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:70;pointer-events:none';
+    cv.width = w * d; cv.height = h * d; doc.body.appendChild(cv);
+    var g = cv.getContext('2d'), n = Math.round((o.menge || 130) * (A.guete.stufe ? 0.5 : 1)), teile = [], mitte = o.x !== undefined, kraft = Math.min(1100, 520 + h * 0.75);
+    for (var i = 0; i < n; i++) {
+      // ohne Ort: aus beiden unteren Ecken schräg nach oben, sonst rundum vom Ort aus
+      var links = i % 2 === 0, wi = mitte ? Math.random() * 6.283 : (links ? -1.05 : -2.09) + (Math.random() - 0.5) * 0.75, v = kraft * (mitte ? 0.15 + Math.random() * 0.5 : 0.55 + Math.random() * 0.6);
+      teile.push({ x: mitte ? o.x * w : links ? -10 : w + 10, y: mitte ? (o.y === undefined ? 0.4 : o.y) * h : h * 0.86, vx: Math.cos(wi) * v, vy: Math.sin(wi) * v - (mitte ? kraft * 0.25 : 0),
+        r: Math.random() * 6.283, vr: (Math.random() - 0.5) * 13, k: Math.random() * 6.283, b: 5 + Math.random() * 5, l: 8 + Math.random() * 7, f: farben[i % farben.length], rund: i % 5 === 0 });
+    }
+    var t0 = 0, vor = 0, DAUER = 2800;
+    var weg = function () { cv.remove(); konfettiLeinwand = null; };
+    var bild = function (t) {
+      if (!t0) { t0 = vor = t; }
+      var dt = Math.min(0.04, (t - vor) / 1000), alter = t - t0; vor = t;
+      g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+      var deck = alter > DAUER - 600 ? Math.max(0, (DAUER - alter) / 600) : 1, brems = Math.exp(-1.7 * dt), da = false;
+      for (var j = 0; j < teile.length; j++) {
+        var p = teile[j];
+        p.vx *= brems; p.vy = p.vy * brems + 900 * dt; p.k += dt * 7; p.r += p.vr * dt;
+        p.x += (p.vx + Math.sin(p.k) * 34) * dt; p.y += p.vy * dt;
+        if (p.y > h + 20) continue;
+        da = true;
+        var c = Math.cos(p.r), s = Math.sin(p.r);
+        g.setTransform(d * c, d * s, -d * s, d * c, p.x * d, p.y * d); g.globalAlpha = deck; g.fillStyle = p.f;
+        if (p.rund) { g.beginPath(); g.arc(0, 0, p.b / 2, 0, 6.2832); g.fill(); } else { var q = Math.abs(Math.cos(p.k)); g.fillRect(-p.b / 2, -p.l / 2 * q, p.b, Math.max(1, p.l * q)); }
+      }
+      if (alter < DAUER && da) requestAnimationFrame(bild); else weg();
+    };
+    requestAnimationFrame(bild);
+  };
+
+  // ---- für Zeichenflächen ----
+  A.weich = function (ist, ziel, dt, t) { return A.ruhig() ? ziel : ist + (ziel - ist) * (1 - Math.exp(-dt / (t || 0.08))); };
+  A.feder = function (o) {
+    o = o || {};
+    var k = o.steif || 260, c = o.daempf || 22;
+    return { x: o.x || 0, v: 0, ziel: o.x || 0,
+      setz: function (x) { this.x = this.ziel = x; this.v = 0; return x; },
+      schritt: function (dt) {
+        if (A.ruhig()) return this.setz(this.ziel);
+        // in kleinen Schritten, damit die Feder auch bei einem Ruckler nicht ausschlägt
+        for (var rest = Math.min(dt, 0.1); rest > 0; rest -= 1 / 120) { var h = Math.min(rest, 1 / 120); this.v += ((this.ziel - this.x) * k - this.v * c) * h; this.x += this.v * h; }
+        return this.x;
+      } };
+  };
+  // Kommt das Gerät nicht nach (im Schnitt über 21 ms je Bild), schaltet die Stufe hoch; die Spiele zeichnen dann sparsamer.
+  // Bringt das nichts (das Gerät ist fest auf 30 Bilder gedrosselt, z. B. im Stromsparmodus), geht es zurück und bleibt dabei.
+  A.guete = { stufe: 0, mittel: 16, melde: function (ms) {
+    if (!(ms > 0) || ms > 250 || doc.hidden) { this.seit = 0; return this.stufe; }
+    this.mittel += (ms - this.mittel) * 0.03;
+    if (this.fest) return this.stufe;
+    this.seit = this.mittel > 21 ? (this.seit || 0) + ms : 0;
+    if (this.seit > 1500) {
+      if (this.vorher && this.mittel > this.vorher * 0.9) { this.stufe = 0; this.fest = true; }
+      else if (this.stufe < 2) { this.vorher = this.mittel; this.stufe++; }
+      this.seit = -1500;
+    }
+    return this.stufe;
+  } };
+
+  // ---- Segmented Control: die Wahl gleitet ----
+  // Gemerkt wird beim Drücken, wo die Wahl lag; nach dem Klick gleitet sie von dort zum neuen Segment. Das klappt auch, wenn
+  // die Seite die Knöpfe beim Klick neu baut: gesucht wird dann dieselbe Gruppe (nach ihrer Stelle im Dokument).
+  var GRUPPE = '.a-segmente,.plan-chips', WAHL = 'input:checked + span,.plan-chip[aria-pressed="true"]', gemerkt = null;
+  var kasten = function (g, e) { var a = g.getBoundingClientRect(), b = e.getBoundingClientRect(), f = a.width ? g.offsetWidth / a.width : 1; return { x: (b.left - a.left) * f, y: (b.top - a.top) * f, w: b.width * f, h: b.height * f }; };
+  var merke = function (e) {
+    var g = e.target && e.target.closest ? e.target.closest(GRUPPE) : null, w = g && g.querySelector(WAHL);
+    gemerkt = w ? { nr: Array.prototype.indexOf.call(doc.querySelectorAll(GRUPPE), g), von: kasten(g, w), text: w.textContent, zeit: performance.now() } : null;
+  };
+  var gleite = function () {
+    var m = gemerkt; gemerkt = null;
+    if (!m || still() || performance.now() - m.zeit > 1500) return;
+    requestAnimationFrame(function () {
+      var g = doc.querySelectorAll(GRUPPE)[m.nr], w = g && g.querySelector(WAHL);
+      if (!w || w.textContent === m.text) return;
+      var z = kasten(g, w), p = doc.createElement('i');
+      if (!z.w || (Math.abs(z.x - m.von.x) < 1 && Math.abs(z.y - m.von.y) < 1)) return;
+      alle(g.querySelectorAll('.a-gleiter')).forEach(function (x) { x.remove(); });
+      p.className = 'a-gleiter'; p.setAttribute('aria-hidden', 'true'); p.style.width = z.w + 'px'; p.style.height = z.h + 'px';
+      g.classList.add('a-gleitet'); g.insertBefore(p, g.firstChild);
+      var ort = function (k) { return { transform: 'translate(' + (k.x - g.clientLeft) + 'px,' + (k.y - g.clientTop) + 'px)', width: k.w + 'px' }; };
+      var fertig = function () { p.remove(); if (!g.querySelector('.a-gleiter')) g.classList.remove('a-gleitet'); };
+      var an = p.animate([ort(m.von), ort(z)], { duration: 420, easing: feder('--a-morph'), fill: 'forwards' });
+      an.onfinish = an.oncancel = fertig;
+    });
+  };
+  if (!doc.addEventListener) return;   // im Node-Test ohne Browser
+  doc.addEventListener('pointerdown', merke, true);
+  doc.addEventListener('keydown', merke, true);
+  doc.addEventListener('click', gleite);
+  doc.addEventListener('change', gleite);
+
+  // ---- Seitenwechsel: Richtung für die Überblendung (apfel.css) ----
+  var start = function (u) { try { var p = new URL(u, location.href).pathname; return !/formklau/i.test(p) && /(\/|index\.html)$/.test(p); } catch (e) { return false; } };
+  addEventListener('pagereveal', function (e) {
+    var a = window.navigation && navigation.activation;
+    if (!e.viewTransition || !e.viewTransition.types || !a || !a.from || !a.from.url) return;
+    var von = start(a.from.url), nach = start(location.href);
+    if (von !== nach) e.viewTransition.types.add(von ? 'hin' : 'zurueck');
+  });
 })();
