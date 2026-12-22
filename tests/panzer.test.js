@@ -2167,6 +2167,19 @@ test('Online-Gast: der eigene Panzer folgt der Taste sofort, ohne auf den Gastge
   ok(G(`players[1].x`) > 703, 'steht noch: ' + G(`players[1].x`));
   eq(G(`players[0].y`), 300);
 }));
+test('Online-Gast: gegen einen anderen Panzer gefahren zappelt der eigene nicht', () => GAST(`Object.assign(players[0],{x:640,y:500,v:0}); Object.assign(players[1],{x:600,y:500,a:0,v:175})`, () => {
+  // der Gastgeber hält den Panzer an Ort und Stelle fest, der Gast drückt weiter; die Uhr läuft in Schritten von 8 ms
+  const sprung = G(`(() => { bewegt = true; const c = JSON.parse(JSON.stringify(window.__cap)); c.T = undefined; const echt = performance.now; let t = echt.call(performance), alt = null, max = 0;
+    performance.now = () => t; keys.add('KeyW');
+    try { for (let i = 0; i < 120; i++) { t += 8; netTick(0.008, t); if (i % 3 === 0) applySnap(JSON.parse(JSON.stringify(c))); gastBild(t, 0.008); if (alt !== null && i > 20) max = Math.max(max, alt - players[1].x); alt = players[1].x; } }
+    finally { delete performance.now; } return max; })()`);
+  ok(sprung < 2, 'springt zurück um ' + sprung);
+}));
+test('Online-Gast: unsinnige Kugeln vom Gastgeber werden verworfen und halten das Spiel nicht an', () => GAST(`bullets=[]; shotId++; spawnBullet(players[0],0,'n',400,600)`, () => {
+  G(`(() => { const c = JSON.parse(JSON.stringify(window.__cap)), k = c.B[0]; c.B = [k, [...k], [...k], [...k], null, 5]; c.B[1][2] = 1e12; c.B[2][3] = null; c.B[3][0] = 'x'; applySnap(c); })()`);
+  eq(G(`bullets.length`), 1); G(`applySnap({ ...JSON.parse(JSON.stringify(window.__cap)), B: 'x' })`); eq(G(`bullets.length`), 0);
+  G(`gastKugel({ x: 400, y: 400, vx: 1e300, vy: 0, r: 4, kind: 'n' }, 1)`);
+}));
 test('Menü: Ring und Häkchen gleiten zur neuen Wahl, die Wahl gilt sofort; ruht das Menü, wird nicht neu gezeichnet', () => {
   const vor = G(`({ modeKey, tankCount, teamMode, target })`), ruhig = G(`window.__ru = Apfel.ruhig, Apfel.ruhig()`);
   try {

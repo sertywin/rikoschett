@@ -387,6 +387,15 @@ test('Querschläger: die Karte fliegt vom Schützen zum Ziel, die übrigen bleib
     if (G(`bewegt()`)) ok(/^translate\(-?[\d.]+px, -[1-9]/.test(r.ab[0]), 'fliegt nicht von der Zeile darüber los: ' + r.ab);
   } finally { G(`TEMPO = 0; T = null; zeigeStart('allein')`); }
 });
+test('Querschläger: bis zum Einschlag steht die alte Summe da, „über 21“ kommt erst danach', () => {
+  try {
+    sabotageTisch(); const alt = G(`document.querySelector('.zeile[data-platz="1"] .summe').textContent`); G(`TEMPO = 1; waehle(0, 1)`);
+    if (!G(`bewegt()`)) return;
+    eq(G(`document.querySelector('.zeile[data-platz="1"] .summe').dataset.vorher`), alt);
+    const s = G(`(() => { const e = document.querySelector('.zeile[data-platz="1"] .aktion .status'); return [e.textContent, Math.min(...e.getAnimations().map(a => a.effect.getTiming().delay))]; })()`);
+    eq(s[0], 'über 21'); ok(s[1] > 400, 'schon nach ' + s[1] + ' ms');
+  } finally { G(`TEMPO = 0; T = null; zeigeStart('allein')`); }
+});
 test('Einsatz wählen lässt die Knöpfe stehen', () => {
   G(`starte({ modus: 'allein', bots: 1, seed: 2 }); window.__b = document.querySelector('.zeile.ich [data-einsatz="20"]'); __b.click()`);
   ok(G(`__b.isConnected && __b.classList.contains('an') && document.querySelectorAll('.zeile.ich .an').length === 1`));

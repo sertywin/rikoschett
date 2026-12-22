@@ -276,6 +276,10 @@ test('Auflösung: der Umriss wächst von der Schätzung zur echten Größe, die 
   G(`next()`); eq(G(`[round, cur.phase, document.querySelector('#score b').dataset.w]`), [1, 'guess', '' + G(`totals[0]`)], 'Weiter mitten in der Bewegung');
   G(`toStart()`);
 });
+test('Auflösung: schnell zum Ergebnis, hinter dem Endblatt steht sie fertig', () => {
+  runde(1); G(`cur.kMax = cur.kTrue * 3; setK(cur.kTrue * 0.5); lockIn(); show('end')`);
+  eq(G(`[teile.truth.style.opacity || '1', teile.pille.style.opacity || '1', teile.pille.lastElementChild.textContent === measure(cur.tar, cur.tar.size)]`), ['1', '1', true]); G(`toStart()`);
+});
 test('Neue Runde: das alte Paar gleitet als stille Kopie weg, das neue ist sofort bedienbar', () => {
   runde(1); G(`lockIn(); next()`);
   if (G(`bewegt()`)) ok(G(`!!document.querySelector('.stage .geist') && getComputedStyle(document.querySelector('.stage .geist')).pointerEvents === 'none'`), 'keine Kopie');

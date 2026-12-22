@@ -81,6 +81,9 @@
   :root[data-theme="light"] .zeile .delta.plus{color:var(--p3)}
   .zeile .summe{font:700 28px/32px var(--a-schrift);letter-spacing:.36px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
   .zeile.dealer .summe{font-size:22px}
+  /* bis die neue Karte liegt, steht noch die alte Summe da */
+  .summe[data-vorher]{position:relative;-webkit-text-fill-color:transparent}
+  .summe[data-vorher]::before{content:attr(data-vorher);position:absolute;inset:0;-webkit-text-fill-color:currentcolor}
   .zeile.getroffen .karten,.zeile.getroffen .summe{opacity:.5}
   .zeile.getroffen::after{content:'';position:absolute;left:162px;right:360px;top:50%;height:3px;background:var(--hot);border-radius:2px;transform:rotate(-2deg)}
   .zeile.raus{opacity:.5}
@@ -624,7 +627,7 @@ function tischZeichnen(html) {
     wer(z, n, was);
     karten(z.querySelector('.karten'), n.querySelector('.karten'), i, was, frisch);
     const su = z.querySelector('.summe'), sn = n.querySelector('.summe');
-    if (su.textContent !== sn.textContent) { su.textContent = sn.textContent; (was.summen = was.summen || []).push(i); }
+    if (su.textContent !== sn.textContent) { (was.summen = was.summen || []).push({ i, vorher: su.dataset.vorher || su.textContent }); su.textContent = sn.textContent; }
     aktionen(z.querySelector('.aktion'), n.querySelector('.aktion'), was);
     if (getroffen) (was.treffer = was.treffer || []).push(i);
   });
@@ -695,7 +698,9 @@ function bewegen(b, vor, was) {
   const mitte = el => { const o = ort(el, b); return { x: o.x + o.w / 2, y: o.y + o.h / 2 }; };
   // erst alles messen, dann bewegen: jede Bewegung macht das Gemessene ungültig und der Browser rechnete neu
   const kasse = { geld: [...b.querySelectorAll('.zeile .geld')], dealer: mitte(reihen[0].querySelector('.name')) }; kasse.orte = kasse.geld.map(mitte);
-  Apfel.auftritt(was.auf, { weg: 6, abstand: 8, dauer: 280 });
+  // was beim Getroffenen auftritt („über 21“), kommt erst nach dem Einschlag
+  const beimTreffer = e => (was.treffer || []).some(i => reihen[i].contains(e));
+  Apfel.auftritt(was.auf.filter(e => !beimTreffer(e)), { weg: 6, abstand: 8, dauer: 280 });
   // Karten, die weg sind: abgeschossen (fliegen gleich als neue Karte beim Ziel los) oder abgeräumt (gleiten zum Stapel)
   const weg = [...vor.karten].filter(([k]) => !jetzt.has(k) && !k.isConnected).map(([, o]) => o);
   const landung = {};   // Zeile → wann ihre letzte neue Karte liegt (ms)
@@ -759,13 +764,20 @@ function bewegen(b, vor, was) {
   });
 
   const z = reihen;
-  // Die Summe springt auf, sobald die Karte liegt
-  (was.summen || []).forEach(i => { const el = z[i].querySelector('.summe'); if (el.textContent) el.animate([{ opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1.16, offset: 0.45 }, { scale: 1 }], { duration: 320, delay: Math.max(0, (landung[i] || 0) - 80), easing: 'ease-out', fill: 'backwards' }); });
+  // Die Summe springt auf, sobald die Karte liegt; bis dahin steht die alte da
+  (was.summen || []).forEach(({ i, vorher }) => {
+    const el = z[i].querySelector('.summe'), da = Math.max(0, (landung[i] || 0) - 80);
+    clearTimeout(el.warten); delete el.dataset.vorher;
+    if (!el.textContent) return;
+    if (vorher && da) { el.dataset.vorher = vorher; el.warten = setTimeout(() => { delete el.dataset.vorher; }, da); }
+    el.animate([{ opacity: vorher ? 1 : 0, scale: vorher ? 1 : 0.7 }, { opacity: 1, scale: 1.16, offset: 0.45 }, { scale: 1 }], { duration: 320, delay: da, easing: 'ease-out', fill: 'backwards' });
+  });
   // Treffer: der rote Strich zieht sich erst nach dem Einschlag durch
   (was.treffer || []).forEach(i => {
     const da = landung[i] || 0;
     z[i].animate([{ transform: 'rotate(-2deg) scaleX(0)', transformOrigin: 'left' }, { transform: 'rotate(-2deg) scaleX(1)', transformOrigin: 'left' }], { duration: 360, delay: da, easing: morph, fill: 'backwards', pseudoElement: '::after' });
     z[i].querySelector('.karten').animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: 300, delay: da, fill: 'backwards' });
+    Apfel.auftritt(was.auf.filter(e => z[i].contains(e)), { weg: 6, abstand: 8, dauer: 280, start: da });
   });
   if (was.phase) b.querySelector('.kopf > span').animate([{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], { duration: 300, easing: morph });
   jetons(kasse, vor, flug, landung, (was.treffer || []).length > 0);

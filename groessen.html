@@ -283,7 +283,7 @@
   @media (min-width:901px){
     #revealUi.a-sheet{flex-wrap:nowrap}   /* Weiter bleibt daneben, auch mit drei oder vier Schätzungen */
     #revealUi .actions{flex:none}
-    #revealUi .lines{flex:none;max-width:75%}
+    #revealUi .lines{flex:0 1 auto;min-width:0;max-width:75%}
     #revealUi .facts{min-width:120px}
     .a-touch-aktiv #revealUi.a-sheet{padding-top:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
   }
@@ -647,6 +647,7 @@ function show(id) {
   const neu = $(id).hidden;
   for (const s of ['start', 'play', 'end']) $(s).hidden = s !== id;
   $('play').inert = id === 'end';   // hinter dem Sheet vom Ende bleibt die letzte Runde zu sehen, aber nicht bedienbar
+  if (enth && id !== 'play') { enth.t0 = -1e9; enthBild(performance.now()); }   // laufende Auflösung sofort fertig: sie bleibt hinter dem Endblatt zu sehen
   if (id !== 'play') { enth = null; geistWeg(); }
   if (!neu || !bewegt()) return;
   if (id === 'play') { Apfel.auftritt([$('task'), $('stage'), $('guessUi')], { abstand: 40, weg: 16 }); }

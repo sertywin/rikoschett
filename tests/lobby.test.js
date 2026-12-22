@@ -769,6 +769,12 @@ test('Geräte-Abend: Person entfernen behält Namen und Reihenfolge, die Nummer 
     ok(!G(`localStorage.getItem('spiele-abend-geraet')`).includes('zeile'));
   } finally { G(`geraetForm = null; Profil.geraetEnde(); renderGeraet()`); }
 });
+test('Auslosung: die Maus zieht den Ring nicht auf eine andere Karte', () => {
+  try {
+    G(`ringWechsel(document.querySelector('a.sheet.groessen'), () => gewinnerZeigen(document.querySelector('a.sheet.groessen'))); document.querySelectorAll('.desk .ring').forEach(ringWeg); document.body.dataset.view = 'result'; waehle(document.querySelector('a.sheet.hakenschlag'))`);
+    eq(G(`document.querySelectorAll('.desk .ring').length`), 0); ok(G(`document.querySelector('a.sheet.groessen').matches('.winner') && document.querySelector('a.sheet.hakenschlag').matches('.on')`));
+  } finally { G(`document.body.dataset.view = ''; gewinnerZeigen(null)`); }
+});
 test('Siegerehrung: Stufen fahren nacheinander hoch, der Erste zuletzt', () => {
   try {
     G(`ehrungZeigen([{ name: 'A', farbe: 'blau', punkte: 3 }, { name: 'B', farbe: 'rot', punkte: 2 }, { name: 'C', farbe: 'gelb', punkte: 1 }], 6, null)`);

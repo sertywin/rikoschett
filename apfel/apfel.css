@@ -153,6 +153,8 @@ body:has(> .theme-toggle) .a-leiste,body:has(> .sound-toggle) .a-leiste{padding-
 /* im laufenden Spiel weg (die Seite setzt .away) */
 :root:root .theme-toggle.away,:root:root .sound-toggle.away,.a-leiste .away,.a-leiste.away{opacity:0;pointer-events:none;
   visibility:hidden;transition:opacity .2s,visibility 0s .2s}   /* unsichtbar heißt auch: per Tab nicht erreichbar */
+/* und der Ring dreht sich nicht weiter: sonst rechnet der Browser im Spiel je Bild die Seite neu */
+.a-leiste .away::before,.a-leiste.away .a-zurueck::before{animation-play-state:paused!important}
 
 /* Zurück „Alle Spiele“: Glas-Kapsel; der Ringknauf mit Haus kommt weiter unten (Ringknauf) */
 .a-zurueck{display:inline-flex;align-items:center;gap:4px;height:44px;padding:0 16px 0 10px;border-radius:999px;box-sizing:border-box;

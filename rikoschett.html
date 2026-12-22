@@ -34,8 +34,6 @@
   #touchPause{left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top))}
   #touchPause.mitte{left:calc(50% - 22px);top:auto;bottom:max(8px,env(safe-area-inset-bottom))}
   .a-touch-aktiv .mit-tasten{display:none}
-  /* im Spiel ist die Leiste unsichtbar: der Ring um Zurück dreht sich dann nicht weiter, sonst rechnet der Browser je Bild die Seite neu */
-  .a-leiste .away::before{animation-play-state:paused!important}
   /* touch-action: das Wischen im Menü (Hochformat) scrollt das Canvas selbst */
   canvas{position:absolute;inset:0;margin:auto;display:block;touch-action:none}
   /* Online-Lobby: dunkelt das Spiel ab (.a-abdunkeln aus apfel.css), das Sheet liegt in der Mitte */
@@ -5360,7 +5358,8 @@ function applySnap(m) {
   // Tintenfresser: Rufer-Index prüfen, Lage und Restzeit nur als endliche Zahlen
   const X = Array.isArray(m.X) ? m.X : null, mx = X && +X[0], my = X && +X[1], mo = X && players[idx(X[2])], mt = X && +X[3];
   monster = X && mo && Number.isFinite(mx) && Number.isFinite(my) && Number.isFinite(mt) ? { x: mx, y: my, owner: mo, t: mt, stun: X[4] ? 1 : 0, confT: X[5] ? 1 : 0 } : null;
-  bullets = (m.B || []).filter(a => has(BK, a[7]) && idx(a[6]) >= 0).map(a => {
+  // Kugeln: nur endliche Zahlen und Tempo, wie es im Spiel vorkommt (gastKugel rechnet damit in jedem Bild in kleinen Schritten)
+  bullets = (Array.isArray(m.B) ? m.B : []).slice(0, 600).filter(a => Array.isArray(a) && has(BK, a[7]) && idx(a[6]) >= 0 && a.slice(0, 6).every(Number.isFinite) && Math.hypot(a[2], a[3]) < 2000).map(a => {
     const owner = players[a[6]], kind = a[7];
     const color = kind === 'r' ? PUPS.rocket.color : kind === 'd' ? PUPS.drill.color : kind === 'c' ? PUPS.cluster.color : owner.def.color;
     return { x: a[0], y: a[1], vx: a[2], vy: a[3], age: a[4], life: a[5], owner, kind, r: BK[kind].r, color, nr: Number.isInteger(a[8]) ? a[8] : 0 };
@@ -5430,7 +5429,7 @@ function gastSelbst(k, p, jetzt, ziel) {
 }
 // Kugel um t Sekunden weiter, an Wänden abprallend (ein Bohrer nicht, der geht hindurch)
 function gastKugel(b, t) {
-  const n = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * t / 4)), dt = t / n;
+  const n = clamp(Math.ceil(Math.hypot(b.vx, b.vy) * t / 4), 1, 200), dt = t / n;
   for (let i = 0; i < n; i++) {
     b.x += b.vx * dt; if (b.kind !== 'd' && hitsWall(b.x, b.y, b.r)) { b.x -= b.vx * dt; b.vx = -b.vx; }
     b.y += b.vy * dt; if (b.kind !== 'd' && hitsWall(b.x, b.y, b.r)) { b.y -= b.vy * dt; b.vy = -b.vy; }
@@ -5484,11 +5483,8 @@ function gastBild(jetzt, dt) {
   players.forEach((p, i) => {
     const k = g.P[i];
     if (!k || !p.alive) return;
-    if (i === ich && lebhaft()) {
-      gastSelbst(k, p, jetzt, p);
-      // die anderen sind schon da, wo sie sind: nicht in sie hineinfahren
-      for (const q of players) { const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy); if (q !== p && q.alive && d < TR * 2 && d > 0.01) { p.x = q.x + dx / d * TR * 2; p.y = q.y + dy / d * TR * 2; } }
-    } else gastFort(k, alter, p);
+    // der eigene ohne die anderen Panzer: Rempeln entscheidet der Gastgeber, hier noch einmal gerechnet zappelt es
+    if (i === ich && lebhaft()) gastSelbst(k, p, jetzt, p); else gastFort(k, alter, p);
     p.tread = k.tread + k.v * alter + Math.abs(k.w) * alter * 12;
     zeige(k, p);
   });

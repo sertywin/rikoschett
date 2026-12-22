@@ -12,6 +12,8 @@
   if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
   // Kommt die Seite schon mit der weichen Überblendung herein (Rückkehr aus einem Spiel), treten die Karten nicht noch einmal auf
   addEventListener('pagereveal', e => { if (e.viewTransition) document.documentElement.classList.add('ohne-auftritt'); });
+  // Einmal genügt: was später wieder eingeblendet wird (nach der Lobby), steht sofort da
+  addEventListener('load', () => setTimeout(() => document.documentElement.classList.add('ohne-auftritt'), 1200));
 </script>
 <style>
   /* Startmenü im Stil des App Store („Heute“): Large Title „Spieleabend“ mit Datum darüber und dem Avatar des Profils
@@ -1638,7 +1640,10 @@
     sheets.forEach(a => { a.classList.remove('pick'); a.classList.toggle('winner', a === s); a.closest('li').classList.toggle('vorn', a === s); });
     document.querySelector('.desk').classList.toggle('entschieden', !!s);
   }
-  const waehle = s => ringWechsel(s, () => sheets.forEach(x => x.classList.toggle('on', x === s)));
+  const waehle = s => {
+    const setzen = () => sheets.forEach(x => x.classList.toggle('on', x === s));
+    if (document.body.dataset.view === 'result') setzen(); else ringWechsel(s, setzen);   // bei der Auslosung gehört der Ring dem Los, nicht der Maus
+  };
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || !$('einstellungen').hidden || e.target.closest('.invite, .profil, .geraet')) return;
     const k = e.key.toLowerCase();

@@ -366,20 +366,32 @@
       }
       return document.scrollingElement || root;
     };
+    var gerollt = true;   // seit der letzten Prüfung gescrollt oder andere Größe
     var pruefen = function () {
       plan = 0;
+      // Kein Los zu sehen (laufendes Spiel) und nichts gescrollt: nichts messen, sonst rechnet der Browser die Seite doppelt
+      var los = document.querySelector('.a-los:not([hidden])');
+      if (los && los.closest('[hidden]')) los = null;
+      if (!los && !gerollt) { root.classList.remove('a-unter-los'); return; }
+      gerollt = false;
       // Scrollt eine eigene Ebene (Menü in Hakenschlag, Rauswurf), liegen Zurück und Los in deren Stapel: ein Band
       // auf Seitenebene läge über ihnen. Dann kein Band.
       var se = scroller(), seite = se === document.scrollingElement || se === root;
       var y = seite ? se.scrollTop : 0, rest = seite ? se.scrollHeight - y - innerHeight : 0;
-      var los = document.querySelector('.a-los:not([hidden])');
       root.classList.toggle('a-unter-leiste', y > 2 && !!document.querySelector('.a-leiste'));
       root.classList.toggle('a-unter-los', rest > 2 && !!los && los.getClientRects().length > 0);
     };
     var bald = function () { if (!plan) plan = requestAnimationFrame(pruefen); };
-    document.addEventListener('scroll', bald, { passive: true, capture: true }); addEventListener('resize', bald);
-    new MutationObserver(bald).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
-    if (window.ResizeObserver) new ResizeObserver(bald).observe(document.body);
+    var rollt = function () { gerollt = true; bald(); };
+    document.addEventListener('scroll', rollt, { passive: true, capture: true }); addEventListener('resize', rollt);
+    // Nur echte Änderungen: ein neuer Text oder hidden/class mit demselben Wert noch einmal gesetzt zählt nicht
+    var echt = function (m) {
+      if (m.type === 'attributes') return m.oldValue !== m.target.getAttribute(m.attributeName);
+      return [].some.call(m.addedNodes, function (n) { return n.nodeType === 1; }) || [].some.call(m.removedNodes, function (n) { return n.nodeType === 1; });
+    };
+    new MutationObserver(function (liste) { if (!plan && liste.some(echt)) bald(); })
+      .observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['hidden', 'class'] });
+    if (window.ResizeObserver) new ResizeObserver(rollt).observe(document.body);
     pruefen();
   });
 
