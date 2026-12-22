@@ -55,6 +55,11 @@ zwei Sekunden ein Ring mit dem Schild „Du“; am Rundenstart leuchtet er zusä
 sieht jeder nur seine eigene Markierung, zu zweit an einem Gerät bekommen beide eine mit Namen. Auf kleinen Bildschirmen ist sie
 größer; bei „Bewegung reduzieren“ steht sie still.
 
+## Bewegung und Tempo
+- **Online-Gast:** Zwischen zwei Schnappschüssen schreibt `gastBild` alles in jedem Bild fort (Panzer, Klone, Tintenfresser, Kugeln samt Abprallern, Zone). Abweichungen laufen weich aus, Wiedereinstieg und neue Runde springen. Der eigene Panzer fährt schon mit den Eingaben, die noch unterwegs sind (`gastSelbst`); entschieden wird alles beim Gastgeber, auch Rempeln. Im Schnappschuss stehen dafür die Uhr des Gastgebers (`T`) und je Kugel eine Nummer, ältere Seiten kommen ohne beides aus.
+- **Ruhebild:** Menü und Pause werden nur neu gezeichnet, wenn sich etwas ändert. Kopfzeile und Endblatt liegen auf eigenen Ebenen, im Battle Royale wird nur der Ausschnitt gezeichnet. Kommt das Gerät nicht nach (`Apfel.guete`), wird gröber gezeichnet.
+- Animationen ändern nie Regeln oder Zeiten; bei „Bewegung reduzieren“ steht sofort der Endzustand.
+
 ## Spielfeld
 Das Spiel füllt das Fenster: `resize` passt im Spiel nur Kopfzeile und Feld ein (`SPIEL_RAND`), ohne Obergrenze. Nur das Menü
 bleibt höchstens in Originalgröße. Leerer Rand bleibt nur, wenn das Fenster deutlich breiter oder höher als 16:9 ist.

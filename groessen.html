@@ -285,6 +285,12 @@
     #revealUi .actions{flex:none}
     #revealUi .lines{flex:0 1 auto;min-width:0;max-width:75%}
     #revealUi .facts{min-width:120px}
+    /* passt es nicht in die Leiste, wächst das Sheet nach oben über den Boden der Spielfläche, statt zu scrollen; ab drei
+       Schätzungen engere Zeilen */
+    html:not(.a-touch-aktiv) #revealUi.a-sheet{inset:auto 0 0;min-height:114px;max-height:50vh;padding-top:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+    html:not(.a-touch-aktiv) #revealUi.a-sheet:has(.lines li:nth-child(3)){gap:12px 20px}
+    html:not(.a-touch-aktiv) #revealUi .lines:has(li:nth-child(3)){gap:4px 24px}
+    html:not(.a-touch-aktiv) #revealUi .lines:has(li:nth-child(3)) .verdict{font-size:17px;line-height:22px;letter-spacing:-.43px}
     .a-touch-aktiv #revealUi.a-sheet{padding-top:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
   }
   @media (max-width:900px) and (orientation:portrait){

@@ -124,6 +124,9 @@ Im Menü „Online“ (Taste `O`): Namen eingeben, dann **Spiel erstellen** oder
   - Pro Stand wird ein Viertel des Fehlers ausgeglichen; gezeichnet wird der Ausgleich über rund eine Viertelsekunde verteilt, damit nichts springt. Liegt ein Block zwischen beiden Ständen oder ist der Abstand sehr groß (über 220 Pixel, bei hohem Tempo und langer Leitung mehr), gilt der Stand des Gastgebers. Dasselbe gilt, wenn ein spürbarer Abstand (über 24 Pixel) länger als 0,6 Sekunden bestehen bleibt.
   - Gemessen mit künstlicher Verzögerung (Laufen, Springen, Richtungswechsel, Haken): bei 0, 60 und 150 ms je Richtung sowie schwankend 30–90, 60–180 und 150–300 ms kein sichtbarer Ruck über 8 Pixel, höchstens zweimal wurde der ganze Stand übernommen, am Ende stimmen beide Seiten überein.
 
+Beim Gast laufen die anderen Figuren und Haken auf einer geglätteten Uhr zwischen zwei Paketen; fehlt eines, höchstens 90 ms weiter.
+Karte, Grafik und Computergegner werden vorbereitet, solange man ruhig im Menü ist, damit der Rundenstart nicht hängt.
+
 ## Tests
 `node tests/hakenschlag-e2e.mjs "file:///…/hakenschlag.html" [Filter]` – 34 Fälle in Edge headless: Karten, Waffen, Haken, Tempo, Üben, Tipps, Rangliste, Menü, Ton, Flagge erobern, Computer gegen Computer und elf Online-Fälle, davon zwei mit künstlicher Verzögerung mit echten Verbindungen (brauchen Internet).
 
