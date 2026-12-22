@@ -82,8 +82,7 @@
   .zeile .summe{font:700 28px/32px var(--a-schrift);letter-spacing:.36px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
   .zeile.dealer .summe{font-size:22px}
   .zeile.getroffen .karten,.zeile.getroffen .summe{opacity:.5}
-  .zeile.getroffen::after{content:'';position:absolute;left:162px;right:360px;top:50%;height:3px;background:var(--hot);border-radius:2px;transform:rotate(-2deg);animation:strich .4s var(--a-feder) both}
-  @keyframes strich{from{transform:scaleX(0) rotate(-2deg);transform-origin:left}to{transform:scaleX(1) rotate(-2deg);transform-origin:left}}
+  .zeile.getroffen::after{content:'';position:absolute;left:162px;right:360px;top:50%;height:3px;background:var(--hot);border-radius:2px;transform:rotate(-2deg)}
   .zeile.raus{opacity:.5}
   /* Spielkarten: weiß, Radius 10, weicher Schatten; Rot und Schwarz wie auf Spielkarten, in beiden Themen gleich */
   .karten{display:flex;align-items:center;min-height:62px;padding-left:2px}
@@ -98,10 +97,20 @@
     box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 4.5px var(--a-blau),0 0 0 .5px rgba(0,0,0,.14),0 1px 2px rgba(0,0,0,.08),0 6px 14px rgba(0,0,0,.14)}
   .k.waffe{outline:3px solid var(--hot);outline-offset:2px;z-index:2}
   :root[data-theme="dark"] .k.waffe{box-shadow:0 0 0 .5px rgba(0,0,0,.5),0 0 16px color-mix(in srgb,var(--hot) 60%,transparent)}
-  .k.neu{animation:rein .35s var(--a-feder) both}
-  .k.geflogen{outline:3px dashed var(--hot);outline-offset:2px;animation:flug .4s var(--a-feder) both}
-  @keyframes rein{from{opacity:0;transform:translateY(-14px) rotate(-6deg)}}
-  @keyframes flug{from{opacity:0;transform:translateX(-120px) rotate(-20deg)}}
+  .k.geflogen{outline:3px dashed var(--hot);outline-offset:2px}
+  /* Bewegung am Tisch (siehe bewegen()): Karten kommen vom Stapel im Kopf und drehen sich dabei um; solange eine Karte fliegt,
+     hat sie eine Rückseite (.dreht::after), danach ist sie wieder flach */
+  .k.dreht{transform-style:preserve-3d;z-index:3}
+  .k.dreht::after{content:"";position:absolute;inset:0;border-radius:inherit;transform:rotateY(180deg) translateZ(.6px);backface-visibility:hidden;
+    background:linear-gradient(145deg,var(--a-indigo),var(--a-blau));box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 4.5px var(--a-blau)}
+  .stapel{position:relative;align-self:center;flex:none;width:20px;height:28px;margin:-4px auto -4px 4px;border-radius:5px;
+    background:linear-gradient(145deg,var(--a-indigo),var(--a-blau));
+    box-shadow:inset 0 0 0 1.5px #fff,2px 2px 0 -.5px #fff,2px 2px 0 0 rgba(0,0,0,.25),4px 4px 0 -.5px #fff,4px 4px 0 0 rgba(0,0,0,.25)}
+  /* Ebene über dem Tisch für Chips und weggeräumte Karten; fängt keine Klicks */
+  .flug{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden;border-radius:inherit}
+  .flug .k{position:absolute;margin:0}
+  .jeton{position:absolute;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--c,var(--a-orange));
+    box-shadow:inset 0 0 0 2.5px rgba(255,255,255,.9),inset 0 0 0 4.5px var(--c,var(--a-orange)),inset 0 0 0 5.5px rgba(255,255,255,.7),0 1px 4px rgba(0,0,0,.35)}
   .aktion{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
   .aktion .status{font-weight:500}
   .aktion .status.heiss{color:var(--hot)}
@@ -169,8 +178,18 @@
   .ende-dunkel{z-index:40}
   #ende[hidden] + .ende-dunkel{display:none}
   #ende{position:fixed;z-index:41;left:50%;top:50%;translate:-50% -50%;width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto;padding:28px 20px 20px;
-    animation:ende-rein .4s var(--a-feder) both}
+    animation:ende-rein .45s var(--a-morph) both}
   @keyframes ende-rein{from{transform:translateY(48px);opacity:0}}
+  /* Noch mal und Bereit: Blatt und Abdeckung blenden aus, der Tisch darunter ist schon bedienbar. Aufgehen muss die Abdeckung
+     dagegen auf einen Schlag, sonst sähe man noch etwas */
+  @media (prefers-reduced-motion:no-preference){
+    #ende{transition:opacity .16s ease-out,scale .2s var(--a-feder),display .2s allow-discrete}
+    #ende[hidden]{opacity:0;scale:.96;pointer-events:none}
+    .ende-dunkel{transition:background-color .2s,display .2s allow-discrete}
+    #ende[hidden] + .ende-dunkel{background-color:transparent;pointer-events:none}
+    .uebergabe{transition:opacity .2s ease-out,display .2s allow-discrete}
+    .uebergabe[hidden]{opacity:0;pointer-events:none}
+  }
   #ende h2{text-wrap:balance;margin:0 0 16px;padding:0 8px;text-align:center;font:700 28px/34px var(--a-schrift);letter-spacing:.36px}
   #ende ol{margin:0 0 16px;padding:0;list-style:none;background:var(--a-fuell3);border-radius:var(--a-r-klein);overflow:hidden}
   #ende .a-zeile{min-height:48px;padding:8px 16px}
@@ -185,6 +204,7 @@
     .sheet{padding:var(--a-leiste-platz) max(12px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
     .block{padding:0 4px 4px}
     .block .kopf{padding:14px 10px 8px}
+    .stapel{position:absolute;top:-12px;left:calc(50% - 10px);margin:0}   /* schmal: im Kopf ist kein Platz, der Stapel schaut oben herein */
     .zeile{grid-template-columns:minmax(0,1fr) 68px;grid-template-areas:"wer summe" "karten summe" "aktion aktion";gap:4px 8px;min-height:0;padding:12px 10px}
     .zeile .wer{grid-area:wer} .zeile .karten{grid-area:karten} .zeile .summe{grid-area:summe} .zeile .aktion{grid-area:aktion}
     .zeile.getroffen::after{left:10px;right:72px}
@@ -210,6 +230,10 @@
     .block .kopf b{font-size:17px;line-height:22px;letter-spacing:-.43px}
     .zeile.dealer .summe{font-size:17px}
   }
+  @media (min-width:381px) and (max-width:430px){
+    .block .kopf b{font-size:20px;letter-spacing:0}   /* „Runde 10/10 · Abrechnung“ bleibt daneben einzeilig, sonst rutschte der Tisch bei jedem Phasenwechsel */
+    .block .kopf span{white-space:nowrap}
+  }
   .zeile{scroll-margin:calc(var(--a-leiste-platz) + 8px) 0 12px}
   /* Handy quer: jeder Platz in einer flachen Zeile, drei Spieler und der Dealer passen ohne Scrollen */
   @media (max-height:500px) and (min-width:640px){
@@ -231,7 +255,7 @@
   }
 
   @media (prefers-reduced-motion:reduce){
-    .k.neu,.k.geflogen,.zeile.getroffen::after,#ende{animation:none}
+    #ende{animation:none}
     .chip,.ziel{transition:none}
     .chip:active,.ziel:active{transform:none}
   }
@@ -555,23 +579,226 @@ function render() {
   const s = T.s, ich = blick(), phase = s.phase;
   // in der Einsatzphase steht schon die kommende Runde oben
   const runde = Math.min(s.regeln.runden, Math.max(1, phase === 'einsatz' && !T.vorbei ? s.runde + 1 : s.runde));
-  $('stand').textContent = 'Runde ' + runde + '/' + s.regeln.runden;
+  const stand = 'Runde ' + runde + '/' + s.regeln.runden, neueRunde = $('stand').textContent !== stand;
+  $('stand').textContent = stand;
   const phasenText = { einsatz: 'Einsätze', ziehen: 'Ziehen', sabotage: 'Sabotage', abrechnen: 'Abrechnung', ende: 'Ende' }[phase] || '';
-  let h = `<div class="kopf"><b>Querschläger</b><span>Runde ${runde}/${s.regeln.runden} · ${T.vorbei ? 'Ende' : phasenText}</span></div>`;
+  let h = `<div class="kopf"><b>Querschläger</b><i class="stapel" aria-hidden="true"></i><span>Runde ${runde}/${s.regeln.runden} · ${T.vorbei ? 'Ende' : phasenText}</span></div>`;
   h += dealerZeile(s);
   s.spieler.forEach((sp, i) => { h += spielerZeile(s, sp, i, ich); });
-  $('block').innerHTML = h;
+  tischZeichnen(h);
+  if (neueRunde && bewegt()) Apfel.huepf($('stand'), 0.08);
   verdrahten();
   if (net && net.role === 'host' && net.started && T.z) senden();
   const decke = T.modus === 'geraet' && !T.vorbei && T.s.phase === 'sabotage' && T.uebergabe != null && !T.aufgedeckt;
+  if (decke && $('uebergabe').hidden && bewegt()) requestAnimationFrame(() => Apfel.auftritt($('uebergabe').firstElementChild, { weg: 20 }));
   $('uebergabe').hidden = !decke;
   if (decke) $('uebergabeText').textContent = 'Gib das Gerät an ' + T.plaetze[T.uebergabe].name;
+}
+
+// ---------- Tisch zeichnen, ohne ihn jedes Mal neu zu bauen ----------
+// render() beschreibt den Tisch als HTML. Steht er schon, werden nur die Unterschiede übernommen: Karten behalten ihr Element
+// (erkannt am Bild), Knöpfe derselben Art bleiben stehen, Zahlen zählen weiter. So bewegt sich nur, was wirklich neu ist, auch
+// wenn mitten in einer Bewegung noch einmal gezeichnet wird (Wahl eines anderen, Schnappschuss vom Gastgeber).
+const bewegt = () => TEMPO !== 0 && !Apfel.ruhig() && !document.hidden;
+const kurve = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || 'ease-out';
+let tischVon = null;    // zu welchem T der gezeichnete Tisch gehört
+function tischZeichnen(html) {
+  const b = $('block');
+  if (tischVon !== T || !b.querySelector('.zeile') || b.querySelectorAll('.zeile').length !== T.s.spieler.length + 1) {
+    b.innerHTML = html + '<div class="flug" aria-hidden="true"></div>';
+    tischVon = T; b.dataset.runde = T.s.runde;
+    if (bewegt()) Apfel.auftritt(b.querySelectorAll('.kopf,.zeile'), { abstand: 45 });
+    return;
+  }
+  const neu = document.createElement('div');
+  neu.innerHTML = html;
+  // neue Runde: auch eine zufällig gleiche Karte ist eine neue und wird frisch ausgeteilt
+  const frisch = b.dataset.runde !== String(T.s.runde); b.dataset.runde = T.s.runde;
+  const vor = bewegt() ? lageMerken(b) : null, was = { karten: [], drehen: [], phase: false, auf: [] };   // auf: was gleich auftritt, erst nach allen Änderungen (sonst rechnet der Browser je Zeile neu)
+  const kopf = b.querySelector('.kopf > span'), kopfNeu = neu.querySelector('.kopf > span').textContent;
+  if (kopf.textContent !== kopfNeu) { kopf.textContent = kopfNeu; was.phase = true; }
+  const alt = b.querySelectorAll('.zeile');
+  neu.querySelectorAll('.zeile').forEach((n, i) => {
+    const z = alt[i], getroffen = !z.classList.contains('getroffen') && n.classList.contains('getroffen');
+    attribute(z, n);
+    wer(z, n, was);
+    karten(z.querySelector('.karten'), n.querySelector('.karten'), i, was, frisch);
+    const su = z.querySelector('.summe'), sn = n.querySelector('.summe');
+    if (su.textContent !== sn.textContent) { su.textContent = sn.textContent; (was.summen = was.summen || []).push(i); }
+    aktionen(z.querySelector('.aktion'), n.querySelector('.aktion'), was);
+    if (getroffen) (was.treffer = was.treffer || []).push(i);
+  });
+  if (vor) bewegen(b, vor, was);
+}
+function attribute(a, n) {
+  for (const x of [...a.attributes]) if (!n.hasAttribute(x.name)) a.removeAttribute(x.name);
+  for (const x of n.attributes) if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value);
+}
+// Name und Chips: nur bei Änderung. Chips zählen vom alten Stand; solange der Dealer noch zieht, bleibt der alte Stand stehen
+const dealerZieht = () => T.dealerZeigen != null && T.dealerZeigen < T.s.dealer.hand.length;
+function wer(z, n, was) {
+  const a = z.querySelector('.name'), an = n.querySelector('.name'), c = z.querySelector('.chips'), cn = n.querySelector('.chips');
+  if (a.outerHTML !== an.outerHTML) a.replaceWith(an);
+  if (!c || c.dataset.soll === cn.innerHTML || (bewegt() && dealerZieht())) return;
+  const g = c.querySelector('.geld'), von = g ? parseInt(g.textContent, 10) : NaN, soll = cn.innerHTML;
+  c.innerHTML = soll; c.dataset.soll = soll;
+  const gn = c.querySelector('.geld'), bis = parseInt(gn.textContent, 10);
+  if (bewegt() && von !== bis) { Apfel.zahl(gn, bis, { von, dauer: 650 }); const d = c.querySelector('.delta'); if (d) was.auf.push(d); }
+}
+// Karten einer Hand abgleichen: gleiche Karte = gleiches Element, eine aufgedeckte ersetzt die Rückseite an ihrem Platz
+const bild = k => (k.classList.contains('zu') ? 'zu' : k.textContent);
+function karten(a, n, zeile, was, frisch) {
+  if (frisch) [...a.children].forEach(x => x.remove());
+  const frei = [...a.children];
+  const soll = [...n.children].map(k => { const i = frei.findIndex(x => bild(x) === bild(k)); return { k, el: i < 0 ? null : frei.splice(i, 1)[0] }; });
+  soll.forEach((o, j) => {
+    if (o.el) o.el.className = o.k.className + (o.el.classList.contains('dreht') ? ' dreht' : '');
+    else {
+      o.el = o.k;
+      const zu = frei.findIndex(x => x.classList.contains('zu'));
+      if (zu >= 0) { frei.splice(zu, 1)[0].remove(); was.drehen.push(o.el); } else was.karten.push({ el: o.el, zeile, j });
+    }
+    if (a.children[j] !== o.el) a.insertBefore(o.el, a.children[j] || null);
+  });
+  frei.forEach(x => x.remove());
+}
+// Knöpfe und Status: gleiche Art = dieselben Elemente (nur Text und Zustand ändern sich), sonst neu und weich eingeblendet
+const art = x => x.tagName + '|' + (x.dataset.einsatz || x.dataset.ziel || '') + '|' + x.className.replace(/ (an|gewaehlt|trifft|heiss)\b/g, '');
+function aktionen(a, n, was) {
+  const x = [...a.children], y = [...n.children];
+  if (x.length === y.length && x.every((e, i) => art(e) === art(y[i]))) {
+    x.forEach((e, i) => {
+      attribute(e, y[i]);
+      if (e.textContent === y[i].textContent) return;
+      e.textContent = y[i].textContent;
+      if (e.classList.contains('status')) was.auf.push(e);
+    });
+    return;
+  }
+  a.replaceChildren(...y);
+  was.auf.push(...y);
+}
+
+// Lage der Karten vor der Änderung, bezogen auf den Tisch und ohne laufende Bewegungen (offset… kennt keine Transforms)
+const ort = (el, b) => { let x = 0, y = 0; const w = el.offsetWidth, h = el.offsetHeight; for (let q = el; q && q !== b; q = q.offsetParent) { x += q.offsetLeft; y += q.offsetTop; } return { x, y, w, h }; };
+function lageMerken(b) {
+  const m = new Map();
+  b.querySelectorAll('.zeile').forEach((z, i) => z.querySelectorAll('.k').forEach(k => m.set(k, Object.assign({ zeile: i, bild: bild(k), kopie: k }, ort(k, b)))));
+  return { karten: m, zeilen: [...b.querySelectorAll('.zeile')].map(z => z.offsetTop), chips: [...b.querySelectorAll('.zeile .geld')].map(g => +g.dataset.w) };
+}
+// Dauern in ms; die Ablaufzeiten des Spiels (busy) bleiben davon unberührt
+const AUSTEILEN = 420, SCHUSS = 620;
+function bewegen(b, vor, was) {
+  const morph = kurve('--a-morph'), flug = b.querySelector('.flug'), stapel = b.querySelector('.stapel');
+  const jetzt = new Map(); b.querySelectorAll('.zeile .k').forEach(k => jetzt.set(k, ort(k, b)));
+  const so = ort(stapel, b), reihen = [...b.querySelectorAll('.zeile')], oben = reihen.map(z => z.offsetTop);
+  const mitte = el => { const o = ort(el, b); return { x: o.x + o.w / 2, y: o.y + o.h / 2 }; };
+  // erst alles messen, dann bewegen: jede Bewegung macht das Gemessene ungültig und der Browser rechnete neu
+  const kasse = { geld: [...b.querySelectorAll('.zeile .geld')], dealer: mitte(reihen[0].querySelector('.name')) }; kasse.orte = kasse.geld.map(mitte);
+  Apfel.auftritt(was.auf, { weg: 6, abstand: 8, dauer: 280 });
+  // Karten, die weg sind: abgeschossen (fliegen gleich als neue Karte beim Ziel los) oder abgeräumt (gleiten zum Stapel)
+  const weg = [...vor.karten].filter(([k]) => !jetzt.has(k) && !k.isConnected).map(([, o]) => o);
+  const landung = {};   // Zeile → wann ihre letzte neue Karte liegt (ms)
+  const schuss = [];
+  for (const x of was.karten) {
+    const i = x.el.classList.contains('geflogen') ? weg.findIndex(o => o.bild === bild(x.el) && o.zeile !== x.zeile) : -1;
+    if (i >= 0) { schuss.push(x); x.von = weg.splice(i, 1)[0]; }
+  }
+  // Verdeckte Karten, die gerade aufgedeckt wurden, sind nicht weg
+  was.drehen.forEach(() => { const i = weg.findIndex(o => o.bild === 'zu'); if (i >= 0) weg.splice(i, 1); });
+
+  // Austeilen reihum wie im Regelkern: erst jedem eine, dem Dealer zuletzt, dann die zweite
+  const zeilen = reihen.length, teilen = was.karten.filter(x => !x.von);
+  const rang = x => x.j * zeilen + (x.zeile === 0 ? zeilen : x.zeile);
+  teilen.sort((p, q) => rang(p) - rang(q)).forEach((x, n) => {
+    const o = jetzt.get(x.el), start = (weg.length ? 120 : 0) + n * 60;
+    const dx = so.x + so.w / 2 - o.x - o.w / 2, dy = so.y + so.h / 2 - o.y - o.h / 2, offen = !x.el.classList.contains('zu');
+    const t = (f, y, dreh, kipp, gr) => `translate(${dx * f}px,${dy * f - y}px) perspective(700px) rotateY(${offen ? dreh : 0}deg) rotate(${kipp}deg) scale(${gr})`;
+    // ohne Deckkraft: die würde die Karte flach machen und die Rückseite verschwinden lassen; bis zum Abflug liegt sie auf dem Stapel
+    fliege(x.el, [{ transform: t(1, 0, 180, 0, so.h / o.h) }, { transform: t(0.2, 8, 90, -5, 1.06), offset: 0.6 }, { transform: t(0, 0, 0, 0, 1) }], AUSTEILEN, start, offen, 'cubic-bezier(.3,.5,.3,1)');
+    landung[x.zeile] = Math.max(landung[x.zeile] || 0, start + AUSTEILEN);
+  });
+  // Dealer deckt auf: an Ort und Stelle umdrehen
+  was.drehen.forEach(el => {
+    const t = (dreh, y, gr) => `translate(0px,${y}px) perspective(700px) rotateY(${dreh}deg) scale(${gr})`;
+    fliege(el, [{ transform: t(180, 0, 1) }, { transform: t(90, -8, 1.08), offset: 0.5 }, { transform: t(0, 0, 1) }], 420, 0, true, 'ease-in-out');
+    landung[0] = Math.max(landung[0] || 0, 300);
+  });
+  // Querschläger: die Karte fliegt im Bogen vom Schützen zum Ziel und schlägt dort ein
+  schuss.forEach((x, n) => {
+    const o = jetzt.get(x.el), dx = x.von.x - o.x, dy = x.von.y - o.y, start = 90 + n * 130, zeile = reihen[x.zeile];
+    const t = (f, y, kipp, gr) => `translate(${dx * f + (1 - f) * f * 90}px,${dy * f - y}px) rotate(${kipp}deg) scale(${gr})`;
+    fliege(x.el, [{ transform: t(1, 0, 0, 1), easing: 'cubic-bezier(.5,0,.7,.4)' }, { transform: t(1, 12, -10, 1.16), offset: 0.28, easing: 'cubic-bezier(.5,.1,.8,.6)' },
+      { transform: t(0.5, 16, 180, 1.2), offset: 0.64, easing: 'linear' }, { transform: t(0, 0, 352, 1.05), offset: 0.92 }, { transform: t(0, 0, 360, 1) }], SCHUSS, start, false, 'linear');
+    // ihre Hand liegt so lange über den anderen Zeilen und ist noch nicht blass
+    x.el.parentNode.animate([{ zIndex: 5, opacity: 1 }, { zIndex: 5, opacity: 1 }], { duration: start + SCHUSS });
+    const da = start + SCHUSS * 0.92;
+    landung[x.zeile] = Math.max(landung[x.zeile] || 0, da);
+    zeile.animate([0, 6, -5, 3, 0].map(q => ({ translate: q + 'px 0' })), { duration: 260, delay: da, easing: 'ease-out' });
+  });
+  // Handy: Knöpfe kommen und gehen, die Zeilen darunter rücken weich nach (nicht, solange Karten fliegen: deren Wege gelten zum Tisch)
+  const ruck = reihen.map((z, i) => {
+    const d = was.karten.length || weg.length ? 0 : vor.zeilen[i] - oben[i];
+    if (d) z.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 300, easing: morph });
+    return d;
+  });
+  // was liegen bleibt und nur verrutscht, gleitet an den neuen Platz
+  for (const [k, o] of jetzt) {
+    const a = vor.karten.get(k);
+    if (!a) continue;
+    const dx = a.x - o.x, dy = a.y - o.y - ruck[a.zeile];
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) k.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 300, easing: morph });
+  }
+  // abgeräumte Karten gleiten zum Stapel
+  weg.forEach((o, n) => {
+    const k = o.kopie; k.className = k.className.replace(/ (waffe|geflogen|dreht)/g, '');
+    k.style.cssText = `left:${o.x}px;top:${o.y}px`; k.getAnimations().forEach(a => a.cancel());
+    flug.appendChild(k);
+    k.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${so.x - o.x - o.w / 2 + so.w / 2}px,${so.y - o.y - o.h / 2 + so.h / 2}px) rotate(20deg) scale(.45)`, opacity: 0 }],
+      { duration: 300, delay: n * 18, easing: 'cubic-bezier(.5,0,.75,.5)', fill: 'both' }).onfinish = () => k.remove();
+  });
+
+  const z = reihen;
+  // Die Summe springt auf, sobald die Karte liegt
+  (was.summen || []).forEach(i => { const el = z[i].querySelector('.summe'); if (el.textContent) el.animate([{ opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1.16, offset: 0.45 }, { scale: 1 }], { duration: 320, delay: Math.max(0, (landung[i] || 0) - 80), easing: 'ease-out', fill: 'backwards' }); });
+  // Treffer: der rote Strich zieht sich erst nach dem Einschlag durch
+  (was.treffer || []).forEach(i => {
+    const da = landung[i] || 0;
+    z[i].animate([{ transform: 'rotate(-2deg) scaleX(0)', transformOrigin: 'left' }, { transform: 'rotate(-2deg) scaleX(1)', transformOrigin: 'left' }], { duration: 360, delay: da, easing: morph, fill: 'backwards', pseudoElement: '::after' });
+    z[i].querySelector('.karten').animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: 300, delay: da, fill: 'backwards' });
+  });
+  if (was.phase) b.querySelector('.kopf > span').animate([{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], { duration: 300, easing: morph });
+  jetons(kasse, vor, flug, landung, (was.treffer || []).length > 0);
+}
+// Eine Karte bewegen; solange sie sich umdreht, hat sie eine Rückseite
+function fliege(el, kf, duration, delay, dreht, easing) {
+  if (dreht) el.classList.add('dreht');
+  const a = el.animate(kf, { duration, delay, easing, fill: 'backwards' });
+  a.id = 'karte';
+  a.onfinish = a.oncancel = () => el.classList.remove('dreht');
+}
+// Chips wandern: Einsatz zum Dealer, Gewinn vom Dealer, Beute vom getroffenen Platz zum Schützen
+function jetons({ geld, orte, dealer }, vor, flug, landung, beute) {
+  geld.forEach((g, i) => {
+    const d = +g.dataset.w - vor.chips[i];
+    if (!d) return;
+    const platz = orte[i], opfer = beute ? [...T.getroffen].find(q => q !== i && landung[q + 1]) : null;
+    const quelle = opfer != null ? orte[opfer] : dealer;
+    const [von, nach] = d > 0 ? [quelle, platz] : [platz, quelle], start = opfer != null ? landung[opfer + 1] : 0;
+    for (let n = 0; n < Math.min(5, Math.ceil(Math.abs(d) / 5)); n++) {
+      const j = document.createElement('i'); j.className = 'jeton'; j.style.setProperty('--c', farbVar(d > 0 && opfer != null ? opfer : i));
+      flug.appendChild(j);
+      const seit = (n - 2) * 5, t = (p, s, y) => `translate(${p.x + s}px,${p.y + y}px)`, m = { x: (von.x + nach.x) / 2, y: (von.y + nach.y) / 2 };
+      j.animate([{ transform: t(von, 0, 0) + ' scale(.4)', opacity: 0 }, { transform: t(von, seit, -6) + ' scale(1)', opacity: 1, offset: 0.2 }, { transform: t(m, 26 + seit, 0) + ' scale(1.1)', opacity: 1, offset: 0.6 }, { transform: t(nach, 0, 0) + ' scale(.6)', opacity: 0 }],
+        { duration: 520, delay: start + n * 45, easing: 'ease-in-out', fill: 'both' }).onfinish = () => j.remove();
+    }
+  });
 }
 
 function dealerZeile(s) {
   const d = s.dealer, n = T.dealerZeigen == null ? d.hand.length : T.dealerZeigen;
   const zeige = d.hand.slice(0, n);
-  let karten = zeige.map((c, j) => karteHtml(c, j >= 2 && T.dealerZeigen != null && j === n - 1 ? ' neu' : '')).join('');
+  let karten = zeige.map(c => karteHtml(c)).join('');
   let summe = '', status = 'zieht bis 17';
   if (d.offen) { summe = d.hand.length ? Q.wert(zeige).summe : ''; if (summe > 21) status = 'über 21'; }
   else if (d.hand.length) { summe = Q.wert([d.hand[0]]).summe + ' + ?'; }
@@ -585,9 +812,9 @@ function spielerZeile(s, sp, i, ich) {
   if (T.getroffen.has(i)) klassen.push('getroffen');
   if (sp.status === 'raus') klassen.push('raus');
   const waffe = s.phase === 'sabotage' && i === ich && Q.erlaubteZiele(s, i).length ? Q.niedrigste(sp.hand) : -1;
-  const neuAb = T.markiert[i], geflogen = T.geflogen && T.geflogen[i] || 0;
+  const geflogen = T.geflogen && T.geflogen[i] || 0;
   const karten = sp.hand.map((c, j) => karteHtml(c,
-    (j === waffe ? ' waffe' : '') + (neuAb != null && j >= neuAb ? ' neu' : '') + (geflogen && j >= sp.hand.length - geflogen ? ' geflogen' : ''))).join('');
+    (j === waffe ? ' waffe' : '') + (geflogen && j >= sp.hand.length - geflogen ? ' geflogen' : ''))).join('');
   const summe = sp.hand.length ? Q.wert(sp.hand).summe : '';
   let delta = '';
   if (s.phase === 'einsatz' && s.runde > 0 && !T.vorbei || T.vorbei) {
@@ -597,7 +824,7 @@ function spielerZeile(s, sp, i, ich) {
   const einsatz = sp.einsatz ? 'Einsatz ' + sp.einsatz + ' · ' : '';
   const fk = figurK(i);
   return `<div class="${klassen.join(' ')}" data-platz="${i}" style="--c:${farbVar(i)}">`
-    + `<div class="wer"><div class="name${fk ? ' f' : ''}">${fk ? `<span class="fig">${Apfel.figur(fk, 22)}</span>` : ''}${esc(anzeigeName(i))}</div><div class="chips">${einsatz}${sp.chips}${delta}</div></div>`
+    + `<div class="wer"><div class="name${fk ? ' f' : ''}">${fk ? `<span class="fig">${Apfel.figur(fk, 22)}</span>` : ''}${esc(anzeigeName(i))}</div><div class="chips">${einsatz}<span class="geld" data-w="${sp.chips}">${sp.chips}</span>${delta}</div></div>`
     + `<div class="karten">${karten}</div><div class="summe">${summe}</div>`
     + `<div class="aktion">${aktion(s, sp, i, ich)}</div></div>`;
 }
@@ -693,11 +920,22 @@ function zeigeEnde() {
   const titel = sieger.length > 1 ? 'Gleichstand: ' + namen.join(' & ') : (istDu(sieger[0]) ? 'Du gewinnst' + ruf : namen[0] + ' gewinnt' + ruf);
   $('endeTitel').textContent = titel; $('endeTitel').className = ''; $('endeTitel').removeAttribute('aria-label');
   const reihe = s.spieler.map((x, i) => i).sort((a, b) => s.spieler[b].chips - s.spieler[a].chips);
-  $('endeListe').innerHTML = reihe.map(i => `<li class="a-zeile">${sieger.includes(i) ? '<span class="sieger">' + Apfel.symbol('pokal', 18) : '<span>'}${esc(anzeigeName(i))}</span><span class="a-wert">${s.spieler[i].chips} Chips</span></li>`).join('');
+  $('endeListe').innerHTML = reihe.map(i => `<li class="a-zeile">${sieger.includes(i) ? '<span class="sieger">' + Apfel.symbol('pokal', 18) : '<span>'}${esc(anzeigeName(i))}</span><span class="a-wert" data-chips="${s.spieler[i].chips}">${s.spieler[i].chips} Chips</span></li>`).join('');
   const online = T.modus === 'online' && net && net.connected;
   $('toLobby').hidden = !online; $('toLobby').disabled = false;
   if (!(net && net.gone)) { $('again').disabled = false; $('again').firstChild.textContent = NOCH_MAL; }
+  const kommt = $('ende').hidden;
   $('ende').hidden = false;
+  if (!kommt || !bewegt()) return;
+  // Rangliste der Reihe nach, die Chips zählen hoch; Konfetti für den Sieger, wenn er an diesem Gerät sitzt
+  Apfel.auftritt([$('endeTitel'), ...$('endeListe').children, ...$('ende').querySelectorAll('.actions > :not([hidden])')], { start: 140, abstand: 80, weg: 16 });
+  $('endeListe').querySelectorAll('.a-wert').forEach(w => Apfel.zahl(w, +w.dataset.chips, { von: 0, dauer: 900, text: n => n + ' Chips' }));
+  const hier = sieger.filter(i => (T.modus === 'online' ? i === T.ich : istMensch(T.plaetze[i])));
+  if (sieger.length === 1 && hier.length) {
+    const c = getComputedStyle($('block').querySelectorAll('.zeile')[sieger[0] + 1]).getPropertyValue('--c').trim(), m = /^var\((--[\w-]+)\)$/.exec(c), F = Apfel.farben();
+    const f = m ? getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim() : c, tisch = T;
+    setTimeout(() => { if (T === tisch && !$('ende').hidden) Apfel.konfetti({ farben: [f || F.blau, f || F.blau, F.gelb, F.orange] }); }, 420);
+  }
 }
 
 // ---------- Start ----------
@@ -709,17 +947,20 @@ function startKlick() {
 }
 function zeigeStart(m) {
   if (m) { const r = document.querySelector(`input[name=modus][value=${m}]`); if (r) r.checked = true; }
+  const zurueck = $('start').hidden;
   $('tisch').hidden = true; $('start').hidden = false; $('uebergabe').hidden = true; $('stand').textContent = '';
   modusAnzeigen();
+  if (zurueck && bewegt()) Apfel.auftritt([...$('start').children].filter(x => x.id !== 'goWrap'), { abstand: 30 });
 }
 function modusAnzeigen() {
-  const m = modusWahl();
+  const m = modusWahl(), teile = [$('optAllein'), $('optGeraet'), $('hinweisGeraet'), $('online')], war = teile.map(x => x.hidden);
   $('optAllein').hidden = m !== 'allein'; $('optGeraet').hidden = $('hinweisGeraet').hidden = m !== 'geraet';
   $('online').hidden = m !== 'online'; $('goWrap').hidden = m === 'online'; $('kopfEinst').hidden = m === 'online';
   if (m !== 'online') stopOnline();
   const n = +$('menschen').value;
   [...$('botsGeraet').options].forEach(o => { o.disabled = +o.value > 4 - n; });
   if (+$('botsGeraet').value > 4 - n) $('botsGeraet').value = String(4 - n);
+  if (bewegt()) Apfel.auftritt(teile.filter((x, i) => war[i] && !x.hidden), { weg: 10, dauer: 320 });
 }
 document.querySelectorAll('input[name=modus]').forEach(r => r.addEventListener('change', modusAnzeigen));
 $('menschen').addEventListener('change', modusAnzeigen);

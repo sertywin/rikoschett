@@ -367,4 +367,28 @@ test('Enter auf einem Knopf mit Fokus drückt diesen Knopf, nicht die Spieltaste
   G(`T = null; zeigeStart('allein')`);
   ok(G(`(() => { const a = document.querySelector('.a-zurueck, a[href="index.html"]'); a.focus({ focusVisible: true }); a.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); return !$('start').hidden && a.matches(':focus-visible'); })()`), 'Partie gestartet');
 });
+// ---------- Bewegung ----------
+test('Neuzeichnen lässt liegende Karten und laufende Bewegungen in Ruhe', () => {
+  try {
+    G(`TEMPO = 0; starte({ modus: 'allein', bots: 2, staerke: 'einfach', seed: 1 }); TEMPO = 1; waehle(0, 10)`);
+    const k = () => G(`[...document.querySelectorAll('#block .zeile .k')]`), vor = k(), n = G(`document.querySelectorAll('#block .zeile .k').length`);
+    ok(n >= 8, 'nicht ausgeteilt');
+    const flug = () => G(`[...document.querySelectorAll('#block .zeile .k')].map(x => x.getAnimations().filter(a => a.id === 'karte').length)`), a = flug();
+    if (G(`bewegt()`)) ok(a.every(x => x === 1), 'Karten fliegen nicht vom Stapel: ' + a);
+    G(`render(); render()`);
+    eq(flug(), a, 'Bewegung doppelt oder abgebrochen'); ok(k().every((x, i) => x === vor[i]), 'Karten neu gebaut');
+  } finally { G(`TEMPO = 0; T = null; zeigeStart('allein')`); }
+});
+test('Querschläger: die Karte fliegt vom Schützen zum Ziel, die übrigen bleiben liegen', () => {
+  try {
+    sabotageTisch(); G(`TEMPO = 1; window.__liegt = [...document.querySelectorAll('.zeile[data-platz="1"] .k')]; waehle(0, 1)`);
+    const r = G(`(() => { const z = [...document.querySelectorAll('.zeile[data-platz="1"] .k')]; return { n: z.length, liegt: __liegt.every((x, i) => x === z[i]), ab: z[2].getAnimations().map(a => a.effect.getKeyframes()[0].transform), summe: document.querySelector('.zeile[data-platz="1"] .summe').textContent }; })()`);
+    eq([r.n, r.liegt, r.summe], [3, true, '22']);
+    if (G(`bewegt()`)) ok(/^translate\(-?[\d.]+px, -[1-9]/.test(r.ab[0]), 'fliegt nicht von der Zeile darüber los: ' + r.ab);
+  } finally { G(`TEMPO = 0; T = null; zeigeStart('allein')`); }
+});
+test('Einsatz wählen lässt die Knöpfe stehen', () => {
+  G(`starte({ modus: 'allein', bots: 1, seed: 2 }); window.__b = document.querySelector('.zeile.ich [data-einsatz="20"]'); __b.click()`);
+  ok(G(`__b.isConnected && __b.classList.contains('an') && document.querySelectorAll('.zeile.ich .an').length === 1`));
+});
 test('aufräumen', () => { G(`T = null`); speicherLeeren(); });

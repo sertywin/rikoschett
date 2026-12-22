@@ -115,6 +115,7 @@
   .net-row #btnStop,.net-row #btnGoNow{margin-top:12px}
 
   /* ---------- Runde ---------- */
+  .sheet:has(> #start[hidden]){overflow:clip}   /* das Ergebnis schiebt sich von unten herein: die Seite wird dabei nicht höher, sonst blitzte ein Rollbalken auf und die Bühne spränge */
   #play{flex:1;min-height:0;display:flex;flex-direction:column}
   .meta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;margin:0 0 4px;
     font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
@@ -148,12 +149,8 @@
   .stage text.who-tag{font:600 12px var(--a-schrift);fill:#fff}
   .pill{fill:var(--g-schild);filter:drop-shadow(0 2px 6px rgba(0,0,0,.14)) drop-shadow(0 0 .5px rgba(0,0,0,.2))}
   .stage text.pill-text{font:600 14px var(--a-schrift);font-variant-numeric:tabular-nums;fill:var(--a-label)}
-  @media (prefers-reduced-motion:no-preference){
-    .item.truth{animation:g-auf .4s var(--a-feder) both}
-    .item.guess{animation:g-auf .3s var(--a-feder) both}
-    .pill,.stage text.pill-text{animation:g-auf .25s var(--a-feder) .15s both}
-  }
-  @keyframes g-auf{from{opacity:0}}
+  /* Wechsel der Runde: das alte Paar als Kopie (.geist) gleitet nach links weg, das neue kommt von rechts (paarRein) */
+  .stage .geist{pointer-events:none}
 
   /* Leiste unter der Spielfläche: feste Höhe, damit die Fläche zwischen Schätzen und Auflösung nicht springt.
      Beim Schätzen Hinweis, Stepper, Festlegen; bei der Auflösung liegt dort das Sheet mit dem Ergebnis. */
@@ -177,6 +174,10 @@
   .lines .verdict{grid-column:1/-1;font:700 22px/28px var(--a-schrift);letter-spacing:.35px;color:var(--a-label)}
   .lines .who{font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--c)}
   .lines .how-far{font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
+  /* Abweichung als Balken: Mitte = genau richtig, nach links zu klein, nach rechts zu groß, am Rand gibt es 0 Punkte */
+  .lines .abw{grid-column:1/-1;position:relative;height:4px;margin-top:6px;border-radius:2px;background:var(--a-fuell3)}
+  .lines .abw::after{content:"";position:absolute;left:calc(50% - 1px);top:-3px;width:2px;height:10px;border-radius:1px;background:var(--a-label2)}
+  .lines .abw i{position:absolute;top:0;bottom:0;border-radius:2px;background:var(--c)}
   .lines .pts{font:600 17px/22px var(--a-schrift);letter-spacing:-.43px;font-variant-numeric:tabular-nums;color:var(--c)}
   .facts{font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
   .facts b{font-weight:600;color:var(--a-label)}
@@ -213,7 +214,7 @@
   .stats dt{font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2)}
   .stats dd{margin:1px 0 0;font:600 15px/20px var(--a-schrift);letter-spacing:-.24px}
   @media (prefers-reduced-motion:no-preference){
-    .stars .on{transform-box:fill-box;transform-origin:center;animation:star .4s var(--a-druck) both;animation-delay:calc(var(--i) * 80ms + 150ms)}
+    .stars .on{transform-box:fill-box;transform-origin:center;animation:star .5s var(--a-sprung) both;animation-delay:calc(var(--i) * 110ms + 420ms)}
   }
   @keyframes star{from{opacity:0;transform:scale(.4)}}
 
@@ -277,14 +278,14 @@
 
   /* ---------- Mit dem Finger: eine Runde passt ohne Scrollen auf den Bildschirm ---------- */
   .a-touch-aktiv #guessUi,.a-touch-aktiv .play-head{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-  .a-touch-aktiv .sheet:has(> #start[hidden]){overflow:clip}   /* das Ergebnis schiebt sich von unten herein, die Seite wird dabei nicht höher */
   .a-touch-aktiv .stage:focus-visible{outline:none}   /* der Tastatur-Ring um die ganze Fläche */
   .a-touch-aktiv .stage.done{touch-action:auto}   /* bei der Auflösung lässt sich die Seite auch über der Spielfläche scrollen */
   @media (min-width:901px){
-    .a-touch-aktiv #revealUi.a-sheet{flex-wrap:nowrap;padding-top:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
-    .a-touch-aktiv #revealUi .actions{flex:none}
-    .a-touch-aktiv #revealUi .lines{flex:none;max-width:70%}
-    .a-touch-aktiv #revealUi .facts{min-width:120px}
+    #revealUi.a-sheet{flex-wrap:nowrap}   /* Weiter bleibt daneben, auch mit drei oder vier Schätzungen */
+    #revealUi .actions{flex:none}
+    #revealUi .lines{flex:none;max-width:75%}
+    #revealUi .facts{min-width:120px}
+    .a-touch-aktiv #revealUi.a-sheet{padding-top:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
   }
   @media (max-width:900px) and (orientation:portrait){
     /* statt fester Höhe: was Aufgabe und Knöpfe übrig lassen, höchstens quadratisch */
@@ -321,6 +322,7 @@
     .a-touch-aktiv #revealUi .lines .verdict{font-size:17px;line-height:22px;letter-spacing:-.43px}
     .a-touch-aktiv #revealUi .lines .who{grid-column:1/3}
     .a-touch-aktiv #revealUi .lines .how-far{grid-column:1/-1;grid-row:3}
+    .a-touch-aktiv #revealUi .lines .abw{margin:4px 0 6px}
     .a-touch-aktiv #end{padding-top:max(12px,env(safe-area-inset-top))}
   }
 </style>
@@ -642,8 +644,56 @@ const who = p => {
 const guessMeters = kk => cur.tar.size * kk / cur.kTrue;
 
 function show(id) {
+  const neu = $(id).hidden;
   for (const s of ['start', 'play', 'end']) $(s).hidden = s !== id;
   $('play').inert = id === 'end';   // hinter dem Sheet vom Ende bleibt die letzte Runde zu sehen, aber nicht bedienbar
+  if (id !== 'play') { enth = null; geistWeg(); }
+  if (!neu || !bewegt()) return;
+  if (id === 'play') { Apfel.auftritt([$('task'), $('stage'), $('guessUi')], { abstand: 40, weg: 16 }); }
+  if (id === 'start' && gezeigt) Apfel.auftritt([...$('start').children].filter(x => x.id !== 'goWrap'), { abstand: 30 });
+  gezeigt = true;
+}
+let gezeigt = false;   // der allererste Aufbau der Seite blendet mit dem Seitenwechsel ein
+
+// ---------- Bewegung ----------
+// Alles hier ist nur Darstellung: Werte, Texte und Bedienung stehen sofort, ein Tipp auf Weiter überholt jede Animation.
+const bewegt = () => !Apfel.ruhig() && !document.hidden;
+// Zahl läuft nach einer Pause hoch (Punkte erst, wenn das Ding seine echte Größe hat). Neuer Aufruf ersetzt den alten.
+const zaehler = new WeakMap();
+function zaehle(el, von, bis, start = 0, text = String) {
+  clearTimeout(zaehler.get(el));
+  if (!bewegt() || von === bis) { el.textContent = text(bis); return; }
+  el.textContent = text(von);
+  zaehler.set(el, setTimeout(() => { Apfel.zahl(el, bis, { von, text }); if (el.id !== 'final') Apfel.huepf(el); }, start));
+}
+// Kopie des alten Paars gleitet weg, während das neue schon da ist und sich ziehen lässt
+let geist = null, tritt = -1e9;
+function geistWeg() { if (geist) geist.remove(); geist = null; }
+function altesPaarWeg() {
+  geistWeg();
+  if (!bewegt() || !cur || $('play').hidden || !$('svg').firstChild) return;
+  const g = geist = $('svg').cloneNode(true);
+  g.removeAttribute('id'); g.classList.add('geist');
+  g.querySelectorAll('.floor,.ground,.guide,.knob,[data-drag=size]').forEach(x => x.remove());
+  g.style.setProperty('--c', getComputedStyle($('play')).getPropertyValue('--c'));
+  $('svg').after(g);
+  g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-14%)' }], { duration: 260, easing: 'cubic-bezier(.4,0,.8,.4)', fill: 'forwards' }).onfinish = () => { if (geist === g) geistWeg(); };
+}
+// Das neue Paar kommt von rechts; wird währenddessen neu gezeichnet (Bühne ändert ihre Größe), läuft es an derselben Stelle weiter
+function paarRein() {
+  const seit = performance.now() - tritt;
+  if (seit > 700 || !bewegt()) return;
+  const weg = VB.w * 0.22, morph = getComputedStyle(document.documentElement).getPropertyValue('--a-morph').trim() || 'ease-out';
+  const los = (el, kf, dauer, start) => { if (el) { const a = el.animate(kf, { duration: dauer, delay: start, easing: morph, fill: 'backwards' }); a.currentTime = seit; } };
+  const rein = [{ translate: weg + 'px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }], auf = [{ opacity: 0 }, { opacity: 1 }];
+  los(teile.ref, rein, 480, 40); los(teile.tar, rein, 480, 110); los(teile.knopf, rein, 480, 110); los(teile.flaeche, rein, 480, 110); los(teile.linie, auf, 300, 300);
+}
+// Anfassen: was noch hereingleitet, steht sofort an seinem Platz (sonst griffe man daneben)
+function paarSteht() {
+  tritt = -1e9;
+  const laufen = $('svg').getAnimations({ subtree: true });
+  laufen.forEach(a => a.finish());
+  return laufen.length > 0;
 }
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -676,6 +726,9 @@ function startGame() {
 
 function startRound() {
   const [ref, tar] = deck[round];
+  const wechsel = !!cur && !$('play').hidden && round > 0;
+  if (wechsel) altesPaarWeg();
+  enth = null; kz = 0; tritt = performance.now();
   fitStage();
   const roomW = VB.w - VB.left - VB.gap - VB.right, roomH = VB.ground - VB.top;
   // Pixel pro Meter: beide passen in echter Größe, rechts bleibt Platz für das 1,6-Fache; etwas Zufall, damit der Rahmen nichts verrät
@@ -697,6 +750,7 @@ function startRound() {
   $('guessUi').hidden = false; $('revealUi').hidden = true;
   $('stage').classList.remove('done');
   render();
+  if (wechsel) { Apfel.auftritt($('task'), { weg: 10 }); Apfel.auftritt($('guessUi'), { weg: 16, start: 60 }); }
   $('stage').focus({ preventScroll: true });
 }
 
@@ -744,6 +798,78 @@ function itemG(it, x, kk, cls, style = '', y = VB.ground, dragAs = '') {
   return `<g class="item ${cls}" style="${style}"${dragAs ? ` data-drag="${dragAs}"` : ''} fill-rule="${it.rule || 'nonzero'}" transform="translate(${x} ${y}) scale(${kk}) translate(${-b.x} ${-(b.y + b.h)})">${it.d.map(d => `<path d="${d}"/>`).join('')}</g>`;
 }
 
+// Gezeichnet wird mit kz: beim Ziehen gleich k (direkt am Finger), bei Tasten, Rad und Plus/Minus gleitet es in wenigen Bildern nach
+let kz = 0, gleitet = 0, teile = {};
+const kSicht = () => kz || k;
+function gleite(t) {
+  if (!gleitet) return;
+  const dt = Math.min(0.05, (t - gleitet) / 1000); gleitet = t;
+  if (!cur || cur.phase !== 'guess' || !kz) { gleitet = 0; kz = 0; return; }
+  kz = Apfel.weich(kz, k, dt, 0.04);
+  if (Math.abs(kz / k - 1) < 0.0008) { kz = 0; gleitet = 0; }
+  lage();
+  if (gleitet) requestAnimationFrame(gleite);
+}
+const itemT = (it, x, kk, y) => `translate(${x} ${y}) scale(${kk}) translate(${-it.bb.x} ${-(it.bb.y + it.bb.h)})`;
+const setz = (el, o) => { for (const n in o) el.setAttribute(n, o[n]); };
+// Bühnen-Einheiten je Pixel im Fenster
+const proPixel = () => { const st = $('stage'); return st.clientWidth && st.clientHeight ? Math.max(VB.w / st.clientWidth, VB.h / st.clientHeight) : 1; };
+// Schätzen: nur Lage und Größe ändern statt alles neu aufzubauen (läuft bei jeder Zeigerbewegung)
+function lage() {
+  const { ref, tar } = cur, rp = pos.ref, tp = pos.tar, kk = kSicht(), upx = teile.upx;
+  const refTop = rp.y - ref.bb.h * refK();
+  setz(teile.linie, { y1: refTop, y2: refTop });
+  teile.ref.setAttribute('transform', itemT(ref, rp.x, refK(), rp.y));
+  teile.tar.setAttribute('transform', itemT(tar, tp.x, kk, tp.y));
+  const g = griff(tar, tp, kk, upx);
+  setz(teile.knopf, g.knopf); setz(teile.flaeche, g.flaeche);
+  $('stage').setAttribute('aria-valuetext', 'Größe ' + Math.round(k / cur.kMax * 100) + ' %');
+}
+// Griff wie der Knopf eines iOS-Schiebereglers: 28 px im Fenster, gleich wie groß die Bühne gerade ist
+function griff(tar, tp, kk, upx) {
+  const cx = tp.x + tar.bb.w * kk, cy = tp.y - tar.bb.h * kk;
+  // sehr kleine Dinge am Handy: der Knopf rückt schräg nach außen, sonst deckt er sie ganz zu
+  const fi = Finger.aktiv(), raus = fi ? Math.max(0, 14 * upx - Math.max(tar.bb.w, tar.bb.h) * kk * 0.35) : 0;
+  // mit dem Finger: größere Trefffläche, nach außen versetzt. Man fasst neben den Griff und sieht ihn noch
+  const ab = fi ? 10 * upx + raus : 0;
+  return { knopf: { cx: cx + raus, cy: cy - raus, r: 14 * upx }, flaeche: { cx: cx + ab, cy: cy - ab, r: fi ? Math.max(24, 34 * upx) : Math.max(24, 22 * upx) } };
+}
+
+// Auflösung: Die Schätzung gleitet an ihren Platz neben das Vergleichsding, dann wächst (oder schrumpft) der gestrichelte
+// Umriss von der Schätzung auf die echte Größe, das Maß am Schildchen zählt mit. enth = laufende Auflösung
+let enth = null;
+const GLEITEN = 320, WACHSEN = 760, ZAEHLEN_AB = GLEITEN + WACHSEN - 180;
+const sanft = t => 1 - Math.pow(1 - t, 3), sanftBeide = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function enthBild(t) {
+  if (!enth || !cur || cur.phase !== 'reveal') { enth = null; return; }
+  const seit = t - enth.t0, a = sanft(Math.min(1, Math.max(0, seit / GLEITEN))), b = sanftBeide(Math.min(1, Math.max(0, (seit - GLEITEN + 60) / WACHSEN)));
+  const { ref, tar, ax } = cur, ist = { x: ax, y: VB.ground };
+  const zw = (von, x, y) => [von.x * VB.w + (x - von.x * VB.w) * a, von.y + (y - von.y) * a];
+  let [x, y] = zw(enth.ref, VB.left, VB.ground);
+  teile.ref.setAttribute('transform', itemT(ref, x, refK(), y));
+  setz(teile.linie, { y1: y - ref.bb.h * refK(), y2: y - ref.bb.h * refK() });
+  // die eigene (zuletzt gezogene) Schätzung kommt von dort, wo sie stand; die anderen blenden an ihrem Platz auf
+  [x, y] = zw(enth.tar, ist.x, ist.y);
+  teile.guess.forEach((g, i) => {
+    const eigen = cur.order[i] === enth.wer, kk = cur.guesses[cur.order[i]];
+    g.setAttribute('transform', itemT(tar, eigen ? x : ist.x, kk, eigen ? y : ist.y));
+    g.style.opacity = eigen ? 1 : a;
+    if (teile.tag[i]) teile.tag[i].style.opacity = a;
+  });
+  const k0 = cur.guesses[enth.wer], kk = k0 + (cur.kTrue - k0) * b;
+  teile.truth.setAttribute('transform', itemT(tar, ist.x, kk, ist.y));
+  teile.truth.style.opacity = Math.min(1, Math.max(0, (seit - GLEITEN * 0.6) / 160));
+  teile.pille.style.opacity = Math.min(1, Math.max(0, (seit - GLEITEN) / 200));
+  teile.pille.setAttribute('transform', pillenOrt(kk));
+  teile.pille.lastElementChild.textContent = b < 1 ? measure(tar, tar.size * kk / cur.kTrue, 2) : measure(tar, tar.size);
+  if (seit < GLEITEN + WACHSEN) requestAnimationFrame(enthBild); else enth = null;
+}
+// Schildchen mit dem Maß über der Mitte des Dings
+function pillenOrt(kk) {
+  const { tar, ax } = cur, gross = teile.gross;
+  return `translate(${Math.min(ax + tar.bb.w * kk / 2, VB.w - 90 * gross)} ${Math.max(VB.ground - tar.bb.h * kk - 14, 22 * gross)}) scale(${gross})`;
+}
+
 function render() {
   const { ref, tar, P, ax } = cur;
   const guessing = cur.phase !== 'reveal'; // auch beim Warten (online) bleibt die eigene Schätzung stehen
@@ -762,7 +888,7 @@ function render() {
   const rk = refK();
   const refTop = rp.y - ref.bb.h * rk;
   // Bühnen-Einheiten je Pixel im Fenster; auf dem Handy werden Schildchen um diesen Faktor größer, sonst wären sie kaum lesbar
-  const st = $('stage'), upx = st.clientWidth && st.clientHeight ? Math.max(VB.w / st.clientWidth, VB.h / st.clientHeight) : 1;
+  const st = $('stage'), upx = proPixel();
   const gross = Finger.aktiv() ? Math.min(1.8, Math.max(1, upx)) : 1;
   let s = `<line class="guide" x1="0" x2="${VB.w}" y1="${refTop}" y2="${refTop}"/>`;
   s += `<rect class="floor" x="0" y="${VB.ground}" width="${VB.w}" height="${VB.h - VB.ground}"/>`;   // Boden: flache graue Fläche
@@ -771,15 +897,9 @@ function render() {
 
   if (guessing) {
     const tp = pos.tar;
-    s += itemG(tar, tp.x, k, 'live', '', tp.y, 'tar');
-    const cx = tp.x + tar.bb.w * k, cy = tp.y - tar.bb.h * k;
-    // Griff wie der Knopf eines iOS-Schiebereglers: 28 px im Fenster, gleich wie groß die Bühne gerade ist
-    // sehr kleine Dinge am Handy: der Knopf rückt schräg nach außen, sonst deckt er sie ganz zu
-    const fi = Finger.aktiv(), raus = fi ? Math.max(0, 14 * upx - Math.max(tar.bb.w, tar.bb.h) * k * 0.35) : 0;
-    s += `<circle class="knob" cx="${cx + raus}" cy="${cy - raus}" r="${14 * upx}"/>`;
-    // mit dem Finger: größere Trefffläche, nach außen versetzt. Man fasst neben den Griff und sieht ihn noch
-    const ab = fi ? 10 * upx + raus : 0;
-    s += `<circle data-drag="size" cx="${cx + ab}" cy="${cy - ab}" r="${fi ? Math.max(24, 34 * upx) : Math.max(24, 22 * upx)}" fill="transparent"/>`;
+    s += itemG(tar, tp.x, kSicht(), 'live', '', tp.y, 'tar');
+    const g = griff(tar, tp, kSicht(), upx), att = o => Object.entries(o).map(([n, v]) => ` ${n}="${v}"`).join('');
+    s += `<circle class="knob"${att(g.knopf)}/><circle data-drag="size"${att(g.flaeche)} fill="transparent"/>`;
   } else {
     // Auflösung: Schätzungen halbdurchsichtig, die echte Größe gestrichelt darüber
     for (const p of cur.order) {
@@ -787,16 +907,20 @@ function render() {
       s += itemG(tar, ax, kk, 'guess', `--c:${w.c};--cs:${w.cs}`);
       if (mode === 2 || many()) { // Namensschild, sobald mehrere Schätzungen übereinanderliegen können
         const x = ax + tar.bb.w * kk, y = VB.ground - tar.bb.h * kk;
-        s += `<g style="--c:${w.c}" transform="translate(${x} ${y}) scale(${gross})"><circle r="10" fill="var(--c)"/><text class="who-tag" y="4" text-anchor="middle">${w.short}</text></g>`;
+        s += `<g class="tag" style="--c:${w.c}" transform="translate(${x} ${y}) scale(${gross})"><circle r="10" fill="var(--c)"/><text class="who-tag" y="4" text-anchor="middle">${w.short}</text></g>`;
       }
     }
     s += itemG(tar, ax, cur.kTrue, 'truth');
     const label = measure(tar, tar.size);
-    const tx = Math.min(ax + tar.bb.w * cur.kTrue / 2, VB.w - 90 * gross), ty = Math.max(VB.ground - tar.bb.h * cur.kTrue - 14, 22 * gross);
+    teile.gross = gross;
     const tw = textBreite(label) + 26;
-    s += `<g transform="translate(${tx} ${ty}) scale(${gross})"><rect class="pill" x="${-tw / 2}" y="-17" width="${tw}" height="26" rx="13"/><text y="1" text-anchor="middle" class="pill-text">${label}</text></g>`;
+    s += `<g class="pille" transform="${pillenOrt(cur.kTrue)}"><rect class="pill" x="${-tw / 2}" y="-17" width="${tw}" height="26" rx="13"/><text y="1" text-anchor="middle" class="pill-text">${label}</text></g>`;
   }
   $('svg').innerHTML = s;
+  const q = x => $('svg').querySelector(x);
+  teile = { gross, upx, linie: q('.guide'), ref: q('.item.ref'), tar: q('.item.live'), knopf: q('.knob'), flaeche: q('[data-drag=size]'),
+    truth: q('.item.truth'), pille: q('.pille'), guess: [...$('svg').querySelectorAll('.item.guess')], tag: [...$('svg').querySelectorAll('.tag')] };
+  if (enth) enthBild(performance.now()); else if (guessing) paarRein();
 
   st.setAttribute('aria-valuetext', guessing ? 'Größe ' + Math.round(k / cur.kMax * 100) + ' %' : measure(tar, tar.size));
   st.setAttribute('aria-disabled', String(!guessing));
@@ -816,29 +940,55 @@ function textBreite(t) {
 // Punktestand oben in der Leiste (Glas): Farbpunkt oder Figur der Profilfarbe, Name, Punkte
 function renderScore() {
   const el = $('score');
-  if (!$('start').hidden) { el.innerHTML = ''; return; }
+  if (!$('start').hidden) { el.innerHTML = standBild = ''; return; }
   const zeile = (p, name) => {
     const k = pfPlaetze && pfPlaetze[p] && pfPlaetze[p].farbe;   // Profilfarbe des Platzes: Figur statt Punkt
-    return `<span class="s${p + 1}${k ? ' f' : ''}">${k ? `<span class="fig">${Apfel.figur(k, 20)}</span>` : ''}<span class="n">${esc(name)}</span><b>${totals[mode === 1 ? 0 : p]}</b></span>`;
+    return `<span class="s${p + 1}${k ? ' f' : ''}">${k ? `<span class="fig">${Apfel.figur(k, 20)}</span>` : ''}<span class="n">${esc(name)}</span><b data-p="${mode === 1 ? 0 : p}"></b></span>`;
   };
-  el.innerHTML = mode === 1 ? zeile(1, 'Punkte')
+  const bild = mode === 1 ? zeile(1, 'Punkte')
     : (mode === 'online' ? onlineCols() : [0, 1]).map(p => zeile(p, who(p).name)).join('');
+  // nur neu aufbauen, wenn sich Namen oder Farben ändern; neue Punkte zählen hoch, sobald das Ding seine echte Größe hat
+  const neu = bild !== standBild;
+  if (neu) { el.innerHTML = bild; standBild = bild; }
+  el.querySelectorAll('b').forEach(b => {
+    const w = totals[+b.dataset.p], alt = +b.dataset.w;
+    if (b.dataset.w === String(w)) return;
+    b.dataset.w = w;
+    zaehle(b, neu || !(w > alt) ? w : alt, w, ZAEHLEN_AB);
+  });
 }
+let standBild = '';
 
 // ---------- Eingabe ----------
 function setK(nk) {
   if (!cur || cur.phase !== 'guess') return;
   k = Math.min(cur.kMax, Math.max(cur.kMin, nk));
   keepInside('tar');
-  render();
+  kz = 0; gleitet = 0;
+  lage();
 }
+// Tasten, Rad, Plus und Minus: k gilt sofort, das Ding gleitet nach; am Anschlag schüttelt der Griff kurz den Kopf
+function setKweich(nk) {
+  if (!cur || cur.phase !== 'guess') return;
+  const von = kSicht(), lief = gleitet, alt = k;
+  setK(nk);
+  if (k === alt && nk !== alt) { if (performance.now() - anschlag > 350) { anschlag = performance.now(); Apfel.wackel(teile.knopf); } return; }
+  if (!bewegt() || von === k) return;
+  kz = von; gleitet = lief || performance.now();
+  lage();
+  if (!lief) requestAnimationFrame(gleite);
+}
+let anschlag = 0;
 function lockIn() {
   if (mode === 'online') return onlineLock();
   if (cur.phase !== 'guess') return;
-  cur.guesses[currentPlayer()] = k;
+  cur.guesses[currentPlayer()] = k; kz = 0;
+  Apfel.huepf($('lock'), 0.06);
   if (cur.step < cur.order.length - 1) {
+    altesPaarWeg(); tritt = performance.now();
     cur.step++; k = cur.kStart; resetPos();     // der Nächste fängt beim selben Start an
     render();
+    Apfel.auftritt($('turn'), { weg: 8 }); Apfel.huepf($('turn'), 0.08);
     $('stage').focus({ preventScroll: true });
     return;
   }
@@ -846,8 +996,12 @@ function lockIn() {
 }
 
 function reveal() {
+  const wer = mode === 'online' ? net.me : currentPlayer();   // dessen Ding steht gerade auf der Bühne
   cur.phase = 'reveal';
   const { tar, ref } = cur;
+  geistWeg(); kz = 0; tritt = -1e9;
+  // Lage der Bühne vor der Auflösung, x als Anteil der Breite (die Bühne kann dabei ihre Form ändern)
+  enth = bewegt() && pos ? { t0: performance.now(), wer, ref: { x: pos.ref.x / VB.w, y: pos.ref.y }, tar: { x: pos.tar.x / VB.w, y: pos.tar.y } } : null;
   const row = { ref, tar, guesses: [], pts: [] };
   let lines = '';
   for (const p of cur.order) {
@@ -857,7 +1011,8 @@ function reveal() {
       <span class="verdict">${verdict(g, tar.size)}</span>
       <span class="who">${esc(w.name)}</span>
       <span class="how-far">${measure(tar, g, 2)} · ${howFar(g, tar.size)}</span>
-      <span class="pts">+${pts}</span></li>`;
+      <span class="pts" data-pts="${pts}">+${pts}</span>
+      ${balken(g / tar.size)}</li>`;
   }
   history.push(row);
   $('lines').innerHTML = lines;
@@ -867,7 +1022,18 @@ function reveal() {
   $('next').textContent = round === ROUNDS - 1 ? 'Ergebnis' : 'Weiter';
   $('next').disabled = false;
   render();
+  if (enth) {
+    const morph = getComputedStyle(document.documentElement).getPropertyValue('--a-morph').trim() || 'ease-out';
+    Apfel.auftritt($('lines').children, { start: 260, abstand: 90 }); Apfel.auftritt($('facts'), { start: 420 });
+    $('lines').querySelectorAll('.pts').forEach(x => zaehle(x, 0, +x.dataset.pts, ZAEHLEN_AB, n => '+' + n));
+    $('lines').querySelectorAll('.abw i').forEach(x => x.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: WACHSEN, delay: GLEITEN - 60, easing: morph, fill: 'backwards' }));
+  }
   $('next').focus({ preventScroll: true });
+}
+// Balken der Abweichung (gleicher Maßstab wie die Punkte: Rand = ZERO_AT-mal daneben)
+function balken(r) {
+  const w = Math.min(1, Math.abs(Math.log(r)) / Math.log(ZERO_AT)) * 50, gross = r > 1;
+  return `<span class="abw" aria-hidden="true"><i style="width:${w.toFixed(1)}%;${gross ? 'left' : 'right'}:50%;transform-origin:${gross ? 'left' : 'right'}"></i></span>`;
 }
 
 function next() {
@@ -919,10 +1085,12 @@ function getBest() { try { return +localStorage.getItem('groessen-best') || 0; }
 
 function finish() {
   show('end');
+  const F = Apfel.farben(), feier = farbe => { if (bewegt()) setTimeout(() => { if (!$('end').hidden) Apfel.konfetti({ farben: [farbe, farbe, F.gelb, F.orange] }); }, 380); };
   if (mode === 1) {
     const best = getBest(), isBest = totals[0] > best;
     if (isBest) try { localStorage.setItem('groessen-best', totals[0]); } catch (e) {}
-    $('final').textContent = `${totals[0]} von ${ROUNDS * 100} Punkten` + (isBest && best > 0 ? ' – neuer Rekord!' : '');
+    zaehle($('final'), 0, totals[0], 320, n => `${n} von ${ROUNDS * 100} Punkten` + (isBest && best > 0 ? ' – neuer Rekord!' : ''));
+    if (isBest && best > 0) feier(farbeVon(0));
   } else if (mode === 'online' && onlineCols().length === 2 && !many()) {
     const a = totals[net.me], b = totals[onlineCols()[1]];
     $('final').textContent = a === b ? `Unentschieden, ${a} zu ${b}!` : a > b ? `Du hast gewonnen, ${a} zu ${b}!` : `${who(onlineCols()[1]).name === 'Dein Freund' ? 'Dein Freund' : who(onlineCols()[1]).name} hat gewonnen, ${b} zu ${a}!`;
@@ -933,6 +1101,11 @@ function finish() {
   } else {
     const [a, b] = totals;
     $('final').textContent = a === b ? `Unentschieden, ${a} zu ${b}!` : `${who(a > b ? 0 : 1).name} gewinnt, ${Math.max(a, b)} zu ${Math.min(a, b)}!`;
+  }
+  // Konfetti: zu zweit für den Sieger, online nur auf seinem Gerät
+  if (mode !== 1) {
+    const alle = mode === 'online' ? onlineCols() : [0, 1], top = Math.max(...alle.map(p => totals[p])), erste = alle.filter(p => totals[p] === top);
+    if (erste.length === 1 && (mode !== 'online' || erste[0] === net.me)) feier(farbeVon(erste[0]));
   }
   if (mode === 'online') profilErgebnis();
   else if (mode !== 1 && PF) PF.geraetErgebnis('groessen', totals[0] === totals[1] ? [] : [totals[0] > totals[1] ? 0 : 1], 'Unentschieden');
@@ -946,8 +1119,13 @@ function finish() {
   renderScore();
   $('again').disabled = false; $('again').firstChild.textContent = UI_NEU ? 'Noch mal' : 'Nochmal'; $('endNote').textContent = mode === 'online' && net && net.note ? net.note : '';
   $('toLobby').hidden = mode !== 'online'; $('toLobby').disabled = false; // online: weiterspielen oder zusammen zurück in die Lobby
+  // Blatt für Blatt: Titel, Ergebnis, Bewertung mit Sternen, dann die Runden der Reihe nach
+  Apfel.auftritt([...document.querySelectorAll('#end .g-ende > :not(.g-griff):not(.actions):not(.ratings):not([hidden])'), ...$('ratings').children], { start: 120, abstand: 45 });
+  Apfel.auftritt($('sumBody').children, { start: 420, abstand: 40, weg: 10 });
   $('again').focus({ preventScroll: true });
 }
+// Farbe eines Spielers als fester Wert (für die Zeichenfläche des Konfettis)
+const farbeVon = p => getComputedStyle(document.documentElement).getPropertyValue(who(p).c.replace(/^var\(|\)$/g, '')).trim() || Apfel.farben().blau;
 
 function toStart() {
   show('start');
@@ -980,6 +1158,7 @@ stage.addEventListener('pointerdown', e => {
   const hit = e.target.closest('[data-drag]');
   if (!hit) return;
   e.preventDefault();
+  const kam = paarSteht();   // glitt es noch herein, gilt der Abstand zum Griff wie beim Finger
   stage.setPointerCapture(e.pointerId);
   stage.focus({ preventScroll: true });
   const pt = svgPt(e), which = hit.dataset.drag;
@@ -988,7 +1167,7 @@ stage.addEventListener('pointerdown', e => {
     : { which, dx: pt.x - pos[which].x, dy: pt.y - pos[which].y };  // Griffpunkt bleibt unter dem Zeiger
   drag.id = e.pointerId;
   // mit dem Finger bleibt der Abstand zur Ecke, sonst spränge die Größe beim Anfassen und der Finger läge auf dem Griff
-  if (which === 'size' && e.pointerType === 'touch') { drag.ax += pt.x - (pos.tar.x + cur.tar.bb.w * k); drag.ay += pt.y - (pos.tar.y - cur.tar.bb.h * k); }
+  if (which === 'size' && (e.pointerType === 'touch' || kam)) { drag.ax += pt.x - (pos.tar.x + cur.tar.bb.w * k); drag.ay += pt.y - (pos.tar.y - cur.tar.bb.h * k); }
   stage.classList.add('dragging');
 });
 stage.addEventListener('pointermove', e => {
@@ -1000,7 +1179,7 @@ stage.addEventListener('pointermove', e => {
   } else {
     pos[drag.which].x = pt.x - drag.dx; pos[drag.which].y = pt.y - drag.dy;
     keepInside(drag.which);
-    render();
+    lage();
   }
 });
 const endDrag = e => { if (drag && drag.id !== e.pointerId) return; drag = null; stage.classList.remove('dragging'); };
@@ -1009,7 +1188,7 @@ Finger.beiWechsel(() => { if (cur && !$('play').hidden) render(); });   // Treff
 stage.addEventListener('wheel', e => {
   if (!cur || cur.phase !== 'guess') return;
   e.preventDefault();
-  setK(k * (e.deltaY < 0 ? 1.03 : 1 / 1.03));
+  setKweich(k * (e.deltaY < 0 ? 1.03 : 1 / 1.03));
 }, { passive: false });
 
 // Mit dem Finger: ein Doppeltipp auf Festlegen legt nicht auch noch für den Nächsten fest und überspringt nicht das Ergebnis
@@ -1033,7 +1212,7 @@ function halteSchritt(jetzt) {
   while (jetzt >= halten.naechste) { halten.fn(); halten.naechste += 80; }
 }
 for (const [id, f] of [['plus', 1.02], ['minus', 1 / 1.02]]) {
-  const b = $(id), schritt = () => setK(k * f);
+  const b = $(id), schritt = () => setKweich(k * f);
   b.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
     schritt();
@@ -1048,7 +1227,9 @@ setInterval(() => halteSchritt(performance.now()), 16);
 function syncMode() {
   const v = document.querySelector('input[name=mode]:checked').value;
   $('howTwo').hidden = v !== '2'; $('howOnline').hidden = v !== 'online';
+  const auf = v === 'online' && $('online').hidden;
   $('online').hidden = v !== 'online'; $('goWrap').hidden = v === 'online';
+  if (auf && gezeigt) Apfel.auftritt($('online').children, { weg: 12 });
 }
 function selectMode(v) { document.querySelector(`input[name=mode][value="${v}"]`).checked = true; syncMode(); if (v !== 'online') stopOnline(); }
 document.querySelectorAll('input[name=mode]').forEach(i => i.addEventListener('change', () => { syncMode(); if (i.value !== 'online') stopOnline(); }));
@@ -1077,8 +1258,8 @@ addEventListener('keydown', e => {
   if (cur.phase === 'wait') return;
   if (cur.phase === 'guess') {
     const f = e.shiftKey ? 1.1 : 1.015;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === '+') { e.preventDefault(); setK(k * f); }
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === '-') { e.preventDefault(); setK(k / f); }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === '+') { e.preventDefault(); setKweich(k * f); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === '-') { e.preventDefault(); setKweich(k / f); }
     else if ((e.key === 'Enter' || e.key === ' ') && !onButton) { e.preventDefault(); lockIn(); }
   } else if ((e.key === 'Enter' || e.key === ' ') && !onButton) { e.preventDefault(); next(); }
 });
@@ -1241,8 +1422,9 @@ let otherQ = {}, readyBy = {}, againBy = new Set(), meReady = false, meAgain = f
 function onlineLock() {
   if (!cur || cur.phase !== 'guess') return;
   const q = k / cur.kTrue;
-  cur.phase = 'wait'; cur.myQ = q;
+  cur.phase = 'wait'; cur.myQ = q; kz = 0;
   render();
+  Apfel.huepf($('lock'), 0.06); Apfel.auftritt($('turn'), { weg: 8 });
   if (net.role === 'host') maybeReveal(); else netSend({ t: 'lock', r: round, q });
 }
 function maybeReveal() {

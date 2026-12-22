@@ -10,6 +10,8 @@
 <script>
   // Demo: einheitliche Oberfläche aller Spiele (nur mit ?demo im Link)
   if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
+  // Kommt die Seite schon mit der weichen Überblendung herein (Rückkehr aus einem Spiel), treten die Karten nicht noch einmal auf
+  addEventListener('pagereveal', e => { if (e.viewTransition) document.documentElement.classList.add('ohne-auftritt'); });
 </script>
 <style>
   /* Startmenü im Stil des App Store („Heute“): Large Title „Spieleabend“ mit Datum darüber und dem Avatar des Profils
@@ -46,6 +48,16 @@
   .einst-titel{margin:0 0 16px}
   .einst .a-zeile .a-schalter{margin-left:auto}
   .einst .a-zeile .a-segmente{width:100%}
+  /* zweite Ansicht wie in iOS: die neue schiebt sich von der Seite herein, die alte weicht aus und blendet aus */
+  .einst .a-sheet{overflow-x:hidden}
+  @media (prefers-reduced-motion:no-preference){
+    .einst-seite{transition:transform .36s var(--a-feder),opacity .24s var(--a-feder),display .36s allow-discrete}
+    .einst-seite[hidden]{position:absolute;inset:0;padding:20px 20px 24px;overflow:hidden;opacity:0;pointer-events:none;transform:translateX(-25%)}
+    #einstBelegungSeite[hidden]{transform:translateX(60%)}
+    @starting-style{#einstHaupt:not([hidden]){opacity:0;transform:translateX(-25%)} #einstBelegungSeite:not([hidden]){opacity:0;transform:translateX(60%)}}
+    /* beim Öffnen des Sheets wächst es aus dem Knopf, da schiebt nichts */
+    .einst.frisch .einst-seite{transition:none}
+  }
   .einst-zurueck{padding-left:0;gap:2px}   /* der Kopf des Menüs zeigt den Namen */
   @media (max-width:600px){header:has(.konto-name:not(:empty)) > .a-sub{padding-right:96px}}
   .datum{margin:0 0 2px;font:600 13px/18px var(--a-schrift);letter-spacing:-.08px;text-transform:uppercase;color:var(--a-label2)}
@@ -64,23 +76,35 @@
 
   /* ---------- Karten (App Store „Heute“) ---------- */
   .desk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;list-style:none;margin:0;padding:0}
-  .desk li{display:flex}
+  .desk li{display:flex;position:relative;z-index:0;transition:transform .5s var(--a-sprung)}
+  /* tiefer Schatten der angehobenen Karte als eigene Ebene: nur die Deckkraft bewegt sich. Reicht unten 4 px weiter, damit der
+     Mauszeiger an der Unterkante die gehobene Karte nicht verliert */
+  .desk li::before{content:"";position:absolute;inset:0 0 -4px;z-index:-1;border-radius:var(--a-r-gruppe);box-shadow:0 14px 40px rgba(0,0,0,.16);opacity:0;transition:opacity .3s var(--a-feder)}
+  @media (hover:hover){.desk li:hover{transform:translateY(-4px)} .desk li:hover::before{opacity:1}}
   .desk li[hidden]{display:none}
   .sheet{--sz:var(--a-blau);position:relative;display:flex;flex-direction:column;width:100%;color:inherit;text-decoration:none;
-    transition:transform .4s var(--a-druck),box-shadow .25s var(--a-feder),opacity .25s,filter .25s}
+    transition:transform .4s var(--a-druck),opacity .3s var(--a-feder)}
   .sheet:active{transform:scale(.98)}
   html.apfel .sheet:focus-visible{outline:4px solid var(--a-fokus);outline-offset:3px}
-  .sheet.pick,.sheet.winner{transform:scale(1.02);box-shadow:0 18px 44px rgba(0,0,0,.16)}
+  /* der Gewinner tritt hervor, die anderen treten einen Schritt zurück */
+  .desk li.vorn{z-index:2;transform:scale(1.04)}
+  .desk li.vorn::before{opacity:1}
+  .desk.entschieden .sheet:not(.winner){transform:scale(.97)}
   /* gewählt: blauer Ring, als eigene Ebene über der Szene, damit er rundherum zu sehen ist */
   .sheet::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;
-    box-shadow:inset 0 0 0 2.5px var(--a-blau);opacity:0;transition:opacity .2s var(--a-feder)}
+    box-shadow:inset 0 0 0 2.5px var(--a-blau);opacity:0}
   .sheet.on::after,.sheet.pick::after,.sheet.winner::after{opacity:1}
+  /* wechselt die Wahl, gleitet ein Ring von Karte zu Karte (ringWechsel); solange ruhen die festen Ringe */
+  .ring{position:absolute;inset:0;z-index:3;border-radius:var(--a-r-gruppe);box-shadow:inset 0 0 0 2.5px var(--a-blau);pointer-events:none;transform-origin:0 0}
+  .desk li.mit-ring{z-index:1}
+  .desk.ring-gleitet .sheet::after{opacity:0}
 
   /* Szene oben: flach in Apple-Farben auf einer leicht getönten Fläche */
   .szene{display:block;padding:14px 16px;background:color-mix(in srgb,var(--sz) 13%,var(--a-flaeche))}
   :root[data-theme="dark"] .szene{background-color:var(--a-flaeche3)}
   :root[data-theme="dark"] .sheet .szene{--gitter:color-mix(in srgb,var(--sz) 18%,transparent)}
   .scene{display:block;width:100%;height:auto;overflow:visible}
+  .sheet.lebt .scene{will-change:transform}   /* neigt sich zum Zeiger oder Finger, siehe „Szenen leben“ */
   .sheet.formklau{--sz:var(--a-tuerkis)}
   .sheet.rikoschett{--sz:var(--a-orange)}
   .sheet.groessen{--sz:var(--a-gelb)}
@@ -111,12 +135,12 @@
   .fk .pool{fill:var(--a-flaeche);fill-opacity:.55;stroke:var(--a-label3);stroke-width:1.5;stroke-dasharray:4 5}
   .fk .free{fill:var(--a-flaeche);stroke:var(--a-label);stroke-width:1.5;stroke-linejoin:round}
   .fk .hand{fill:none;stroke:var(--p1);stroke-width:1.75;stroke-linecap:round;stroke-dasharray:3 6;opacity:.8}
-  .fk .grab{transition:transform .4s var(--a-feder)}
+  .fk .grab{transition:transform .5s var(--a-morph)}
   .fk .grab .free{transition:fill .2s var(--a-feder) .2s,stroke .2s var(--a-feder) .2s}
-  .sheet.on .fk .grab{transform:translate(-84px,28px)} @media (hover:hover){.sheet:hover .fk .grab{transform:translate(-84px,28px)}}
-  .sheet.on .fk .grab .free{fill:var(--p1-soft);stroke:var(--p1)} @media (hover:hover){.sheet:hover .fk .grab .free{fill:var(--p1-soft);stroke:var(--p1)}}
+  .sheet:is(.on,.zeigt,.winner) .fk .grab{transform:translate(-84px,28px)} @media (hover:hover){.sheet:hover .fk .grab{transform:translate(-84px,28px)}}
+  .sheet:is(.on,.zeigt,.winner) .fk .grab .free{fill:var(--p1-soft);stroke:var(--p1)} @media (hover:hover){.sheet:hover .fk .grab .free{fill:var(--p1-soft);stroke:var(--p1)}}
   .sheet .fk .hand{transition:opacity .2s var(--a-feder)}
-  .sheet.on .fk .hand{opacity:0} @media (hover:hover){.sheet:hover .fk .hand{opacity:0}}
+  .sheet:is(.on,.zeigt,.winner) .fk .hand{opacity:0} @media (hover:hover){.sheet:hover .fk .hand{opacity:0}}
 
   .rk .wall{fill:none;stroke:var(--a-label);stroke-width:3;stroke-linejoin:round}
   .rk .block{fill:var(--a-label)}
@@ -151,10 +175,10 @@
   .gs .truth{fill:none;stroke:var(--a-label);stroke-width:1.5;stroke-dasharray:4 3}
   .gs .truth path{vector-effect:non-scaling-stroke}
   .gs .knob{fill:var(--a-flaeche);stroke:var(--p2);stroke-width:2.5}
-  .gs .grow{transform-origin:150px 180px;transform:scale(.6);transition:transform .4s var(--a-feder)}
-  .gs .knob{transition:transform .4s var(--a-feder)}
-  .sheet.on .gs .grow{transform:scale(1)} @media (hover:hover){.sheet:hover .gs .grow{transform:scale(1)}}
-  .sheet.on .gs .knob{transform:translate(40.9px,-56px)} @media (hover:hover){.sheet:hover .gs .knob{transform:translate(40.9px,-56px)}}
+  .gs .grow{transform-origin:150px 180px;transform:scale(.6);transition:transform .55s var(--a-sprung)}
+  .gs .knob{transition:transform .55s var(--a-sprung)}
+  .sheet:is(.on,.zeigt,.winner) .gs .grow{transform:scale(1)} @media (hover:hover){.sheet:hover .gs .grow{transform:scale(1)}}
+  .sheet:is(.on,.zeigt,.winner) .gs .knob{transform:translate(40.9px,-56px)} @media (hover:hover){.sheet:hover .gs .knob{transform:translate(40.9px,-56px)}}
 
   .hk .earth{fill:color-mix(in srgb,var(--sz) 30%,var(--a-label))}
   :root[data-theme="dark"] .hk .earth{fill:color-mix(in srgb,var(--sz) 42%,var(--a-grau3))}
@@ -166,10 +190,10 @@
   .hk .gun{fill:var(--a-label)}
   .hk .eye{fill:#fff} .hk .pupil{fill:#1C1C1E}
   .hk .heart{fill:var(--a-rot);stroke:var(--a-flaeche);stroke-width:1.5;stroke-linejoin:round}
-  .hk .swing{transform-box:view-box;transform-origin:214px 44px;transition:transform .4s var(--a-feder)}
-  .hk .upright{transform-box:fill-box;transform-origin:center;transition:transform .4s var(--a-feder)}
-  .sheet.on .hk .swing{transform:rotate(-38deg)} @media (hover:hover){.sheet:hover .hk .swing{transform:rotate(-38deg)}}
-  .sheet.on .hk .upright{transform:rotate(38deg)} @media (hover:hover){.sheet:hover .hk .upright{transform:rotate(38deg)}}
+  .hk .swing{transform-box:view-box;transform-origin:214px 44px;transition:transform .7s var(--a-sprung)}   /* pendelt nach */
+  .hk .upright{transform-box:fill-box;transform-origin:center;transition:transform .7s var(--a-sprung)}
+  .sheet:is(.on,.zeigt,.winner) .hk .swing{transform:rotate(-38deg)} @media (hover:hover){.sheet:hover .hk .swing{transform:rotate(-38deg)}}
+  .sheet:is(.on,.zeigt,.winner) .hk .upright{transform:rotate(38deg)} @media (hover:hover){.sheet:hover .hk .upright{transform:rotate(38deg)}}
 
   .plan-tasten{display:flex;align-items:center;gap:6px;margin:14px 16px 0;font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2)}
   .plan-tasten kbd + span{margin-right:12px}
@@ -180,7 +204,8 @@
   .stamp{display:none;max-width:100%;padding:4px 11px;border-radius:999px;background:var(--c,var(--a-blau));color:#fff;
     font:600 13px/18px var(--a-schrift);letter-spacing:-.08px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.14)}
   .stamp.on{display:block;animation:stempel .35s var(--a-druck) both}
-  @keyframes stempel{from{opacity:0;transform:scale(.6)}}
+  @keyframes stempel{from{opacity:0;transform:scale(1.5) rotate(-6deg)}45%{opacity:1;transform:scale(.94) rotate(1deg)}}
+  .stamp.open.on{animation:none}   /* kommen und wandern über stempelAbgleichen */
   .stamp.me{--c:var(--me,var(--p1))}
   body[data-role="host"] .stamp.friend{--c:var(--p2)} body[data-role="guest"] .stamp.friend{--c:var(--p1)}
   body[data-many="1"] .stamp.friend{--c:var(--a-grau)}
@@ -194,7 +219,8 @@
   .zuletzt{display:block}
   .zuletzt[hidden],body.lobby-on .zuletzt{display:none}
   /* Auslosen: der Ring springt zwischen den gewählten Karten und bleibt beim Gewinner stehen */
-  body[data-view="result"] .sheet:not(.winner):not(.pick){opacity:.45;filter:saturate(.4)}
+  body[data-view="result"] .sheet:not(.winner):not(.pick){opacity:.4}
+  body[data-view="result"] .sheet:not(.winner):not(.pick)::after{opacity:0}
 
   /* ---------- unten: Online links, Heute Abend und Profil rechts ---------- */
   .unten{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0 28px;align-items:start;margin-top:36px}
@@ -213,6 +239,10 @@
 
   /* ---------- Online mit Freunden ---------- */
   .invite{min-width:0}
+  /* wird eine Gruppe kleiner, bleibt kurz ein Boden in alter Höhe dahinter und zieht sich zusammen (siehe „Höhe ändert sich weich“) */
+  .invite,.zettel,.geraet{position:relative;isolation:isolate}
+  .boden{position:absolute;z-index:-1;pointer-events:none}
+  .geist{position:absolute;z-index:5;margin:0;pointer-events:none}   /* Kopie von etwas, das gerade geht */
   .inv-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;margin:0 0 8px}
   :root:root .invite h2.plan-step{margin:0}
   .invite [hidden]{display:none!important}
@@ -236,6 +266,7 @@
   .inv-wait .a-fussnote{margin:0}
   .invite p.code{margin:6px 0 12px;font:500 46px/54px var(--a-mono);letter-spacing:.2em;text-indent:.2em;color:var(--a-label);font-variant-numeric:tabular-nums}
   .invite p.code:empty{display:none}
+  .invite p.code span{display:inline-block;text-indent:0}
   .invite #link{display:block;width:100%;height:36px;margin:0 0 12px;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2);text-align:center}
   .inv-wait .reihe{display:flex;justify-content:center;flex-wrap:wrap;gap:10px}
   /* Abstimmung */
@@ -276,6 +307,7 @@
   .rang{margin:0;padding:0;list-style:none}
   .rang li{position:relative;display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 16px;font:400 17px/22px var(--a-schrift);letter-spacing:-.43px}
   .rang li + li::before{content:"";position:absolute;left:52px;right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
+  .rang li.steigt{z-index:1;background:var(--a-flaeche)}
   .rang .platz{width:24px;flex:none;text-align:center;font-weight:600;color:var(--a-label2);font-variant-numeric:tabular-nums}
   .rang li:first-child .platz{color:var(--ton-gelb)}
   .rang .fig{flex:none;display:grid}
@@ -308,7 +340,7 @@
   .ehrung .a-sheet{text-align:center}
   .ehrung h2{margin:4px 0 0;overflow-wrap:anywhere}
   .ehrung .a-sub{margin:6px 0 0}
-  .podest{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:24px 0 20px}
+  .podest{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:24px 0 20px;clip-path:inset(-40px -40px 0)}
   .podest div{flex:0 1 120px;min-width:0}
   .podest .fig{display:grid;place-items:center}
   .podest b{display:block;margin:6px 0 8px;font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -316,9 +348,11 @@
     font:700 28px/34px var(--a-schrift);transform-origin:50% 100%}
   .podest .stufe small{font:600 13px/18px var(--a-schrift)}
   @media (prefers-reduced-motion:no-preference){
-    .podest .stufe{animation:stufe .6s var(--a-druck) both;animation-delay:var(--d,0s)}
+    /* die Stufen fahren nacheinander aus dem Boden (dritter, zweiter, erster) und heben ihre Figur mit hoch */
+    .podest > div{animation:stufe .7s var(--a-morph) var(--d,0s) backwards}
+    .podest .fig,.podest b{animation:a-ein .3s var(--a-feder) .2s backwards}
   }
-  @keyframes stufe{from{transform:scaleY(0)}}
+  @keyframes stufe{from{transform:translateY(var(--h))}}
   .podest .stufe.hell{color:rgba(0,0,0,.82)}
   .ehrung .rang{text-align:left;margin:0 0 16px}
   .ehrung .rang li:first-child .platz{color:var(--a-label2)}
@@ -358,10 +392,24 @@
   #leiste{justify-content:flex-end}
 
   @media (prefers-reduced-motion:reduce){
-    .sheet,.sheet::after,.fk .grab,.fk .grab .free,.fk .hand,.gs .grow,.gs .knob,.hk .swing,.hk .upright,.avatar,.farben button,.seats .seat{transition:none!important}
+    .sheet,.desk li,.desk li::before,.fk .grab,.fk .grab .free,.fk .hand,.gs .grow,.gs .knob,.hk .swing,.hk .upright,.avatar,.farben button,.seats .seat{transition:none!important}
     .stamp.on{animation:none}
-    .sheet:active,.sheet.pick,.sheet.winner,.avatar:active,.farben button:hover,.farben button:active{transform:none}
+    .sheet:active,.desk li:hover,.desk li.vorn,.desk.entschieden .sheet:not(.winner),.avatar:active,.farben button:hover,.farben button:active{transform:none}
   }
+
+  /* ---------- Auftritt beim Öffnen: kurz nacheinander von unten, der Avatar springt auf ----------
+     Als CSS, damit nichts erst steht und dann verschwindet. Bei der Überblendung aus einem Spiel fällt er weg. */
+  @media (prefers-reduced-motion:no-preference){
+    html:not(.ohne-auftritt) :is(header > *:not(.titelzeile),h1,.start-schritt,.desk li,.plan-tasten,.unten > .invite,.rechts > .bereich){animation:auftritt .46s var(--a-morph) var(--nach,0s) backwards}
+    html:not(.ohne-auftritt) .konto{animation:avatar-auf .55s var(--a-sprung) .1s backwards}
+    header .a-sub{--nach:.04s} .start-schritt{--nach:.07s} .desk li{--nach:.09s}
+    .desk li:nth-child(2){--nach:.13s} .desk li:nth-child(3){--nach:.17s} .desk li:nth-child(4){--nach:.21s}
+    .plan-tasten{--nach:.24s} .unten > .invite{--nach:.25s} .rechts > .bereich{--nach:.29s} .rechts > .bereich + .bereich{--nach:.33s}
+  }
+  @keyframes auftritt{from{opacity:0;transform:translateY(16px)}}
+  @keyframes avatar-auf{from{opacity:0;transform:scale(.5)}}
+  /* Hell/Dunkel blendet als Ganzes um (thema.js), Klicks gehen dabei durch */
+  ::view-transition{pointer-events:none}
 
   @media (max-width:1100px){
     .desk{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -383,7 +431,7 @@
   .a-touch-aktiv .invite #link{font-size:16px}
   /* Einstellungen: Titel und Fertig bleiben beim Scrollen stehen (am Handy quer läge Fertig sonst schnell außerhalb) */
   .einst .a-sheet{overscroll-behavior:contain}
-  .a-touch-aktiv .einst .a-sheet{padding-top:0}
+  .a-touch-aktiv .einst .a-sheet,.a-touch-aktiv .einst-seite[hidden]{padding-top:0}
   .a-touch-aktiv .einst-kopf{position:sticky;top:0;z-index:2;margin:0 -20px 8px;padding:12px 20px 8px;background:color-mix(in srgb,var(--a-bg) 94%,transparent)}
   .einst #einstSpiele > .a-kopf{margin-top:28px}
   @media (max-width:360px){.einst .a-segmente.breit label{flex:1 1 auto}}   /* „Automatisch“ braucht mehr Platz als „Hell“ */
@@ -687,7 +735,8 @@
 
   // Schießt beim Laden (Klasse steht im Markup), erneut beim Zeigen auf das Blatt
   const rk = document.querySelector('.rk');
-  function fire() { rk.classList.remove('firing'); void rk.getBoundingClientRect(); rk.classList.add('firing'); }
+  let schussZeit = 0;   // Zeigen und Fokus kommen kurz nacheinander: der laufende Schuss fliegt zu Ende
+  function fire() { const t = performance.now(); if (schussZeit && t - schussZeit < 1500) return; schussZeit = t; rk.classList.remove('firing'); void rk.getBoundingClientRect(); rk.classList.add('firing'); }
   const rkSheet = rk.closest('.sheet');
   rkSheet.addEventListener('pointerenter', fire);
   rkSheet.addEventListener('focus', fire);
@@ -708,7 +757,36 @@
   Object.setPrototypeOf(GAMES, null);   // Spielnamen kommen auch aus dem Netz: „constructor“ ist keins
   const $ = id => document.getElementById(id);
   const playUrl = (g, q) => new URL(GAMES[g].dir + GAMES[g].page + '?' + q, location.href).href;
-  const REDUCED = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
+
+  // ---------- Bewegung: kleine Helfer der Startseite (Bausteine: apfel/apfel.js) ----------
+  // Grundsatz wie dort: Text und Zustand gelten sofort, nur die Darstellung holt nach.
+  const still = () => Apfel.ruhig() || document.hidden || !document.body.animate;
+  const KURVE = {}; ['feder', 'morph', 'sprung'].forEach(k => { KURVE[k] = getComputedStyle(document.documentElement).getPropertyValue('--a-' + k).trim() || 'ease-out'; });
+  // Kopie an derselben Stelle über der Seite, für etwas, das gerade geht oder wandert; huelle: Klassen des Elternteils (für das Aussehen)
+  function geist(el, huelle) {
+    const r = el.getBoundingClientRect(), g = document.createElement('div'), k = el.cloneNode(true);
+    if (!r.width) return null;
+    k.querySelectorAll('input').forEach((i, n) => { i.value = el.querySelectorAll('input')[n].value; });
+    k.removeAttribute('id'); g.className = huelle + ' geist'; g.setAttribute('aria-hidden', 'true'); g.inert = true;
+    g.style.cssText = 'left:' + (r.left + scrollX) + 'px;top:' + (r.top + scrollY) + 'px;width:' + r.width + 'px;height:' + r.height + 'px;right:auto;display:block;padding:0';
+    k.style.width = '100%'; k.style.maxWidth = 'none'; k.style.boxSizing = 'border-box';
+    g.append(k); document.body.append(g);
+    return g;
+  }
+  // Etwas geht: kleiner werden und ausblenden (vor dem Entfernen rufen)
+  function geht(el, huelle) {
+    const g = still() ? null : geist(el, huelle);
+    if (g) g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.8)' }], { duration: 200, easing: 'ease-out', fill: 'forwards' }).onfinish = () => g.remove();
+  }
+  // Bewegungen gesammelt kurz vor dem nächsten Bild starten: Eine Lobby-Nachricht ändert vieles, gemessen wird dann nur einmal
+  let vorDemBild = null;
+  function gleich(f) {
+    if (still()) return;
+    if (vorDemBild) { vorDemBild.push(f); return; }
+    vorDemBild = [f]; requestAnimationFrame(() => { const l = vorDemBild; vorDemBild = null; l.forEach(x => x()); });
+  }
+  // Text wechselt: der neue kommt kurz von unten herein
+  function textWechsel(el, t) { if (el.textContent === t) return; el.textContent = t; if (t) gleich(() => Apfel.auftritt(el, { weg: 6, dauer: 260 })); }
 
   // ---------- Lobby: verbinden per Code oder Link (PeerJS) ----------
   // Der Gastgeber nimmt bis zu drei Freunde an und entscheidet alles; die Freunde folgen seinen Nachrichten.
@@ -727,26 +805,30 @@
   const fits = g => !!(GAMES[g] && GAMES[g].online && (!GAMES[g].demo || demoAn()) && (!lobby || lobby.players.length <= GAMES[g].max));
 
   function setLobbyView(view) {
-    document.querySelector('.invite').dataset.view = view;
+    const inv = document.querySelector('.invite'), teile = () => [...inv.querySelectorAll('.inv-karte > *, .inv-foot > *, .inv-head > .seats')].filter(e => e.getClientRects().length);
+    const vorher = inv.dataset.view === view || still() ? null : teile();
+    inv.dataset.view = view;
     document.body.classList.toggle('lobby-on', view === 'vote' || view === 'result');
     renderSeats();
+    if (!vorher) return;
+    gleich(() => {
+      Apfel.auftritt(teile().filter(e => !vorher.includes(e)), { weg: 10, abstand: 45, dauer: 360 });   // nur, was neu dazukommt
+      if (view === 'wait') Apfel.auftritt($('codeOut').children, { weg: 20, abstand: 50, start: 90 });    // der Code Zeichen für Zeichen
+    });
   }
   // Spieleranzahl: beim Warten bist nur du da, sonst alle, die gerade in der Lobby sind
   function renderSeats() {
     const n = lobby && lobby.connected ? lobby.players.length : 1;
     document.querySelectorAll('#seats > .seat').forEach((d, i) => d.classList.toggle('on', i < n));
-    const t = n + ' von ' + MAX_PLAYERS + ' Spielern da';
-    if ($('seatsText').textContent !== t) $('seatsText').textContent = t;
-    const me = lobby && lobby.connected ? lobby.players.indexOf(lobby.me) : 0;
-    document.body.style.setProperty('--me', 'var(--p' + (me + 1) + ')');
+    const viele = n > 2 ? '1' : ''; if (document.body.dataset.many !== viele) document.body.dataset.many = viele;
     renderChips(); renderAbend(); renderZettel();
-    document.body.dataset.many = n > 2 ? '1' : '';
     // Platz für weitere: wer schon drin ist, kann den Code weitergeben
     const more = !!(lobby && lobby.connected && !lobby.locked && n < MAX_PLAYERS);
     $('moreCode').hidden = !more;
-    if (more) $('moreCode').textContent = 'Noch Platz für ' + (MAX_PLAYERS - n) + ': Code ' + lobby.code + ' weitergeben.';
+    const mt = 'Noch Platz für ' + (MAX_PLAYERS - n) + ': Code ' + (lobby && lobby.code) + ' weitergeben.';
+    if (more && $('moreCode').textContent !== mt) $('moreCode').textContent = mt;
   }
-  const lobbyStatus = t => { $('lobbyStatus').textContent = t; };
+  const lobbyStatus = t => textWechsel($('lobbyStatus'), t);
   const send = (c, m) => { try { c.send(m); } catch (e) {} };
   // Gastgeber: an alle Freunde; Freund: an den Gastgeber
   function lobbySend(m) {
@@ -766,7 +848,7 @@
     teardownLobby(); joinPatience = 0;
     setLobbyView('start'); lobbyStatus(msg); renderVotes(); renderProfil();
     document.body.dataset.view = '';
-    document.querySelectorAll('a.sheet').forEach(a => a.classList.remove('pick', 'winner'));
+    gewinnerZeigen(null);
   }
   const newLobby = (role, code, peer) => ({ role, me: role === 'host' ? 'host' : null, code, peer, conn: null, guests: new Map(), seq: 0,
     players: role === 'host' ? ['host'] : [], connected: false, votes: {}, voted: [], locked: false, round: 0, profile: {} });
@@ -776,8 +858,8 @@
     joinPatience = 0;
     renderProfil();
     setLobbyView('vote'); lobbyStatus(''); renderVotes();
-    document.querySelectorAll('a.sheet').forEach(a => a.classList.remove('pick', 'winner'));
-    document.querySelector('.desk').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
+    gewinnerZeigen(null);
+    document.querySelector('.desk').scrollIntoView({ behavior: Apfel.ruhig() ? 'auto' : 'smooth', block: 'start' });
   }
   // Freund: Leitung zum Gastgeber (Daten hört er schon ab dem Aufbau mit, siehe joinLobby)
   // Reißt die Leitung hart ab (Gerät aus, Netz weg), meldet PeerJS nichts, nur der Browser: dann schließen, das löst „close“ aus
@@ -881,7 +963,7 @@
   }
   function abortResult(l) {
     l.round++; l.going = false; l.locked = false; l.revealed = false; l.votes = {}; l.connected = l.players.length > 1;
-    document.querySelectorAll('a.sheet').forEach(a => a.classList.remove('pick', 'winner'));
+    gewinnerZeigen(null);
     document.body.dataset.view = '';
     setLobbyView(l.connected ? 'vote' : 'wait'); renderVotes();
   }
@@ -904,7 +986,7 @@
     if (abend) { abendTeilnehmer(me); }
     peer.on('open', () => {
       if (lobby !== me) return;
-      $('codeOut').textContent = code; $('link').value = lobbyUrl(code);
+      $('codeOut').replaceChildren(...Array.from(code, z => { const e = document.createElement('span'); e.textContent = z; return e; })); $('link').value = lobbyUrl(code);
       $('btnShare').hidden = !navigator.share;
       setLobbyView('wait'); lobbyStatus('Warte auf deinen Freund…');
     });
@@ -974,7 +1056,7 @@
   $('btnCopy').onclick = () => {
     const t = $('link').value;
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject())
-      .then(() => lobbyStatus('Link kopiert. Schick ihn deinem Freund.'),
+      .then(() => { Apfel.huepf($('btnCopy'), .06); lobbyStatus('Link kopiert. Schick ihn deinem Freund.'); },
             () => { $('link').select(); lobbyStatus('Kopieren hat nicht geklappt. Der Link ist markiert, kopiere ihn mit Strg+C.'); });
   };
   $('btnShare').onclick = () => {
@@ -988,7 +1070,7 @@
   $('joinForm').addEventListener('submit', e => {
     e.preventDefault();
     const c = $('codeIn').value;
-    if (c.length !== 5) { lobbyStatus('Der Code hat 5 Zeichen.'); $('codeIn').focus(); return; }
+    if (c.length !== 5) { lobbyStatus('Der Code hat 5 Zeichen.'); $('codeIn').focus(); Apfel.wackel($('codeIn')); return; }
     joinLobby(c);
   });
   // Seite schließen oder verlassen: dem Freund Bescheid geben
@@ -1087,10 +1169,21 @@
     if (!chips) { chips = document.createElement('span'); chips.className = 'chips'; box.insertBefore(chips, $('seatsText')); }
     const dm = !!(l && profilAn() && (l.role === 'host' || l.connected));
     box.classList.toggle('dm', dm);
-    if (!dm) { chips.replaceChildren(); renderLobbyProfil(); return; }
+    const eigen = c => { if (document.body.style.getPropertyValue('--me') !== c) document.body.style.setProperty('--me', c); };   // einmal je Runde: färbt die ganze Seite nach
+    const platz = 'var(--p' + ((l && l.connected ? l.players.indexOf(l.me) : 0) + 1) + ')';
+    const text = t => { if ($('seatsText').textContent !== t) $('seatsText').textContent = t; };
+    if (!dm) { text((l && l.connected ? l.players.length : 1) + ' von ' + MAX_PLAYERS + ' Spielern da'); eigen(platz); if (chips.firstChild) chips.replaceChildren(); renderLobbyProfil(); return; }
     const leute = leuteJetzt().filter(x => l.connected || x.lid === l.me);
+    text(leute.length + ' von ' + MAX_PLAYERS);
+    const ich = leute.find(x => x.lid === l.me);
+    eigen(ich ? tonVar(ich.farbe) : platz);
+    // was gleich bleibt, bleibt stehen: Neue springen auf, wer geht, blendet aus, die anderen rücken nach
+    const alt = new Map([...chips.children].map(e => [e.dataset.flip, e])), neue = [];
     const els = leute.map(x => {
+      const stand = JSON.stringify([x.name, x.farbe, x.doppelt, x.lid === l.me]), da = alt.get(x.lid);
+      if (da && da.dataset.stand === stand) return da;
       const c = document.createElement('span'); c.className = 'chip' + (x.doppelt ? ' doppelt' : '');
+      c.dataset.flip = x.lid; c.dataset.stand = stand; neue.push([c, !!da]);
       const d = document.createElement('span'); d.className = 'fig'; d.innerHTML = Apfel.figur(x.farbe, 18);
       const n = document.createElement('span'); n.className = 'nm'; n.textContent = x.name + (x.lid === l.me ? ' (du)' : '');
       c.append(d, n);
@@ -1098,11 +1191,12 @@
       c.title = Profil.FARB_NAMEN[x.farbe];
       return c;
     });
-    for (let k = leute.length; k < MAX_PLAYERS; k++) { const r = document.createElement('span'); r.className = 'seat'; els.push(r); }
-    chips.replaceChildren(...els);
-    const ich = leute.find(x => x.lid === l.me);
-    if (ich) document.body.style.setProperty('--me', tonVar(ich.farbe));
-    $('seatsText').textContent = leute.length + ' von ' + MAX_PLAYERS;
+    for (let k = leute.length; k < MAX_PLAYERS; k++) { let r = alt.get('frei' + k); if (!r) { r = document.createElement('span'); r.className = 'seat'; r.dataset.flip = 'frei' + k; } els.push(r); }
+    if (els.length !== chips.children.length || els.some((e, i) => e !== chips.children[i])) {
+      alt.forEach((e, k) => { if (e.matches('.chip') && !leute.some(x => x.lid === k)) geht(e, 'seats'); });
+      Apfel.flip(chips, () => chips.replaceChildren(...els));
+      if (alt.size && !still()) neue.forEach(([c, da]) => da ? Apfel.huepf(c.querySelector('.fig'), .3) : c.animate([{ scale: .5 }, { scale: 1 }], { duration: 520, easing: KURVE.sprung }));
+    }
     renderLobbyProfil();
   }
   function renderLobbyProfil() {
@@ -1122,20 +1216,42 @@
     } else { box.replaceChildren(); box.hidden = true; return; }
     box.hidden = false;
   }
-  // offene Abstimmung: ein Stempel je Stimme mit Name in der Farbe des Spielers
-  function renderOffeneStempel(a, g, offen) {
-    const box = a.querySelector('.stamps');
-    box.querySelectorAll('.stamp.open').forEach(e => e.remove());
-    if (!offen) return;
-    const l = lobby, st = l.role === 'host' ? l.votes : Object.assign({}, l.stimmen, { [l.me]: l.votes[l.me] || undefined });
-    const vor = box.querySelector('.soon, .zuletzt');
-    leuteJetzt().forEach(x => {
-      if (st[x.lid] !== g) return;
-      const e = document.createElement('span'); e.className = 'stamp open on';
-      e.style.setProperty('--c', tonVar(x.farbe));
-      e.textContent = x.name + (x.lid === l.me ? ' (du)' : '');
-      box.insertBefore(e, vor);
+  // offene Abstimmung: ein Stempel je Stimme mit Name in der Farbe des Spielers. Neue Stimmen werden aufgestempelt; stimmt jemand
+  // um, fliegt sein Stempel zur anderen Karte. Was gleich bleibt, wird nicht angefasst.
+  const stempelDa = new Map();   // Spieler-ID → { el, g }
+  function stempelAbgleichen(offen) {
+    const l = lobby, st = !offen ? {} : l.role === 'host' ? l.votes : Object.assign({}, l.stimmen, { [l.me]: l.votes[l.me] || undefined });
+    const soll = offen ? leuteJetzt().filter(x => GAMES[st[x.lid]]) : [];
+    stempelDa.forEach((a, lid) => {
+      const x = soll.find(y => y.lid === lid), g = x && st[lid];
+      if (g === a.g && a.el.isConnected) return;
+      if (g) a.flug = still() ? null : geist(a.el, 'stamps'); else geht(a.el, 'stamps');
+      a.el.remove(); if (!g) stempelDa.delete(lid);
     });
+    soll.forEach(x => {
+      const g = st[x.lid], a = stempelDa.get(x.lid) || { el: null, g: null }, neu = a.g !== g;
+      if (!a.el) { a.el = document.createElement('span'); a.el.className = 'stamp open on'; }
+      const c = tonVar(x.farbe), t = x.name + (x.lid === l.me ? ' (du)' : '');
+      if (a.el.style.getPropertyValue('--c') !== c) a.el.style.setProperty('--c', c);
+      if (a.el.textContent !== t) a.el.textContent = t;
+      a.g = g; a.neu = neu; stempelDa.set(x.lid, a);
+    });
+    sheets.forEach(s => {   // Reihenfolge wie in der Lobby, von hinten eingesetzt
+      let nach = s.querySelector('.soon, .zuletzt');
+      soll.filter(x => st[x.lid] === gameOf(s)).reverse().forEach(x => { const e = stempelDa.get(x.lid).el; if (e.nextSibling !== nach || !e.isConnected) nach.parentNode.insertBefore(e, nach); nach = e; });
+    });
+    stempelDa.forEach(a => { if (!a.neu) return; const f = a.flug; a.neu = false; a.flug = null; gleich(() => stempeln(a.el, f)); });
+  }
+  function stempeln(el, flug) {
+    if (!el.isConnected || !el.getClientRects().length) { if (flug) flug.remove(); return; }
+    let nach = 0;
+    if (flug) {   // von der alten Karte herüber, dann aufdrücken
+      const v = flug.getBoundingClientRect(), z = el.getBoundingClientRect(), dx = z.left - v.left, dy = z.top - v.top; nach = 340;
+      flug.animate([{ transform: 'none' }, { transform: 'translate(' + dx * .5 + 'px,' + (dy * .5 - 10) + 'px) scale(1.14)' }, { transform: 'translate(' + dx + 'px,' + dy + 'px)' }], { duration: nach, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'forwards' }).onfinish = () => flug.remove();
+    }
+    el.animate(flug ? [{ opacity: 0 }, { opacity: 0 }] : [{ opacity: 0, transform: 'scale(1.55) rotate(-6deg)' }, { opacity: 1, transform: 'scale(.94) rotate(1deg)', offset: .45 }, { opacity: 1, transform: 'none' }], { duration: flug ? nach : 340, easing: 'ease-out' });
+    const li = el.closest('li');
+    if (li) li.animate([{ scale: 1 }, { scale: .985 }, { scale: 1 }], { duration: 260, delay: flug ? nach - 30 : 120, easing: 'ease-out' });   // die Karte gibt unter dem Stempel nach
   }
 
   // ---------- Abend-Wertung (führt der Gastgeber, im Tab-Speicher) ----------
@@ -1227,17 +1343,50 @@
     liste.forEach(z => { const li = el('li'); li.append(el('span', 'spiel', GAMES[z.spiel].name), el('span', 'sr', ', '), el('span', 'sieger', z.text)); partien.append(li); });
     return [rang, partien];
   }
+  // Die Rangliste zeigt, was sich seit dem letzten Blick geändert hat: Wer aufsteigt, gleitet an seinen Platz, neue Siege zählen
+  // hoch. Der letzte Stand steht im Tab-Speicher, denn gewonnen wird auf einer anderen Seite. Nur Optik: Die Liste ist sofort neu.
+  let ersterBlick = true;   // die Seite baut sich gerade auf
+  function rangBewegen(rang, stand, art) { const erster = ersterBlick; gleich(() => rangLauf(rang, stand, art, erster)); }
+  function rangLauf(rang, stand, art, erster) {
+    if (!rang.getClientRects().length) return;
+    let g = {};
+    try { g = JSON.parse(sessionStorage.getItem('spiele-rang-gesehen')) || {}; } catch (e) {}
+    const alt = Array.isArray(g[art]) ? g[art] : [], neu = stand.map(z => [z.name, z.punkte]);
+    if (JSON.stringify(alt) === JSON.stringify(neu)) return;
+    try { sessionStorage.setItem('spiele-rang-gesehen', JSON.stringify({ ...g, [art]: neu })); } catch (e) {}
+    const war = neu.map(([n]) => alt.findIndex(a => a[0] === n)), li = [...rang.children];
+    if (still() || !war.some(i => i >= 0) || neu.some(([, p], i) => war[i] >= 0 && p < alt[war[i]][1])) return;   // ein neuer Abend
+    const nach = erster ? 550 : 0, h = li.length > 1 ? li[1].offsetTop - li[0].offsetTop : 0;   // beim Öffnen erst nach dem Auftritt
+    li.forEach((e, i) => {
+      if (war[i] < 0) return Apfel.auftritt(e, { weg: 8, start: nach });
+      if (war[i] !== i) {
+        if (war[i] > i) e.classList.add('steigt');
+        const an = e.animate([{ transform: 'translateY(' + (war[i] - i) * h + 'px)' }, { transform: 'none' }], { duration: 560, delay: nach, easing: KURVE.morph, fill: 'backwards' });
+        an.onfinish = an.oncancel = () => e.classList.remove('steigt');
+      }
+      const von = alt[war[i]][1], pkt = e.querySelector('.pkt');
+      if (von === stand[i].punkte) return;
+      const zaehle = () => { Apfel.zahl(pkt, stand[i].punkte, { von }); Apfel.huepf(pkt, .45); };
+      if (nach) { pkt.textContent = von; setTimeout(zaehle, nach); } else zaehle();
+    });
+  }
+  // steht genau das schon in der Box, bleibt es stehen (kein Neubau bei jeder Nachricht aus der Lobby)
+  const stehtSchon = (box, stand) => !!box.firstElementChild && box.firstElementChild.stand === stand;
   function renderAbend() {
     const box = $('abend'), l = lobby;
     const a = !l || !profilAn() ? null : l.role === 'host' ? abendFuerFreunde() : l.abend;
     if (!a || !a.liste.length) { box.hidden = true; box.replaceChildren(); return; }
+    const kenn = JSON.stringify([a, l.role, !!l.locked, !!l.going]);
+    if (!box.hidden && stehtSchon(box, kenn)) return;
     const teile = abendListen(a.stand, a.liste);
+    teile[0].stand = kenn;
     if (l.role === 'host' && !l.locked && !l.going) {
       const b = document.createElement('button'), z = document.createElement('div');
       b.type = 'button'; b.className = 'a-knopf text'; b.textContent = 'Abend beenden'; b.onclick = () => abendEhren(false);
       z.className = 'abend-ende'; z.append(b); teile.push(z);
     }
     box.replaceChildren(...teile); box.hidden = false;
+    rangBewegen(teile[0], a.stand, 'online');
   }
 
   // ---------- Siegerehrung: der Gesamtsieger des Abends ----------
@@ -1251,7 +1400,7 @@
       (erste.length > 1 ? 'Je ' : '') + zahl(top, 'Sieg', 'Siege') + ' in ' + zahl(partien, 'Partie', 'Partien') + '.'];
   }
   // fertig: was „Abend beenden“ tut (ohne: nur ansehen, beim Freund). Schließen mit Escape oder daneben beendet nichts.
-  let ehrungVorher = null;
+  let ehrungVorher = null, ehrungFest = 0;
   function ehrungZeigen(stand, partien, fertig) {
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const [titel, satz] = ehrungText(stand, partien), h = el('h2', 'a-titel a-titel2', titel); h.id = 'ehrungTitel';
@@ -1262,7 +1411,7 @@
       [1, 0, 2].filter(i => oben[i]).forEach(i => {
         const x = oben[i], r = rang(x), d = el('div'), f = el('span', 'fig'), s = el('div', 'stufe' + (x.farbe === 'gelb' ? ' hell' : ''), String(r));
         f.innerHTML = Apfel.figur(x.farbe, r === 1 ? 72 : 54);
-        s.style.setProperty('--c', tonVar(x.farbe)); s.style.setProperty('--h', [0, 116, 88, 68][r] + 'px'); s.style.setProperty('--d', (3 - r) * .18 + 's');
+        s.style.setProperty('--c', tonVar(x.farbe)); d.style.setProperty('--h', [0, 116, 88, 68][r] + 'px'); d.style.setProperty('--d', .25 + (3 - r) * .4 + 's');
         s.append(el('small', '', x.punkte === 1 ? '1 Sieg' : x.punkte + ' Siege'));
         d.append(f, el('b', '', x.name), s); pod.append(d);
       });
@@ -1281,10 +1430,17 @@
     $('ehrungBlatt').replaceChildren(...teile, row);
     if ($('ehrung').hidden) ehrungVorher = document.activeElement;
     $('ehrung').hidden = false; ok.focus({ preventScroll: true }); $('ehrungBlatt').scrollTop = 0;   // kleines Handy: beim Sieger anfangen, nicht beim Knopf
+    clearTimeout(ehrungFest);
+    if (oben.length) ehrungFest = setTimeout(() => {   // steht der Erste oben, hüpft er und es gibt Konfetti in den Farben der Sieger
+      if ($('ehrung').hidden) return;
+      const erste = oben.filter(x => rang(x) === 1);
+      document.querySelectorAll('#ehrung .podest > div').forEach(d => { if (d.querySelector('.stufe').firstChild.data === '1') Apfel.huepf(d.querySelector('.fig'), .22); });
+      const F = Apfel.farben(); Apfel.konfetti({ farben: erste.map(x => ton(x.farbe)[0]).concat(erste.map(x => ton(x.farbe)[0]), F.gelb, F.blau, F.rot, F.gruen) });
+    }, 1450);
   }
   function ehrungZu() {
     if ($('ehrung').hidden) return;
-    $('ehrung').hidden = true;
+    $('ehrung').hidden = true; clearTimeout(ehrungFest);
     if (ehrungVorher && ehrungVorher.isConnected) ehrungVorher.focus();
     ehrungVorher = null;
   }
@@ -1332,6 +1488,7 @@
     const l = lobby;
     if (!l || !l.connected || l.locked || !GAMES[g]) return;
     if (GAMES[g].demo && !demoAn()) return; // nur in der Demo
+    if (!fits(g)) Apfel.wackel(document.querySelector('a.sheet.' + g));
     if (!GAMES[g].online) { lobbyStatus(GAMES[g].name + ' gibt es noch nicht online. Stimm für ein anderes Spiel.'); return; }
     if (!fits(g)) { lobbyStatus(GAMES[g].name + ' geht nur zu zweit. Stimm für ein anderes Spiel.'); return; }
     lobbyStatus('');
@@ -1382,6 +1539,12 @@
   // Gastgeber: als Gastgeber ins Spiel (kurz nach den Freunden; die warten dort ohnehin bis zu 5 Minuten)
   function goPlay(g, code, n) { merkeZuletzt(g); const dm = demoAn(); setTimeout(() => navigateTo(playUrl(g, 'host=' + code + (n > 2 ? '&n=' + n : '') + (dm ? '&demo' : ''))), 600); }
   function navigateTo(href) { if (lobby) lobby.navigating = true; location.href = href; }
+  // Auslosung mit Auslauf: Zeitpunkte der n Schritte und des Endes in ms. Erst schnell, dann immer langsamer; zusammen n · 250 ms
+  function losZeiten(n) {
+    const w = Array.from({ length: n }, (_, i) => 1 + 2.4 * (i / Math.max(1, n - 1)) ** 2), summe = w.reduce((a, b) => a + b, 0);
+    let t = 0;
+    return [0, ...w.map(x => Math.round((t += x) / summe * n * 250))];
+  }
   function showResult({ votes, win, path }, done) {
     const l = lobby;
     if (!l) return;
@@ -1391,25 +1554,28 @@
     setLobbyView('result'); document.body.dataset.view = 'result';
     const sheetOf = g => document.querySelector('a.sheet.' + g);
     const tie = path.length > 1, same = votes.every(g => g === votes[0]);
-    $('voteTitle').textContent = tie ? 'Gleichstand, der Zufall entscheidet' : same ? (votes.length === 2 ? 'Ihr seid euch einig' : 'Alle sind sich einig') : 'Die Mehrheit hat entschieden';
+    textWechsel($('voteTitle'), tie ? 'Gleichstand, der Zufall entscheidet' : same ? (votes.length === 2 ? 'Ihr seid euch einig' : 'Alle sind sich einig') : 'Die Mehrheit hat entschieden');
     $('voteHint').textContent = '';
     const finish = () => {
       if (!live()) return;
-      document.querySelectorAll('a.sheet').forEach(a => a.classList.remove('pick'));
-      sheetOf(win).classList.add('winner');
-      $('voteTitle').textContent = GAMES[win].name + ' startet…';
+      ringWechsel(sheetOf(win), () => gewinnerZeigen(sheetOf(win)));
+      if (win === 'rikoschett') fire();
+      sheetOf(win).scrollIntoView({ behavior: Apfel.ruhig() ? 'auto' : 'smooth', block: 'nearest' });   // am Handy liegt der Gewinner oft außerhalb
+      textWechsel($('voteTitle'), GAMES[win].name + ' startet…');
       const k = votes.filter(g => g === win).length;
       $('voteHint').textContent = tie ? 'Der Zufall hat für ' + GAMES[win].name + ' entschieden.'
         : same ? (votes.length === 2 ? 'Ihr habt beide' : 'Ihr habt alle') + ' für ' + GAMES[win].name + ' gestimmt.'
         : k + ' von ' + votes.length + ' haben für ' + GAMES[win].name + ' gestimmt.';
       if (done) setTimeout(() => { if (live()) done(); }, 900);
     };
-    if (REDUCED || path.length < 2) { finish(); return; }
+    if (Apfel.ruhig() || path.length < 2) { finish(); return; }
+    const zeiten = losZeiten(path.length), los = performance.now() + 600;
     let i = 0;
     const step = () => {
       if (!live()) return;
-      document.querySelectorAll('a.sheet').forEach(a => a.classList.toggle('pick', a === sheetOf(path[i])));
-      if (++i < path.length) setTimeout(step, 250); else setTimeout(finish, 250);
+      const z = sheetOf(path[i]);
+      ringWechsel(z, () => document.querySelectorAll('a.sheet').forEach(a => a.classList.toggle('pick', a === z)), Math.min(400, (zeiten[i + 1] - zeiten[i]) * .9));
+      i++; setTimeout(i < path.length ? step : finish, Math.max(0, los + zeiten[i] - performance.now()));   // am Start gemessen, Verzug summiert sich nicht
     };
     setTimeout(step, 600); // kurz alle Stempel zeigen, dann auslosen
   }
@@ -1423,14 +1589,14 @@
       const g = gameOf(a), lab = a.querySelector('.go span');
       const offen = on && profilAn();
       a.querySelector('.stamp.me').classList.toggle('on', !offen && mine === g);
-      renderOffeneStempel(a, g, offen);
       // nach dem Aufdecken: die Stimmen der anderen
       const others = on && l.revealed ? l.allVotes.filter(v => v === g).length - (mine === g ? 1 : 0) : 0, fr = a.querySelector('.stamp.friend');
       fr.classList.toggle('on', !offen && others > 0);
-      fr.textContent = n === 2 ? 'Stimme deines Freundes' : others === 1 ? '1 weitere Stimme' : others + ' weitere Stimmen';
+      const ft = n === 2 ? 'Stimme deines Freundes' : others === 1 ? '1 weitere Stimme' : others + ' weitere Stimmen'; if (fr.textContent !== ft) fr.textContent = ft;
       a.classList.toggle('toomany', on && !!GAMES[g].online && n > GAMES[g].max);
-      lab.textContent = on ? lab.dataset.vote : lab.dataset.start;
+      const t = on ? lab.dataset.vote : lab.dataset.start; if (lab.textContent !== t) lab.textContent = t;
     });
+    stempelAbgleichen(on && profilAn());
     if (!on) return;
     const voted = l.role === 'host' ? l.players.filter(id => l.votes[id]).length : l.voted.length + (mine && !l.voted.includes(l.me) ? 1 : 0);
     const othersVoted = l.role === 'host' ? l.players.some(id => id !== l.me && l.votes[id]) : !!l.otherVoted;
@@ -1444,7 +1610,7 @@
       : profilAn() ? ['Verbunden, stimmt ab', tippWort() + ' oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme, und ihr seht gleich, wer wofür ist. Bis alle abgestimmt haben, kann jeder noch umstimmen. Die meisten Stimmen gewinnen, bei Gleichstand entscheidet der Zufall.']
       : ['Verbunden, stimmt ab', many ? tippWort() + ' oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme; was die anderen gewählt haben, seht ihr erst, wenn alle abgestimmt haben. Die meisten Stimmen gewinnen, bei Gleichstand entscheidet der Zufall.'
         : tippWort() + ' oben auf das Spiel, das du spielen willst. Jeder hat eine Stimme, und was der andere gewählt hat, seht ihr erst, wenn beide abgestimmt haben.'];
-    $('voteTitle').textContent = title; $('voteHint').textContent = hint;
+    textWechsel($('voteTitle'), title); textWechsel($('voteHint'), hint);
   }
 
   Finger.beiWechsel(() => renderVotes());   // „Tipp“ statt „Klick“
@@ -1452,6 +1618,27 @@
   const sheets = [...document.querySelectorAll('.sheet')];
   // Blätter, die gerade zu sehen sind (Spiele mit demo: true nur in der Demo)
   const sichtbareBlaetter = () => sheets.filter(s => !(s.closest('li') && s.closest('li').hidden));
+  // Der blaue Ring gleitet von der bisherigen Karte zur neuen: aendern() setzt die Klassen (gilt sofort), ein Ring über der neuen
+  // Karte startet dort, wo der alte gerade zu sehen war (auch mitten im Gleiten), und weicht am Ende dem festen Ring.
+  function ringWechsel(neu, aendern, dauer = 380) {
+    const desk = document.querySelector('.desk'), lauf = desk.querySelector('.ring');
+    const alt = sheets.find(s => s.matches(document.body.dataset.view === 'result' ? '.pick, .winner' : '.on')), von = still() || !(lauf || alt) ? null : (lauf || alt).getBoundingClientRect();
+    if (alt === neu) { aendern(); return; }
+    aendern();
+    if (lauf) ringWeg(lauf);
+    if (!von || !von.width || !neu || !neu.getClientRects().length) return;
+    const li = neu.closest('li'), z = li.getBoundingClientRect(), r = document.createElement('i');
+    r.className = 'ring'; r.setAttribute('aria-hidden', 'true'); li.append(r); li.classList.add('mit-ring'); desk.classList.add('ring-gleitet');
+    r.animate([{ transform: 'translate(' + (von.left - z.left) + 'px,' + (von.top - z.top) + 'px) scale(' + von.width / z.width + ',' + von.height / z.height + ')' }, { transform: 'none' }],
+      { duration: dauer, easing: KURVE.feder }).onfinish = () => ringWeg(r);
+  }
+  function ringWeg(r) { if (!r.parentNode) return; r.parentNode.classList.remove('mit-ring'); r.remove(); document.querySelector('.desk').classList.remove('ring-gleitet'); }
+  // Ergebnis der Auslosung zeigen bzw. (ohne Karte) wieder wegräumen
+  function gewinnerZeigen(s) {
+    sheets.forEach(a => { a.classList.remove('pick'); a.classList.toggle('winner', a === s); a.closest('li').classList.toggle('vorn', a === s); });
+    document.querySelector('.desk').classList.toggle('entschieden', !!s);
+  }
+  const waehle = s => ringWechsel(s, () => sheets.forEach(x => x.classList.toggle('on', x === s)));
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || !$('einstellungen').hidden || e.target.closest('.invite, .profil, .geraet')) return;
     const k = e.key.toLowerCase();
@@ -1465,7 +1652,7 @@
       if (i < 0) i = sichtbar.findIndex(s => s.classList.contains('on'));   // vom eingekreisten Blatt aus
       const next = (k === 'arrowleft' || k === 'arrowup') ? (i <= 0 ? sichtbar.length - 1 : i - 1) : (i + 1) % sichtbar.length;
       sichtbar[next].focus();
-      sheets.forEach(x => x.classList.toggle('on', x === sichtbar[next]));   // der Ring wandert mit, auch ohne Fokus-Ereignis
+      waehle(sichtbar[next]);   // der Ring wandert mit, auch ohne Fokus-Ereignis
     }
   });
   // Abschnitte (plan.css/plan.js, Aussehen aus apfel.css): „Welches Spiel?“ über den Karten, „Online mit Freunden“ darunter.
@@ -1476,7 +1663,6 @@
     desk.insertAdjacentHTML('beforebegin', '<h2 class="plan-step start-schritt"><i>1</i>Welches Spiel?</h2>');
     desk.insertAdjacentHTML('afterend', '<p class="plan-tasten"><kbd>←</kbd><kbd>→</kbd><span>Spiel wählen</span><kbd>Leertaste</kbd><span>los</span></p>');
     const inv = $('invTitle'); inv.classList.add('plan-step'); inv.innerHTML = '<i>2</i>Online mit Freunden';
-    const waehle = s => sheets.forEach(x => x.classList.toggle('on', x === s));
     sheets.forEach(s => {
       s.dataset.plan = 'spiel'; s.dataset.planKey = s.dataset.key;
       s.addEventListener('mouseenter', () => waehle(s)); s.addEventListener('focus', () => waehle(s));
@@ -1490,6 +1676,84 @@
       const s = sichtbareBlaetter().find(x => x.classList.contains('on'));
       if (s) { e.preventDefault(); s.click(); }
     });
+  }
+  // ---------- Szenen leben: sie neigen sich zum Mauszeiger (oder zum Finger, solange er drückt) ----------
+  // Bewegt wird die ganze Szene als Ebene über ihrem Karomuster, dazu schauen die Figuren aus Hakenschlag hin. Der Takt läuft nur,
+  // solange sich etwas bewegt. Am Handy spielt jede Szene einmal, wenn ihre Karte in die Bildmitte kommt.
+  {
+    const lebt = new Set(); let bild = 0, zuletzt = 0;
+    const takt = t => {
+      const dt = Math.min(.05, (t - zuletzt) / 1000 || .016); zuletzt = t; bild = 0;
+      lebt.forEach(z => {
+        for (const k of ['x', 'y', 'a']) z[k] = Apfel.weich(z[k], z['z' + k], dt, .09);
+        const ruht = Math.abs(z.x - z.zx) + Math.abs(z.y - z.zy) + Math.abs(z.a - z.za) < .004, aus = ruht && !z.za;
+        z.szene.style.transform = aus ? '' : 'translate(' + (z.x * 6).toFixed(2) + 'px,' + (z.y * 4.5).toFixed(2) + 'px)';
+        z.pupillen.forEach(p => { p.el.style.transform = aus ? '' : 'translate(' + (z.a * (z.x * 1.3 - p.x)).toFixed(2) + 'px,' + (z.a * (z.y * 1.8 - .7)).toFixed(2) + 'px)'; });
+        if (ruht) { lebt.delete(z); if (aus) z.blatt.classList.remove('lebt'); }
+      });
+      if (lebt.size) bild = requestAnimationFrame(takt);
+    };
+    sheets.forEach(s => {
+      const z = { blatt: s, szene: s.querySelector('.scene'), x: 0, y: 0, a: 0, zx: 0, zy: 0, za: 0,
+        pupillen: [...s.querySelectorAll('.pupil')].map(el => ({ el, x: el.closest('.b1') ? 1.4 : -1.4 })) };
+      const los = () => { if (Apfel.ruhig()) return; lebt.add(z); s.classList.add('lebt'); if (!bild) { zuletzt = performance.now(); bild = requestAnimationFrame(takt); } };
+      const hin = e => { const r = s.getBoundingClientRect(), k = v => Math.max(-1, Math.min(1, v * 2 - 1)); z.zx = k((e.clientX - r.left) / r.width); z.zy = k((e.clientY - r.top) / r.height); z.za = 1; los(); };
+      const weg = () => { z.zx = z.zy = z.za = 0; los(); };
+      s.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) hin(e); }, { passive: true });
+      s.addEventListener('pointerdown', hin); s.addEventListener('pointercancel', weg); s.addEventListener('pointerleave', weg);
+    });
+    if (window.IntersectionObserver && window.matchMedia && matchMedia('(hover:none)').matches) {
+      // erst, wenn die Karte einen Augenblick dort bleibt: beim schnellen Durchscrollen spielt nichts
+      const mitte = new Set();
+      const io = new IntersectionObserver(es => es.forEach(e => {
+        const s = e.target; mitte[e.isIntersecting ? 'add' : 'delete'](s);
+        setTimeout(() => { const da = mitte.has(s); if (da === s.classList.contains('zeigt')) return; s.classList.toggle('zeigt', da); if (da && s === rkSheet) fire(); }, 180);
+      }), { rootMargin: '-38% 0px -38% 0px' });
+      sheets.forEach(s => io.observe(s));
+    }
+  }
+  // ---------- Höhe ändert sich weich ----------
+  // Wechselt eine Gruppe ihre Höhe (Ansichten der Lobby, Formular, Rangliste), steht das neue Layout sofort. Zu sehen ist: Die Gruppe
+  // deckt sich auf bzw. zieht sich zusammen, und was darunter steht, gleitet mit. Der Beobachter meldet sich nach dem Layout und
+  // vor dem Zeichnen, darum blitzt nichts auf, und keine Stelle im Code muss daran denken.
+  if (window.ResizeObserver && document.body.animate) {
+    const KARTEN = ['.inv-karte', '#zettel > .a-gruppe', '#geraet .a-gruppe'];
+    const TEILE = KARTEN.concat('.inv-head', '.inv-foot', '#zettelTitel', '#zettel > .zettel-knoepfe', '#geraet .hinweis', '#geraet .zettel-knoepfe', '.bereich:has(> #profil)');
+    const DAUER = 380, ecke = getComputedStyle(document.documentElement).getPropertyValue('--a-r-gruppe').trim() || '26px';
+    let alt = new Map(), breite = 0, bereit = false;
+    const lage = el => { let y = 0; for (let e = el; e; e = e.offsetParent) y += e.offsetTop; return y; };   // ohne laufende Bewegungen
+    const rest = l => !l || l.an.playState !== 'running' ? 0 : l.weg * (1 - l.an.effect.getComputedTiming().progress);   // so viel fehlt gerade noch
+    const messen = () => {
+      const neu = new Map(), ruhig = still() || !bereit || breite !== innerWidth;
+      breite = innerWidth;
+      TEILE.forEach(q => { const el = document.querySelector(q); if (el && el.getClientRects().length) neu.set(q, { el, y: lage(el), h: el.offsetHeight }); });
+      const wuchs = new Map();   // Gruppe → um so viel ändert sich ihre Karte
+      if (!ruhig) neu.forEach((n, q) => {
+        const a = alt.get(q), halter = n.el.closest('.invite, .zettel, .geraet');
+        if (!a) { n.el.animate([{ opacity: 0, transform: 'translateY(' + (wuchs.get(halter) || 0) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: DAUER, easing: KURVE.feder }); return; }
+        const opt = { duration: DAUER, easing: KURVE.feder }, dy = a.y - n.y + rest(a.gleitet), dh = KARTEN.includes(q) ? a.h - n.h + rest(a.waechst) : 0;
+        if (Math.abs(a.y - n.y) < 1 && a.el === n.el) n.gleitet = a.gleitet;
+        else if (Math.abs(dy) >= 1) {
+          if (a.gleitet) a.gleitet.an.cancel();
+          n.gleitet = { weg: dy, an: n.el.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'translateY(0)' }], opt) };
+        }
+        if (KARTEN.includes(q)) wuchs.set(halter, dh);
+        if (Math.abs(a.h - n.h) < 1 && a.el === n.el) { n.waechst = a.waechst; return; }
+        if (Math.abs(dh) < 1) return;
+        if (a.waechst) a.waechst.an.cancel();
+        const zu = 'inset(0 0 0 0 round ' + ecke + ')', auf = 'inset(0 0 ' + Math.abs(dh) + 'px 0 round ' + ecke + ')';
+        if (dh < 0) { n.waechst = { weg: dh, an: n.el.animate([{ clipPath: auf }, { clipPath: zu }], opt) }; return; }
+        const b = document.createElement('div');
+        b.className = 'a-gruppe boden'; b.setAttribute('aria-hidden', 'true');
+        b.style.cssText = 'left:0;right:0;top:' + (n.y - lage(halter)) + 'px;height:' + (n.h + dh) + 'px'; halter.append(b);
+        const an = b.animate([{ clipPath: zu }, { clipPath: auf }], opt); an.onfinish = an.oncancel = () => b.remove();
+        n.waechst = { weg: dh, an };
+      });
+      alt = neu;
+    };
+    const ro = new ResizeObserver(messen);
+    ['main', '.desk', '.inv-karte', '.inv-foot', '#zettel', '#geraet'].forEach(q => ro.observe(document.querySelector(q)));
+    setTimeout(() => { bereit = true; }, 700);   // erst nach dem Auftritt (vorher laden noch Schriften)
   }
   // ---------- Profil (Name, Farbe) im Startmenü ----------
   // Der Demo-Schalter erscheint erst, wenn der Tab einmal mit ?demo geöffnet wurde; er betrifft nur noch Demo-Spiele und Demo-Funktionen.
@@ -1547,7 +1811,11 @@
     if (farbe) { el.dataset.figur = farbe; el.innerHTML = Apfel.figur(farbe, figurG); }
     else { delete el.dataset.figur; el.innerHTML = Apfel.symbol('person', groesse); }
   }
-  const avatarZeigen = (name, farbe) => avatarFuellen($('avatar'), name, farbe, 30, 60);   // oben rechts: 60 px
+  const avatarZeigen = (name, farbe) => {   // oben rechts: 60 px
+    const av = $('avatar'), alt = av.dataset.figur, da = !!av.firstChild;
+    avatarFuellen(av, name, farbe, 30, 60);
+    if (da && alt !== av.dataset.figur) { Apfel.huepf(av, .16); Apfel.huepf(document.querySelector('.schild .avatar'), .16); }   // neue Figur springt auf
+  };
   // Avatar oben rechts öffnet ein Menü wie in iOS: Kopf mit Figur und Name, darunter Einstellungen
   const kontoMenue = $('kontoMenue');
   $('zuEinstellungen').insertAdjacentHTML('beforeend', Apfel.symbol('zahnrad', 20));
@@ -1579,6 +1847,9 @@
     $('einstController').textContent = n ? 'Verbunden: ' + n : 'Kein Controller verbunden';
   };
   function einstSeite(belegung) {
+    const blatt = einst.querySelector('.a-sheet');
+    einst.classList.remove('frisch');
+    blatt.style.height = belegung ? blatt.offsetHeight + 'px' : ''; if (belegung) blatt.scrollTop = 0;   // das Sheet behält seine Größe, die längere Seite scrollt darin
     $('einstHaupt').hidden = belegung; $('einstBelegungSeite').hidden = !belegung;
     $(belegung ? 'einstZurueck' : 'einstBelegung').focus();
   }
@@ -1590,6 +1861,7 @@
     $('einstSpiele').hidden = demoSchalter.hidden;
     $('einstDemo').checked = Profil.demo();
     einstController();
+    einst.classList.add('frisch'); einst.querySelector('.a-sheet').style.height = '';
     $('einstHaupt').hidden = false; $('einstBelegungSeite').hidden = true;
     einst.hidden = false;
     einst.querySelector('input[name=einstThema]:checked').focus();
@@ -1714,7 +1986,7 @@
     f.addEventListener('submit', e => {
       e.preventDefault();
       const neu = Profil.speichern({ name: inp.value, farbe });
-      if (!neu) { err.textContent = 'Gib einen Namen ein.'; inp.focus(); return; }
+      if (!neu) { err.textContent = 'Gib einen Namen ein.'; inp.focus(); Apfel.wackel(inp); return; }
       zu();
       profilAnLobby(neu);
       if (onSave) onSave(neu);
@@ -1784,9 +2056,11 @@
     renderGeraet();
     const box = $('zettel'), d = zettelDaten();
     if (!d) { box.hidden = true; box.replaceChildren(); return; }
+    const kenn = JSON.stringify(d);
+    if (!box.hidden && stehtSchon(box, kenn)) return;
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-    const gruppe = el('div', 'a-gruppe');
-    gruppe.append(...abendListen(d.stand, d.liste.slice(0, 3)));
+    const gruppe = el('div', 'a-gruppe'), listen = abendListen(d.stand, d.liste.slice(0, 3));
+    gruppe.stand = kenn; gruppe.append(...listen);
     const row = el('div', 'zettel-knoepfe');
     const knopf = (t, f, haupt) => { const b = el('button', 'a-knopf klein' + (haupt ? '' : ' zweit'), t); b.type = 'button'; b.onclick = f; row.append(b); };
     if (d.rolle === 'host') {
@@ -1798,11 +2072,12 @@
     }
     box.replaceChildren(gruppe, row);
     box.hidden = false;
+    rangBewegen(listen[0], d.stand, 'online');
   }
   // ---------- Spielabend an einem Gerät (profil.js, geraet…) ----------
   // Ohne Abend eine Zeile zum Starten, sonst Rangliste, wer gerade spielt (ab drei Leuten) und die letzten Partien.
   // Formklau, Rikoschett und Größen schätzen melden zu zweit an einem Gerät ihren Sieger selbst.
-  let geraetForm = null;   // offenes Formular: [{id?, name, farbe}]
+  let geraetForm = null, geraetZeile = 0;   // offenes Formular: [{id?, name, farbe}]
   function renderGeraet() {
     const box = $('geraet');
     if (lobby) { box.hidden = true; return; }
@@ -1810,7 +2085,9 @@
     if (geraetForm) { if (!box.querySelector('form')) geraetFormular(box); return; }
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const knopf = (t, f, cls = '') => { const b = el('button', 'a-knopf klein ' + cls, t); b.type = 'button'; b.onclick = f; return b; };
-    const a = Profil.geraetLaden(), g = el('div', 'a-gruppe');
+    const a = Profil.geraetLaden(), laeuft = !!a && Profil.geraetLaeuft(a), kenn = JSON.stringify([a, laeuft]);
+    if (stehtSchon(box, kenn)) return;
+    const g = el('div', 'a-gruppe'); g.stand = kenn;
     if (!a) {
       const z = el('div', 'zeile'), i = el('span', 'ikone'), t = el('span', 'zeile-text');
       i.style.setProperty('--c', 'var(--a-orange)'); i.innerHTML = Apfel.symbol('pokal', 19);
@@ -1818,7 +2095,7 @@
       z.append(i, t, knopf('Starten', () => geraetAuf(null))); g.append(z);
       box.replaceChildren(g); return;
     }
-    const laeuft = Profil.geraetLaeuft(a), [rang, partien] = abendListen(Profil.geraetStand(a), a.liste.filter(z => GAMES[z.spiel]).slice(0, 3));
+    const stand = Profil.geraetStand(a), [rang, partien] = abendListen(stand, a.liste.filter(z => GAMES[z.spiel]).slice(0, 3));
     g.append(rang);
     if (laeuft && a.leute.length > 2) {
       const s = el('div', 'sitze');
@@ -1840,7 +2117,10 @@
     }, 'zweit'));
     const text = !laeuft ? 'Der Abend pausiert. Neue Partien zählen erst wieder, wenn ihr weiterspielt.'
       : (a.leute.length > 2 ? 'Wählt oben, wer als Nächstes spielt. ' : '') + 'Spielt Formklau, Rikoschett oder Größen schätzen zu zweit, jeder Sieg zählt einen Punkt.';
+    const vomFormular = !!box.querySelector('form');
     box.replaceChildren(g, el('p', 'hinweis', text), row);
+    if (vomFormular) Apfel.auftritt(g.children, { weg: 8, dauer: 320 });
+    rangBewegen(rang, stand, 'geraet');
   }
   function geraetAuf(leute) {
     const p = Profil.laden(), neu = () => ({ name: '', farbe: Profil.verteilen(geraetForm.map(x => x.farbe).concat(null), LOBBY_REIHE).pop() });
@@ -1853,17 +2133,20 @@
   function geraetFormular(box, fokus) {
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const knopf = (t, f, cls = '') => { const b = el('button', 'a-knopf klein ' + cls, t); b.type = f ? 'button' : 'submit'; if (f) b.onclick = f; return b; };
-    const L = geraetForm, f = el('form'), g = el('div', 'a-gruppe'), err = el('p', 'fehler'), row = el('div', 'zettel-knoepfe');
+    // Kommt jemand dazu oder geht, bleibt die Gruppe stehen: die neue Zeile tritt auf, die alte blendet aus, die anderen rücken nach
+    const L = geraetForm, f = el('form'), da = box.querySelector('form .a-gruppe'), g = da || el('div', 'a-gruppe'), zeilen = [], err = el('p', 'fehler'), row = el('div', 'zettel-knoepfe');
+    err.dataset.flip = 'fehler';
     f.noValidate = true; err.setAttribute('aria-live', 'polite');
     const zu = () => { geraetForm = null; renderGeraet(); };
     L.forEach((x, i) => {
+      if (!x.zeile) Object.defineProperty(x, 'zeile', { value: String(++geraetZeile) });   // unsichtbar für das Speichern
       const z = el('div', 'person'), b = el('button', 'farbe'), inp = el('input', 'a-feld');
       const farbe = () => { b.innerHTML = Apfel.figur(x.farbe, 36); b.title = Profil.FARB_NAMEN[x.farbe]; b.setAttribute('aria-label', 'Farbe von Person ' + (i + 1) + ': ' + Profil.FARB_NAMEN[x.farbe] + ', ändern'); };
-      b.type = 'button'; farbe();
+      z.dataset.flip = x.zeile; b.type = 'button'; farbe();
       b.onclick = () => { // nächste freie Farbe
         const F = Profil.FARBEN; let k = F.indexOf(x.farbe);
         do k = (k + 1) % F.length; while (L.some(y => y !== x && y.farbe === F[k]));
-        x.farbe = F[k]; farbe();
+        x.farbe = F[k]; farbe(); Apfel.huepf(b, .2);
       };
       inp.type = 'text'; inp.maxLength = 12; inp.value = x.name; inp.placeholder = 'Name'; inp.autocomplete = 'off'; inp.spellcheck = false;
       inp.setAttribute('aria-label', 'Name von Person ' + (i + 1));
@@ -1871,28 +2154,27 @@
       z.append(b, inp);
       if (L.length > 2) {
         const w = el('button', 'weg', '×'); w.type = 'button'; w.setAttribute('aria-label', (x.name || 'Person ' + (i + 1)) + ' entfernen');
-        w.onclick = () => { L.splice(i, 1); geraetFormular(box, Math.max(0, i - 1)); };
+        w.onclick = () => { geht(z, 'geraet'); L.splice(i, 1); geraetFormular(box, Math.max(0, i - 1)); };
         z.append(w);
       }
-      g.append(z);
+      zeilen.push(z);
     });
-    g.append(err);
     const alt = L.some(x => x.id);
     row.append(knopf(alt ? 'Speichern' : 'Abend starten'));
     if (L.length < Profil.GERAET_MAX) row.append(knopf('Person dazu', () => {
       L.push({ name: '', farbe: Profil.verteilen(L.map(x => x.farbe).concat(null), LOBBY_REIHE).pop() }); geraetFormular(box, L.length - 1);
     }, 'zweit'));
     row.append(knopf('Abbrechen', zu, 'zweit'));
-    f.append(g, row);
     f.onsubmit = e => {
       e.preventDefault();
       const leer = L.findIndex(x => !Profil.name(x.name));
-      if (leer >= 0) { err.textContent = 'Gib jeder Person einen Namen.'; f.querySelectorAll('input')[leer].focus(); return; }
+      if (leer >= 0) { err.textContent = 'Gib jeder Person einen Namen.'; const i = f.querySelectorAll('input')[leer]; i.focus(); Apfel.wackel(i); return; }
       if (!Profil.geraetLeute(L)) { err.textContent = 'Zwei Personen heißen gleich. Gib einer einen anderen Namen.'; return; }
       zu();
     };
     f.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); zu(); } };
-    box.replaceChildren(f);
+    Apfel.flip(g, () => { g.replaceChildren(...zeilen, err); f.append(g, row); box.replaceChildren(f); });
+    if (!da) Apfel.auftritt(zeilen, { weg: 10, abstand: 45, dauer: 340 });
     if (fokus != null) f.querySelectorAll('input')[fokus].focus();
   }
   new MutationObserver(() => renderProfil()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -1900,6 +2182,7 @@
   // mit der Zurück-Taste aus dem Spiel: die Seite kommt aus dem Zwischenspeicher, der Stand kann neuer sein
   addEventListener('pageshow', e => { if (e.persisted) renderZettel(); });
   renderProfil();
+  ersterBlick = false;
   startAusAdresse();
 </script>
 </body>

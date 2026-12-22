@@ -34,6 +34,8 @@
   #touchPause{left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top))}
   #touchPause.mitte{left:calc(50% - 22px);top:auto;bottom:max(8px,env(safe-area-inset-bottom))}
   .a-touch-aktiv .mit-tasten{display:none}
+  /* im Spiel ist die Leiste unsichtbar: der Ring um Zurück dreht sich dann nicht weiter, sonst rechnet der Browser je Bild die Seite neu */
+  .a-leiste .away::before{animation-play-state:paused!important}
   /* touch-action: das Wischen im Menü (Hochformat) scrollt das Canvas selbst */
   canvas{position:absolute;inset:0;margin:auto;display:block;touch-action:none}
   /* Online-Lobby: dunkelt das Spiel ab (.a-abdunkeln aus apfel.css), das Sheet liegt in der Mitte */
@@ -139,7 +141,8 @@
 <script>
 "use strict";
 // ================== Grundeinstellungen ==================
-const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const cv = document.getElementById('c');
+let ctx = cv.getContext('2d');   // zeigt kurz auf eine andere Zeichenfläche, solange ebene() dort zeichnet
 const W = 1280, H = 720, CS = 100, OX = 40, OY = 96, T = 8;
 // Feld in Zellen: überall 12 × 6 (füllt genau das Blatt), nur im laufenden Battle Royale größer (feldSync); dort folgt die Kamera
 let COLS = 12, ROWS = 6;
@@ -309,7 +312,8 @@ let leisteSync = () => {};
       const label = muted ? 'Ton aus, klicken für an' : 'Ton an, klicken für aus';
       sb.innerHTML = muted ? SOUND.aus : SOUND.an; sb.setAttribute('aria-label', label); sb.title = label + ' (M)';
     }
-    demoKnopf.hidden = !DEMO_URL;   // Demo-Knopf nur, wenn Rikoschett mit ?demo geöffnet wurde
+    // nur bei Änderung setzen: jedes Schreiben meldet sich bei apfel.js und lässt den Browser die Seite neu ausmessen
+    if (demoKnopf.hidden === DEMO_URL) demoKnopf.hidden = !DEMO_URL;   // Demo-Knopf nur, wenn Rikoschett mit ?demo geöffnet wurde
     if (shownDemo !== demo) { shownDemo = demo; demoKnopf.textContent = demo ? 'Demo an' : 'Demo aus'; demoKnopf.setAttribute('aria-pressed', String(demo)); }
   };
   const watch = () => { leisteSync(); requestAnimationFrame(watch); };
@@ -337,7 +341,10 @@ const wallCv = document.createElement('canvas'), wctx = wallCv.getContext('2d');
 // damit die Zeichenfläche den Grafikspeicher nicht sprengt
 const MAX_PIXELS = 7680 * 4320;
 function fitDPR() {
-  const dpr = window.devicePixelRatio || 1;
+  let dpr = window.devicePixelRatio || 1;
+  // Kommt das Gerät nicht nach (Apfel.guete), etwas gröber zeichnen: das spart am meisten und fällt im Spiel kaum auf
+  const stufe = Apfel.guete ? Apfel.guete.stufe : 0;
+  if (stufe && dpr > 1) dpr = Math.max(1, Math.min(dpr, 2) * (stufe === 1 ? 0.8 : 0.6));
   const px = innerWidth * dpr * innerHeight * dpr;
   return px > MAX_PIXELS ? dpr * Math.sqrt(MAX_PIXELS / px) : dpr;
 }
@@ -471,19 +478,20 @@ function touchLeiste() {
   if (state === 'over' && !(net && net.toLobby)) return [['Noch mal', 'Space', 1], ...(net && net.connected ? [['Zur Lobby', 'KeyL']] : []), [net ? 'Verlassen' : 'Menü', 'Escape']];
   return [];
 }
-let touchDabei = false, touchLeisteIst = '', touchLeisteSeit = 0;
+let touchDabei = false, touchFarben = '', touchLeisteIst = '', touchLeisteSeit = 0;
 // einmal pro Bild (step): Bildschirmsteuerung nur im laufenden Spiel und nur, solange mit dem Finger gespielt wird
 function touchSync() {
   if (padZuletzt) Finger.anders();
   // zu zweit kann einer am Bildschirm und einer mit Tastatur oder Controller spielen: dann bleibt sie das ganze Spiel da
   if (state === 'title') { if (touchDabei) Finger.drehbar(); touchDabei = false; } else if (Finger.aktiv()) touchDabei = true;
   const an = Finger.aktiv() && !lobbyOpen(), spielt = (an || (touchDabei && !net && !vsAI)) && state === 'play' && !paused && !sb.open;
-  if (touchUi.hidden === spielt) { touchUi.hidden = !spielt; if (!spielt) Finger.loslassen(); else if (document.fullscreenElement) Finger.vollbild(); }
+  if (touchUi.hidden === spielt) { touchUi.hidden = !spielt; if (!spielt) Finger.loslassen(); else { Apfel.auftritt(touchUi.querySelectorAll('button'), { weg: 0, dauer: 240, abstand: 0 }); if (document.fullscreenElement) Finger.vollbild(); } }
   if (spielt) {
     const zwei = !net && !vsAI;
     touchUi.classList.toggle('zwei', zwei);
-    for (const id of ['touchFeld1', 'touchFeuer1']) document.getElementById(id).hidden = !zwei;
-    if (zwei) { touchUi.style.setProperty('--touch-p1', players[0].def.ink); touchUi.style.setProperty('--touch-p2', players[1].def.ink); }
+    for (const id of ['touchFeld1', 'touchFeuer1']) { const e = document.getElementById(id); if (e.hidden === zwei) e.hidden = !zwei; }   // nur bei Änderung, sonst misst der Browser je Bild neu aus
+    const ft = zwei ? players[0].def.ink + players[1].def.ink : '';
+    if (zwei && ft !== touchFarben) { touchFarben = ft; touchUi.style.setProperty('--touch-p1', players[0].def.ink); touchUi.style.setProperty('--touch-p2', players[1].def.ink); }
     // oben links läge der Knopf auf der Punktekapsel (sie beginnt bei Spielkoordinate 26, 4)
     touchPause.classList.toggle('mitte', VX + 26 * K < Math.max(12, sicher.l) + 48 && VY + 4 * K < Math.max(12, sicher.o) + 48 && !(innerHeight > innerWidth));
   }
@@ -496,6 +504,7 @@ function touchSync() {
     Finger.tipp(b, () => { if (performance.now() - touchLeisteSeit < (state === 'over' ? 750 : 500)) return; audioInit(); pressed.add(code); });
     return b;
   }));
+  Apfel.auftritt(touchKnoepfe.querySelectorAll('button'), { weg: 26, dauer: 360, abstand: 45 });
 }
 function readInput(defs, gp, platz) {
   const k = n => defs.some(d => d[n].some(c => keys.has(c))), kp = n => defs.some(d => d[n].some(c => pressed.has(c)));
@@ -741,10 +750,11 @@ function genMaze() {
   renderWalls();
   if (net && net.role === 'host' && net.connected) netSend({ t: 'm', w: walls });
 }
-let wandPfad = null;
+let wandPfad = null, wandStand = 0;   // wandStand: zählt mit, wann die Wände neu gezeichnet wurden
 // Spielfeld flach wie eine Apple-App: Boden in der Hintergrundfarbe, Wände als Leisten mit runden Enden
 // (hell label, dunkel grau), darunter ein weicher Schatten. Nur Aussehen: getroffen wird weiter genau das Rechteck jeder Wand.
 function renderWalls() {
+  wandStand++;
   wallCv.width = cv.width; wallCv.height = cv.height;
   const c = wctx;
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -1085,6 +1095,8 @@ function mitKamera(fn) {
   KZ = K * z;
   try { fn(); } finally { KZ = 0; ctx.restore(); }
 }
+// liegt (x, y) samt Umkreis r im Ausschnitt? Im Battle Royale ist meist nur ein Sechstel des Feldes zu sehen
+const sichtbar = (x, y, r = 60) => COLS <= 12 || !kamera.da || (Math.abs(x - kamera.x) < FELD_B / 2 / kamera.z + r && Math.abs(y - kamera.y) < FELD_H / 2 / kamera.z + r);
 function drawWaende() {
   if (!wandPfad) return;
   ctx.save(); ctx.translate(0, 2.5); ctx.fillStyle = SHADOW; ctx.fill(wandPfad); ctx.restore();
@@ -1271,7 +1283,7 @@ function spurZaehle(...was) {
   }
   spurSpeichern();
 }
-function spurTreffer(i, bn) { if (i === spurPlatz() && !isAI(i)) spurZaehle('kills', ...(bn > 0 ? ['banden'] : [])); }
+function spurTreffer(i, bn) { if (meinePlaetze().includes(i)) meinTreffer = uhr; if (i === spurPlatz() && !isAI(i)) spurZaehle('kills', ...(bn > 0 ? ['banden'] : [])); }
 function spurSieg() {
   const w = players[winner], ich = players[spurPlatz()];
   if (w && ich && !isAI(ich.i) && w.team === ich.team) spurZaehle('siege');
@@ -2696,6 +2708,201 @@ function simulate(dt) {
   updFx(dt);
 }
 
+// ================== Bewegung der Anzeige ==================
+// Nur Optik: Das Spiel rechnet sofort, die Anzeige holt nach. bewegt gilt nur, während step() zeichnet, und nie bei „Bewegung
+// reduzieren“; ein direkter Aufruf von render() (Tests) zeigt immer gleich den Endzustand. uhr: echte Sekunden, läuft auch in der Pause
+let lebt = false, bewegt = false, uhr = 0, animBis = 0;
+const laeuft = sek => { animBis = Math.max(animBis, uhr + sek); };   // so lange wird in jedem Bild neu gezeichnet
+// Feder von 0 auf 1 nach t Sekunden: w = Tempo, z = Dämpfung (1 = schwingt nicht über)
+function feder(t, w = 17, z = 0.72) {
+  if (t <= 0) return 0;
+  const d = w * Math.sqrt(1 - z * z), e = Math.exp(-z * w * t);
+  return e < 0.002 ? 1 : 1 - e * (Math.cos(d * t) + z * w / d * Math.sin(d * t));
+}
+// kurzes Aufploppen seit dem Zeitpunkt t0: 1 → 1 + s → 1
+function plopp(t0, s = 0.5, dauer = 0.5) {
+  const u = (uhr - t0) / dauer;
+  return !bewegt || !(u > 0 && u < 1) ? 1 : 1 + s * Math.sin(Math.PI * Math.sqrt(u)) * (1 - u * 0.4);
+}
+// zeichnet fn um (x, y) vergrößert
+function gross(x, y, k, fn) { if (k === 1) { fn(); return; } ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-x, -y); fn(); ctx.restore(); }
+
+// ---- Übergänge: Wechselt die Szene (Menü, Fenster, Runde, Ansage, Pause, Ende), liegt das letzte Bild noch kurz darüber und blendet aus ----
+const altCv = document.createElement('canvas');
+let szeneIst = null, szeneSeit = 0, blende = null;
+const wartetAufHost = () => state === 'title' && !!net && net.role === 'client' && net.connected;
+function szene() {
+  if (state === 'title') return 'titel|' + menu + '|' + wartetAufHost();
+  return 'spiel|' + state + '|' + round + '|' + paused + '|' + (freezeT > 0) + '|' + (endT > 0 && lastRoundWinner !== -1);
+}
+function szenenwechsel() {
+  const neu = szene(), alt = szeneIst;
+  if (neu === alt) return;
+  szeneIst = neu; szeneSeit = uhr; laeuft(0.7);
+  const titel = neu.startsWith('titel'), vomTitel = alt === null || alt.startsWith('titel');
+  if (titel && (alt === null || !vomTitel)) planAnim.open = uhr;
+  if (!bewegt || alt === null || !cv.width) { blende = null; return; }
+  if (altCv.width !== cv.width || altCv.height !== cv.height) { altCv.width = cv.width; altCv.height = cv.height; }
+  altCv.getContext('2d').drawImage(cv, 0, 0);
+  // zurück ins laufende Spiel (Los, Weiter) und bei Fenstern im Menü kurz, sonst etwas ruhiger; ins Spiel hinein kommt das Menü einem entgegen
+  const los = !titel && state === 'play' && !paused && freezeT <= 0 && !(endT > 0);
+  blende = { t: uhr, dauer: los || (titel && vomTitel) ? 0.16 : titel !== vomTitel ? 0.36 : 0.24, zoom: !titel && vomTitel ? 0.06 : 0 };
+}
+function drawBlende() {
+  if (!blende) return;
+  const u = (uhr - blende.t) / blende.dauer;
+  if (!bewegt || u >= 1) { blende = null; return; }
+  const e = 1 - (1 - u) ** 2, z = 1 + blende.zoom * e, w = cv.width, h = cv.height;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - e;
+  ctx.drawImage(altCv, w * (1 - z) / 2, h * (1 - z) / 2, w * z, h * z); ctx.restore();
+}
+// Ansagen und Blätter federn herein: Maßstab um die Mitte des Blatts (für die Dauer eines ctx.save)
+function hereinfedern() {
+  if (!bewegt || uhr - szeneSeit > 0.8) return;
+  const k = 0.86 + 0.14 * feder(uhr - szeneSeit, 18, 0.62);
+  ctx.translate(W / 2, H / 2); ctx.scale(k, k); ctx.translate(-W / 2, -H / 2);
+}
+// Zeile n eines Blatts: kommt nacheinander von unten; Zahl z zählt dabei hoch. fn(z) zeichnet
+function nacheinander(n, z, fn) {
+  const t = uhr - szeneSeit - 0.14 - n * 0.045;
+  if (!bewegt || t > 0.7) { fn(z); return; }
+  const a = clamp(t / 0.22, 0, 1), k = clamp(t / 0.6, 0, 1);
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(0, 12 * (1 - feder(t, 16, 0.85))); fn(Math.round(z * (1 - (1 - k) ** 3))); ctx.restore();
+}
+
+// ---- Ebenen: Was sich selten ändert (Kopfzeile, Endblatt), liegt fertig auf einer eigenen Zeichenfläche ----
+// key: alles, wovon das Bild abhängt; hoehe in Bildpunkten. Klickflächen aus fn werden mit gemerkt
+const ebenen = {};
+const ebenenLeeren = () => { stempelBilder.m.clear(); for (const k in ebenen) ebenen[k].key = null; ruheKey = null; };
+function ebene(name, key, fn, hoehe = cv.height) {
+  const e = ebenen[name] = ebenen[name] || { key: null, cv: document.createElement('canvas'), hot: [] };
+  const w = cv.width, h = clamp(Math.ceil(hoehe), 1, cv.height);
+  key += '|' + w + '|' + h + '|' + K + '|' + VX + '|' + VY + '|' + themeName + '|' + document.documentElement.className + Apfel.mehrKontrast();
+  if (e.key !== key) {
+    const c = e.cv.getContext('2d'), haupt = ctx, n0 = hotspots.length, m = ctx.getTransform();
+    if (e.cv.width !== w || e.cv.height !== h) { e.cv.width = w; e.cv.height = h; } else { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); }
+    c.setTransform(m); ctx = c; e.key = null;
+    try { fn(); } finally { ctx = haupt; }
+    e.hot = hotspots.slice(n0); e.key = key;
+  } else hotspots.push(...e.hot);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(e.cv, 0, 0); ctx.restore();
+  return e;
+}
+
+// Kleine Bilder, die immer gleich aussehen (Power-up-Marke, Panzernummer): einmal um (0, 0) gemalt, dann nur noch gestempelt.
+// s: Kantenlänge in Spielkoordinaten, g: Vergrößerung
+const stempelBilder = { basis: '', m: new Map() };
+function stempel(name, s, x, y, g, fn) {
+  const k = K * DPR, basis = k + themeName;
+  if (stempelBilder.basis !== basis) { stempelBilder.basis = basis; stempelBilder.m.clear(); }
+  let b = stempelBilder.m.get(name);
+  if (!b) {
+    b = document.createElement('canvas'); b.width = b.height = Math.ceil(s * k);
+    const haupt = ctx, kz0 = KZ; ctx = b.getContext('2d'); KZ = 0;
+    try { ctx.setTransform(k, 0, 0, k, b.width / 2, b.width / 2); fn(); } finally { ctx = haupt; KZ = kz0; }
+    if (stempelBilder.m.size > 120) stempelBilder.m.clear();
+    stempelBilder.m.set(name, b);
+  }
+  const l = b.width / k * g;
+  ctx.drawImage(b, x - l / 2, y - l / 2, l, l);
+}
+
+// ---- Was auf dem Feld passiert, für die Anzeige gemerkt (gilt darum auch für den Online-Gast) ----
+let schau = [], schauRunde = -1, schauState = '', treffer = [], pupSchau = new Map(), pupWeg = [], meinTreffer = -9;
+const royalSchau = { n: -1, t: -9, stufe: -1, zt: -9 };
+function schauSync() {
+  if (state === 'title') { schau = []; treffer = []; pupSchau.clear(); pupWeg = []; schauRunde = -1; schauState = state; royalSchau.n = royalSchau.stufe = -1; return; }
+  const neu = schauRunde !== round || schau.length !== players.length || (state === 'play' && schauState === 'over');
+  if (neu) { schau = []; treffer = []; pupSchau.clear(); pupWeg = []; schauRunde = round; royalSchau.n = royalSchau.stufe = -1; }
+  if (state === 'over' && schauState !== 'over' && schauState !== '') siegFeier();
+  schauState = state;
+  players.forEach((p, i) => {
+    const s = schau[i];
+    if (!s) { schau[i] = { da: uhr, lebt: p.alive, flash: false, schuss: -9, score: p.score, punkt: neu && schauPunkte[i] < p.score ? uhr + 0.15 : -9, kills: p.kills || 0, kill: -9, waffe: p.weapon, waffeT: -9 }; return; }
+    if (p.alive && !s.lebt) s.da = uhr;
+    if (!p.alive && s.lebt) {
+      treffer.push({ x: p.x, y: p.y, t: uhr, farbe: p.def.color, mein: uhr - meinTreffer < 0.1 });
+      if (net && net.role === 'client') ruettel(16, p);   // der Gast rechnet nicht selbst: das Wackeln kommt von hier
+    }
+    s.lebt = p.alive;
+    if (p.flash > 0 && !s.flash) s.schuss = uhr;
+    s.flash = p.flash > 0;
+    if (p.score > s.score) s.punkt = uhr;
+    s.score = p.score;
+    if ((p.kills || 0) > s.kills) s.kill = uhr;
+    s.kills = p.kills || 0;
+    if (p.weapon && p.weapon !== s.waffe) s.waffeT = uhr;
+    s.waffe = p.weapon;
+  });
+  schauPunkte = players.map(p => p.score);
+  treffer = treffer.filter(t => uhr - t.t < 0.45);
+  // Power-ups: wann sie erschienen sind; verschwundene laufen noch kurz zu dem, der sie geholt hat
+  for (const e of pupSchau.values()) e.noch = false;
+  for (const u of pups) {
+    const k = u.x + '|' + u.y + '|' + u.type, e = pupSchau.get(k);
+    if (e) { e.noch = true; e.rest = u.life - u.age; } else pupSchau.set(k, { da: neu ? -9 : uhr, noch: true, x: u.x, y: u.y, type: u.type, rest: u.life - u.age });
+  }
+  for (const [k, e] of pupSchau) if (!e.noch) {
+    pupSchau.delete(k);
+    const zu = e.rest > 0.3 ? players.filter(p => p.alive).map(p => [Math.hypot(p.x - e.x, p.y - e.y), p]).filter(([d]) => d < 90).sort((a, b) => a[0] - b[0])[0] : null;
+    if (zu) pupWeg.push({ x: e.x, y: e.y, type: e.type, t: uhr, zu: zu[1] });
+  }
+  pupWeg = pupWeg.filter(e => uhr - e.t < 0.24);
+  if (royale()) {
+    const n = uebrig();
+    if (n !== royalSchau.n) { if (royalSchau.n >= 0) royalSchau.t = uhr; royalSchau.n = n; }
+    const st = sturm ? sturm.stufe : -1;
+    if (st !== royalSchau.stufe) { royalSchau.stufe = st; royalSchau.zt = uhr; }
+  }
+}
+let schauPunkte = [];
+// Gewinnt ein Mensch an diesem Bildschirm (oder sein Team), regnet es Konfetti in seiner Farbe
+function siegFeier() {
+  const w = players[winner];
+  if (!w || !Apfel.konfetti || !meinePlaetze().some(i => players[i] && players[i].team === w.team)) return;
+  Apfel.konfetti({ farben: [w.def.color, w.def.ink, AF.gelb, w.def.color, AF.orange] });
+}
+// Kopfzeile: läuft gerade eine Bewegung (Punkt, Abschuss, neue Waffe)? Dann direkt zeichnen statt aus der Ebene
+const kopfBewegt = () => bewegt && (uhr - royalSchau.t < 0.55 || schau.some((s, i) => (!royale() || meinePlaetze().includes(i)) && uhr - Math.max(s.punkt, s.kill, s.waffeT) < 0.65));
+const punktPlopp = (p, s) => { const e = schau[p.i]; return e ? plopp(e.punkt, s, 0.6) : 1; };
+const killPlopp = p => { const e = schau[p.i]; return e ? plopp(e.kill, 0.35) : 1; };
+const waffePlopp = p => { const e = schau[p.i]; return e ? plopp(e.waffeT, 0.7, 0.4) : 1; };
+// ein Punkt der Kopfzeile: der neue ploppt auf und schickt einen Ring los
+function punktKreis(p, k, x, y, r) {
+  const voll = k < p.score, neu = voll && k === p.score - 1, g = neu ? punktPlopp(p, 0.9) : 1;
+  ctx.beginPath(); ctx.arc(x, y, r * g, 0, 6.2832);
+  if (voll) { ctx.fillStyle = p.def.color; ctx.fill(); } else { ctx.strokeStyle = TH.dot; ctx.lineWidth = 1.5; ctx.stroke(); }
+  if (g === 1) return;
+  const u = clamp((uhr - schau[p.i].punkt) / 0.6, 0, 1);
+  ctx.save(); ctx.globalAlpha *= 1 - u; ctx.strokeStyle = p.def.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 14 * u, 0, 6.2832); ctx.stroke(); ctx.restore();
+}
+// Abschuss: kurzer Lichtring, dazu ein Trefferkreuz, wenn es der eigene Schuss war
+function drawTreffer() {
+  if (!bewegt) return;
+  for (const t of treffer) {
+    const u = (uhr - t.t) / 0.3, v = (uhr - t.t) / 0.42;
+    ctx.save();
+    if (u < 1) { ctx.globalAlpha = (1 - u) ** 2 * 0.85; ctx.strokeStyle = themeName === 'dark' ? '#FFFFFF' : t.farbe; ctx.lineWidth = 9 * (1 - u) + 1; ctx.beginPath(); ctx.arc(t.x, t.y, 12 + 38 * (1 - (1 - u) ** 3), 0, 6.2832); ctx.stroke(); }
+    if (t.mein && v < 1) {
+      const a = 15 + 7 * feder(uhr - t.t, 26, 0.55);
+      ctx.globalAlpha = Math.min(1, (1 - v) * 2.5); ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.beginPath();
+      for (const [x, y] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { ctx.moveTo(t.x + x * (a - 6), t.y + y * (a - 6)); ctx.lineTo(t.x + x * (a + 2), t.y + y * (a + 2)); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+// Krone und Fahnen fliegen zum neuen Träger, statt zu springen: merkt sich den Abstand zum alten Ort und baut ihn ab
+const flug = {};
+function flugOrt(name, wer, x, y) {
+  const f = flug[name], alt = f && f.runde === round && uhr - f.uhr < 0.3 ? f : null, n = flug[name] = { wer, runde: round, uhr, dx: 0, dy: 0 };
+  if (alt && bewegt) {
+    if (alt.wer !== wer) { n.dx = alt.x - x; n.dy = alt.y - y; } else { const k = Math.exp(-(uhr - alt.uhr) / 0.09); n.dx = alt.dx * k; n.dy = alt.dy * k; }
+  }
+  n.x = x + n.dx; n.y = y + n.dy;
+  return n;
+}
+
 // ================== Zeichnen ==================
 // Das Canvas skaliert mit dem Fenster (K); Text soll auf dem Bildschirm nie unter 11 px fallen
 const MIN_TEXT_PX = 11;
@@ -2709,7 +2916,14 @@ function text(t, x, y, size, color, weight = 500, align = 'center', font = UI) {
 }
 // Große Momente (Ansagen, Siegername): fette Systemschrift wie ein Large Title
 function display(t, x, y, size, color, align = 'center') { text(t, x, y, size, color, 700, align, UI); }
-function textW(t, size, weight = 500, font = UI) { ctx.font = fontStr(size, weight, font); return ctx.measureText(t).width; }
+// Breiten bleiben gemerkt: Kopfzeile und Menü fragen in jedem Bild nach denselben
+const breiten = new Map();
+function textW(t, size, weight = 500, font = UI) {
+  const f = fontStr(size, weight, font), k = f + '|' + t;
+  let w = breiten.get(k);
+  if (w === undefined) { ctx.font = f; w = ctx.measureText(t).width; if (breiten.size > 1500) breiten.clear(); breiten.set(k, w); }
+  return w;
+}
 // ---- Apfel: Flächen, Glas, Häkchen ----
 // Schatten zählen auf der Zeichenfläche in Bildpunkten, nicht in Spielkoordinaten: px rechnet um
 const px = v => v * kz() * DPR;
@@ -2754,23 +2968,27 @@ function panzerBild(def) {
   return im.complete && im.naturalWidth ? [im, ...PANZER_BILD[k]] : null;
 }
 if (DEMO_URL) for (const k in PANZER_BILD) panzerBilder[k] = Object.assign(new Image(), { src: 'bilder/panzer-' + k + '.png' });   // gleich vorladen
-function tankSprite(p) {
+// Nummer aufrecht auf dem Turm, um (0, 0); im kleinen Maßstab (Zuschauer im Battle Royale) in Mindestgröße, dann ohne Stempel
+function nummer(p) {
+  const malen = () => { ctx.fillStyle = p.def.ink; ctx.beginPath(); ctx.arc(0, 0, 8, 0, 6.2832); ctx.fill(); text(String(p.num), 0, 0.5, 12, TH.turm, 700, 'center', MONO); };
+  if (lebt && 12 * kz() >= MIN_TEXT_PX) stempel('nr' + p.num + p.def.ink, 18, 0, 0, 1, malen); else malen();
+}
+function tankSprite(p, ruck = 0) {
   const b = panzerBild(p.def);
   if (!b) return false;
   const [im, px, py] = b, s = 32 / 112, c = ctx;
-  c.drawImage(im, -px * s, -py * s, im.naturalWidth * s, im.naturalHeight * s);
+  c.drawImage(im, -px * s - ruck * 0.6, -py * s, im.naturalWidth * s, im.naturalHeight * s);
   if (p.weapon) {   // aufgenommene Waffe: Farbkappe vorn am Rohr
     c.fillStyle = PUPS[p.weapon].color; c.strokeStyle = INK; c.lineWidth = 1.2;
     c.beginPath(); c.roundRect(19, -4, 8, 8, 1.5); c.fill(); c.stroke();
   }
   if (p.num && players.length > 2) {   // ab 3 Panzern: Nummer aufrecht auf dem Turm
-    c.save(); c.rotate(-(p.a || 0)); c.fillStyle = p.def.ink; c.beginPath(); c.arc(0, 0, 8, 0, 6.2832); c.fill();
-    text(String(p.num), 0, 0.5, 12, TH.turm, 700, 'center', MONO); c.restore();
+    c.save(); c.rotate(-(p.a || 0)); nummer(p); c.restore();
   }
   return true;
 }
-function tankBody(p) {
-  if (demo && tankSprite(p)) return;
+function tankBody(p, ruck = 0) {
+  if (demo && tankSprite(p, ruck)) return;
   const c = ctx;
   // Ketten
   c.fillStyle = TH.kette;
@@ -2782,13 +3000,12 @@ function tankBody(p) {
   }
   // Wanne, Rohr, Turm
   c.fillStyle = p.def.color; c.beginPath(); c.roundRect(-14, -9, 28, 18, 3); c.fill();
-  c.fillStyle = p.flash > 0 ? p.def.color : TH.kette; c.fillRect(4, -2.5, 21, 5);
-  if (p.weapon) { c.fillStyle = PUPS[p.weapon].color; c.fillRect(19, -3.5, 7, 7); }
+  c.fillStyle = p.flash > 0 ? p.def.color : TH.kette; c.fillRect(4 - ruck, -2.5, 21, 5);
+  if (p.weapon) { c.fillStyle = PUPS[p.weapon].color; c.fillRect(19 - ruck, -3.5, 7, 7); }
   c.fillStyle = p.def.ink; c.beginPath(); c.arc(0, 0, 8, 0, 6.2832); c.fill();
   c.fillStyle = TH.turm; c.beginPath(); c.arc(0, 0, 3, 0, 6.2832); c.fill();
   if (p.num && players.length > 2) { // ab 3 Panzern: Nummer aufrecht auf dem Turm (hilft, ähnliche Farben zu unterscheiden)
-    c.save(); c.rotate(-(p.a || 0)); c.fillStyle = p.def.ink; c.beginPath(); c.arc(0, 0, 8, 0, 6.2832); c.fill();
-    text(String(p.num), 0, 0.5, 12, TH.turm, 700, 'center', MONO); c.restore();
+    c.save(); c.rotate(-(p.a || 0)); nummer(p); c.restore();
   }
 }
 // Wer schaut auf diesen Bildschirm? Online der eigene Panzer (Host 0, Gäste ihr Platz), lokal nur, wenn genau ein Mensch spielt; sonst -1
@@ -2811,6 +3028,9 @@ function drawTank(p) {
   const base = (ghost ? ghostAlpha(p) : 1)
     * (p.protT > 0 && Math.sin(time * 30) > 0 ? 0.35 : 1); // Schutz nach dem Wiedereinstieg blinkt
   ctx.save(); ctx.globalAlpha = base;
+  // frisch eingestiegen: federt auf; beim Schuss zuckt das Rohr zurück
+  const sch = bewegt ? schau[p.i] : null, auf = sch && uhr - sch.da < 0.6 ? 0.3 + 0.7 * feder(uhr - sch.da, 19, 0.55) : 1, ruck = sch ? 5 * Math.max(0, 1 - (uhr - sch.schuss) / 0.14) : 0;
+  if (auf !== 1) { ctx.translate(p.x, p.y); ctx.scale(auf, auf); ctx.translate(-p.x, -p.y); }
   // Schatten: die Figur steht auf dem Boden (nicht unter dem Buntstift-Panzer der Demo, der hat keine harte Kante)
   if (!demo || !panzerBild(p.def)) { ctx.save(); ctx.translate(p.x + 2, p.y + 3); ctx.rotate(p.a); ctx.fillStyle = SHADOW;
   ctx.beginPath(); ctx.roundRect(-17, -15, 34, 30, 4); ctx.rect(4, -2.5, 21, 5); ctx.fill(); ctx.restore(); }
@@ -2828,7 +3048,7 @@ function drawTank(p) {
     ctx.restore();
   }
   ctx.rotate(p.a);
-  tankBody(p);
+  tankBody(p, ruck);
   ctx.restore();
   // Verwirrung: kreisende Punkte über dem Panzer
   if (p.confT > 0 && !(ghost && !ghostAlpha(p))) {
@@ -2900,11 +3120,24 @@ function pupToken(type, x, y, size = 28, alpha = 1) {
   ctx.restore();
   drawPupIcon(type, x, y, size / 28, alpha);
 }
+// fertige Marke als Bild: der weiche Schatten und das Symbol sind je Bild zu teuer (Battle Royale: bis zu 18 Marken)
+function pupMarke(type, x, y, alpha, g) {
+  if (!lebt) { pupToken(type, x, y, 28, alpha); return; }
+  const a0 = ctx.globalAlpha;
+  ctx.globalAlpha = a0 * alpha; stempel('pup' + type, 44, x, y, g, () => pupToken(type, 0, 0, 28)); ctx.globalAlpha = a0;
+}
 function drawPups() {
   for (const u of pups) {
-    const left = u.life - u.age;
-    const alpha = left < 3 ? (Math.sin(time * 20) > 0 ? 1 : 0.35) : Math.min(1, u.age * 4);
-    pupToken(u.type, u.x, u.y, 28, alpha);
+    if (!sichtbar(u.x, u.y)) continue;
+    // erscheint federnd, wird kurz vor dem Verschwinden blasser und wieder kräftig und zieht sich dann zusammen
+    const left = u.life - u.age, e = bewegt ? pupSchau.get(u.x + '|' + u.y + '|' + u.type) : null;
+    const alpha = left < 3 ? 0.7 + 0.3 * Math.cos((3 - left) * (left < 1.5 ? 14 : 9)) : Math.min(1, u.age * 4);
+    const g = !bewegt ? 1 : left < 0.25 ? Math.max(0.01, left / 0.25) : e ? 0.2 + 0.8 * feder(uhr - e.da, 17, 0.5) : 1;
+    pupMarke(u.type, u.x, u.y, alpha, g);
+  }
+  if (bewegt) for (const e of pupWeg) {   // eingesammelt: in den Panzer hinein
+    const u = clamp((uhr - e.t) / 0.24, 0, 1), v = u * u;
+    pupMarke(e.type, e.x + (e.zu.x - e.x) * v, e.y + (e.zu.y - e.y) * v, 1 - v, 1.15 - 0.85 * u);
   }
 }
 function drawMines() {
@@ -3010,6 +3243,7 @@ function drawLaserAim() {
 function drawFx() {
   ctx.save();
   for (const q of parts) {
+    if (!sichtbar(q.x, q.y, 20)) continue;
     ctx.globalAlpha = Math.max(0, q.life / q.max);
     ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x, q.y, q.size / 2, 0, 6.2832); ctx.fill();
   }
@@ -3020,7 +3254,7 @@ function drawFx() {
   ctx.restore();
   for (const f of floats) {
     ctx.save(); ctx.globalAlpha = Math.min(1, f.life * 2);
-    text(f.text, f.x, f.y, 14, f.color, 600); ctx.restore();
+    gross(f.x, f.y, bewegt && f.life > 0.8 ? 0.5 + 0.5 * feder(1.2 - f.life, 22, 0.5) : 1, () => text(f.text, f.x, f.y, 14, f.color, 600)); ctx.restore();
   }
 }
 // Kopfzeile ab 3 Panzern: ein Glas-Feld je Panzer in einer Reihe (y 4 bis 74, „zurück in“ y 66), Mitteltext darunter (y 84)
@@ -3043,19 +3277,15 @@ function drawHudMulti() {
     if (wartet && !eng) text('zurück in ' + p.respawnT.toFixed(1) + ' s', x0 + 6, 66, 11, TEXT2, 500, 'left');
     if (p.alive && p.weapon) {
       if (p.ammo > 1) text('×' + p.ammo, right, 22, 12, PUPS[p.weapon].ink, 600, 'right');
-      drawPupIcon(p.weapon, right - (p.ammo > 1 ? textW('×' + p.ammo, 12, 600) + 12 : 8), 22, 0.8);
+      drawPupIcon(p.weapon, right - (p.ammo > 1 ? textW('×' + p.ammo, 12, 600) + 12 : 8), 22, 0.8 * waffePlopp(p));
     }
     // Punkte: Kreise bis Ziel 10, darüber eine Zahl
     let ex = x0 + 6;
     if (dots) {
-      for (let k = 0; k < target; k++) {
-        ctx.beginPath(); ctx.arc(x0 + 10 + k * 13, 48, 4.5, 0, 6.2832);
-        if (k < p.score) { ctx.fillStyle = p.def.color; ctx.fill(); }
-        else { ctx.strokeStyle = TH.dot; ctx.lineWidth = 1.5; ctx.stroke(); }
-      }
+      for (let k = 0; k < target; k++) punktKreis(p, k, x0 + 10 + k * 13, 48, 4.5);
       ex = x0 + 10 + target * 13 + 4;
     } else {
-      text(String(p.score), x0 + 6, 48, 18, p.def.ink, 700, 'left', MONO);
+      gross(x0 + 12, 48, punktPlopp(p, 0.45), () => text(String(p.score), x0 + 6, 48, 18, p.def.ink, 700, 'left', MONO));
       text('/ ' + target, x0 + 10 + textW(String(p.score), 18, 700, MONO), 49, 12, MUTED, 500, 'left');
       ex = x0 + 62 + textW(String(p.score), 18, 700, MONO);
     }
@@ -3091,15 +3321,13 @@ function drawHudTeams() {
     const nw = textW(name, 20, 600) + 16;
     if (dots) {
       for (let k = 0; k < target; k++) {
-        const px = left ? x0 + nw + 6 + k * 13 : x1 - nw - 6 - k * 13;
-        ctx.beginPath(); ctx.arc(px, 21, 4.5, 0, 6.2832);
-        if (k < cap.score) { ctx.fillStyle = d.color; ctx.fill(); }
-        else { ctx.strokeStyle = TH.dot; ctx.lineWidth = 1.5; ctx.stroke(); }
+        punktKreis(cap, k, left ? x0 + nw + 6 + k * 13 : x1 - nw - 6 - k * 13, 21, 4.5);
       }
     } else {
       const sc = String(cap.score), sw = textW(sc, 20, 700, MONO), tt = '/ ' + target;
-      if (left) { text(sc, x0 + nw, 21, 20, d.ink, 700, 'left', MONO); text(tt, x0 + nw + sw + 6, 22, 12, MUTED, 500, 'left'); }
-      else { text(sc, x1 - nw, 21, 20, d.ink, 700, 'right', MONO); text(tt, x1 - nw - sw - 6, 22, 12, MUTED, 500, 'right'); }
+      const g = punktPlopp(cap, 0.4);
+      if (left) { gross(x0 + nw + sw / 2, 21, g, () => text(sc, x0 + nw, 21, 20, d.ink, 700, 'left', MONO)); text(tt, x0 + nw + sw + 6, 22, 12, MUTED, 500, 'left'); }
+      else { gross(x1 - nw - sw / 2, 21, g, () => text(sc, x1 - nw, 21, 20, d.ink, 700, 'right', MONO)); text(tt, x1 - nw - sw - 6, 22, 12, MUTED, 500, 'right'); }
     }
     const cw = BW / mem.length;
     mem.forEach((p, k) => {
@@ -3115,7 +3343,7 @@ function drawHudTeams() {
       if (!dead) {
         if (p.weapon) {
           if (p.ammo > 1) text('×' + p.ammo, right, 47, 12, PUPS[p.weapon].ink, 600, 'right');
-          drawPupIcon(p.weapon, right - (p.ammo > 1 ? textW('×' + p.ammo, 12, 600) + 12 : 8), 47, 0.8);
+          drawPupIcon(p.weapon, right - (p.ammo > 1 ? textW('×' + p.ammo, 12, 600) + 12 : 8), 47, 0.8 * waffePlopp(p));
         }
         let ex = cx + 8;
         for (const [kk, f] of [['shield', 'shieldT'], ['speed', 'speedT'], ['ghost', 'ghostT'], ['confuse', 'confT'], ['visier', 'visT'], ['klon', 'cloneT']])
@@ -3138,7 +3366,7 @@ function drawHudHoch() {
     const y = top + z * (rh + 6), kopf = teamMode ? 58 : 0;
     if (teamMode) {   // Teampunkte (Kapitän) vorn
       const c = captain(ps[0].team); glas(L, y, kopf - 6, rh, rh / 2);
-      textFit(c.score + '/' + target, L + (kopf - 6) / 2, y + rh / 2 + 0.5, 15, c.def.ink, 700, 'center', MONO, kopf - 14);
+      gross(L + (kopf - 6) / 2, y + rh / 2, punktPlopp(c, 0.3), () => textFit(c.score + '/' + target, L + (kopf - 6) / 2, y + rh / 2 + 0.5, 15, c.def.ink, 700, 'center', MONO, kopf - 14));
     }
     const bw = (B - kopf + 6) / ps.length;
     ps.forEach((p, i) => {
@@ -3154,8 +3382,8 @@ function drawHudHoch() {
       text(String(p.num), x + 17, cy + 0.5, 12, SHEET, 700, 'center', MONO);
       const pw = punkte ? textW(punkte, 15, 700, MONO) + 6 : 0, warten = !p.alive && p.respawnT > 0;
       if (frei(punkte) >= 24) textFit(warten ? Math.ceil(p.respawnT) + ' s' : p.def.name, x + 32, cy + 0.5, 13, p.def.ink, 600, 'left', UI, frei(punkte));
-      if (waffe) drawPupIcon(p.weapon, x + w - 12 - pw - 10, cy, 0.8);
-      if (punkte) text(punkte, x + w - 12, cy + 0.5, 15, INK, 700, 'right', MONO);
+      if (waffe) drawPupIcon(p.weapon, x + w - 12 - pw - 10, cy, 0.8 * waffePlopp(p));
+      if (punkte) gross(x + w - 6 - pw / 2, cy, punktPlopp(p, 0.5), () => text(punkte, x + w - 12, cy + 0.5, 15, INK, 700, 'right', MONO));
       ctx.restore();
     });
   });
@@ -3225,13 +3453,10 @@ function drawHud() {
     // links: Name, dann Punkte nach rechts; rechts gespiegelt (Punkte füllen sich vom Namen nach außen)
     textFit(p.def.name, left ? x + 20 : x + w - 20, cy + 0.5, 17, p.def.ink, 600, al, UI, nw);
     const p0 = left ? x + 20 + nw + 14 : x + w - 20 - nw - 14;   // Beginn der Punkte (innen am Namen)
-    if (dots) for (let k = 0; k < target; k++) {
-      ctx.beginPath(); ctx.arc(p0 + dir * (5 + k * sp), cy, 5, 0, 6.2832);
-      if (k < p.score) { ctx.fillStyle = p.def.color; ctx.fill(); }
-      else { ctx.strokeStyle = TH.dot; ctx.lineWidth = 1.5; ctx.stroke(); }
-    } else {
+    if (dots) for (let k = 0; k < target; k++) punktKreis(p, k, p0 + dir * (5 + k * sp), cy, 5);
+    else {
       const sw = textW(sc, 20, 700, MONO), z0 = left ? p0 : p0 - pw;   // auch rechts in Lesereihenfolge „9 / 30“
-      text(sc, z0, cy + 0.5, 20, p.def.ink, 700, 'left', MONO);
+      gross(z0 + sw / 2, cy, punktPlopp(p, 0.4), () => text(sc, z0, cy + 0.5, 20, p.def.ink, 700, 'left', MONO));
       text(tt, z0 + sw + 6, cy + 1, 13, TEXT2, 500, 'left');
     }
     const ry = zwei ? cy + rh / 2 + 4 + ch / 2 : cy;
@@ -3239,7 +3464,7 @@ function drawHud() {
     for (const [type, label] of st) {
       const cw = kurz ? ch : textW(label, 13, 500) + 40, bx = left ? ox : ox - cw;
       glas(bx, ry - ch / 2, cw, ch, ch / 2);
-      drawPupIcon(type, kurz ? bx + cw / 2 : bx + 16, ry, 0.72);
+      drawPupIcon(type, kurz ? bx + cw / 2 : bx + 16, ry, 0.72 * (type === p.weapon ? waffePlopp(p) : 1));
       if (!kurz) text(label, bx + 28, ry + 0.5, 13, PUPS[type].ink, 500, 'left');
       ox += dir * (cw + 8);
     }
@@ -3255,10 +3480,18 @@ function drawSturm() {
   ctx.beginPath(); ctx.rect(OX, OY, COLS * CS, ROWS * CS); ctx.rect(x0, y0, x1 - x0, y1 - y0);
   ctx.fillStyle = TH.bad; ctx.globalAlpha = 0.2; ctx.fill('evenodd');
   ctx.globalAlpha = 0.9; ctx.strokeStyle = TH.bad; ctx.lineWidth = 3 / kamera.z;
-  if (x0 > OX || y0 > OY || x1 < OX + COLS * CS || y1 < OY + ROWS * CS) ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  if (x0 > OX || y0 > OY || x1 < OX + COLS * CS || y1 < OY + ROWS * CS) {
+    if (sturm.zieht && bewegt) {   // der Rand kommt: er glüht nach außen und atmet
+      ctx.save(); ctx.lineWidth = 16 / kamera.z; ctx.globalAlpha = 0.2 + 0.12 * Math.sin(uhr * 5); ctx.strokeRect(x0 - 8, y0 - 8, x1 - x0 + 16, y1 - y0 + 16); ctx.restore();
+    }
+    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  }
   if (sturm.stufe < STURM_STUFEN.length) {
     ctx.strokeStyle = AF.blau; ctx.lineWidth = 2.5 / kamera.z; ctx.setLineDash([12 / kamera.z, 9 / kamera.z]);
-    ctx.strokeRect(z[0], z[1], z[2] - z[0], z[3] - z[1]);
+    // ein neues Ziel zieht sich vom jetzigen Rand auf seinen Platz zusammen, danach wandern die Striche langsam
+    const k = bewegt ? feder(uhr - royalSchau.zt, 9, 0.9) : 1, v = i => sturm.ist[i] + (z[i] - sturm.ist[i]) * k;
+    if (bewegt) ctx.lineDashOffset = -uhr * 14 / kamera.z;
+    ctx.strokeRect(v(0), v(1), v(2) - v(0), v(3) - v(1));
   }
   ctx.restore();
 }
@@ -3277,8 +3510,26 @@ function sturmText() {
   if (sturm.stufe >= STURM_STUFEN.length) return 'Keine Zone mehr';
   return sturm.zieht ? 'Die Zone schrumpft' : 'Zone schrumpft in ' + Math.max(0, Math.ceil(sturm.t)) + ' s';
 }
+let karteSpaeter = null;
+// Kopfzeile aus der Ebene: neu gezeichnet nur, wenn sich etwas darin ändert. Die Minikarte bewegt sich dauernd und kommt darüber
+function kopfSchluessel() {
+  const c = aiCtl.find(Boolean);
+  let s = modeKey + round + '|' + target + curMap + demo + teamMode + state + showTimeLapse() + crownInfo() + (c ? c.lvl : '') + viewerIdx() + (net && net.connected ? net.role + Math.round(net.ping) : '');
+  for (const p of royale() ? meinePlaetze().map(i => players[i]).filter(Boolean) : players) {
+    s += '|' + p.def.name + p.def.ink + p.score + ',' + (p.kills || 0) + (p.alive ? '+' : p.respawnT > 0 ? p.respawnT.toFixed(1) : '-') + (p.weapon || '') + p.ammo;
+    for (const [k, f] of STATUS_T) if (p[f] > 0) s += k + Math.ceil(p[f]);
+  }
+  return royale() ? s + uebrig() + players.length + sturmText() + (sturm && sturm.zieht) : s;
+}
+function drawKopf() {
+  if (!lebt || kopfBewegt()) { drawHud(); return; }
+  const karte = [], e = ebene('kopf', kopfSchluessel(), () => { karteSpaeter = karte; try { drawHud(); } finally { karteSpaeter = null; } }, (VY + (OY + 44) * K) * DPR);
+  if (karte.length || e.karteKey !== e.key) { e.karte = karte; e.karteKey = e.key; }
+  for (const k of e.karte) { ctx.save(); ctx.setTransform(k.m); KZ = k.kz; drawMinikarte(k.x, k.y, k.w, k.r); KZ = 0; ctx.restore(); }
+}
 // Minikarte: Zone, nächstes Ziel, sichtbarer Ausschnitt und die eigenen Panzer (Gegner nicht)
 function drawMinikarte(x, y, w, r = 8) {
+  if (karteSpaeter) { karteSpaeter.push({ x, y, w, r, kz: KZ, m: ctx.getTransform() }); return; }
   const u = w / (COLS * CS), h = ROWS * CS * u, X = v => x + (v - OX) * u, Y = v => y + (v - OY) * u;
   ctx.save(); kapsel(x, y, w, h, r); ctx.clip();
   ctx.fillStyle = TH.bad; ctx.globalAlpha = 0.35; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1;
@@ -3303,7 +3554,7 @@ function drawHudRoyale() {
   const t1 = 'Noch ' + uebrig() + ' von ' + players.length, t2 = sturmText() + (net && net.connected ? ' · ' + Math.round(net.ping) + ' ms' : '');
   const l1 = fs(20) * 1.2, l2 = fs(13) * 1.2, bw = Math.max(textW(t1, 20, 700), textW('Zone schrumpft in 16 s', 13, 500), textW(t2, 13, 500)) + 44, bh = l1 + l2 + 12, by = Math.max(2, 37 - bh / 2);
   glas(W / 2 - bw / 2, by, bw, bh, 24);
-  text(t1, W / 2, by + 6 + l1 / 2, 20, INK, 700);
+  gross(W / 2, by + 6 + l1 / 2, plopp(royalSchau.t, 0.22), () => text(t1, W / 2, by + 6 + l1 / 2, 20, INK, 700));
   text(t2, W / 2, by + 6 + l1 + l2 / 2, 13, sturm && sturm.zieht ? TH.bad : TEXT2, 500);
   const rh = ich.length > 1 ? 34 : 44, platz = W / 2 - bw / 2 - 52;
   ich.forEach((p, j) => {
@@ -3315,8 +3566,8 @@ function drawHudRoyale() {
     ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(60, cy, 11, 0, 6.2832); ctx.fill();
     ctx.fillStyle = p.def.ink; ctx.beginPath(); ctx.arc(60, cy, 8, 0, 6.2832); ctx.fill();
     textFit(p.def.name, 78, cy + 0.5, 17, p.def.ink, 600, 'left', UI, nw);
-    text(sub, 78 + nw + 10, cy + 1, 13, TEXT2, 500, 'left');
-    st.forEach((k, i) => drawPupIcon(k, 78 + nw + 10 + sw + 18 + i * 24, cy, 0.8));
+    gross(78 + nw + 10 + sw / 2, cy, killPlopp(p), () => text(sub, 78 + nw + 10, cy + 1, 13, TEXT2, 500, 'left'));
+    st.forEach((k, i) => drawPupIcon(k, 78 + nw + 10 + sw + 18 + i * 24, cy, 0.8 * (k === p.weapon ? waffePlopp(p) : 1)));
     ctx.restore();
   });
   drawMinikarte(W - 40 - 148, 2, 148);
@@ -3328,7 +3579,7 @@ function drawRoyaleHoch() {
   if (top < 60 + sicher.o) return false;
   ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); KZ = 1;
   const L = 12 + sicher.l, R = innerWidth - 12 - sicher.r, mw = 124, B = R - L - mw - 10, ich = meinePlaetze().map(i => players[i]).filter(Boolean).slice(0, 2);
-  textFit('Noch ' + uebrig() + ' von ' + players.length, L + 4, top + 11, 19, INK, 700, 'left', UI, B);
+  gross(L + 60, top + 11, plopp(royalSchau.t, 0.18), () => textFit('Noch ' + uebrig() + ' von ' + players.length, L + 4, top + 11, 19, INK, 700, 'left', UI, B));
   textFit(sturmText(), L + 4, top + 32, 14, sturm && sturm.zieht ? TH.bad : TEXT2, 500, 'left', UI, B);
   let x = L + 4;
   for (const p of ich) {
@@ -3336,7 +3587,7 @@ function drawRoyaleHoch() {
     ctx.save(); if (!p.alive) ctx.globalAlpha = 0.5;
     ctx.fillStyle = p.def.color; ctx.beginPath(); ctx.arc(x + 6, top + 53, 6, 0, 6.2832); ctx.fill();
     const t = ich.length > 1 ? p.def.name : abschuesse(p.kills || 0), tw = Math.min(textW(t, 13, 600), B / ich.length - 24);
-    textFit(t, x + 18, top + 53.5, 13, p.def.ink, 600, 'left', UI, tw); x += 18 + tw + 14;
+    gross(x + 18 + tw / 2, top + 53.5, killPlopp(p), () => textFit(t, x + 18, top + 53.5, 13, p.def.ink, 600, 'left', UI, tw)); x += 18 + tw + 14;
     for (const k of st) if (x + 18 < Math.min(L + B, bis)) { drawPupIcon(k, x + 4, top + 53, 0.72); x += 22; }
     ctx.restore(); x += 4;
   }
@@ -3638,6 +3889,7 @@ function drawMenu() {
   const spurH = 188, hS = 92 + 2 * spurH + 16 + 56;
   const h = menu === 'controls' ? 392 : menu === 'spuren' ? hS : hP, L = W / 2 - 416, top = menu === 'controls' ? 164 : (H - h) / 2, w = 832;
   hot(0, 0, W, H, 'Close');
+  ctx.save(); hereinfedern();
   sheetGlas(L, top, w, h);
   hotspots.unshift({ x: L, y: top, w, h, code: 'Noop' });
   display(MENU_TITEL[menu], L + 32, top + 46, 28, INK, 'left');
@@ -3671,10 +3923,10 @@ function drawMenu() {
     });
     text('Waffen gelten für ein paar Schüsse, Effekte für ein paar Sekunden. Sie erscheinen zufällig auf dem Feld.', W / 2, top + h - 32, 13, TEXT2);
   }
+  ctx.restore();
 }
 // ================== Hauptmenü: Gefechtsplan ==================
 // Drei nummerierte Schritte – wer spielt, was, wo – mit allen Möglichkeiten auf einen Blick (drawPlan weiter unten).
-const REDUCED_MOTION = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
 const MENU_OPTS = [
   { label: 'Zu zweit', sub: () => Finger.aktiv() ? 'an einem Gerät' : 'an einer Tastatur' },
   { label: 'Gegen den Computer', sub: () => 'Stufe: ' + AI_LEVELS[aiLevel].name },
@@ -3698,9 +3950,10 @@ function titleOverlays() {
   if (net && net.role === 'client' && net.connected) {
     hotspots = [];
     abdunkeln();
+    ctx.save(); hereinfedern();
     sheetGlas(W / 2 - 220, H / 2 - 90, 440, 180);
     display('Verbunden', W / 2, H / 2 - 18, 40, GO);
-    text('Warte auf den Host…', W / 2, H / 2 + 30, 17, TEXT2, 400);
+    text('Warte auf den Host…', W / 2, H / 2 + 30, 17, TEXT2, 400); ctx.restore();
   }
 }
 // ---- Gefechtsplan: Bausteine und Zeichnung ----
@@ -3724,39 +3977,60 @@ const PLAN_MAPS = (() => {
     random: maze.filter((s, i) => i % 2),
   };
 })();
-// Demo: Bewegung der Kacheln: Aufploppen beim Öffnen des Menüs (je Reihe gestaffelt), kurzes Wackeln beim Draufzeigen,
-// Eindrücken beim Klick – wie plan.css auf den anderen Seiten, alles unter 400 ms
+// Bewegung der Kacheln: beim Öffnen des Menüs kommen sie nacheinander (je Reihe gestaffelt), beim Drücken geben sie nach,
+// Ring und Häkchen gleiten zur neuen Wahl. In der Demo wackeln sie beim Draufzeigen kurz. Alles unter 450 ms
 let pressCode = null;
-const planAnim = { open: -1, seen: -1, hov: null, hovT: 0 };
+const planAnim = { open: -9, hov: null, hovT: 0 };   // open: Beginn des Öffnens (szenenwechsel)
 function planBegin() {
-  if (time - planAnim.seen > 0.25) planAnim.open = time;   // Menü war nicht zu sehen: neu aufploppen
-  planAnim.seen = time;
-  if (hoverCode !== planAnim.hov) { planAnim.hov = hoverCode; planAnim.hovT = time; }
+  if (hoverCode !== planAnim.hov) { planAnim.hov = hoverCode; planAnim.hovT = uhr; if (demo) laeuft(0.35); }
 }
+// Drücken: Code → wie tief (0…1). Ein kurzer Tipp soll auch zu sehen sein, darum beginnt es gleich halb
+const druck = new Map();
+function druecken(code) { pressCode = code; if (code) druck.set(code, Math.max(druck.get(code) || 0, 0.6)); }
+function druckSync(dt) {
+  if (pressCode && hochGewischt) pressCode = null;   // es wird gescrollt, nicht gedrückt
+  for (const [c, v] of druck) {
+    const n = Apfel.weich(v, c === pressCode ? 1 : 0, dt, c === pressCode ? 0.04 : 0.09);
+    if (c !== pressCode && n < 0.01) druck.delete(c); else druck.set(c, n);
+    if (n !== v) laeuft(0.05);
+  }
+}
+// Etwas gleitet von einem Rechteck zum nächsten, sobald sich id ändert; ändert sich nur die Lage (Fenster, Umbruch), springt es mit
+const gleiter = {};
+function gleite(name, id, r) {
+  const lage = K + '|' + innerWidth + '|' + planHoch();
+  let g = gleiter[name];
+  if (!g || g.lage !== lage || !bewegt) g = gleiter[name] = { id, lage, von: r, ziel: r, seit: -9 };
+  if (g.id !== id) { g.von = gleitOrt(g); g.id = id; g.seit = uhr; laeuft(0.55); }
+  g.ziel = r;
+  return gleitOrt(g);
+}
+function gleitOrt(g) { const k = feder(uhr - g.seit, 19, 0.78); return k === 1 ? g.ziel : g.ziel.map((z, i) => g.von[i] + (z - g.von[i]) * k); }
+const planAuf = i => bewegt ? clamp((uhr - planAnim.open - 0.04 - i * 0.03) / 0.26, 0, 1) : 1;
 function planMove(code, i, cx, cy) {   // ctx.save() mit Verschiebung; der Aufrufer stellt mit ctx.restore() zurück
   ctx.save();
-  if (REDUCED_MOTION || !demo) return;   // nur in der Demo
-  let s = 1, r = 0, dy = 0;
-  const tp = (time - planAnim.open - i * 0.03) / 0.22;
-  if (tp < 1) { const e = clamp(tp, 0, 1); s = 0.95 + 0.05 * (1 - (1 - e) ** 3); ctx.globalAlpha *= e; }
-  if (hoverCode === code) { const th = (time - planAnim.hovT) / 0.3; if (th < 1) r = -Math.sin(th * Math.PI * 2) * (1 - th) * 0.014; }
-  if (pressCode === code) { s *= 0.98; dy = 1; }
+  if (!bewegt) return;
+  let s = 1 - 0.035 * (druck.get(code) || 0), r = 0, dy = 0;
+  const e = planAuf(i);
+  if (e < 1) { const k = (1 - e) ** 3; s *= 1 - 0.05 * k; dy = 14 * k; ctx.globalAlpha *= e; }
+  if (demo && hoverCode === code) { const th = (uhr - planAnim.hovT) / 0.3; if (th < 1) r = -Math.sin(th * Math.PI * 2) * (1 - th) * 0.014; }
+  if (s === 1 && !r && !dy) return;
   ctx.translate(cx, cy + dy); ctx.rotate(r); ctx.scale(s, s); ctx.translate(-cx, -cy);
 }
-// wann zuletzt gewählt (je Gruppe): das Häkchen ploppt dann neu auf, egal ob per Klick, Taste oder Modus-Regel
-const planSeen = { art: -1, mode: '', map: '' }, planPick = { art: 0, mode: 0, map: 0 };
-function planTrack(group, v) { if (planSeen[group] !== v) { planSeen[group] = v; planPick[group] = time; } }
 // Kachel: Fläche ohne Rand, Radius 22; beim Draufzeigen etwas abgesetzt (wie apfel.css .plan-tile)
 function planTile(x, y, w, h, code, on) {
   const hov = hoverCode === code && !on;
   flaeche(x, y, w, h, 22, hov ? (themeName === 'dark' ? '#2A2A2C' : '#F7F7F7') : SHEET);
 }
-// Wahl: blauer Ring innen (2,5) und Häkchen-Abzeichen oben rechts, das kurz aufploppt (Feder, 0,4 s)
-function planWahl(x, y, w, h, group) {
+// Wahl: blauer Ring innen (2,5) und Häkchen-Abzeichen oben rechts. Nach den Kacheln einer Gruppe gezeichnet, beides gleitet zur
+// neuen Wahl (Feder), egal ob per Klick, Taste oder Modus-Regel. r: Rechteck der gewählten Kachel, i: ihre Nummer, oben: gescrollt um
+function planWahl(group, code, r, i, oben = 0) {
+  if (!r) return;
+  const [x, y0, w, h] = gleite(group, code, [r[0], r[1] + oben, r[2], r[3]]), y = y0 - oben;
+  planMove(code, i, r[0] + r[2] / 2, r[1] + r[3] / 2);   // gibt mit der Kachel nach
   kapsel(x + 1.25, y + 1.25, w - 2.5, h - 2.5, 22 - 1.25); ctx.strokeStyle = AF.blau; ctx.lineWidth = 2.5; ctx.stroke();
-  const t = REDUCED_MOTION ? 1 : clamp((time - planPick[group]) / 0.4, 0, 1), s = t >= 1 ? 1 : 0.4 + 0.6 * (1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2);
-  ctx.save(); ctx.globalAlpha *= Math.min(1, t * 2.5);
-  ctx.translate(x + w - 21, y + 21); ctx.scale(s, s); hakenAbzeichen(0, 0, 11); ctx.restore();
+  gross(x + w - 21, y + 21, plopp(gleiter[group].seit, 0.35, 0.45), () => hakenAbzeichen(x + w - 21, y + 21, 11));
+  ctx.restore();
 }
 // Segmented Control in Kapselform: graue Spur, die Wahl als weiße (dunkel graue) Kapsel mit weichem Schatten.
 // items: [{ label, on, code, off }]; gibt die Breite zurück. Jedes Segment ist eine eigene Klickfläche.
@@ -3767,13 +4041,17 @@ function planSegment(x, y, items, h = 32, size = 13, breit = 0) {
   const total = ws.reduce((a, b) => a + b, 0) + 4;
   kapsel(x, y - h / 2, total, h, h / 2); ctx.fillStyle = AF.fuell3; ctx.fill();
   let sx = x + 2;
+  const wahl = items.findIndex(it => it.on);
+  if (wahl >= 0) {   // die Wahl gleitet zum neuen Segment
+    const vorher = ws.slice(0, wahl).reduce((a, b) => a + b, 0), [gx, gw] = gleite('seg' + items[0].code + items.length, items[wahl].code, [vorher, ws[wahl]]), sh = h - 4;
+    ctx.save(); if (items[wahl].off) ctx.globalAlpha *= 0.35;
+    ctx.shadowColor = 'rgba(0,0,0,0.12)'; ctx.shadowBlur = px(8); ctx.shadowOffsetY = px(3);
+    kapsel(sx + gx, y - h / 2 + 2, gw, sh, sh / 2); ctx.fillStyle = themeName === 'dark' ? '#636366' : '#FFFFFF'; ctx.fill(); ctx.restore();
+  }
   items.forEach((it, i) => {
     const w = ws[i], sy = y - h / 2 + 2, sh = h - 4, hov = hoverCode === it.code && !it.on && !it.off;
     ctx.save(); if (it.off) ctx.globalAlpha *= 0.35;
-    if (it.on) {
-      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.12)'; ctx.shadowBlur = px(8); ctx.shadowOffsetY = px(3);
-      kapsel(sx, sy, w, sh, sh / 2); ctx.fillStyle = themeName === 'dark' ? '#636366' : '#FFFFFF'; ctx.fill(); ctx.restore();
-    } else if (hov) { kapsel(sx, sy, w, sh, sh / 2); ctx.fillStyle = AF.fuell3; ctx.fill(); }
+    if (hov) { kapsel(sx, sy, w, sh, sh / 2); ctx.fillStyle = AF.fuell3; ctx.fill(); }
     text(it.label, sx + w / 2, y + 0.5, size, INK, it.on ? 600 : 500);
     ctx.restore();
     if (!it.off) hot(sx, sy, w, sh, it.code);
@@ -3838,10 +4116,27 @@ function textFit(t, x, y, size, color, weight, align, font, maxW) {
   if (w <= maxW) return text(t, x, y, size, color, weight, align, font);
   ctx.save(); ctx.translate(x, y); ctx.scale(maxW / w, 1); text(t, 0, 0, size, color, weight, align, font); ctx.restore();
 }
+// Steht das Menü still, dreht sich nur noch der Ring in Los (ruhtBild): dafür den Grund unter ihm aufheben, solange er noch frei ist
+const ringCv = document.createElement('canvas');
+let ringOrt = null;
+function ringMerken(x, y, r) {
+  ringOrt = null;
+  if (!bewegt || uhr < animBis || blende) return;
+  const m = ctx.getTransform(), k = m.a, l = Math.max(0, Math.floor(m.e + (x - r * 1.6) * k)), o = Math.max(0, Math.floor(m.f + (y - r * 2.35) * k)), w = Math.ceil(r * 3.2 * k), h = Math.ceil(r * 3.6 * k);
+  if (ringCv.width !== w || ringCv.height !== h) { ringCv.width = w; ringCv.height = h; }
+  ringCv.getContext('2d').drawImage(cv, l, o, w, h, 0, 0, w, h);
+  ringOrt = { x, y, r, m, l, o, seit: uhr };
+}
+function ringDrehen() {
+  if (!ringOrt || menu || uhr - ringOrt.seit < 0.03) return;   // eine Umdrehung in 9 s: 30 Bilder je Sekunde sind glatt genug
+  ringOrt.seit = uhr;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(ringCv, ringOrt.l, ringOrt.o);
+  ctx.setTransform(ringOrt.m); Apfel.ring(ctx, ringOrt.x, ringOrt.y, ringOrt.r, { symbol: 'spielen', dunkel: themeName === 'dark' }); ctx.restore();
+}
 // Blauer Los-Knopf: Kapsel 50 hoch, Lichtkante innen, Schatten in Blau; Druck = etwas kleiner
 function planGo(bx, cy, bw, label) {
   // Los wie in der Los-Leiste der anderen Seiten: Glas außen, Innenkapsel, links der Ringknauf (Apfel.ring), rechts der Text
-  const h = 56, y = cy - h / 2, hov = hoverCode === 'Go', s = pressCode === 'Go' ? 0.96 : 1;
+  const h = 56, y = cy - h / 2, hov = hoverCode === 'Go', s = bewegt ? 1 : pressCode === 'Go' ? 0.96 : 1;   // in Bewegung gibt planMove nach
   ctx.save(); ctx.translate(bx + bw / 2, cy); ctx.scale(s, s); ctx.translate(-bx - bw / 2, -cy);
   glas(bx, y, bw, h, h / 2);
   // Innenkapsel als getöntes Glas wie Los auf den anderen Seiten: Blau zu Indigo, Schein darunter, leuchtender Rand
@@ -3857,6 +4152,7 @@ function planGo(bx, cy, bw, label) {
   rand.addColorStop(1, dk ? 'rgba(100,170,255,0.8)' : 'rgba(0,122,255,0.5)');
   kapsel(ix + 0.6, iy + 0.6, iw - 1.2, ih - 1.2, ih / 2 - 0.6); ctx.lineWidth = 1.2; ctx.strokeStyle = rand; ctx.stroke();
   const r = ih / 2 - 1, rx = ix + 1 + r;
+  ringMerken(rx, cy, r);
   Apfel.ring(ctx, rx, cy, r, { symbol: 'spielen', dunkel: themeName === 'dark' });
   // Text mittig im Platz rechts vom Ring, ohne Tastenkappe
   text(label, (rx + r + ix + iw) / 2, cy + 0.5, 17, INK, 600, 'center');
@@ -3865,7 +4161,6 @@ function planGo(bx, cy, bw, label) {
 }
 function drawPlan() {
   planBegin();
-  planTrack('art', menuSel); planTrack('mode', modeKey); planTrack('map', mapKind);
   // Zurück, Demo, Steuerung und Power-ups liegen in der Leiste oben (DOM, #leiste), Ton daneben
   // Spieltitel als Large Title, darunter ein Satz in secondaryLabel
   text('Rikoschett', PLAN_X, 90, 34, INK, 700, 'left');
@@ -3889,9 +4184,9 @@ function drawPlan() {
       else { planSegment(x + 114, ay + 46, [0, 1].map(seg), 24, 11); planSegment(x + 114, ay + 72, [2, 3].map(seg), 24, 11); }
     } else textFit(o.sub(), x + 114, ay + 58, 13, TEXT2, 400, 'left', UI, room);
     hot(x, ay, aw, ah, 'Art' + i);
-    if (on) planWahl(x, ay, aw, ah, 'art');
     ctx.restore();
   });
+  planWahl('art', 'Art' + menuSel, [PLAN_X + menuSel * (aw + 16), ay, aw, ah], menuSel);
 
   // Was?
   planStep('Was?', 'Modus', 294);
@@ -3903,9 +4198,10 @@ function drawPlan() {
     planModeIcon(k, x + mw / 2, my + 27);
     textFit(MODES[k].name, x + mw / 2, my + 56, 15, INK, 600, 'center', UI, mw - 16);
     hot(x, my, mw, mh, 'Mode:' + k);
-    if (on) planWahl(x, my, mw, mh, 'mode');
     ctx.restore();
   });
+  const mi = MODE_KEYS.indexOf(modeKey);
+  planWahl('mode', 'Mode:' + modeKey, [PLAN_X + mi * (mw + 12), my, mw, mh], mi);
   textFit(modeDesc(), PLAN_X + 16, my + mh + 18, 13, TEXT2, 400, 'left', UI, PLAN_W - 32);
 
   // Wo?
@@ -3920,9 +4216,10 @@ function drawPlan() {
     planMapThumb(k, x + (tw - thW) / 2, py + 14, thW);
     textFit(MAPS[k].name, x + tw / 2, py + ph - 10 - nameH / 2, 13, INK, 600, 'center', UI, tw - 16);
     hot(x, py, tw, ph, 'Map:' + k);
-    if (on) planWahl(x, py, tw, ph, 'map');
     ctx.restore();
   });
+  const ki = MAP_KEYS.indexOf(mapKind);
+  planWahl('map', 'Map:' + mapKind, [PLAN_X + ki * (tw + 16), py, tw, ph], ki);
 
   // Ziel, Panzer, Los
   const ly = 606;
@@ -3960,17 +4257,25 @@ function zeilen(t, size, weight, maxW) {
   if (z) out.push(z);
   return out;
 }
+// Unterkante der Leiste. Ausmessen lässt den Browser rechnen: solange sich Fenster und Knöpfe nicht ändern, nur viermal je Sekunde
+let leisteGemessen = { key: null, zeit: 0, unten: 64 };
+function leisteMass() {
+  const key = innerWidth + '|' + innerHeight + '|' + menu + '|' + demo + '|' + document.getElementById('rkMenue').className;
+  if (lebt && leisteGemessen.key === key && uhr - leisteGemessen.zeit < 0.25) return leisteGemessen.unten;
+  const unten = Math.max(64, ...[...document.querySelectorAll('#leiste, #leiste > *, #rkMenue > *, body > .sound-toggle')]
+    .filter(e => e.getClientRects().length && !e.closest('.away, [hidden]')).map(e => e.getBoundingClientRect().bottom));
+  leisteGemessen = { key: lebt ? key : null, zeit: uhr, unten };
+  return unten;
+}
 function drawPlanHoch() {
   planBegin();
-  planTrack('art', menuSel); planTrack('mode', modeKey); planTrack('map', mapKind);
   // Inhalt höchstens 520 breit und mittig, sonst werden die Kacheln auf Tablets lang gezogen
   const KH = hochK(), LW = innerWidth / KH, LH = innerHeight / KH;
   // Handy quer: Los rechts neben dem Inhalt, darunter bliebe kaum Platz
   const quer = LW >= 620 && LH < 540, gb = quer ? 200 : 0, su = sicher.u / KH;
   const CW = Math.min(LW - 32 - (sicher.l + sicher.r) / KH - (quer ? gb + 16 : 0), 520), M = (LW - CW - (quer ? gb + 16 : 0)) / 2;
   // unter der Leiste beginnen; in schmalen Fenstern bricht sie um (Steuerung und Power-ups in einer zweiten Zeile)
-  const leisteUnten = Math.max(64, ...[...document.querySelectorAll('#leiste, #leiste > *, #rkMenue > *, body > .sound-toggle')]
-    .filter(e => e.getClientRects().length && !e.closest('.away, [hidden]')).map(e => e.getBoundingClientRect().bottom));
+  const leisteUnten = leisteMass();
   // ein offenes Fenster blendet diese Knöpfe aus: das Menü dahinter bleibt trotzdem stehen
   const oben = menu && hoch.oben ? hoch.oben : leisteUnten / KH + 4, unten = quer ? LH - 4 : LH - su - 16 - 56 - 12;
   hoch.oben = oben; hoch.unten = unten;
@@ -3991,6 +4296,7 @@ function drawPlanHoch() {
 
   // Wer spielt? Untereinander; die Stufen des Computers als eigene Zeile über die ganze Kachel
   schritt('Wer spielt?', '');
+  let wahl = null;   // Rechteck der gewählten Kachel, der Ring kommt nach allen Kacheln der Gruppe
   MENU_OPTS.forEach((o, i) => {
     const on = i === menuSel, ah = i === 1 ? 112 : 72;
     planMove('Art' + i, i, M + CW / 2, y + ah / 2);
@@ -4005,10 +4311,11 @@ function drawPlanHoch() {
       textFit(o.sub(), M + 108, y + 47, 13, TEXT2, 400, 'left', UI, room);
     }
     hot(M, y, CW, ah, 'Art' + i);
-    if (on) planWahl(M, y, CW, ah, 'art');
+    if (on) wahl = [M, y, CW, ah];
     ctx.restore();
     y += ah + 10;
   });
+  planWahl('art', 'Art' + menuSel, wahl, menuSel, hoch.scroll);
   y += 14;
 
   // Was? und Wo? in drei Spalten
@@ -4021,9 +4328,10 @@ function drawPlanHoch() {
     planModeIcon(k, x + mw / 2, ty + 27);
     textFit(MODES[k].name, x + mw / 2, ty + 56, 15, INK, 600, 'center', UI, mw - 12);
     hot(x, ty, mw, 72, 'Mode:' + k);
-    if (on) planWahl(x, ty, mw, 72, 'mode');
+    if (on) wahl = [x, ty, mw, 72];
     ctx.restore();
   });
+  planWahl('mode', 'Mode:' + modeKey, wahl, MODE_KEYS.indexOf(modeKey), hoch.scroll);
   y += Math.ceil(MODE_KEYS.length / 3) * 82 + 4;
   for (const z of zeilen(modeDesc(), 13, 400, CW - 16)) { text(z, M + 16, y + 8, 13, TEXT2, 400, 'left'); y += 18; }
   y += 22;
@@ -4036,9 +4344,10 @@ function drawPlanHoch() {
     planMapThumb(k, x + (tw - thW) / 2, ty + 14, thW);
     textFit(MAPS[k].name, x + tw / 2, ty + ph - 16, 13, INK, 600, 'center', UI, tw - 12);
     hot(x, ty, tw, ph, 'Map:' + k);
-    if (on) planWahl(x, ty, tw, ph, 'map');
+    if (on) wahl = [x, ty, tw, ph];
     ctx.restore();
   });
+  planWahl('map', 'Map:' + mapKind, wahl, MAP_KEYS.indexOf(mapKind), hoch.scroll);
   y += Math.ceil(MAP_KEYS.length / 3) * (ph + 10) + 14;
 
   // Ziel und Panzer: Beschriftung links in einer Spalte, die Panzer in zwei Zeilen (einzeln, Teams)
@@ -4111,6 +4420,8 @@ function drawMenuHoch() {
   const ganz = kopf + teilH + textH + 12, h = Math.min(ganz, platz), top = oben + (platz - h) / 2;
   fensterHoch.max = Math.max(0, ganz - h);
   fensterHoch.scroll = clamp(fensterHoch.scroll, 0, fensterHoch.max);
+  // kommt von unten herein wie ein Blatt in iOS
+  if (bewegt && uhr - szeneSeit < 0.8) ctx.translate(0, 60 * (1 - feder(uhr - szeneSeit, 15, 0.8)));
   sheetGlas(L, top, w, h);
   textFit(MENU_TITEL[menu], L + 20, top + 34, 22, INK, 700, 'left', UI, w - 84);
   // Schließen-Knopf oben rechts: grauer Kreis mit Kreuz, die Klickfläche ist größer als der Kreis
@@ -4173,7 +4484,7 @@ const hochRolle = () => menu ? fensterHoch : hoch;
 function hochRollen(d) { const r = hochRolle(); r.scroll = clamp(r.scroll + d, 0, r.max); }
 const hochRollt = () => menu ? fensterHochAn() : planHoch();
 cv.addEventListener('wheel', e => { if (hochRollt()) { hochRollen(e.deltaY / hochK()); e.preventDefault(); } }, { passive: false });
-cv.addEventListener('pointerdown', e => { hochGewischt = false; if (hochRollt() && e.pointerType !== 'mouse') hochZug = { y: e.clientY, r: hochRolle(), s: hochRolle().scroll, id: e.pointerId }; });
+cv.addEventListener('pointerdown', e => { hochGewischt = false; const t = hotspotAt(e); druecken(t ? t.code : null); if (hochRollt() && e.pointerType !== 'mouse') hochZug = { y: e.clientY, r: hochRolle(), s: hochRolle().scroll, id: e.pointerId }; });
 addEventListener('pointermove', e => {
   if (!hochZug || e.pointerId !== hochZug.id) return;
   const d = (hochZug.y - e.clientY) / hochK();
@@ -4289,7 +4600,7 @@ function crownInfo() {
 function drawCrown() {
   if (!crown) return;
   const k = crown.holder, bob = k ? 0 : Math.sin(time * 3) * 3;
-  const x = k ? k.x : crown.x, y = (k ? k.y - 32 : crown.y) + bob;
+  const { x, y } = flugOrt('krone', k ? k.i : -1, k ? k.x : crown.x, (k ? k.y - 32 : crown.y) + bob);
   if (!k) {
     ctx.save(); ctx.globalAlpha = 0.35 + Math.sin(time * 4) * 0.15; ctx.strokeStyle = TH.warn; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(crown.x, crown.y, 20 + Math.sin(time * 4) * 3, 0, 6.2832); ctx.stroke(); ctx.restore();
@@ -4307,7 +4618,7 @@ function drawFlags() {
   for (const f of flags) {
     const p = players[f.i].def, carried = !!f.carrier;
     if (!f.home && !carried && f.dropT < 3 && Math.sin(time * 20) > 0) continue; // kurz vor der Rückkehr blinken
-    const x = f.x + (carried ? 10 : 0), y = f.y - (carried ? 16 : 0);
+    const { x, y } = flugOrt('fahne' + f.i, carried ? f.carrier.i : f.home ? -1 : -2, f.x + (carried ? 10 : 0), f.y - (carried ? 16 : 0));
     ctx.save();
     ctx.strokeStyle = INK2; ctx.lineWidth = 2; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(x, y + 12); ctx.lineTo(x, y - 18); ctx.stroke();
@@ -4318,9 +4629,12 @@ function drawFlags() {
     if (!f.home && !carried) text(Math.ceil(f.dropT) + ' s', f.x, f.y + 22, 11, p.ink, 600);
   }
 }
+// Meldungen gleiten vom Rand herein
+let noticeIst = null, noticeSeit = -9;
+const noticeAuf = () => { if (!bewegt) return 1; if (noticeIst !== notice) { noticeIst = notice; noticeSeit = uhr; } return feder(uhr - noticeSeit, 14, 0.75); };
 function drawNotice() {
   if (!notice || notice.t <= 0) return;
-  ctx.save(); ctx.globalAlpha = Math.min(1, notice.t);
+  ctx.save(); ctx.globalAlpha = Math.min(1, notice.t); ctx.translate(0, -56 * (1 - noticeAuf()));
   const w = textW(notice.text, 15, 500) + 40;
   glas(W / 2 - w / 2, 12, w, 40, 20);
   text(notice.text, W / 2, 32.5, 15, INK, 500);
@@ -4339,6 +4653,7 @@ function drawSpurNeu() {
     x = innerWidth / 2; y = VY + (OY + FELD_H) * K - (touchPause.classList.contains('mitte') ? 80 : 30);
   }
   const w = textW(notice.text, 16, 600) + 44;
+  ctx.translate(0, 40 * (1 - noticeAuf()));
   glas(x - w / 2, y - 20, w, 40, 20); text(notice.text, x, y + 0.5, 16, INK, 600);
   KZ = 0; ctx.restore();
 }
@@ -4439,11 +4754,12 @@ function spurMalen(k, b, jetzt, def, ruhig, deck = 1) {
 }
 function render() {
   if (!cv.width || !cv.height) return;
+  if (!lebt) ruheKey = null;
   if (state !== 'title') hotspots = [];
   if (wallCv.width !== cv.width || wallCv.height !== cv.height) renderWalls();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // Bei „Bewegung reduzieren“ kein Bildschirmwackeln
-  const wk = window.Apfel && Apfel.ruhig && Apfel.ruhig() ? 0 : shake;
+  const wk = (window.Apfel && Apfel.ruhig && Apfel.ruhig()) || paused ? 0 : shake;
   const sx = (Math.random() - 0.5) * wk, sy = (Math.random() - 0.5) * wk;
   if (sx || sy) { ctx.fillStyle = PAPER; ctx.fillRect(0, 0, cv.width, cv.height); } // beim Wackeln keine Lücke am Rand
   ctx.drawImage(wallCv, sx * K * DPR, sy * K * DPR);
@@ -4458,21 +4774,25 @@ function render() {
     drawMines();
     drawLaserAim();
     drawClones();
-    for (const p of players) if (p.alive) drawTank(p);
+    for (const p of players) if (p.alive && sichtbar(p.x, p.y)) drawTank(p);
     drawReload();
     drawFlags();
     drawCrown();
     drawFresser();
     drawAiDebug();
-    drawBullets(); drawBeams(); drawFx();
+    drawBullets(); drawBeams(); drawFx(); drawTreffer();
     drawSturmRinge();
   }); else drawFx();
   if (state !== 'title' && COLS > 12) {   // dünner Rahmen um den Ausschnitt, sonst enden Wände im Nichts
-    ctx.save(); kapsel(OX - T / 2, OY - T / 2, FELD_B + T, FELD_H + T, 12); ctx.strokeStyle = LINE; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+    ctx.save(); kapsel(OX - T / 2, OY - T / 2, FELD_B + T, FELD_H + T, 12); ctx.strokeStyle = LINE; ctx.lineWidth = 1.5; ctx.stroke();
+    // eigener Panzer draußen: der Rahmen färbt sich rot, je länger, desto kräftiger
+    const o = state === 'play' && endT <= 0 ? Math.max(0, ...meinePlaetze().map(i => players[i]).map(p => p && p.alive ? p.outT || 0 : 0)) : 0;
+    if (o > 0) { ctx.globalAlpha = Math.min(1, o * 4) * (0.35 + 0.45 * Math.min(1, o / STURM_FRIST)); ctx.strokeStyle = TH.bad; ctx.lineWidth = 7; ctx.stroke(); }
+    ctx.restore();
   }
   ctx.setTransform(K * DPR, 0, 0, K * DPR, VX * DPR, VY * DPR);
   if (state === 'title') { drawTitle(); drawNotice(); return; }
-  drawHud();
+  drawKopf();
   if (state !== 'over') drawSpurNeu();
   drawSandbox();
   if (state === 'play') {
@@ -4480,9 +4800,11 @@ function render() {
     if (!paused && freezeT > 0) {
       overlay(0.45);
       const [t1, t2] = MODE().respawn || (royale() && round === 1) ? [MODE().name, modeDesc()] : ['Runde ' + round, MAPS[curMap].name + ' · macht euch bereit'];
-      ansage(t1, INK, t2);
+      ansage(t1, INK, t2, freezeT);
     } else if (!paused && goT > 0) {
-      ctx.save(); ctx.globalAlpha = goT / 0.6;
+      const t = uhr - szeneSeit;   // springt auf und fliegt dann auf einen zu; das Feld darunter bleibt zu sehen
+      ctx.save(); ctx.globalAlpha = bewegt ? clamp((0.52 - t) / 0.3, 0, 1) : goT / 0.6;
+      if (bewegt) { const k = 0.4 + 0.6 * feder(t, 24, 0.5) + 0.35 * clamp((t - 0.22) / 0.3, 0, 1) ** 2; ctx.translate(W / 2, H / 2); ctx.scale(k, k); ctx.translate(-W / 2, -H / 2); }
       // Bei „Bewegung reduzieren“ ohne Zoom, nur Ausblenden
       const ruhig = window.Apfel && Apfel.ruhig && Apfel.ruhig();
       display('Los', W / 2, H / 2, ruhig ? 100 : 88 + (0.6 - goT) * 40, GO); ctx.restore();
@@ -4502,85 +4824,106 @@ function render() {
       overlay(0.55);
       const top = H / 2 - 120, tasten = [{ keys: ['Esc', 'P'], pad: ['B'], label: demo ? 'Weiter' : 'weiter' }, { keys: ['Q'], pad: [], label: net ? 'Spiel verlassen' : 'zum Menü' }];
       if (Finger.aktiv()) {   // die Knöpfe liegen als Leiste darunter (touchSync)
-        blattAnfang(360, 130); sheetGlas(W / 2 - 180, H / 2 - 65, 360, 130); display('Pause', W / 2, H / 2, 40, INK); blattEnde();
+        blattAnfang(360, 130); hereinfedern(); sheetGlas(W / 2 - 180, H / 2 - 65, 360, 130); display('Pause', W / 2, H / 2, 40, INK); blattEnde();
         return;
       }
       const pw = Math.max(560, hintMass(tasten, 16).total + 72);
+      ctx.save(); hereinfedern();
       sheetGlas(W / 2 - pw / 2, top, pw, 240);
       display('Pause', W / 2, top + 66, 40, INK);
       hintSpots(keyHints(tasten, W / 2, top + 132, 16),
         top + 132, ['Escape', 'KeyQ']);
       alleSpiele(W / 2, top + 192);
+      ctx.restore();
     }
   }
   if (state === 'over') {
     overlay(0.55); drawSpurNeu();
-    const p = players[winner].def, multi = players.length > 2;
-    // Endbildschirm als Sheet: Siegername groß in seiner Farbe, darunter „gewinnt“, Punkte bzw. Rangliste, dann die Tasten
-    // online: weiterspielen (Revanche) oder zusammen zurück in die Lobby
-    const lobbyHint = net && net.connected ? [{ keys: ['L'], pad: [], label: 'Zur Lobby', color: INK, weight: 600 }] : [];
-    const tasten = [{ keys: ['Leertaste'], pad: ['Start'], label: demo ? 'Noch mal' : 'Revanche', color: INK, weight: 600 }, ...lobbyHint,
-      { keys: ['Esc'], pad: ['B'], label: net ? 'Verlassen' : 'Menü' }];
-    const finger = Finger.aktiv(), weg = finger ? 76 : 0;   // mit dem Finger ohne Tastenzeile, die Knöpfe liegen darunter
-    // Rangliste: Sieger zuerst, dann nach Punkten (bei Gleichstand nach Platz); Battle Royale: die ersten fünf und man selbst
-    const rang = players.slice().sort((a, b) => (b.i === winner) - (a.i === winner) || b.score - a.score || (royale() ? (a.platz || 99) - (b.platz || 99) : 0) || a.i - b.i);
-    const reihen = rang.map((q, r) => [q, r]).filter(([q, r]) => !royale() || r < 5 || meinePlaetze().includes(q.i));
-    const per = players.length / 2, sw = Math.max(teamMode && multi ? 780 : multi ? 560 : Math.max(560, textW(p.name, 64, 700) + 120), finger ? 0 : hintMass(tasten, 16).total + 72);
-    const sh = (teamMode && multi ? 260 + per * 30 + 76 : multi ? 196 + reihen.length * 32 + 92 : 330) - weg;
-    blattAnfang(sw, sh);
-    const top = Math.round(H / 2 - sh / 2);
-    sheetGlas(W / 2 - sw / 2, top, sw, sh);
-    let hy;
-    if (teamMode && multi) { // Teamsieger groß, darunter beide Teams mit Mitgliedern und Teampunkten
-      const wt = players[winner].team;
-      display('Team ' + TEAM_NAMES[wt], W / 2, top + 66, 56, p.ink);
-      display('gewinnt', W / 2, top + 116, 28, INK);
-      const y0 = top + 168;
-      for (let t = 0; t < 2; t++) {
-        const d = players[t].def, win = t === wt, L = W / 2 + (t ? 30 : -330), R = L + 300;
-        text('Team ' + TEAM_NAMES[t], L, y0, 22, win ? d.ink : INK2, win ? 700 : 500, 'left');
-        text(String(players[t].score), R, y0, 26, win ? INK : TEXT2, win ? 700 : 500, 'right', MONO);
-        ctx.fillStyle = AF.trenner; ctx.fillRect(L, y0 + 20, R - L, 1);
-        players.filter(q => q.team === t).forEach((q, k) => {
-          const y = y0 + 46 + k * 30;
-          ctx.fillStyle = q.def.color; ctx.beginPath(); ctx.arc(L + 12, y, 11, 0, 6.2832); ctx.fill();
-          ctx.fillStyle = q.def.ink; ctx.beginPath(); ctx.arc(L + 12, y, 8, 0, 6.2832); ctx.fill();
-          text(String(q.num), L + 12, y + 0.5, 12, SHEET, 700, 'center', MONO);
-          text(q.def.name, L + 34, y, 17, win ? INK : INK2, win ? 600 : 400, 'left');
-        });
-      }
-      hy = y0 + 46 + (per - 1) * 30 + 56;
-    } else if (!multi) {
-      display(p.name, W / 2, top + 76, 64, p.ink);
-      display('gewinnt', W / 2, top + 130, 28, INK);
-      text(players[0].score + ' : ' + players[1].score, W / 2, top + 180, 28, TEXT2, 500, 'center', MONO);
-      hy = top + 244;
-    } else { // Rangliste wie in Game Center
-      display(p.name, W / 2, top + 66, 56, p.ink);
-      display('gewinnt', W / 2, top + 116, 28, INK);
-      reihen.forEach(([q, r], z) => {
-        const y = top + 168 + z * 32, L = W / 2 - 170, win = q.i === winner;
-        if (z) { ctx.fillStyle = AF.trenner; ctx.fillRect(L + 60, y - 16, 280, 1); }
-        text(String(r + 1), L + 14, y, 16, TEXT2, 500, 'right', MONO);
-        ctx.fillStyle = q.def.color; ctx.beginPath(); ctx.arc(L + 38, y, 11, 0, 6.2832); ctx.fill();
-        ctx.fillStyle = q.def.ink; ctx.beginPath(); ctx.arc(L + 38, y, 8, 0, 6.2832); ctx.fill();
-        text(String(q.num), L + 38, y + 0.5, 12, SHEET, 700, 'center', MONO);
-        text(q.def.name, L + 60, y, 17, win ? q.def.ink : INK, win ? 700 : 400, 'left');
-        if (royale()) text((target > 1 ? q.score + ' · ' : '') + abschuesse(q.kills || 0), L + 340, y, 15, win ? INK : TEXT2, win ? 600 : 400, 'right');
-        else text(String(q.score), L + 340, y, 17, win ? INK : TEXT2, win ? 700 : 500, 'right', MONO);
-      });
-      hy = top + 168 + reihen.length * 32 + 22;
-    }
-    if (finger && spurNeu()) text(notice.text, W / 2, top + sh - 24, 16, AF.blau, 600);
-    blattEnde();
-    if (finger) return;
-    hintSpots(keyHints(tasten, W / 2, hy, 16), hy, ['Space', ...(lobbyHint.length ? ['KeyL'] : []), 'Escape']);
-    alleSpiele(W / 2, hy + 46);
+    // steht das Blatt, kommt es fertig aus der Ebene; dahinter läuft das Feuerwerk weiter
+    if (lebt && uhr - szeneSeit > 1.6) ebene('ende', [hoverCode, padZuletzt, winner, Finger.aktiv(), innerHeight, !!(net && net.connected), spurNeu() && notice.text, kopfSchluessel()].join('|'), drawEnde);
+    else drawEnde();
   }
 }
+// Endblatt: Sieger und Ergebnis, dann die Tasten
+function drawEnde() {
+  const p = players[winner].def, multi = players.length > 2;
+  // Endbildschirm als Sheet: Siegername groß in seiner Farbe, darunter „gewinnt“, Punkte bzw. Rangliste, dann die Tasten
+  // online: weiterspielen (Revanche) oder zusammen zurück in die Lobby
+  const lobbyHint = net && net.connected ? [{ keys: ['L'], pad: [], label: 'Zur Lobby', color: INK, weight: 600 }] : [];
+  const tasten = [{ keys: ['Leertaste'], pad: ['Start'], label: demo ? 'Noch mal' : 'Revanche', color: INK, weight: 600 }, ...lobbyHint,
+    { keys: ['Esc'], pad: ['B'], label: net ? 'Verlassen' : 'Menü' }];
+  const finger = Finger.aktiv(), weg = finger ? 76 : 0;   // mit dem Finger ohne Tastenzeile, die Knöpfe liegen darunter
+  // Rangliste: Sieger zuerst, dann nach Punkten (bei Gleichstand nach Platz); Battle Royale: die ersten fünf und man selbst
+  const rang = players.slice().sort((a, b) => (b.i === winner) - (a.i === winner) || b.score - a.score || (royale() ? (a.platz || 99) - (b.platz || 99) : 0) || a.i - b.i);
+  const reihen = rang.map((q, r) => [q, r]).filter(([q, r]) => !royale() || r < 5 || meinePlaetze().includes(q.i));
+  const per = players.length / 2, sw = Math.max(teamMode && multi ? 780 : multi ? 560 : Math.max(560, textW(p.name, 64, 700) + 120), finger ? 0 : hintMass(tasten, 16).total + 72);
+  const sh = (teamMode && multi ? 260 + per * 30 + 76 : multi ? 196 + reihen.length * 32 + 92 : 330) - weg;
+  blattAnfang(sw, sh);
+  const top = Math.round(H / 2 - sh / 2);
+  ctx.save(); hereinfedern();
+  sheetGlas(W / 2 - sw / 2, top, sw, sh);
+  // der Name des Siegers springt etwas später auf als das Blatt
+  const sieger = (t, y, gr) => gross(W / 2, y, bewegt ? 0.6 + 0.4 * feder(uhr - szeneSeit - 0.08, 15, 0.5) : 1, () => display(t, W / 2, y, gr, p.ink));
+  let hy;
+  if (teamMode && multi) { // Teamsieger groß, darunter beide Teams mit Mitgliedern und Teampunkten
+    const wt = players[winner].team;
+    sieger('Team ' + TEAM_NAMES[wt], top + 66, 56);
+    display('gewinnt', W / 2, top + 116, 28, INK);
+    const y0 = top + 168;
+    for (let t = 0; t < 2; t++) {
+      const d = players[t].def, win = t === wt, L = W / 2 + (t ? 30 : -330), R = L + 300;
+      text('Team ' + TEAM_NAMES[t], L, y0, 22, win ? d.ink : INK2, win ? 700 : 500, 'left');
+      nacheinander(0, players[t].score, z => text(String(z), R, y0, 26, win ? INK : TEXT2, win ? 700 : 500, 'right', MONO));
+      ctx.fillStyle = AF.trenner; ctx.fillRect(L, y0 + 20, R - L, 1);
+      players.filter(q => q.team === t).forEach((q, k) => nacheinander(k + 1, 0, () => {
+        const y = y0 + 46 + k * 30;
+        ctx.fillStyle = q.def.color; ctx.beginPath(); ctx.arc(L + 12, y, 11, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = q.def.ink; ctx.beginPath(); ctx.arc(L + 12, y, 8, 0, 6.2832); ctx.fill();
+        text(String(q.num), L + 12, y + 0.5, 12, SHEET, 700, 'center', MONO);
+        text(q.def.name, L + 34, y, 17, win ? INK : INK2, win ? 600 : 400, 'left');
+      }));
+    }
+    hy = y0 + 46 + (per - 1) * 30 + 56;
+  } else if (!multi) {
+    sieger(p.name, top + 76, 64);
+    display('gewinnt', W / 2, top + 130, 28, INK);
+    nacheinander(1, 100, z => text(Math.round(players[0].score * z / 100) + ' : ' + Math.round(players[1].score * z / 100), W / 2, top + 180, 28, TEXT2, 500, 'center', MONO));
+    hy = top + 244;
+  } else { // Rangliste wie in Game Center
+    sieger(p.name, top + 66, 56);
+    display('gewinnt', W / 2, top + 116, 28, INK);
+    reihen.forEach(([q, r], z) => nacheinander(z, q.score, punkte => {
+      const y = top + 168 + z * 32, L = W / 2 - 170, win = q.i === winner;
+      if (z) { ctx.fillStyle = AF.trenner; ctx.fillRect(L + 60, y - 16, 280, 1); }
+      text(String(r + 1), L + 14, y, 16, TEXT2, 500, 'right', MONO);
+      ctx.fillStyle = q.def.color; ctx.beginPath(); ctx.arc(L + 38, y, 11, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = q.def.ink; ctx.beginPath(); ctx.arc(L + 38, y, 8, 0, 6.2832); ctx.fill();
+      text(String(q.num), L + 38, y + 0.5, 12, SHEET, 700, 'center', MONO);
+      text(q.def.name, L + 60, y, 17, win ? q.def.ink : INK, win ? 700 : 400, 'left');
+      if (royale()) text((target > 1 ? q.score + ' · ' : '') + abschuesse(q.kills || 0), L + 340, y, 15, win ? INK : TEXT2, win ? 600 : 400, 'right');
+      else text(String(punkte), L + 340, y, 17, win ? INK : TEXT2, win ? 700 : 500, 'right', MONO);
+    }));
+    hy = top + 168 + reihen.length * 32 + 22;
+  }
+  if (finger && spurNeu()) text(notice.text, W / 2, top + sh - 24, 16, AF.blau, 600);
+  if (finger) { ctx.restore(); blattEnde(); return; }
+  hintSpots(keyHints(tasten, W / 2, hy, 16), hy, ['Space', ...(lobbyHint.length ? ['KeyL'] : []), 'Escape']);
+  alleSpiele(W / 2, hy + 46);
+  ctx.restore(); blattEnde();
+}
 // Ansage über dem Spiel (Runde, Punkt, Sieg): Glas-Fläche mit großem, fettem Text und optional einer Zeile darunter
-function ansage(t, color, sub) {
+// rest: Sekunden bis zum Start; ein blauer Balken unten auf der Fläche läuft mit ab
+let ansageGanz = 1;
+function ansage(t, color, sub, rest = 0) {
+  ctx.save(); hereinfedern();
   const size = 56, platz = view().w - 24 / K;
+  if (bewegt && uhr === szeneSeit) ansageGanz = Math.max(rest, 0.1);
+  const balken = y => {
+    const k = bewegt ? clamp(1 - (uhr - szeneSeit) / ansageGanz, 0, 1) : 0;
+    if (!rest || !k) return;
+    kapsel(W / 2 - 70, y, 140, 4, 2); ctx.fillStyle = AF.fuell; ctx.fill();
+    kapsel(W / 2 - 70 * k, y, Math.max(4, 140 * k), 4, 2); ctx.fillStyle = AF.blau; ctx.fill();
+  };
   // schmales Fenster (Handy hochkant): der Satz bricht um, statt an den Rändern abgeschnitten zu werden
   if (sub && textW(sub, 17, 400) + 96 > platz) {
     const zs = zeilen(sub, 17, 400, platz - 96), zh = Math.max(17, MIN_TEXT_PX / K) * 1.35, bh = 24 + 68 + zs.length * zh + 28, o = H / 2 - bh / 2;
@@ -4588,12 +4931,14 @@ function ansage(t, color, sub) {
     sheetGlas(W / 2 - bw / 2, o, bw, bh);
     display(t, W / 2, o + 24 + 34, size, color);
     zs.forEach((z, i) => text(z, W / 2, o + 24 + 68 + (i + 0.5) * zh, 17, TEXT2, 400));
+    balken(o + bh - 14); ctx.restore();
     return;
   }
   const w = Math.max(textW(t, size, 700), sub ? textW(sub, 17, 400) : 0) + 96, h = sub ? 168 : 124;
   sheetGlas(W / 2 - w / 2, H / 2 - h / 2, w, h);
   display(t, W / 2, sub ? H / 2 - 18 : H / 2 + 1, size, color);
   if (sub) text(sub, W / 2, H / 2 + 42, 17, TEXT2, 400);
+  balken(H / 2 + h / 2 - 16); ctx.restore();
 }
 // „‹ Alle Spiele“ als blauer Textknopf mit Chevron (wie in einer Navigationsleiste), Mitte (cx, cy)
 function alleSpiele(cx, cy) {
@@ -4941,9 +5286,13 @@ function onNetData(m, c) {
     case 's': if (!host) applySnap(m); break;
   }
 }
+// Jede Kugel bekommt beim Senden eine Nummer, damit der Gast sie im nächsten Schnappschuss wiedererkennt
+const kugelNr = new WeakMap();
+let kugelZahl = 0;
+const kugelNummer = b => { let n = kugelNr.get(b); if (!n) kugelNr.set(b, n = ++kugelZahl); return n; };
 function sendSnap() {
   const m = {
-    t: 's', st: state, pa: paused ? 1 : 0, rd: round, tg: target, fz: r1(freezeT), go: r1(goT), en: r1(endT),
+    t: 's', T: Math.round(performance.now() * 10) / 10, st: state, pa: paused ? 1 : 0, rd: round, tg: target, fz: r1(freezeT), go: r1(goT), en: r1(endT),
     lw: lastRoundWinner, wn: winner, sh: r1(shake), gm: modeKey, mp: curMap, zo: zoneOwner,
     Z: sturm ? [sturm.ist.map(r1), sturm.ziel, r1(sturm.t), sturm.zieht ? 1 : 0, sturm.stufe] : null,
     n: players.length, tm: teamMode ? 1 : 0, dm: demo ? 1 : 0, ai: players.map((_, i) => isAI(i) ? '1' : '0').join(''), tl: timeScale() > 1 ? 1 : 0,
@@ -4955,7 +5304,7 @@ function sendSnap() {
     K: crown ? [crown.holder ? crown.holder.i : -1, r1(crown.x), r1(crown.y)] : null,
     C: clones.filter(c => c.alive).map(c => [r1(c.x), r1(c.y), Math.round(c.a * 1000) / 1000, c.owner.i]),
     X: monster ? [r1(monster.x), r1(monster.y), monster.owner.i, r1(monster.t), monster.stun > 0 ? 1 : 0, monster.confT > 0 ? 1 : 0] : null,
-    B: bullets.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.age), r1(b.life), b.owner.i, b.kind]),
+    B: bullets.map(b => [r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.age), r1(b.life), b.owner.i, b.kind, kugelNummer(b)]),
     M: mines.map(m => [r1(m.x), r1(m.y), m.owner.i, m.armed ? 1 : 0]),
     U: pups.map(u => [u.x, u.y, u.type, r1(u.age), u.life]),
     E: netEvents,
@@ -4964,6 +5313,7 @@ function sendSnap() {
   netSend(m);
 }
 function applySnap(m) {
+  const vorher = gastVorher();
   net.gotSnap = true; net.snapAt = performance.now();
   const vorbei = m.st === 'over' && state !== 'over';
   if (vorbei) fwT = 0;
@@ -5013,7 +5363,7 @@ function applySnap(m) {
   bullets = (m.B || []).filter(a => has(BK, a[7]) && idx(a[6]) >= 0).map(a => {
     const owner = players[a[6]], kind = a[7];
     const color = kind === 'r' ? PUPS.rocket.color : kind === 'd' ? PUPS.drill.color : kind === 'c' ? PUPS.cluster.color : owner.def.color;
-    return { x: a[0], y: a[1], vx: a[2], vy: a[3], age: a[4], life: a[5], owner, kind, r: BK[kind].r, color };
+    return { x: a[0], y: a[1], vx: a[2], vy: a[3], age: a[4], life: a[5], owner, kind, r: BK[kind].r, color, nr: Number.isInteger(a[8]) ? a[8] : 0 };
   });
   mines = (m.M || []).filter(a => idx(a[2]) >= 0).map(a => ({ x: a[0], y: a[1], owner: players[a[2]], armed: !!a[3] }));
   pups = (m.U || []).filter(a => has(PUPS, a[2])).map(a => ({ x: a[0], y: a[1], type: a[2], age: a[3], life: a[4] }));
@@ -5026,15 +5376,150 @@ function applySnap(m) {
     else if (e[0] === 's' && Object.prototype.hasOwnProperty.call(SFX, e[1])) { if (!Number.isFinite(e[2]) || nah({ x: e[2], y: +e[3] })) SFX[e[1]](); }
   }
   if (vorbei) spurSieg();
+  gastNeu(m, vorher);
 }
-let lastSnap = 0, lastPing = 0;
+// ---- Online-Gast: flüssige Bilder zwischen den Schnappschüssen ----
+// Ein Schnappschuss setzt den Spielstand (applySnap). Bis zum nächsten schreibt gastBild ihn in jedem Bild fort: Panzer,
+// Klone und Tintenfresser mit Tempo und Drehung, Kugeln samt Abprallern, die Zone mit ihrem Rand. Es wird also nicht verzögert
+// abgespielt. Was danebenlag, verschwindet weich in wenigen Hundertsteln; ein Sprung (Wiedereinstieg, neue Runde) bleibt einer.
+// Der eigene Panzer fährt zusätzlich schon mit den Eingaben, die noch zum Gastgeber unterwegs sind. Entschieden wird alles dort.
+const GAST_SPRUNG = 90, GAST_WEICH = 0.07, GAST_WEIT = 0.12;   // ab so vielen Einheiten kein Gleiten; Zeit, in der ein Fehler auf 37 % fällt; so lange (s) ohne Paket weiterrechnen
+const gast = { da: false, net: null, uhrzeit: null, zeit: 0, runde: -1, bild: 0, P: [], C: [], B: new Map(), X: null, Z: null, gemalt: false, vorher: null };
+let gastEing = [];   // eigene Eingaben der letzten halben Sekunde { t, thr, rot, ziel, zug }
+const lebhaft = () => state === 'play' && !paused && freezeT <= 0;
+// Wo alles gerade zu sehen ist, bevor der neue Stand es überschreibt
+function gastVorher() {
+  const ort = o => [o.x, o.y, o.a || 0];
+  if (!gast.gemalt) return gast.net === net ? gast.vorher : null;   // zwei Pakete zwischen zwei Bildern: zu sehen ist noch das Bild davor
+  gast.gemalt = false;
+  return gast.vorher = gast.da && gast.net === net ? { P: players.map(p => p.alive ? ort(p) : null), C: clones.map(ort), X: monster ? ort(monster) : null, B: new Map(bullets.filter(b => b.nr).map(b => [b.nr, ort(b)])) } : null;
+}
+// Ein Körper: letzter Stand, daraus Tempo und Drehung, dazu der Abstand zum gezeigten Ort (ex, ey, ea), der ausläuft
+function gastKoerper(alt, x, y, a, dt, v) {
+  const k = { x, y, a, v, vx: 0, vy: 0, w: 0, ex: 0, ey: 0, ea: 0 };
+  if (alt && dt > 0.004 && dt < 0.25) {
+    k.w = clamp(angDiff(a, alt.a) / dt, -4.2, 4.2);
+    if (v === undefined && Math.hypot(x - alt.x, y - alt.y) < GAST_SPRUNG) { k.vx = clamp((x - alt.x) / dt, -340, 340); k.vy = clamp((y - alt.y) / dt, -340, 340); }
+  }
+  return k;
+}
+function gastFort(k, t, ziel) {   // Stand k um t Sekunden fortgeschrieben nach ziel
+  if (k.v === undefined) { ziel.x = k.x + k.vx * t; ziel.y = k.y + k.vy * t; ziel.a = k.a + k.w * t; return ziel; }
+  const m = k.a + k.w * t / 2;
+  ziel.x = k.x + Math.cos(m) * k.v * t; ziel.y = k.y + Math.sin(m) * k.v * t; ziel.a = k.a + k.w * t;
+  if (Math.abs(k.v * t) > 0.3) pushOut(ziel, TR);
+  return ziel;
+}
+// Eigener Panzer: vom letzten Stand aus die Eingaben nachfahren, die der Gastgeber darin noch nicht kannte (wie updTank)
+function gastSelbst(k, p, jetzt, ziel) {
+  const ab = gast.zeit - Math.min(net.ping || 0, 200), schnell = p.speedT > 0, last = flags.some(f => f.carrier === p) ? 0.85 : 1;
+  ziel.x = k.x; ziel.y = k.y; ziel.a = k.a; let v = k.v;
+  const bis = Math.min(jetzt, gast.zeit + GAST_WEIT * 1000);
+  for (let i = 0; i < gastEing.length; i++) {
+    const e = gastEing[i], t0 = Math.max(ab, e.t), t1 = Math.min(bis, i + 1 < gastEing.length ? gastEing[i + 1].t : bis);
+    for (let rest = (t1 - t0) / 1000; rest > 1e-4;) {
+      const dt = Math.min(rest, 1 / 60); rest -= dt;
+      let { thr, rot } = e.ziel === null ? e : touchFahrt({ a: ziel.a, confT: p.confT }, e.ziel, e.zug);
+      if (p.confT > 0) { thr = -thr; rot = -rot; }
+      ziel.a += rot * 3.3 * dt * (schnell ? 1.25 : 1);
+      v += (thr * (thr < 0 ? 0.6 : 1) * 175 * (schnell ? 1.6 : 1) * last - v) * Math.min(1, dt * 14);
+      ziel.x += Math.cos(ziel.a) * v * dt; ziel.y += Math.sin(ziel.a) * v * dt; pushOut(ziel, TR);
+    }
+  }
+  return ziel;
+}
+// Kugel um t Sekunden weiter, an Wänden abprallend (ein Bohrer nicht, der geht hindurch)
+function gastKugel(b, t) {
+  const n = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * t / 4)), dt = t / n;
+  for (let i = 0; i < n; i++) {
+    b.x += b.vx * dt; if (b.kind !== 'd' && hitsWall(b.x, b.y, b.r)) { b.x -= b.vx * dt; b.vx = -b.vx; }
+    b.y += b.vy * dt; if (b.kind !== 'd' && hitsWall(b.x, b.y, b.r)) { b.y -= b.vy * dt; b.vy = -b.vy; }
+  }
+}
+const gastTempo = () => net.tl ? 3 : 1;   // Zeitraffer beim Gastgeber
+const gastAlter = jetzt => lebhaft() ? clamp((jetzt - gast.zeit) / 1000, 0, GAST_WEIT) * gastTempo() : 0;
+const probe = { x: 0, y: 0, a: 0 };
+function gastNeu(m, vorher) {
+  const jetzt = performance.now(), g = gast, frisch = !vorher || g.runde !== round || g.P.length !== players.length || vorher.P.length !== players.length;
+  if (g.net !== net) { g.uhrzeit = null; gastEing = []; }
+  // Pakete kommen unregelmäßig an, losgeschickt werden sie gleichmäßig: aus der Uhr des Gastgebers wird die eigene Zeit des
+  // Standes (schnellster Weg gilt, langsam nachgeführt). Ein Paket, das unterwegs gebummelt hat, wird also weiter fortgeschrieben
+  let zeit = jetzt;
+  if (Number.isFinite(m.T)) {
+    const d = jetzt - m.T;
+    g.uhrzeit = g.uhrzeit === null || Math.abs(d - g.uhrzeit) > 400 || d < g.uhrzeit ? d : g.uhrzeit + Math.min(d - g.uhrzeit, 40) * 0.02;
+    zeit = m.T + g.uhrzeit;
+  }
+  const dt = frisch ? 0 : (zeit - g.zeit) / 1000 * gastTempo();
+  g.da = true; g.net = net; g.zeit = zeit; g.runde = round; g.bild = jetzt;
+  const alter = gastAlter(jetzt), ich = net.me || 1;
+  // der gezeigte Ort bleibt, der Abstand zum neuen Stand läuft in gastBild aus
+  const fehler = (k, alt, z) => { if (alt && Math.hypot(alt[0] - z.x, alt[1] - z.y) < GAST_SPRUNG) { k.ex = alt[0] - z.x; k.ey = alt[1] - z.y; k.ea = angDiff(alt[2], z.a); } return k; };
+  g.P = players.map((p, i) => {
+    if (!p.alive) return null;
+    const k = gastKoerper(frisch ? null : g.P[i], p.x, p.y, p.a, dt, p.v || 0); k.tread = p.tread;
+    const z = i === ich && lebhaft() ? gastSelbst(k, p, jetzt, probe) : gastFort(k, alter, probe);
+    return fehler(k, frisch || !g.P[i] ? null : vorher.P[i], z);
+  });
+  g.C = clones.map((c, i) => { const alt = frisch ? null : g.C[i], k = gastKoerper(alt && alt.wer === c.owner.i ? alt : null, c.x, c.y, c.a, dt); k.wer = c.owner.i; return fehler(k, alt && alt.wer === c.owner.i ? vorher.C[i] : null, gastFort(k, alter, probe)); });
+  g.X = monster ? (k => fehler(k, frisch || !g.X ? null : vorher.X, gastFort(k, alter, probe)))(gastKoerper(frisch ? null : g.X, monster.x, monster.y, 0, dt)) : null;
+  const B = new Map();
+  for (const b of bullets) {
+    if (alter) gastKugel(b, alter);   // b trägt ab jetzt den fortgeschriebenen Ort ohne Fehler, gastBild legt ihn dazu
+    const alt = !frisch && b.nr ? vorher.B.get(b.nr) : null, k = { x: b.x, y: b.y, ex: 0, ey: 0 };
+    if (alt && Math.hypot(alt[0] - b.x, alt[1] - b.y) < GAST_SPRUNG) { k.ex = alt[0] - b.x; k.ey = alt[1] - b.y; }
+    B.set(b, k);
+  }
+  g.B = B;
+  const zAlt = g.Z;
+  g.Z = sturm ? { ist: sturm.ist, v: zAlt && dt > 0.004 && sturm.zieht && zAlt.stufe === sturm.stufe && zAlt.zieht ? sturm.ist.map((v, i) => clamp((v - zAlt.ist[i]) / dt, -400, 400)) : null, stufe: sturm.stufe, zieht: sturm.zieht } : null;
+}
+// einmal je Bild vor dem Zeichnen: der fortgeschriebene Stand kommt in die Spielobjekte, die Zeichnerei merkt davon nichts
+function gastBild(jetzt, dt) {
+  const g = gast;
+  if (!g.da || g.net !== net || state === 'title') return;
+  const alter = gastAlter(jetzt), f = bewegt ? Math.exp(-dt / GAST_WEICH) : 0, ich = net.me || 1;
+  g.gemalt = true;
+  const zeige = (k, o) => { k.ex *= f; k.ey *= f; k.ea *= f; o.x += k.ex; o.y += k.ey; if (o.a !== undefined) o.a += k.ea; };
+  players.forEach((p, i) => {
+    const k = g.P[i];
+    if (!k || !p.alive) return;
+    if (i === ich && lebhaft()) {
+      gastSelbst(k, p, jetzt, p);
+      // die anderen sind schon da, wo sie sind: nicht in sie hineinfahren
+      for (const q of players) { const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy); if (q !== p && q.alive && d < TR * 2 && d > 0.01) { p.x = q.x + dx / d * TR * 2; p.y = q.y + dy / d * TR * 2; } }
+    } else gastFort(k, alter, p);
+    p.tread = k.tread + k.v * alter + Math.abs(k.w) * alter * 12;
+    zeige(k, p);
+  });
+  clones.forEach((c, i) => { const k = g.C[i]; if (k) { gastFort(k, alter, c); zeige(k, c); } });
+  if (monster && g.X) { const a = monster.a; gastFort(g.X, alter, monster); zeige(g.X, monster); monster.a = a; }
+  const db = lebhaft() && jetzt - g.zeit < 250 ? clamp((jetzt - g.bild) / 1000, 0, 0.1) * gastTempo() : 0;
+  g.bild = Math.max(g.bild, jetzt);
+  const fb = bewegt ? Math.exp(-dt / 0.045) : 0;
+  for (const b of bullets) {
+    const k = g.B.get(b);
+    if (!k) continue;
+    b.x = k.x; b.y = k.y; if (db) gastKugel(b, db);
+    k.x = b.x; k.y = b.y; k.ex *= fb; k.ey *= fb; b.x += k.ex; b.y += k.ey;
+  }
+  if (sturm && g.Z && g.Z.v) sturm.ist = g.Z.ist.map((v, i) => v + g.Z.v[i] * alter);
+  if (lebhaft()) for (const u of pups) u.age += dt;
+}
+let lastSnap = 0, lastPing = 0, letzteEing = '', letzteEingT = 0;
 function netTick(dt, now) {
   if (!net || !net.connected) return;
   if (now - lastPing > 1000) { lastPing = now; netSend({ t: 'ping', ts: now }); }
   if (net.role === 'host') {
     if (now - lastSnap >= (royale() ? 28 : 15)) { lastSnap = now; sendSnap(); }   // zwölf Panzer: doppelt so große Pakete, dafür nur jedes zweite Bild
   } else {
-    const inp = readInput(HUMAN, pads[0], 0);
+    const inp = readInput(HUMAN, pads[0], 0), ziel = inp.ziel === undefined ? null : inp.ziel;
+    gastEing.push({ t: now, thr: inp.thr, rot: inp.rot, ziel, zug: inp.zug || 0 });
+    while (gastEing.length > 1 && now - gastEing[1].t > 500) gastEing.shift();
+    // Änderungen sofort, sonst reichen rund 60 Meldungen je Sekunde (an 144 Hz sonst das Doppelte, ohne dass sich etwas ändert)
+    const stand = inp.thr + '|' + inp.rot + '|' + ziel + '|' + inp.zug;
+    if (!inp.fire && stand === letzteEing && now - letzteEingT < 13) return;
+    letzteEing = stand; letzteEingT = now;
     netSend({ t: 'in', thr: inp.thr, rot: inp.rot, f: inp.fire ? 1 : 0, ...(inp.ziel === undefined ? {} : { z: Math.round(inp.ziel * 1000) / 1000, g: Math.round(inp.zug * 100) / 100 }) });
   }
 }
@@ -5078,15 +5563,17 @@ function ambient(dt) {
   }
   updFx(dt);
 }
-let last = performance.now();
+let last = performance.now(), letztesBild = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (Apfel.guete) Apfel.guete.melde(now - letztesBild);
+  letztesBild = now;
   step(now, true);
 }
 function step(now, draw) {
-  if (draw && (cv.width !== canvasW() || cv.height !== canvasH() || kMax() !== kMaxIst || feldOben() !== obenIst)) resize(); // auch bei neuer Monitor-Skalierung oder Menü/Spiel
   // rAF- und performance.now()-Zeitstempel können sich beim Tab-Wechsel überholen → dt nie negativ
-  const dt = clamp((now - last) / 1000, 0, 0.033); last = Math.max(last, now); time += dt;
+  const dt = clamp((now - last) / 1000, 0, 0.033); last = Math.max(last, now); time += dt; uhr += dt;
+  if (draw) { bewegt = !Apfel.ruhig(); szenenwechsel(); groesseSync(); }
   pollPads();
   padMenue(now);
   const imMenue = state === 'title' && !net && pressed.size > 0;
@@ -5094,7 +5581,8 @@ function step(now, draw) {
   if (imMenue && !net) wahlMerken();
   touchSync();
   if (net && net.role === 'client') {
-    // Client simuliert nicht selbst – er zeigt nur den Zustand des Hosts an
+    // Client simuliert nicht selbst – er zeigt nur den Zustand des Hosts an, zwischen den Schnappschüssen fortgeschrieben
+    gastBild(now, dt);
     if (state === 'play') {
       if (!paused) { if (freezeT <= 0) { for (const p of players) if (p.alive) exhaustFx(p, dt); trailFx(dt); } updFx(dt); }
     } else ambient(dt);
@@ -5104,9 +5592,29 @@ function step(now, draw) {
   netTick(dt, now);
   fundSync(dt);
   kameraSync(dt);
-  if (draw) { render(); zeichnePadFokus(); }
+  schauSync();
+  druckSync(dt);
+  if (draw) {
+    szenenwechsel(); groesseSync();
+    lebt = true;
+    try { if (!ruhtBild()) { render(); zeichnePadFokus(); drawBlende(); } } finally { lebt = bewegt = false; }
+  }
   pressed.clear();
 }
+function groesseSync() { if (cv.width !== canvasW() || cv.height !== canvasH() || kMax() !== kMaxIst || feldOben() !== obenIst) resize(); } // auch bei neuer Monitor-Skalierung oder Menü/Spiel
+// Menü und Pause stehen meist still: Dann bleibt das letzte Bild stehen, statt es bis zu 144-mal je Sekunde gleich neu zu malen.
+// Der Schlüssel enthält alles, wovon das Bild abhängt; im Menü wird zur Sicherheit alle halbe Sekunde trotzdem neu gezeichnet.
+let ruheKey = null;
+function ruhtBild() {
+  const titel = state === 'title';
+  if (!(titel || (state === 'play' && paused)) || blende || uhr < animBis || (menu === 'spuren' && bewegt) || (notice && notice.t > 0 && (notice.t < 1 || noticeIst !== notice || uhr - noticeSeit < 0.8))) { ruheKey = null; return false; }
+  const key = [szene(), cv.width, cv.height, K, VX, VY, themeName, document.documentElement.className, hoverCode, padFokus, padZuletzt, leisteFokus, lobbyOpen(), Finger.aktiv(), !!(notice && notice.t > 0), wallCv.width, wandStand,
+    ...(titel ? [modeKey, mapKind, target, tankCount, teamMode, aiLevel, menuSel, demo, hoch.scroll, fensterHoch.scroll, Math.floor(uhr * 2)] : [kopfSchluessel()])].join('|');
+  if (key !== ruheKey) { ruheKey = key; return false; }
+  if (titel && !(padZuletzt && padFokus === 'Go')) ringDrehen();
+  return true;
+}
+cv.addEventListener('contextrestored', () => { ebenenLeeren(); renderWalls(); });
 addEventListener('pagehide', () => { if (net && net.connected && !net.toLobby) netSend({ t: 'bye' }); });
 // Client-Tab geht in den Hintergrund: Eingabe beim Host nullen, sonst fährt sein Panzer mit der letzten Taste weiter
 document.addEventListener('visibilitychange', () => {
@@ -5122,12 +5630,12 @@ function hotspotAt(e) {
 }
 cv.addEventListener('mousemove', e => { padZuletzt = false; mouseXY = canvasPos(e); const h = hotspotAt(e), live = h && h.code !== 'Noop'; hoverCode = live && !Finger.aktiv() ? h.code : null; cv.style.cursor = live ? 'pointer' : ''; });
 cv.addEventListener('mouseleave', () => { mouseXY = null; hoverCode = null; pressCode = null; cv.style.cursor = ''; });
-cv.addEventListener('mousedown', e => { padZuletzt = false; leisteFokus = false; const h = hotspotAt(e); pressCode = h ? h.code : null; });   // Demo-Menü: Kachel eindrücken
-addEventListener('mouseup', () => { pressCode = null; });
+cv.addEventListener('mousedown', e => { padZuletzt = false; leisteFokus = false; });
+for (const w of ['pointerup', 'pointercancel']) addEventListener(w, () => { pressCode = null; });
 cv.addEventListener('click', e => { if (hochGewischt) { hochGewischt = false; return; } const h = hotspotAt(e); if (h) { audioInit(); lastClick = canvasPos(e); pressed.add(h.code); } });
 // Canvas lädt Webfonts nicht von selbst nach, also explizit anfordern
 if (document.fonts) Promise.all([`400 16px ${UI}`, `500 16px ${UI}`, `600 16px ${UI}`, `700 16px ${UI}`, `500 16px ${MONO}`]
-  .map(f => document.fonts.load(f).catch(() => {}))).then(() => renderWalls());
+  .map(f => document.fonts.load(f).catch(() => {}))).then(() => { breiten.clear(); ebenenLeeren(); renderWalls(); });
 requestAnimationFrame(frame);
 </script>
 </body>

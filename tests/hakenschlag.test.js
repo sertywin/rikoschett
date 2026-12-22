@@ -139,7 +139,7 @@ test('Hakenschlag: Apple-Look statt Rummel (Menü, Fußleiste, Steuerung, Anzeig
     eq(G(`getComputedStyle(document.querySelector('#card .plan-fuss')).position`), 'fixed', 'Fußleiste schwebt nicht');
     ok(G(`document.querySelector('#card details.more > summary').matches('.a-zeile.mehr')`), 'Steuerung und Waffen ist keine Listenzeile mit Chevron');
     G(`window.__n = 0; window.__g = Apfel.glas; Apfel.glas = function () { __n++; return __g.apply(this, arguments); };
-       setMode('dm'); startMatch(); state = 'play'; countT = -1; ov.hidden = true; draw()`);
+       setMode('dm'); startMatch(); vorratLeeren(); state = 'play'; countT = -1; ov.hidden = true; draw()`);
     ok(G(`__n`) >= 3, 'Anzeigen im Spiel nicht aus Apfel.glas: ' + G(`__n`));
   } finally { G(`if (window.__g) Apfel.glas = __g; state = 'menu'; showCard('menu'); ov.hidden = true`); }
 });
@@ -598,4 +598,71 @@ test('Online: bricht der Gastgeber die Runde ab, landet der Freund im Wartezimme
 test('Online: hört der Gastgeber länger nichts, gilt keine Taste mehr als gedrückt', () => {
   const lies = alt => G(`(() => { const p = players[1]; p.ai = null; p.remote = { rin: { l: false, r: true, f: true, h: true, a: 0, jc: 0, hc: 0, fc: 0, wc: 0, w: '' }, jc: 0, hc: 0, fc: 0, wc: 0, idx: 1, inAt: performance.now() - ${alt} }; readRemote(p); return [p.right, p.fire, p.hookHeld]; })()`);
   try { G(`startMatch(); state = 'play'`); eq(lies(50), [true, true, true]); eq(lies(3000), [false, false, false]); } finally { HK_ENDE(); }
+});
+
+// ---------- Flüssig und lebendig ----------
+const HK_RUNDE = (bots = 3, map = 'block') => G(`net = null; setMode('dm'); setMap('${map}'); setBots(${bots}); startMatch(); state = 'play'; countT = -1; ov.hidden = true; acc = 0; held.clear()`);
+test('Zwischenbilder: gezeichnet wird zwischen den Rechenschritten, Sprünge werden nicht verwischt, danach gilt wieder der echte Stand', () => {
+  try {
+    HK_RUNDE(1);
+    const r = G(`(() => { const [a, b] = players; mouse.x = 0; remember();
+      a.x += 10; a.y += 4; b.x += 500; Object.assign(a.hook, { st: 'grab', tgt: b, x: b.x - 9, y: b.y });
+      shots = [{ w: 'pistol', owner: 0, x: 118, y: 50, ox: 100, oy: 50, vx: 1, vy: 0, r: 5, life: 1 }];
+      const echt = [a.x, a.y, b.x, a.hook.x, 118]; viewBegin(0.25);
+      const bild = [a.x - echt[0], a.y - echt[1], b.x - echt[2], a.hook.x - b.x, shots[0].x]; viewEnd();
+      return { bild, gleich: [a.x, a.y, b.x, a.hook.x, shots[0].x] + '' === echt + '' }; })()`);
+    eq(r.bild.map(v => Math.round(v * 100) / 100), [-7.5, -3, 0, 0, 104.5]); ok(r.gleich, 'viewEnd stellt den Stand nicht wieder her');
+  } finally { HK_ENDE(); }
+});
+test('Zeichnen ändert die Partie nicht: mit festem Zufall endet sie mit und ohne Bilder gleich', () => {
+  const lauf = zeichnen => G(`(() => { const r0 = Math.random, ton = AC; let s = 11; AC = null; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647;
+    try { flowCache.clear(); hintsOn = false; startMatch(); state = 'play'; players[0].ai = newAi();
+      for (let k = 0; k < 480; k++) { step(DT); if (${zeichnen} && k % 4 === 0) { viewBegin(0.4); optik(1 / 30); draw(); viewEnd(); } }
+      return players.map(p => [p.x, p.y, p.hp, p.score, p.wpn]) + ''; } finally { Math.random = r0; AC = ton; } })()`);
+  try { HK_RUNDE(3); eq(lauf(true), lauf(false)); } finally { HK_ENDE(); }
+});
+test('Wegekarte: dieselben Abstände wie die einfache Breitensuche', () => {
+  try {
+    for (const k of G(`MAP_KEYS`)) eq(G(`(() => { setMap('${k}'); flowCache.clear(); const s = M.spawns[0], gx = Math.floor(s.x / TS), gy = Math.floor(s.y / TS), d = flowField(gx, gy);
+      const frei = (x, y) => !!M.grid[y] && M.grid[y][x] !== undefined && !isSolidC(M.grid[y][x]) && M.grid[y][x] !== '^' && !(M.grid[y + 1] && M.grid[y + 1][x] === '^');
+      const e = new Int16Array(d.length).fill(-1), q = [[gx, gy]]; e[gy * M.cols + gx] = 0;
+      for (const [x, y] of q) for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        const n = (y + oy) * M.cols + x + ox;
+        if (!frei(x + ox, y + oy) || e[n] >= 0 || (ox && oy && (!frei(x + ox, y) || !frei(x, y + oy)))) continue;
+        e[n] = e[y * M.cols + x] + 1; q.push([x + ox, y + oy]); }
+      return q.length > 200 && e.join() === d.join() && flowField(0, 0) === null; })()`), true, k);
+  } finally { G(`setMap('hoehle')`); HK_ENDE(); }
+});
+test('Anzeigen: neu gemalt wird nur, was sich geändert hat', () => {
+  try {
+    HK_RUNDE(3); G(`hintsOn = false; for (let k = 0; k < 90; k++) optik(1 / 30); draw(); window.__h = 0; window.__hp = heartPath; heartPath = (...a) => { __h++; __hp(...a); }; items = []`);
+    G(`draw(); draw()`); eq(G(`__h`), 0, 'Herzen ohne Änderung neu gemalt');
+    G(`players[0].hp = 4; optik(1 / 60); draw()`); ok(G(`__h`) >= 10, 'verlorene Herzen nicht zu sehen');
+    G(`for (let k = 0; k < 60; k++) optik(1 / 60)`); eq(G(`hud.hp.map(Math.round) + ''`), '1,1,1,1,0,0,0,0,0,0');
+  } finally { G(`if (window.__hp) heartPath = __hp`); HK_ENDE(); }
+});
+test('Bewegung reduzieren: Anzeigen und Figuren stehen sofort richtig, kein Konfetti', () => {
+  try {
+    HK_RUNDE(1); G(`window.__r = Apfel.ruhig; Apfel.ruhig = () => true; optik(1 / 60); rings = []; players[0].hp = 3; players[0].want = null; players[0].wpn = 'hammer'; players[0].land = 1; optik(1 / 60)`);
+    eq(G(`[hud.hp + '', hud.wx, players[0].o.sq.x, rein(3), rings.length, players[0].o.leiste]`), ['1,1,1,0,0,0,0,0,0,0', 0, 0, 1, 0, 3]);
+    G(`winner = [players[0]]; siegFeier()`); eq(G(`document.querySelectorAll('.a-konfetti').length`), 0);
+    eq([G(`gewonnen()`), G(`(winner = [...players], gewonnen())`), G(`(winner = [players[1]], gewonnen())`)], [true, false, false]);
+  } finally { G(`Apfel.ruhig = __r`); HK_ENDE(); }
+});
+test('Online: beim Freund laufen die anderen Figuren gleichmäßig, auch wenn die Pakete zittern', () => {
+  try {
+    HK_RUNDE(1);
+    const r = G(`(() => { const now0 = performance.now; let uhr = 0; tempo = 1;
+      const a = [100, 100, 0, 10, 0, 1, 0, 3, [0, 0, 0, 0], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 1, 0, 0];
+      try { performance.now = () => uhr; resetRound();
+        net = { role: 'client', code: 'x', rtt: 60, gap: SNAP_MS, snapAt: 0, vox: 0, voy: 0, hist: [], sent: [], seq: 0, jc: 0, hc: 0, fc: 0, wc: 0, base: Infinity, late: 0 };
+        state = 'count'; const pakete = []; for (let k = 0; k < 60; k++) pakete.push({ an: 40 + k * 33 + [0, 21, 4, 17, 9][k % 5], t: k * 0.033 });
+        const weg = []; let vor = null;
+        for (; uhr < 1900; uhr += 1000 / 144) {
+          while (pakete.length && pakete[0].an <= uhr) { const q = pakete.shift(), b = a.slice(); b[0] = 100 + q.t * 400; b[26] = 400; applySnap({ st: 1, ct: -1, mt: 100, tm: q.t, p: [a, b], s: [], it: [], e: [] }); }
+          clientTick(1 / 144, uhr); viewBegin(1); const x = players[1].x; viewEnd(); if (uhr > 500) weg.push(x - vor); vor = x;
+        }
+        return [Math.min(...weg), Math.max(...weg)]; } finally { performance.now = now0; } })()`);
+    ok(r[0] > 2.2 && r[1] < 3.4, 'je Bild ' + r.map(v => v.toFixed(2)) + ' px, gleichmäßig wären 2,78');
+  } finally { G(`setTempo(tempoKey)`); HK_ENDE(); }
 });
