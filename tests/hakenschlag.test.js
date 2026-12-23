@@ -793,10 +793,10 @@ test('Zeitbombe: Waffen schubsen nur, auch der zweite Scharfschuss; auf der Kart
     ok(G(`items.length > 4 && items.every(i => WPN[i.kind])`), 'Herz oder Rüstung auf der Karte');
   } finally { HK_ART_ENDE(); }
 });
-test('Zeitbombe: wer zuerst 5 Punkte hat, gewinnt', () => {
+test('Zeitbombe: wer zuerst 3 Punkte hat, gewinnt', () => {
   try {
-    HK_BOMBE(); G(`players[1].score = 4; bombe.von = players[1]; bombe.t = 0; stepBombe(DT)`); eq(G(`winner && winner.map(p => p.i)`), [1]);
-    G(`showCard('over')`); ok(G(`card.textContent.includes('als Erstes 5 Punkte')`), G(`card.querySelector('p').textContent`));
+    HK_BOMBE(); G(`players[1].score = 1; bombe.von = players[1]; bombe.t = 0; stepBombe(DT)`); eq(G(`winner`), null); HK_BOMBE(); G(`players[1].score = 2; bombe.von = players[1]; bombe.t = 0; stepBombe(DT)`); eq(G(`winner && winner.map(p => p.i)`), [1]);
+    G(`showCard('over')`); ok(G(`card.textContent.includes('als Erstes 3 Punkte')`), G(`card.querySelector('p').textContent`));
   } finally { HK_ART_ENDE(); }
 });
 test('Zeitbombe: beim Üben gesperrt, mit Zeitbombe ist „Üben“ gesperrt, auch über die Tasten und beim Laden', () => {

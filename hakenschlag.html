@@ -540,7 +540,7 @@ function setMode(k) { modeKey = mode = k; store('hakenschlag-art', k); }
 const ctf = () => mode === 'ctf';
 const wechselArt = () => mode === 'wechsel';
 const bombenArt = () => mode === 'bombe';
-const ziel = () => bombenArt() ? 5 : T.frags;   // so viele Punkte gewinnen
+const ziel = () => bombenArt() ? 3 : T.frags;   // so viele Punkte gewinnen
 const teamOf = p => p.i % 2;
 const mates = (a, b) => ctf() && a !== b && teamOf(a) === teamOf(b);
 const colNo = i => ctf() ? i % 2 + 1 : i + 1;   // Nummer der Farbe (--p1 … --p6): im Team die Teamfarbe

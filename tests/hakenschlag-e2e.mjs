@@ -643,9 +643,9 @@ test('Online: Waffenwechsel und Zeitbombe – gemeinsame Waffe, Ansage, Träger,
     await until(a, `bombe.by === players[myIdx] && bombe.t > 3`, 4000, `bombe.by && bombe.by.i`);
     await p.host.ev(`Object.assign(bombe, { by: players[1], von: players[0], t: 0.2 }); true`);
     await until(a, `players[0].score === 1 && players[1].score === -1 && !bombe.by`, 4000, `JSON.stringify(players.map(q => q.score))`);
-    await p.host.ev(`players[0].score = 4; Object.assign(bombe, { by: players[1], von: players[0], t: 0.05 }); true`);
+    await p.host.ev(`players[0].score = 2; Object.assign(bombe, { by: players[1], von: players[0], t: 0.05 }); true`);
     await until(a, `state === 'over'`, 9000, `state`);
-    ok((await a.ev(`card.textContent`)).includes('Robin hat als Erstes 5 Punkte'), 'Ende beim Freund: ' + await a.ev(`card.textContent.slice(0, 160)`));
+    ok((await a.ev(`card.textContent`)).includes('Robin hat als Erstes 3 Punkte'), 'Ende beim Freund: ' + await a.ev(`card.textContent.slice(0, 160)`));
     await a.ev(`leaveOnline(); true`); eq(await a.ev(`mode`), 'dm', 'nach dem Verlassen gilt wieder die eigene Spielart:');
     eq([...p.host.errors, ...a.errors], [], 'Fehler in der Konsole:');
   } finally { await p.close(); }
