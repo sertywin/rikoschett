@@ -194,7 +194,7 @@ for (const [w, h] of [[844, 390], [667, 375], [390, 844], [320, 568], [1024, 768
   }));
 for (const [w, h] of [[844, 390], [667, 375], [1024, 768]])
   test(`Touch: das Ergebnis passt auf ${w}×${h}, Weiter ist sofort zu sehen`, () => mitFinger(w, h, () => {
-    runde(2); G(`lockIn(); lockIn(); relayout(); document.getAnimations().forEach(a => a.effect.getTiming().iterations === Infinity || a.finish())`);
+    runde(2); G(`lockIn(); bereit(); lockIn(); relayout(); document.getAnimations().forEach(a => a.effect.getTiming().iterations === Infinity || a.finish())`);
     const r = G(`(() => { const b = document.getElementById('next').getBoundingClientRect(); return { hoch: document.documentElement.scrollHeight, u: b.bottom, r: b.right, l: document.getElementById('lines').getBoundingClientRect().top - document.getElementById('revealUi').getBoundingClientRect().top }; })()`);
     ok(r.hoch <= h, 'Seite scrollt: ' + r.hoch); ok(r.u <= h && r.r <= w, 'Weiter außerhalb'); ok(r.l >= 8, 'Ergebnis oben abgeschnitten');
   }));
@@ -217,8 +217,9 @@ test('Touch: neben dem Griff anfassen verändert die Größe nicht, ziehen schon
 }));
 test('Touch: Doppeltipp auf Festlegen legt nicht für beide fest', () => mitFinger(390, 844, () => {
   runde(2); G(`letzterTipp = -Infinity`);
-  G(`$('lock').click(); $('lock').click()`); eq(G(`[cur.step, cur.phase]`), [1, 'guess']);
-  G(`letzterTipp -= 600; $('lock').click()`); eq(G(`cur.phase`), 'reveal');
+  G(`$('lock').click(); $('lock').click()`); eq(G(`[cur.step, cur.phase]`), [1, 'gib']);
+  G(`$('bereit').click()`); eq(G(`cur.phase`), 'gib', 'Doppeltipp nimmt auch das Blatt weg');
+  G(`letzterTipp -= 600; $('bereit').click(); letzterTipp -= 600; $('lock').click()`); eq(G(`cur.phase`), 'reveal');
   G(`$('next').click()`); eq(G(`round`), 0, 'Ergebnis übersprungen');
 }));
 test('Großer Bildschirm: Menü größer und breiter, weniger leere Fläche', () => {
@@ -234,7 +235,7 @@ test('Großer Bildschirm: Menü größer und breiter, weniger leere Fläche', ()
 test('Gehaltenes Enter legt nicht mehrmals fest', () => {
   G(`net = null; document.querySelector('input[name=mode][value="2"]').checked = true; startGame()`);
   G(`document.activeElement.blur(); for (let i = 0; i < 12; i++) dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: i > 0, cancelable: true }))`);
-  eq(G(`[round, cur.phase, cur.step]`), [0, 'guess', 1]); G(`toStart()`);
+  eq(G(`[round, cur.phase, cur.step]`), [0, 'gib', 1]); G(`toStart()`);
 });
 test('Online: Namen und Farben vom Gastgeber gelten auch ohne Demo', () => {
   const dm = G(`DEMO`);
@@ -254,13 +255,156 @@ test('Spielabend an einem Gerät: Namen, Farben und Sieger zu zweit; allein zäh
   try {
     G(`document.querySelector('input[name=mode][value="2"]').checked = true; startGame()`);
     eq(G(`[who(0).name, who(1).name, pfPlaetze[0].farbe, pfPlaetze[1].farbe]`), ['Anna', 'Max', 'lila', 'gelb']);
-    const ende = (a, b) => { runde(2); G(`lockIn(); lockIn(); totals = [${a}, ${b}]; finish()`); };
+    const ende = (a, b) => { runde(2); G(`lockIn(); bereit(); lockIn(); totals = [${a}, ${b}]; finish()`); };
     const punkte = () => G(`Profil.geraetStand(Profil.geraetLaden()).map(x => x.name + ' ' + x.punkte)`);
     ende(300, 500); eq(punkte(), ['Max 1', 'Anna 0']);
     ende(400, 400); eq(punkte(), ['Max 1', 'Anna 0'], 'Unentschieden'); eq(G(`Profil.geraetLaden().liste[0].text`), 'Unentschieden');
     G(`document.querySelector('input[name=mode][value="1"]').checked = true; startGame()`); ok(G(`pfPlaetze === null || !pfPlaetze[1] || pfPlaetze[1].name === null`), 'allein mit Abend-Namen');
   } finally { G(`Profil.geraetEnde(); toStart()`); }
 });
+// ---------- Runde am Tisch ----------
+const amTisch = (art, stufe = 'augenmass') => { G(`tischSetzen({ n: ${art.length}, art: [...'${art}'].map(x => x === 'c' ? 'computer' : 'mensch'), stufe: '${stufe}' })`); runde(2); };
+const tischZurueck = () => G(`Profil.geraetEnde(); tischSetzen({ n: 2, art: [], stufe: 'augenmass' }); document.querySelector('input[name=mode][value="1"]').checked = true; toStart(); syncMode()`);
+const rundeZuEnde = () => G(`(() => { while (cur.phase !== 'reveal') cur.phase === 'gib' ? bereit() : lockIn(); })()`);
+test('Tisch: gespeicherte Auswahl – Unbrauchbares wird ersetzt, „2“ von früher heißt zwei Menschen', () => {
+  const p = t => G(`(() => { const t = tischPruefen(${t}); return [t.n, t.art.join(), t.stufe]; })()`), vier = 'mensch,mensch,mensch,mensch';
+  for (const t of ['null', '7', '"x"', '[]', '{ n: 9, art: "computer", stufe: "toString" }', '{ n: "3", art: [1, null, {}] }']) eq(p(t), [2, vier, 'augenmass'], t);
+  eq(p(`{ n: 2, art: ['computer', 'computer', 'mensch'], stufe: 'daumen' }`), [2, 'mensch,computer,mensch,mensch', 'daumen'], 'kein Mensch am Tisch');
+  eq(p(`{ n: 3, art: ['computer', 'computer', 'mensch'], stufe: 'zollstock' }`), [3, 'computer,computer,mensch,mensch', 'zollstock']);
+});
+test('Tisch: Menü – Plätze und Computer wählen, der letzte Mensch bleibt, die Wahl bleibt gespeichert', () => {
+  tischZurueck();
+  try {
+    const klick = x => G(`document.querySelector('#tisch input[name=${x}]').click()`);
+    ok(G(`$('tisch').hidden`), 'Tisch bei „Allein“ zu sehen');
+    G(`document.querySelector('input[name=mode][value="2"]').click()`);
+    const bild = () => G(`[...document.querySelectorAll('#tisch [data-platz]:not([hidden])')].map(z => z.querySelector('.n').textContent + ' ' + z.querySelector('input:checked').value + (z.querySelector('input:disabled') ? ' fest' : ''))`);
+    ok(G(`!$('tisch').hidden && $('howRunden').textContent.startsWith('8 Runden')`)); eq(bild().map(x => x.split(' ').pop()), ['mensch', 'mensch']);
+    ok(G(`[...document.querySelectorAll('input[name=stufe]')].every(x => x.disabled)`), 'Stufe ohne Computer wählbar');
+    klick('platz1][value=computer'); eq(bild(), ['Du mensch fest', 'Computer computer']);
+    klick('platz0][value=computer'); eq(bild(), ['Du mensch fest', 'Computer computer'], 'letzter Mensch weg');
+    klick('plaetze][value="4"'); klick('platz3][value=computer'); klick('stufe][value=zollstock');
+    eq(bild().slice(1), ['Computer 1 computer', 'Spieler 3 mensch', 'Computer 2 computer']);
+    ok(G(`$('howRunden').textContent.startsWith('5 Runden')`)); eq(G(`document.querySelector('#raenge .a-wert').textContent`), 'ab 450');
+    eq(G(`JSON.parse(localStorage.getItem('groessen-tisch'))`), { n: 4, art: ['mensch', 'computer', 'mensch', 'computer'], stufe: 'zollstock' });
+    G(`document.querySelector('input[name=mode][value="1"]').click()`); ok(G(`$('tisch').hidden && $('howRunden').textContent.startsWith('8 Runden')`)); eq(G(`document.querySelector('#raenge .a-wert').textContent`), 'ab 720');
+  } finally { tischZurueck(); }
+});
+test('Tisch: Übergabeblatt nur zwischen verschiedenen Menschen, wer zuletzt dran war, fängt an', () => {
+  try {
+    amTisch('mcmm');
+    const zu = () => G(`!$('uebergabe').hidden`);
+    eq(G(`[runden, deck.length, totals.length]`), [5, 5, 4]); eq(G(`cur.order`), [0, 2, 3]); ok(!zu(), 'Blatt vor dem Ersten');
+    G(`setK(cur.kTrue * 0.8); lockIn()`); ok(zu()); ok(G(`$('uebergabeText').textContent`).startsWith('Gib das Gerät an Spieler 3'), G(`$('uebergabeText').textContent`));
+    eq(G(`[k === cur.kStart, cur.phase, $('play').inert, cur.guesses[1]]`), [true, 'gib', true, null], 'Schätzung noch zu sehen oder Computer schon fertig');
+    G(`window.__k = k; setK(k * 0.9); setKweich(k * 0.9); lockIn()`); eq(G(`[k === __k, cur.step]`), [true, 1], 'unter dem Blatt bedienbar');
+    G(`document.activeElement.blur(); dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))`); ok(!zu(), 'Enter'); eq(G(`[cur.phase, $('play').inert]`), ['guess', false]);
+    G(`lockIn(); bereit()`); eq(G(`$('lock').textContent`), 'Festlegen'); G(`lockIn()`);
+    ok(!zu(), 'Blatt vor der Auflösung'); eq(G(`cur.phase`), 'reveal');
+    eq(G(`[cur.order.length, document.querySelectorAll('.item.guess').length, document.querySelectorAll('.tag').length, $('lines').children.length]`), [4, 4, 4, 4]);
+    eq(G(`new Set([...document.querySelectorAll('.item.guess')].map(x => getComputedStyle(x).stroke)).size`), 4, 'nicht vier Farben');
+    G(`next()`); eq(G(`cur.order`), [3, 2, 0]); ok(!zu(), 'Blatt vor dem, der das Gerät schon hat');
+    amTisch('cm'); eq(G(`[runden, cur.order.join(), who(1).name, $('turn').textContent]`), [8, '1', 'Du', '']);
+    G(`lockIn()`); eq(G(`[cur.phase, $('uebergabe').hidden, Number.isFinite(cur.guesses[0])]`), ['reveal', true, true]);
+  } finally { tischZurueck(); }
+});
+test('Tisch: die drei Stufen liegen deutlich auseinander, nichts verlässt die Bühne', () => {
+  const punkte = s => G(`(() => { let a = 0; for (let i = 0; i < 6000; i++) a += score(computerFaktor('${s}'), 1); return a / 6000; })()`);
+  const [d, a, z] = ['daumen', 'augenmass', 'zollstock'].map(punkte);
+  ok(d > 50 && d < 65, 'Pi mal Daumen: ' + d); ok(a > 73 && a < 83, 'Augenmaß: ' + a); ok(z > 89 && z < 96, 'Zollstock: ' + z);
+  const gross = G(`(() => { let g = 0; for (let i = 0; i < 6000; i++) g += computerFaktor('daumen') > 1; return g / 6000; })()`); ok(gross > 0.46 && gross < 0.54, 'einseitig: ' + gross);
+  try { amTisch('mccc', 'daumen'); eq(G(`(() => { for (let i = 0; i < 500; i++) { const kk = computerK(); if (!(kk >= cur.kMin && kk <= cur.kMax)) return kk; } return 'ok'; })()`), 'ok'); } finally { tischZurueck(); }
+});
+test('Tisch: ganze Partie zu viert, Siegersatz, Bewertung nur für Menschen, Computer ohne Konfetti', () => {
+  try {
+    amTisch('mcmc'); for (let i = 0; i < 5; i++) { rundeZuEnde(); if (i < 4) G(`next()`); }
+    eq(G(`[$('next').textContent, history.length]`), ['Ergebnis', 5]); eq(G(`totals.every((t, p) => t === history.reduce((a, h) => a + h.pts[p], 0))`), true);
+    G(`next()`); eq(G(`[$('end').hidden, $('ratings').children.length, document.querySelectorAll('#sumHead th').length]`), [false, 2, 6]);
+    const satz = (art, t) => { amTisch(art); G(`totals = ${JSON.stringify(t)}`); return G(`tischErgebnis()`); };
+    eq(satz('mm', [300, 500]), 'Spieler 2 gewinnt, 500 zu 300!'); eq(satz('mm', [400, 400]), 'Unentschieden, 400 zu 400!');
+    eq(satz('mc', [500, 300]), 'Du hast gewonnen, 500 zu 300!'); eq(satz('mc', [300, 500]), 'Der Computer gewinnt, 500 zu 300!');
+    eq(satz('mcc', [300, 200, 400]), 'Computer 2 gewinnt mit 400 Punkten, du hast 300.'); eq(satz('mcc', [410, 200, 400]), 'Du hast gewonnen, 410 Punkte!');
+    eq(satz('mmm', [1, 2, 3]), 'Spieler 3 gewinnt mit 3 Punkten!'); eq(satz('mmc', [3, 2, 3]), 'Unentschieden an der Spitze, 3 Punkte!');
+    G(`window.__kf = Apfel.konfetti; window.__kn = 0; window.__st = window.setTimeout; Apfel.konfetti = () => { __kn++; }; window.setTimeout = (f, ms) => ms === 380 ? (f(), 0) : __st(f, ms)`);
+    try {
+      amTisch('mc'); rundeZuEnde(); G(`totals = [1, 2]; finish()`); eq(G(`__kn`), 0, 'Konfetti für den Computer');
+      amTisch('mc'); rundeZuEnde(); G(`totals = [2, 1]; finish()`); eq(G(`__kn`), G(`bewegt()`) ? 1 : 0, 'Konfetti für den Menschen');
+    } finally { G(`Apfel.konfetti = __kf; window.setTimeout = __st`); }
+  } finally { tischZurueck(); }
+});
+test('Tisch: Profil für den ersten Menschen, freie Farben für alle anderen', () => {
+  const alt = G(`localStorage.getItem('spiele-profil')`);
+  try {
+    G(`localStorage.setItem('spiele-profil', JSON.stringify({ id: 'aaaaaaaaaaaa', name: 'Robin', farbe: 'rot' }))`);
+    amTisch('cmcm'); eq(G(`[0, 1, 2, 3].map(p => who(p).name)`), ['Computer 1', 'Robin', 'Computer 2', 'Spieler 4']);
+    eq(G(`pfPlaetze[1].farbe`), 'rot'); eq(G(`new Set(pfPlaetze.map(x => x.farbe)).size`), 4);
+    amTisch('cm'); eq(G(`[who(1).name, pfPlaetze[1].farbe]`), ['Du', 'rot']);
+  } finally { G(alt === null ? `localStorage.removeItem('spiele-profil')` : `localStorage.setItem('spiele-profil', ${JSON.stringify(alt)})`); tischZurueck(); }
+});
+test('Tisch im Spielabend: nur Partien zwischen genau zwei Menschen zählen', () => {
+  G(`Profil.geraetEnde(); Profil.geraetLeute([{ name: 'Anna', farbe: 'lila' }, { name: 'Max', farbe: 'gelb' }])`);
+  try {
+    const ende = (art, t) => { amTisch(art); rundeZuEnde(); G(`totals = ${JSON.stringify(t)}; finish()`); return G(`Profil.geraetLaden().liste.length`); };
+    eq(ende('mc', [100, 500]), 0, 'Sieg des Computers gezählt'); eq(ende('mc', [500, 100]), 0, 'Sieg gegen den Computer gezählt');
+    eq(ende('mmc', [500, 100, 0]), 0, 'zwei Menschen mit Computer gezählt'); eq(ende('mmm', [500, 100, 0]), 0, 'zu dritt gezählt');
+    G(`toStart()`); ok(G(`!$('tischHinweis').hidden`), 'kein Hinweis'); G(`tischSetzen({ n: 2 })`); ok(G(`$('tischHinweis').hidden`), 'Hinweis zu zweit');
+    eq(G(`[...document.querySelectorAll('#tisch [data-platz]:not([hidden]) .n')].map(x => x.textContent)`), ['Anna', 'Max'], 'Paarung im Menü');
+    eq(ende('mm', [500, 100]), 1); eq(G(`Profil.geraetLaden().liste[0].text`), 'Anna');
+  } finally { tischZurueck(); }
+});
+test('Tisch: neu geöffnet gilt die gespeicherte Runde, im Spielabend sitzen zuerst die zwei Gewählten da', async () => {
+  const lade = async () => { const f = document.createElement('iframe'); f.style.cssText = 'width:900px;height:700px'; f.src = frame.contentWindow.location.pathname; document.body.appendChild(f);
+    await new Promise(r => { f.onload = r; }); const e = f.contentWindow.eval(`[document.querySelector('input[name=mode]:checked').value, tisch.n, tisch.art.slice(0, tisch.n).join(), $('tisch').hidden]`); f.remove(); return JSON.parse(JSON.stringify(e)); };
+  const alt = G(`localStorage.getItem('groessen-mode')`);
+  try {
+    G(`Profil.geraetEnde(); localStorage.setItem('groessen-mode', '2'); localStorage.removeItem('groessen-tisch')`); eq(await lade(), ['2', 2, 'mensch,mensch', false], '„Zu zweit“ von früher');
+    G(`localStorage.setItem('groessen-tisch', '{kaputt')`); eq(await lade(), ['2', 2, 'mensch,mensch', false], 'kaputter Speicher');
+    G(`localStorage.setItem('groessen-tisch', JSON.stringify({ n: 3, art: ['mensch', 'computer', 'mensch'] }))`); eq(await lade(), ['2', 3, 'mensch,computer,mensch', false]);
+    G(`Profil.geraetLeute([{ name: 'Anna', farbe: 'lila' }, { name: 'Max', farbe: 'gelb' }])`); eq(await lade(), ['2', 2, 'mensch,mensch', false], 'Paarung');
+  } finally { G(alt === null ? `localStorage.removeItem('groessen-mode')` : `localStorage.setItem('groessen-mode', '${alt}')`); tischZurueck(); }
+});
+for (const [w, h] of [[390, 844], [844, 390], [320, 568], [1024, 768]])
+  test(`Tisch: zu viert passt alles auf ${w}×${h} (Menü, Blatt, Auflösung, Tabelle)`, () => mitFinger(w, h, () => {
+    try {
+      G(`document.querySelector('input[name=mode][value="2"]').click()`); amTisch('mcmc'); G(`toStart()`);
+      eq(G(`[...document.querySelectorAll('#tisch .a-segmente span, #start .plan-s')].filter(e => e.scrollWidth > e.clientWidth || e.getClientRects().length > 1).map(e => e.textContent)`), [], 'abgeschnitten');
+      ok(G(`document.documentElement.scrollWidth`) <= w, 'Menü zu breit');
+      runde(2); G(`relayout()`); ok(G(`document.documentElement.scrollHeight`) <= h, 'Runde scrollt');
+      G(`lockIn()`); const b = G(`(() => { const r = $('bereit').getBoundingClientRect(); return [r.bottom, r.height]; })()`); ok(b[0] <= h && b[1] >= 44, 'Bereit: ' + b);
+      G(`bereit(); lockIn(); relayout(); document.getAnimations().forEach(a => a.effect.getTiming().iterations === Infinity || a.finish())`);
+      const l = G(`[$('lines').lastElementChild.getBoundingClientRect().bottom, $('revealUi').getBoundingClientRect().bottom]`); if (h > 380 && w > 320) ok(l[0] <= l[1] + 14, 'vierte Schätzung nicht zu sehen: ' + l);
+      G(`round = runden - 1; next()`); ok(G(`document.querySelector('#end table').scrollWidth <= document.querySelector('.g-tabelle').clientWidth`), 'Tabelle abgeschnitten');
+    } finally { tischZurueck(); }
+  }));
+test('Tisch: Namensschilder liegen auch bei gleichen Schätzungen nebeneinander', () => {
+  try {
+    amTisch('mmmm'); G(`(() => { while (cur.phase !== 'reveal') { if (cur.phase === 'gib') bereit(); setK(cur.kTrue); lockIn(); } })()`);
+    const o = G(`Object.values(namenOrte(1)).map(p => [p.x, p.y])`);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) ok(Math.hypot(o[i][0] - o[j][0], o[i][1] - o[j][1]) > 18, 'Schilder ' + j + ' und ' + i);
+  } finally { tischZurueck(); }
+});
+test('Tisch: wer beim Festlegen noch zieht, verschiebt dem Nächsten nichts', () => {
+  try {
+    amTisch('mm'); G(`setK(k); window.__cap = stage.hasPointerCapture; stage.hasPointerCapture = () => true`);
+    const zieh = () => G(`stage.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: 300, clientY: 200 }))`), griff = () => G(`drag = { which: 'ref', dx: 0, dy: 0, id: 7 }`);
+    griff(); G(`lockIn(); window.__pos = JSON.stringify(pos)`); zieh(); eq(G(`JSON.stringify(pos) === __pos`), true, 'unter dem Blatt'); G(`bereit()`); zieh(); eq(G(`JSON.stringify(pos) === __pos`), true, 'beim Nächsten');
+    griff(); G(`lockIn()`); eq(G(`[cur.phase, drag]`), ['reveal', null]);
+  } finally { G(`stage.hasPointerCapture = __cap; drag = null`); tischZurueck(); }
+});
+for (const [w, h] of [[390, 844], [844, 390]])
+  test(`Tisch: Schilder bleiben auf der Bühne und verdecken das Maß nicht (${w}×${h})`, () => mitFinger(w, h, () => {
+    try {
+      amTisch('mmmm');
+      // schmal und hoch neben dem Rand; hoch bis unter die Decke; niedrig und breit
+      for (const [ref, tar, q] of [['Burj Khalifa', 'Petronas Towers', [0.87, 1.14, 1.11, 0.89]], ['Mensch', 'Giraffe', [1.55, 1.56, 1.57, 1.58]], ['Freiheitsstatue (mit Sockel)', 'Empire State Building (mit Antenne)', [1.5, 1.55, 1.6, 0.7]]]) {
+        const r = G(`(() => { const d = n => ITEMS.find(x => x.name === n); deck[0] = [d('${ref}'), d('${tar}')]; round = 0; startRound(); relayout();
+          const q = ${JSON.stringify(q)}; while (cur.phase !== 'reveal') { if (cur.phase === 'gib') bereit(); setK(cur.kTrue * q[currentPlayer()]); lockIn(); }
+          enth = null; relayout(); render(); const b = e => e.getBoundingClientRect(), s = b($('stage')), t = [...document.querySelectorAll('.tag circle')].map(b), m = b(document.querySelector('.pill-text'));
+          return [t.every(x => x.top > s.top - 1 && x.right < s.right + 1), t.every(x => x.right < m.left + 1 || x.left > m.right - 1 || x.bottom < m.top + 1 || x.top > m.bottom - 1)]; })()`);
+        eq(r, [true, true], ref + ' / ' + tar);
+      }
+    } finally { tischZurueck(); }
+  }));
 // ---------- Bewegung ----------
 test('Ziehen ändert nur die Lage: dieselben Teile bleiben stehen, die Größe sitzt sofort', () => {
   runde(1); G(`window.__teil = document.querySelector('.item.live'); setK(k * 1.05)`);

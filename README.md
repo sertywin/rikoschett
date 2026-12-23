@@ -11,8 +11,8 @@ Alle Spiele teilen das Aussehen **Apfel** ([docs/apfel.md](docs/apfel.md)): iOS-
 | Spiel | Worum es geht | Wer spielt | Mehr |
 |---|---|---|---|
 | [Rikoschett](https://sertywin.github.io/rikoschett/rikoschett.html) | Panzerduell, Kugeln prallen dreimal von den Wänden ab | 1–2 an einem Gerät, gegen den Computer, online bis 4 | [docs/rikoschett.md](docs/rikoschett.md) |
-| [Größen schätzen](https://sertywin.github.io/rikoschett/groessen.html) | Eins steht im echten Maßstab da, das andere ziehst du auf seine wahre Größe | allein, zu zweit an einem Gerät, online bis 4 | – |
-| [Hakenschlag](https://sertywin.github.io/rikoschett/hakenschlag.html) | Jeder gegen jeden mit Enterhaken, auch Flagge erobern | gegen den Computer, online bis 6 | [docs/hakenschlag.md](docs/hakenschlag.md) |
+| [Größen schätzen](https://sertywin.github.io/rikoschett/groessen.html) | Eins steht im echten Maßstab da, das andere ziehst du auf seine wahre Größe | 1–4 an einem Gerät, gegen den Computer, online bis 4 | [docs/groessen.md](docs/groessen.md) |
+| [Hakenschlag](https://sertywin.github.io/rikoschett/hakenschlag.html) | Jeder gegen jeden mit Enterhaken, auch Flagge erobern, Waffenwechsel und Zeitbombe | gegen den Computer, online bis 6 | [docs/hakenschlag.md](docs/hakenschlag.md) |
 | [Formklau](https://sertywin.github.io/formklau/) | eigenes Projekt, im Startmenü mit dabei | 1–2 an einem Gerät, online zu zweit | – |
 
 Alle Spiele lassen sich auch **mit dem Finger** auf Handy und Tablet spielen, quer und hochkant.
@@ -26,6 +26,8 @@ Nur per Link, nicht im Startmenü:
 
 ## Online und Spieleabend
 Im Startmenü „Lobby erstellen“ und den Code oder Link an Freunde schicken; dort wird abgestimmt, was gespielt wird, und nach jeder Partie geht es zurück in die Lobby. Die Verbindung läuft per WebRTC (PeerJS) direkt zwischen den Browsern, online gilt, was der Gastgeber eingestellt hat. Profil, Farben und Abend-Wertung: [docs/spieleabend.md](docs/spieleabend.md).
+
+Zu mehreren an einem Gerät: Im Startmenü unter „Heute Abend“ einen Spielabend für zwei bis sechs Leute starten, frei oder als Turnier mit Spielplan, Finale und Siegerehrung.
 
 ## Demo-Modus
 Neues kommt zuerst hinter `?demo` (oder den Demo-Schalter im Spiel); ohne Demo bleibt alles, wie es war. Was gerade in der Demo steckt, steht bei den einzelnen Spielen.
