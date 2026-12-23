@@ -12,7 +12,7 @@ Alle Spiele teilen das Aussehen **Apfel** ([docs/apfel.md](docs/apfel.md)): iOS-
 |---|---|---|---|
 | [Rikoschett](https://sertywin.github.io/rikoschett/rikoschett.html) | Panzerduell, Kugeln prallen dreimal von den Wänden ab | 1–2 an einem Gerät, gegen den Computer, online bis 4 | [docs/rikoschett.md](docs/rikoschett.md) |
 | [Größen schätzen](https://sertywin.github.io/rikoschett/groessen.html) | Eins steht im echten Maßstab da, das andere ziehst du auf seine wahre Größe | allein, zu zweit an einem Gerät, online bis 4 | – |
-| [Hakenschlag](https://sertywin.github.io/rikoschett/hakenschlag.html) | Jeder gegen jeden mit Enterhaken, auch Flagge erobern | gegen den Computer, online bis 6 | [docs/hakenschlag.md](docs/hakenschlag.md) |
+| [Hakenschlag](https://sertywin.github.io/rikoschett/hakenschlag.html) | Jeder gegen jeden mit Enterhaken, auch Flagge erobern und Waffenwechsel | gegen den Computer, online bis 6 | [docs/hakenschlag.md](docs/hakenschlag.md) |
 | [Formklau](https://sertywin.github.io/formklau/) | eigenes Projekt, im Startmenü mit dabei | 1–2 an einem Gerät, online zu zweit | – |
 
 Alle Spiele lassen sich auch **mit dem Finger** auf Handy und Tablet spielen, quer und hochkant.

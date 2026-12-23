@@ -45,6 +45,7 @@
   #touchRuhe{position:absolute;width:120px;height:120px;color:var(--a-label);opacity:.42;pointer-events:none}
   #touchFeld.an #touchRuhe{display:none}
   #touchWaffen{position:absolute;display:flex}
+  #touchWaffen[hidden]{display:none}
   #touchWaffen button,#touchPunkte{flex:1;pointer-events:auto;touch-action:none;min-width:0;padding:0;border:0;border-radius:14px;background:none}
   #touchPunkte{position:absolute;border-radius:22px}
   #touchWaffen button.an,#touchPunkte.an{background:color-mix(in srgb,var(--a-blau) 28%,transparent)}
@@ -123,7 +124,7 @@
     font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label)}
   .keys li + li::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--a-trenner);transform:scaleY(.5);transform-origin:0 0}
   .keys li > span:last-child{color:var(--a-label2);text-align:right}
-  /* Lobby: Karte als kleine Kacheln (.a-kachel), Spielart, Auffüllen, Stärke und Tempo als Segmented Control (.a-segmente) */
+  /* Lobby: Spielart und Karte als kleine Kacheln (.a-kachel), Auffüllen, Stärke und Tempo als Segmented Control (.a-segmente) */
   .opts{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:8px;margin:0}
   :root:root .card .opt.a-kachel{min-height:60px;padding:10px 40px 10px 12px;border-radius:var(--a-r-klein)}
   .opt .top{display:flex;width:100%;justify-content:space-between;align-items:center;font:600 15px/20px var(--a-schrift);letter-spacing:-.24px}
@@ -476,7 +477,7 @@ const HINTS = [
     finger: 'Lass los, solange du Schwung hast. In der Luft kannst du einmal nachspringen: links hochziehen oder Pfeil antippen.',
     done: me => me.airJumps === 0 && !onGround(me) },
   { txt: 'Am gestreiften Klebeband rutscht der Haken ab. Rotstift ist tödlich.', max: 7, done: () => false },
-  { txt: 'Waffen liegen auf der Karte: drüberlaufen, dann mit 1–6 oder dem Mausrad wechseln.', max: 30,
+  { txt: 'Waffen liegen auf der Karte: drüberlaufen, dann mit 1–6 oder dem Mausrad wechseln.', max: 30, eigeneWaffen: true,
     pad: 'Waffen liegen auf der Karte: drüberlaufen, dann mit R1 oder Y wechseln, X nimmt die letzte.',
     finger: 'Waffen liegen auf der Karte: drüberlaufen, dann oben in der Leiste antippen.',
     done: me => me.wpn !== 'pistol' && me.wpn !== 'hammer' },
@@ -497,7 +498,8 @@ function stepHints(dt) {
   if (!hint) hint = { i: hintNr, t: 0, acc: 0, okT: 0, wait: false };
   const H = HINTS[hint.i];
   if (!H) { hintsOn = false; store('hakenschlag-tipps', 'aus'); hint = null; return; }
-  hint.wait = !!H.needsEnemy && practice();   // dieser Tipp wartet auf eine Runde mit Gegnern
+  // wartet auf eine Runde mit Gegnern bzw. auf eine, in der man die Waffe selbst wählt
+  hint.wait = !!H.needsEnemy && practice() || !!H.eigeneWaffen && wechselArt();
   if (hint.wait) return;
   if (hint.okT > 0) {                       // geschafft: kurz das Häkchen zeigen, dann der nächste
     if ((hint.okT -= dt) <= 0) nextHint(hint.i + 1);
@@ -518,18 +520,26 @@ const AI_LEVELS = {
 };
 let level = load('hakenschlag-staerke', v => AI_LEVELS[v], 'mittel');
 function setLevel(k) { level = k; store('hakenschlag-staerke', k); }
-// Spielart: jeder gegen jeden – oder zwei Teams, die sich gegenseitig die Flagge klauen (Blau startet links, Rot rechts).
+// Spielart: jeder gegen jeden, mit eigenen oder mit gemeinsamen Waffen – oder zwei Teams, die sich gegenseitig die Flagge klauen (Blau startet links, Rot rechts).
 // Die Teams wechseln sich nach Platz ab: 0, 2, 4 sind Blau, 1, 3, 5 Rot. Im Team gibt es keinen Schaden untereinander.
-const MODES = { dm: { name: 'Jeder gegen jeden', desc: 'wer zuerst 10 Punkte hat' }, ctf: { name: 'Flagge erobern', desc: 'Blau gegen Rot, drei Flaggen gewinnen' } };
+const MODES = {
+  dm: { name: 'Jeder gegen jeden', desc: 'wer zuerst 10 Punkte hat' }, ctf: { name: 'Flagge erobern', desc: 'Blau gegen Rot, drei Flaggen gewinnen' },
+  wechsel: { name: 'Waffenwechsel', desc: 'alle dieselbe Waffe, alle 20 Sekunden eine neue' },
+};
 const CAPS = 3, TEAMS = ['Blau', 'Rot'], FLAG_ST = ['home', 'carried', 'dropped'];
 let modeKey = load('hakenschlag-art', v => Object.prototype.hasOwnProperty.call(MODES, v), 'dm');
 let mode = modeKey;   // online beim Freund gilt die Spielart des Gastgebers
 function setMode(k) { modeKey = mode = k; store('hakenschlag-art', k); }
 const ctf = () => mode === 'ctf';
+const wechselArt = () => mode === 'wechsel';
 const teamOf = p => p.i % 2;
 const mates = (a, b) => ctf() && a !== b && teamOf(a) === teamOf(b);
 const colNo = i => ctf() ? i % 2 + 1 : i + 1;   // Nummer der Farbe (--p1 … --p6): im Team die Teamfarbe
 let flags = [], caps = [0, 0];
+// Waffenwechsel: { w: Waffe, die gerade alle haben, next: die kommt danach, t: Sekunden bis dahin (echte, wie die Spielzeit), rest: noch nicht dran }.
+// Das Scharfschützengewehr bleibt draußen: Sein zweiter Treffer ist immer tödlich.
+const WECHSEL_T = 20, WECHSEL_ANSAGE = 3, WECHSEL_WAFFEN = ['hammer', 'pistol', 'shotgun', 'grenade', 'laser'];
+let wechsel = null;
 
 // Tempo: das ganze Spiel läuft gleichmäßig langsamer (Laufen, Haken, Schüsse, Gegner) – die Spielzeit oben zählt trotzdem echte Sekunden
 const TEMPOS = {
@@ -888,7 +898,7 @@ addEventListener('keydown', e => {
     const d = !UI_NEU && /^Digit(\d)$/.exec(e.code);
     if (d && MAP_KEYS[+d[1] - 1]) { setMap(MAP_KEYS[+d[1] - 1]); SFX.click(); showCard('menu'); return; }
     if (e.target.closest && e.target.closest('summary')) return;   // Leertaste/Enter klappt hier nur auf und zu
-    if (!UI_NEU && e.code === 'KeyS') { setMode(modeKey === 'dm' ? 'ctf' : 'dm'); SFX.click(); showCard('menu'); return; }
+    if (!UI_NEU && e.code === 'KeyS') { const ks = Object.keys(MODES); setMode(ks[(ks.indexOf(modeKey) + 1) % ks.length]); SFX.click(); showCard('menu'); return; }
     if (!UI_NEU && e.code === 'KeyG') { setBots(BOT_COUNTS[(BOT_COUNTS.indexOf(botCount) + 1) % BOT_COUNTS.length]); SFX.click(); showCard('menu'); return; }
     if (!UI_NEU && e.code === 'KeyT') { const ks = Object.keys(TEMPOS); setTempo(ks[(ks.indexOf(tempoKey) + 1) % ks.length]); SFX.click(); showCard('menu'); return; }
     if (!UI_NEU && e.code === 'KeyC') { const ks = Object.keys(AI_LEVELS); setLevel(ks[(ks.indexOf(level) + 1) % ks.length]); SFX.click(); showCard('menu'); return; }
@@ -1092,7 +1102,7 @@ for (const w of ORDER) {
   document.getElementById('touchWaffen').appendChild(b);
   Finger.knopf(b, { an: () => { audioInit(); const me = players[myIdx]; if (!touchSpielt() || me.dead) return; if (waffeGeht(me, w)) act('want', w); else SFX.empty(); } });
 }
-const touchWaffen = [...touchUi.querySelectorAll('[data-waffe]')];
+const touchWaffen = [...touchUi.querySelectorAll('[data-waffe]')], touchLeiste = document.getElementById('touchWaffen');
 // Punkte oben: halten zeigt den Punktestand, antippen lässt ihn kurz stehen
 const tafel = { an: false, zu: false, seit: 0, bis: 0, ist: false };
 Finger.knopf(document.getElementById('touchPunkte'), {
@@ -1136,6 +1146,7 @@ function touchTick(ms) {
   const zeigen = spielt && (tafel.an || ms < tafel.bis);
   if (zeigen !== tafel.ist) { tafel.ist = showBoard = zeigen; }
   if (!spielt) return;
+  if (touchLeiste.hidden !== wechselArt()) touchLeiste.hidden = wechselArt();   // haben alle dieselbe Waffe, gibt es nichts umzuschalten
   zielGeraet = 'touch';
   if (held.has('TouchLinks')) touchBlick = -1; else if (held.has('TouchRechts')) touchBlick = 1;
   touchMaus();
@@ -1168,7 +1179,19 @@ function resetRound() {
   caps = [0, 0];
   flags = ctf() ? M.flagHome.map((h, team) => ({ team, hx: h.x, hy: h.y, x: h.x, y: h.y, st: 'home', by: null, t: 0 })) : [];
   shots = []; parts = []; rings = []; beams = []; texts = []; feed = []; hitMark = killMark = 0;
-  items = M.items.map(it => ({ ...it, kind: PICK[it.c].kind, t: 0, bob: R() * 6 }));
+  wechsel = wechselArt() ? naechsteWaffe(null) : null;
+  // beim Waffenwechsel liegen nur Herzen und Rüstung herum
+  items = M.items.filter(it => !wechselArt() || !WPN[PICK[it.c].kind]).map(it => ({ ...it, kind: PICK[it.c].kind, t: 0, bob: R() * 6 }));
+}
+// Reihum aus einer gemischten Liste: So kommt jede Waffe dran, bevor sich eine wiederholt, und nie dieselbe zweimal hintereinander
+function naechsteWaffe(vor) {
+  const w = vor ? vor.next : ziehen([], '')[0], rest = vor ? vor.rest : WECHSEL_WAFFEN.filter(k => k !== w);
+  const [next, uebrig] = ziehen(rest, w);
+  return { w, next, rest: uebrig, t: WECHSEL_T };
+}
+function ziehen(rest, nicht) {
+  const topf = (rest.length ? rest : WECHSEL_WAFFEN).filter(k => k !== nicht), w = topf[Math.floor(R() * topf.length)];
+  return [w, (rest.length ? rest : WECHSEL_WAFFEN).filter(k => k !== w)];
 }
 function startMatch() {
   if (net && net.role === 'client') return;   // beim Freund startet der Gastgeber
@@ -1202,7 +1225,23 @@ function spawn(p, at) {
     fireBuf: 0, kick: 0, hurtT: -10, hitFromT: 0, ox: s.x, oy: s.y });
   p.hook.st = 'idle'; p.hook.tgt = null;
   if (p.ai) p.ai = newAi();
+  if (wechselArt()) gleicheWaffe(p);
   for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; puff(p.x, p.y, Math.cos(a) * 180, Math.sin(a) * 180, 0.35, 3, pcol(p.i), 0); }
+}
+
+// ================== Waffenwechsel ==================
+// Alle halten dieselbe Waffe, mehr hat keiner dabei: So wechseln weder Tasten noch Mausrad noch der Computer. Leer wird sie nie (fire).
+function gleicheWaffe(p) {
+  const w = wechsel.w;
+  for (const k of ORDER) p.has[k] = k === w;
+  if (w !== 'hammer') p.ammo[w] = maxAmmo(w);
+  if (p.wpn !== w) p.cd = clamp(p.cd, 0.1, T.switchWait);
+  p.wpn = p.lastWpn = w; p.want = null;
+}
+function stepWechsel(dt) {
+  const vorher = Math.ceil(wechsel.t); wechsel.t -= dt / tempo;
+  if (wechsel.t <= 0) { wechsel = naechsteWaffe(wechsel); players.forEach(gleicheWaffe); emit('snd', 'go'); }
+  else if (Math.ceil(wechsel.t) !== vorher && vorher <= WECHSEL_ANSAGE + 1) emit('snd', 'count');
 }
 
 // ================== Kacheln ==================
@@ -1411,7 +1450,7 @@ function fire(p) {
   let mx = p.x + p.ax * (p.r + 14), my = p.y + p.ay * (p.r + 14);
   // Steht man so dicht an einer Kante, dass die Mündung im Block steckt? Dann startet der Schuss an der Figur.
   if (solidAt(mx, my) || !los(p.x, p.y, mx, my)) { mx = p.x; my = p.y; }
-  if (p.wpn !== 'hammer' && p.wpn !== 'pistol') p.ammo[p.wpn]--;
+  if (p.wpn !== 'hammer' && p.wpn !== 'pistol' && !wechselArt()) p.ammo[p.wpn]--;
   sfxAt(p.wpn, p.x, p.y);
   if (p.wpn === 'hammer') {
     emit('swing', p.x + p.ax * 30, p.y + p.ay * 30, p.i);
@@ -1694,6 +1733,7 @@ function step(dt) {
   stepShots(dt);
   stepItems(dt);
   if (flags.length && winner === null) stepFlags(dt);
+  if (wechselArt() && winner === null) stepWechsel(dt);
 }
 
 function stepFx(dt) {
@@ -1797,6 +1837,7 @@ function hookDirToward(p, gx, gy) {
 }
 function prefRange(w) { return { hammer: 0, pistol: 260, shotgun: 110, grenade: 280, laser: 340, sniper: 520 }[w]; }
 function chooseWeapon(p, d, tgt) {
+  if (wechselArt()) return p.wpn;
   const has = w => p.has[w] && p.ammo[w] > 0;
   if (d < 70 && !has('shotgun')) return 'hammer';
   if (d < 300 && has('shotgun')) return 'shotgun';
@@ -2498,12 +2539,13 @@ function drawHud() {
   const note = (x, y, w, h, r = Math.min(h / 2, 22)) => glas(x, y, w, h, r);
   const HU = hudVon(me), farbe = pcol(myIdx);
   // Leben, Rüstung und Waffen oben links
-  const mun = me.wpn !== 'hammer' && me.wpn !== 'pistol' ? me.ammo[me.wpn] : -1;   // Hammer und Pistole werden nie leer
+  const mun = me.wpn !== 'hammer' && me.wpn !== 'pistol' && !wechselArt() ? me.ammo[me.wpn] : -1;   // Hammer und Pistole werden nie leer, beim Waffenwechsel gar keine
   g.save(); g.globalAlpha = rein(0); g.translate(HU.ruck.x, -40 * (1 - rein(0)));
-  schicht('leben', 12, 12, 250, 124, lebenKey(HU, me) + '|' + me.wpn + mun + farbe, () => {
+  schicht('leben', 12, 12, 250, 124, lebenKey(HU, me) + '|' + me.wpn + mun + farbe + wechselRest(), () => {
     note(12, 12, 250, 124, 24);
     for (let k = 0; k < T.hp; k++) zelle(HU.hp[k], C.hot, s => heartPath(34 + k * 22, 34, 1.05 * s));
     for (let k = 0; k < T.armor; k++) zelle(HU.ar[k], C.tape, s => shieldPath(34 + k * 22, 58, s));
+    if (wechselArt()) return gemeinsameWaffe(HU, me, 28, 97, 218, farbe);
     // Waffen: Ziffer (11 px halbfett) und Symbol, die aktuelle auf einer grauen Kapsel wie ein gewähltes Segment (sie gleitet zur neuen).
     // Fehlende Waffen gedämpft (mind. 3:1 auf dem Glas) und durchgestrichen
     g.fillStyle = C.F.fuell2; g.beginPath(); g.roundRect(37 + HU.wx * 40 - 18, 77, 36, 30, 10); g.fill();
@@ -2554,6 +2596,7 @@ function drawHud() {
     g.fillStyle = net.rtt > 150 ? C.hot : C.text2; g.fillText(ptxt, W - 24, H - 26);
   }
 
+  drawAnsage(W / 2, 82);
   // Unten Mitte: der aktuelle Tipp
   drawTipp(me, W / 2, H - 24, 560, true);
 
@@ -2598,6 +2641,31 @@ function drawHud() {
     });
   }
   if (tafelZeigt() || HU.tafel > 0) drawBoard();
+}
+// Waffenwechsel: statt der Leiste die Waffe, die alle haben, und wie lange noch. x = linker Rand, y = Mitte, b = Breite
+const wechselRest = () => wechsel ? '|' + Math.ceil(wechsel.t) : '';
+function gemeinsameWaffe(HU, me, x, y, b, farbe) {
+  wpnGlyph(me.wpn, x + 10, y, 1.05 * hopp(HU.hatT[ORDER.indexOf(me.wpn)], 0.4, 0.5), farbe);
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = '600 16px ' + SF; g.fillStyle = C.ink;
+  g.fillText(WPN[me.wpn].name, x + 32, y);
+  g.textAlign = 'right'; g.font = '500 14px ' + SF; g.fillStyle = C.text2;
+  g.fillText('noch ' + Math.max(1, Math.ceil(wechsel.t)) + ' s', x + b, y);
+}
+// Drei Sekunden vorher, groß: was gleich alle haben. Mittig um cx, oben an y, k = Maßstab. Liefert die Höhe (0 = nichts gezeigt)
+function drawAnsage(cx, y, k = 1) {
+  if (!wechsel || state !== 'play' || winner !== null || wechsel.t > WECHSEL_ANSAGE || tafelZeigt()) return 0;
+  const name = WPN[wechsel.next].name, fett = '700 28px ' + SF, h = 84, b = Math.max(280, Math.round(breite(fett, name)) + 148);
+  g.save(); g.translate(cx, y); g.scale(k, k);
+  aufploppen(0, h / 2, WECHSEL_ANSAGE - wechsel.t, () => {
+    glas(-b / 2, 0, b, h, 30);
+    wpnGlyph(wechsel.next, 42 - b / 2, h / 2, 1.9, pcol(myIdx));
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.font = '500 14px ' + SF; g.fillStyle = C.text2; g.fillText('Gleich für alle', 78 - b / 2, 26);
+    g.font = fett; g.fillStyle = C.ink; g.fillText(name, 78 - b / 2, 53);
+    g.textAlign = 'center'; g.font = '600 34px ' + MONO; g.fillStyle = C.hot; g.fillText(Math.max(1, Math.ceil(wechsel.t)), b / 2 - 36, h / 2 + 2);
+  });
+  g.restore();
+  return h * k;
 }
 // Teile der Anzeigen, am Rechner und mit dem Finger gleich
 function lebenKey(HU, me) {
@@ -2693,8 +2761,9 @@ function drawHudTouch(me) {
   // Waffen: die aktuelle auf grauer Kapsel (sie gleitet), fehlende gedämpft; unten klein, wie viel Schuss noch drin sind
   const wq = TL.waffen, z = wq.b / ORDER.length;
   g.save(); g.globalAlpha = rein(2); g.translate(0, -30 * (1 - rein(2)));
-  schicht('waffen', wq.x, wq.y, wq.b, wq.h, lk + me.wpn + farbe + me.ammo.shotgun + ',' + me.ammo.grenade + ',' + me.ammo.laser + ',' + me.ammo.sniper, () => {
+  schicht('waffen', wq.x, wq.y, wq.b, wq.h, lk + me.wpn + farbe + me.ammo.shotgun + ',' + me.ammo.grenade + ',' + me.ammo.laser + ',' + me.ammo.sniper + wechselRest(), () => {
     note(wq);
+    if (wechselArt()) return gemeinsameWaffe(HU, me, wq.x + 14, wq.y + wq.h / 2, wq.b - 30, farbe);
     g.textAlign = 'center';
     g.fillStyle = C.F.fuell2; g.beginPath(); g.roundRect(wq.x + HU.wx * z + 3, wq.y + wq.h / 2 - 19, z - 6, 38, 19); g.fill();
     ORDER.forEach((w, k) => {
@@ -2728,8 +2797,9 @@ function drawHudTouch(me) {
   });
   g.restore();
 
-  // Darunter der Reihe nach: was mit den Flaggen ist, dann der Tipp
+  // Darunter der Reihe nach: welche Waffe gleich kommt, was mit den Flaggen ist, dann der Tipp
   let y = TL.unten + 8;
+  const ah = drawAnsage(bB / 2, y, 0.76); if (ah) y += ah + 8;
   const zeile = (txt, yy, f = '500 14px ' + SF) => { const b = Math.round(breite(f, txt)) + 32; g.font = f; note({ x: bB / 2 - b / 2, y: yy, b, h: 32 }, 16); g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'middle'; mitte(txt, bB / 2, yy + 16); };
   if (flags.length && !showBoard) {
     const mein = flags[teamOf(me)], fremd = flags[1 - teamOf(me)];
@@ -2737,7 +2807,7 @@ function drawHudTouch(me) {
     if (txt) { zeile(txt, y); y += 40; }
   }
   let tipp = null;
-  if (state === 'play' && !showBoard && winner === null) {
+  if (state === 'play' && !showBoard && winner === null && !(ah && !TL.hoch)) {   // quer wäre neben der großen Einblendung kein Platz mehr für die Figur
     const k = 0.84, q = (g.save(), g.translate(bB / 2, y), g.scale(k, k), drawTipp(me, 0, 0, Math.min((bB - 24) / k - 64, 420)));
     g.restore();
     if (q) tipp = { x: bB / 2 + q.x * k, b: q.b * k, h: q.h * k };
@@ -2842,7 +2912,7 @@ function draw() {
 // Einer erstellt das Spiel und rechnet alles (Gastgeber). Bis zu fünf Freunde treten mit dem Code bei, schicken nur ihre
 // Eingaben und zeigen an, was der Gastgeber rund 30-mal pro Sekunde schickt: Spieler, Schüsse, Sachen und Effekte.
 // Freie Plätze füllen Computergegner auf. Wer mitten in der Runde dazukommt, ist ab der nächsten dabei.
-const PEER_PREFIX = 'hakenschlag-v1-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', MAX_PLAYERS = 6, SNAP_MS = 33;
+const PEER_PREFIX = 'hakenschlag-v2-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', MAX_PLAYERS = 6, SNAP_MS = 33;
 const HOOK_ST = ['idle', 'fly', 'grab', 'back'];
 let netEvents = [], notice = '';
 let myName = load('hakenschlag-name', v => typeof v === 'string' && v.length > 0, '');
@@ -3060,7 +3130,8 @@ function makeSnap() {
       rnd(Math.max(0, p.sniped - time)), rnd(Math.min(9, time - p.hurtT)), p.airJumps, Math.round(p.vx), Math.round(p.vy)]),
     s: shots.map(s => [ORDER.indexOf(s.w), s.owner, rnd(s.x), rnd(s.y), Math.round(s.vx), Math.round(s.vy)]),
     it: items.map(it => it.t > 0 ? Math.ceil(it.t * 10) / 10 : 0), e: ev,
-    fl: flags.map(fl => [FLAG_ST.indexOf(fl.st), rnd(fl.x), rnd(fl.y), fl.by ? fl.by.i : -1, rnd(fl.t)]), cp: caps };
+    fl: flags.map(fl => [FLAG_ST.indexOf(fl.st), rnd(fl.x), rnd(fl.y), fl.by ? fl.by.i : -1, rnd(fl.t)]), cp: caps,
+    ww: wechsel ? [ORDER.indexOf(wechsel.w), ORDER.indexOf(wechsel.next), r2(wechsel.t)] : 0 };
 }
 
 // ---------- Freund ----------
@@ -3210,6 +3281,10 @@ function applySnap(d) {
     if (fl.st === 'carried' && !fl.by) fl.st = 'dropped';
   });
   if (Array.isArray(d.cp)) caps = [num(d.cp[0]), num(d.cp[1])];
+  if (wechsel && Array.isArray(d.ww)) {
+    const [w, next] = [ORDER[d.ww[0]], ORDER[d.ww[1]]];
+    if (WECHSEL_WAFFEN.includes(w) && WECHSEL_WAFFEN.includes(next)) wechsel = { w, next, rest: [], t: clamp(num(d.ww[2]), 0, WECHSEL_T) };
+  }
   for (const e of Array.isArray(d.e) ? d.e : []) {
     if (!Array.isArray(e)) continue;
     try {
@@ -3347,6 +3422,7 @@ function clientTick(dt, now) {
   time += gd;
   if (countT > -0.6) countT = state === 'count' ? Math.max(0.001, countT - dt) : countT - dt;
   gastUhr(dt, gd, now);
+  if (wechsel && state === 'play') wechsel.t = Math.max(0, wechsel.t - dt);
   for (const s of shots) { s.vy += (WPN[s.w].grav || 0) * gd; s.x += s.vx * gd; s.y += s.vy * gd; }
   const me = players[myIdx];
   if (me) {
@@ -3411,10 +3487,10 @@ function showOnlineCard(kind, neu) {
     <div class="row two">${/^https?:$/.test(location.protocol) ? '<button id="link" class="a-knopf zweit">Link kopieren</button>' : ''}<button id="copy" class="a-knopf zweit">Code kopieren</button></div>
     <p class="label">Dabei <small>(${list.length} von ${MAX_PLAYERS}${bots > 0 ? ', dazu ' + bots + (bots === 1 ? ' Computergegner' : ' Computergegner') : ''})</small></p>
     ${rosterList(list)}
+    ${optGroup('Spielart', '', Object.entries(MODES).map(([k, m]) => [k, m.name, m.desc, '']), modeKey, 'mode')}
     ${optGroup('Karte', '', MAP_KEYS.map(k => [k, MAP_SRC[k].name, MAP_SRC[k].desc, '']), mapKey, 'map')}
     <p class="label">Regeln</p>
     <div class="wahlgruppe">
-    ${optGroup('Spielart', '', Object.entries(MODES).map(([k, m]) => [k, m.name, m.desc]), modeKey, 'mode', true)}
     ${optGroup('Auffüllen', '', BOT_COUNTS.map(n => [n, n === 0 ? 'nein' : 'auf ' + (n + 1), 'Computergegner füllen freie Plätze']), botCount, 'bots', true)}
     ${optGroup('Stärke', '', Object.entries(AI_LEVELS).map(([k, l]) => [k, l.name, l.desc]), level, 'level', true)}
     ${optGroup('Tempo', '', Object.entries(TEMPOS).map(([k, t]) => [k, t.name, t.desc]), tempoKey, 'tempo', true)}
@@ -3519,7 +3595,7 @@ const keyTable = () => Finger.aktiv() ? `
 const optGroup = (label, key, list, cur, attr, slim) => `${slim ? '<div class="optrow">' : ''}<p class="label">${label}${key && !UI_NEU ? ` <kbd>${key}</kbd>` : ''}</p>
     ${slim ? `<div class="a-segmente" role="radiogroup" aria-label="${label}">
       ${list.map(([k, top, small]) => `<label${small ? ` title="${small}"` : ''}><input type="radio" name="hk-${attr}" value="${k}" data-${attr}="${k}"${String(k) === String(cur) ? ' checked' : ''}><span>${top}</span></label>`).join('')}
-    </div></div>` : `<div class="opts" style="--n:${list.length}" role="group" aria-label="${label}">
+    </div></div>` : `<div class="opts" style="--n:${list.length > 3 ? 2 : list.length}" role="group" aria-label="${label}">
       ${list.map(([k, top, small, kb]) => `<button class="opt a-kachel" data-${attr}="${k}" aria-pressed="${String(k) === String(cur)}">
         <span class="top">${top}${kb && !UI_NEU ? `<kbd>${kb}</kbd>` : ''}</span><small>${small}</small></button>`).join('')}
     </div>`}`;
@@ -3527,10 +3603,11 @@ const optGroup = (label, key, list, cur, attr, slim) => `${slim ? '<div class="o
 // (die Karte als kleine Übersicht aus MAP_SRC), Gegner, Stärke und Tempo als Zeilen mit Segmented Control,
 // „Steuerung und Waffen“ als aufklappbare Zeile, Online und Los in der schwebenden Glasleiste unten.
 // Die Knöpfe tragen dieselben data-*-Felder wie die alten, die Klicks verdrahtet showCard wie gehabt.
-// Symbole der Spielart: weißes Zeichen auf farbigem Quadrat (Fadenkreuz in Rot, Fahne in Blau)
+// Symbole der Spielart: weißes Zeichen auf farbigem Quadrat (Fadenkreuz in Rot, Fahne in Blau, Tausch-Pfeile in Grün)
 const PLAN_ICON = {
   dm: ['var(--a-rot)', '<circle cx="12" cy="12" r="6.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><path d="M12 2.6v4.2M12 17.2v4.2M2.6 12h4.2M17.2 12h4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'],
   ctf: ['var(--a-blau)', '<path d="M6.5 21.4V3.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M7.4 4h11.4c.6 0 .9.6.6 1.1L17 8.6l2.4 3.5c.3.5 0 1.1-.6 1.1H7.4z" fill="currentColor"/>'],
+  wechsel: ['var(--a-gruen)', '<path d="M3.6 8.6h15.2M14.6 4.2l4.6 4.4-4.6 4.4M20.4 16.6H5.2M9.4 12.2l-4.6 4.4 4.6 4.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'],
 };
 // Tastatur für die Zeile „Steuerung und Waffen“
 const SYM_TASTEN = '<svg class="a-symbol" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="2.4" y="6" width="19.2" height="12.4" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6.2 9.8h.1M9.4 9.8h.1M12.6 9.8h.1M15.8 9.8h.1M6.2 12.4h.1M17.8 12.4h.1M17.8 9.8h.1M8.8 15h6.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';

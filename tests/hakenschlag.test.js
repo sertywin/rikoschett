@@ -178,7 +178,7 @@ test('Demo-Menü Gefechtsplan: Spielart und Karte als Kacheln, die Wahl zeigt da
   try {
     G(`net = null; setMode('dm'); setBots(3); showCard('menu')`);
     ok(G(`card.classList.contains('plan-karte')`), 'kein breites Menüblatt');
-    eq(G(`document.querySelectorAll('#card .plan-tile[data-mode]').length`), 2);
+    eq(G(`document.querySelectorAll('#card .plan-tile[data-mode]').length`), G(`Object.keys(MODES).length`));
     eq(G(`document.querySelectorAll('#card .plan-tile[data-map]').length`), G(`MAP_KEYS.length`));
     G(`document.querySelector('#card [data-mode="ctf"]').click()`);
     eq(G(`modeKey`), 'ctf');
@@ -674,4 +674,78 @@ test('Handy: Beitreten geht auch dann ins Vollbild, wenn der Online-Baustein noc
     G(`card.querySelector('#codeIn').value = 'ABCDE'; card.querySelector('#join').click()`); eq(G(`__voll`), 1);
     ok(/lädt noch/.test(G(`card.querySelector('#status').textContent`)), 'keine Meldung, dass er lädt');
   } finally { G(`[Finger.aktiv, Finger.vollbild, Apfel.wennPeer, window.Peer] = __m; leaveOnline()`); }
+});
+
+// ---------- Waffenwechsel ----------
+const HK_ART = (art, bots = 3, map = 'block') => G(`net = null; setMode('${art}'); setMap('${map}'); setBots(${bots}); hintsOn = false; startMatch(); state = 'play'; countT = -1; ov.hidden = true; acc = 0; held.clear()`);
+const HK_ART_ENDE = () => { G(`setTempo('ruhig'); setMap('hoehle'); hintsOn = true; hint = null`); HK_ENDE(); };
+// Was der Freund aus einem Paket des Gastgebers macht: dieselbe Runde noch einmal als Gast, Paket wie nach der Leitung (JSON)
+const HK_GAST = (aendern = '') => G(`(() => { const s = JSON.parse(JSON.stringify(makeSnap())), pl = players.map(p => ({ name: p.name, ai: !!p.ai })); ${aendern}
+  net = { role: 'client', code: 'ABCDE', snapAt: 0, hist: [], sent: [], seq: 0, rtt: 60, gap: 33, base: Infinity, late: 0 }; const art = mode; mode = 'dm';
+  beginClient({ t: 'start', map: mapKey, tempo: 1, mode: art, you: 1, pl }); applySnap(s); })()`);
+test('Waffenwechsel: jede Waffe kommt dran, nie dieselbe zweimal hintereinander, kein Scharfschützengewehr', () => {
+  try {
+    HK_ART('wechsel');
+    const r = G(`(() => { const o = []; for (let k = 0; k < 400; k++) { o.push(wechsel.w); const n = wechsel.next; wechsel = naechsteWaffe(wechsel); if (wechsel.w !== n) return 'andere als angesagt'; } return o; })()`);
+    ok(Array.isArray(r), r); ok(r.every((w, i) => w !== r[i - 1]), 'zweimal hintereinander');
+    eq([...new Set(r)].sort(), ['grenade', 'hammer', 'laser', 'pistol', 'shotgun']);
+    for (let i = 0; i + 5 <= r.length; i += 5) eq(new Set(r.slice(i, i + 5)).size, 5, 'Durchgang ab ' + i + ': ' + r.slice(i, i + 5));
+  } finally { HK_ART_ENDE(); }
+});
+test('Waffenwechsel: alle 20 echten Sekunden für alle eine neue, wechseln kann niemand, auch der Computer nicht', () => {
+  try {
+    HK_ART('wechsel', 5); G(`setTempo('gemuetlich'); window.__w = wechsel.next; window.__alt = wechsel.w`);
+    const lauf = s => G(`(() => { for (let k = 0; k < ${s} * tempo * 120; k++) { players[0].want = ORDER[k % 6]; step(DT); if (players.some(p => p.wpn !== wechsel.w || ORDER.some(w => p.has[w] !== (w === wechsel.w)))) return 'eigene Waffe nach ' + k + ' Schritten'; } return wechsel.w; })()`);
+    eq(lauf(19.5), G(`__alt`)); eq(lauf(1), G(`__w`));
+    G(`spawn(players[2])`); eq(G(`players[2].wpn`), G(`wechsel.w`), 'nach dem Wiedereinstieg');
+  } finally { HK_ART_ENDE(); }
+});
+test('Waffenwechsel: Munition geht nie aus, nur Herzen und Rüstung liegen herum, in den anderen Spielarten bleibt alles wie es war', () => {
+  try {
+    HK_ART('wechsel');
+    eq(G(`[...new Set(items.map(i => i.kind))].sort()`), ['armor', 'heart']);
+    eq(G(`(() => { const p = players[0]; for (const w of ['shotgun', 'grenade', 'laser', 'pistol']) { wechsel.w = w; gleicheWaffe(p); for (let k = 0; k < 40; k++) fire(p); if (p.ammo[w] !== AMMO_MAX) return w + ' ' + p.ammo[w]; } shots = []; return 'voll'; })()`), 'voll');
+    HK_ART('dm');
+    eq(G(`wechsel`), null); eq(G(`items.length`), G(`M.items.length`)); eq(G(`players[0].wpn`), 'pistol');
+    eq(G(`(() => { const p = players[0]; p.has.laser = true; p.wpn = 'laser'; p.ammo.laser = 3; fire(p); return p.ammo.laser; })()`), 2);
+  } finally { HK_ART_ENDE(); }
+});
+test('Waffenwechsel: große Einblendung nur in den letzten drei Sekunden, der Tipp zum Waffenwechsel wartet', () => {
+  try {
+    HK_ART('wechsel');
+    const hoehe = t => G(`(() => { wechsel.t = ${t}; return drawAnsage(W / 2, 82); })()`);
+    eq([hoehe(12), hoehe(3.1), hoehe(2.9), hoehe(0.2)], [0, 0, 84, 84]);
+    G(`hintsOn = true; hint = { i: HINTS.findIndex(h => h.eigeneWaffen), t: 0, acc: 0, okT: 0, wait: false }; stepHints(0.1)`); eq(G(`hint.wait`), true);
+    HK_ART('dm'); G(`hintsOn = true; hint = { i: HINTS.findIndex(h => h.eigeneWaffen), t: 0, acc: 0, okT: 0, wait: false }; stepHints(0.1)`); eq(G(`hint.wait`), false);
+  } finally { HK_ART_ENDE(); }
+});
+test('Waffenwechsel mit dem Finger: keine Leiste zum Umschalten, in den anderen Spielarten schon', () => {
+  try {
+    fpartie(); eq(G(`touchLeiste.hidden`), false);
+    G(`setMode('wechsel'); startMatch(); state = 'play'`); fbild(); eq(G(`[touchLeiste.hidden, getComputedStyle(touchLeiste).display]`), [true, 'none']);
+    G(`draw()`);
+  } finally { fende(); HK_ART_ENDE(); }
+});
+test('Waffenwechsel online: der Freund sieht dieselbe Waffe, dieselbe Ansage und dieselben Sachen; Unsinn aus der Leitung zählt nicht', () => {
+  try {
+    HK_ART('wechsel'); G(`wechsel = { w: 'laser', next: 'hammer', rest: [], t: 2.5 }; players.forEach(gleicheWaffe); window.__items = items.length`);
+    HK_GAST();
+    eq(G(`[mode, modeKey, wechsel.w, wechsel.next, wechsel.t, players.every(p => p.wpn === 'laser'), items.length === __items]`), ['wechsel', 'wechsel', 'laser', 'hammer', 2.5, true, true]);
+    ok(G(`drawAnsage(W / 2, 82)`) > 0, 'keine Ansage beim Freund');
+    for (const ww of [`['x', 2, 1]`, `[4, 5, 1]`, `[-1, 0, 1]`, `[4, null, 1]`, `'constructor'`, `null`]) {
+      G(`(() => { const s = { st: 1, ct: -1, mt: 100, tm: time, p: players.map(() => 0), s: [], it: [], e: [], ww: ${ww} }; applySnap(s); })()`);
+      eq(G(`[wechsel.w, wechsel.next]`), ['laser', 'hammer'], ww);
+    }
+    G(`applySnap({ st: 1, ct: -1, mt: 100, tm: time, p: players.map(() => 0), s: [], it: [], e: [], ww: [4, 0, 1e9] })`); eq(G(`wechsel.t`), 20);
+    G(`clientTick(0.05, performance.now())`); ok(G(`wechsel.t`) < 20, 'Zeit läuft beim Freund nicht weiter');
+  } finally { HK_ART_ENDE(); }
+});
+test('Waffenwechsel: Computer gegen Computer endet auf jeder Karte vor der Zeit mit 10 Punkten', () => {
+  try {
+    for (const k of G(`MAP_KEYS`)) {
+      HK_ART('wechsel', 3, k);
+      const r = G(`(() => { const e = emit; emit = () => {}; tempo = 1; players[0].ai = newAi(); try { let s = 0; while (winner === null && s++ < 300 * 120) step(DT); return [Math.round(s / 120), Math.max(...players.map(p => p.score))]; } finally { emit = e; } })()`);
+      ok(r[1] === 10, k + ': ' + r);
+    }
+  } finally { HK_ART_ENDE(); }
 });

@@ -19,9 +19,17 @@ Im Menü unter „Spielart“ (Taste `S`), online wählt sie der Gastgeber in de
 
 Getestet Computer gegen Computer (Tempo 100 %, je drei Runden): alle Runden enden mit drei Flaggen – Notizblock zu viert 48–108 s, Tintenhöhle zu sechst 77–98 s, Kästchen zu zweit 54–88 s, Notizblock zu sechst auf Schwer 104–249 s.
 
+## Waffenwechsel
+- Alle halten immer dieselbe Waffe. Alle **20 Sekunden** (echte, wie die Spielzeit) bekommen alle gleichzeitig eine neue; drei Sekunden vorher zeigt eine große Einblendung, welche.
+- Hammer, Pistole, Schrotflinte, Granatwerfer und Laser kommen reihum in zufälliger Folge dran: jede einmal, bevor sich eine wiederholt, nie dieselbe zweimal hintereinander. Das Scharfschützengewehr bleibt draußen, sein zweiter Treffer ist immer tödlich.
+- Munition ist unbegrenzt, auf der Karte liegen nur Herzen und Rüstung. Umschalten entfällt: Oben steht statt der Leiste die gemeinsame Waffe und wie lange sie noch bleibt.
+- Punkte wie bei Jeder gegen jeden, bis 10. Alles Weitere steht im Code bei `wechsel` (`naechsteWaffe`, `gleicheWaffe`, `stepWechsel`).
+
+Getestet Computer gegen Computer (Tempo 100 %, je vier Runden, alle Karten): zu viert auf Mittel 44–120 s, zu sechst auf Schwer 27–68 s, im Duell auf Leicht 221 s bis zur vollen Zeit. In der Granatenphase erwischt es auf Mittel etwa acht Figuren in 20 Sekunden, mit Schrotflinte und Laser sieben bis acht, mit Hammer und Pistole rund fünf; kürzer als die anderen Phasen muss sie deshalb nicht sein.
+
 ## Üben und Tipps
 - **Üben** (Gegner: „Üben“): allein auf der Karte, ohne Zeit und ohne Ende. Zurück über Esc.
-- **Tipps**: In den ersten Runden steht unten im Bild ein Tipp nach dem anderen (Haken werfen, loslassen und nachspringen, Klebeband und Rotstift, Waffen wechseln, Gegner heranziehen). Jeder verschwindet, sobald man es einmal gemacht hat, spätestens nach 7–60 s. Der Stand bleibt gespeichert; die Taste `H` blendet sie aus, im Menü unter „Steuerung und Waffen“ lassen sie sich wieder einschalten. Der Tipp zum Heranziehen wartet auf eine Runde mit Gegnern.
+- **Tipps**: In den ersten Runden steht unten im Bild ein Tipp nach dem anderen (Haken werfen, loslassen und nachspringen, Klebeband und Rotstift, Waffen wechseln, Gegner heranziehen). Jeder verschwindet, sobald man es einmal gemacht hat, spätestens nach 7–60 s. Der Stand bleibt gespeichert; die Taste `H` blendet sie aus, im Menü unter „Steuerung und Waffen“ lassen sie sich wieder einschalten. Der Tipp zum Heranziehen wartet auf eine Runde mit Gegnern, der zum Waffenwechseln auf eine, in der man die Waffe selbst wählt.
 
 ## Tempo
 Im Menü (oder Taste `T`): **Gemütlich** (70 %), **Ruhig** (85 %, voreingestellt), **Schnell** (100 %). Das ganze Spiel läuft gleichmäßig langsamer – Laufen, Haken, Schüsse, Gegner. Die Spielzeit zählt trotzdem echte Sekunden.
