@@ -243,6 +243,8 @@ const DEMO_OFF = ['mine', 'triple'];
 const pupKeys = () => demo ? PUP_KEYS.filter(k => !DEMO_OFF.includes(k)) : PUP_KEYS;
 // Bande: nur, was zur Regel passt. Schrot und Bohrer kämen fast nie zu einem Abpraller, Rakete und Streubombe zielen direkt
 const BANDE_PUPS = ['laser', 'triple', 'shield', 'speed', 'confuse'];
+// Was im gewählten Modus auf dem Feld liegt. In Battle Royale kein Geist: Unsichtbare Gegner findet man auf der großen Karte nicht
+const feldPups = () => bande() ? BANDE_PUPS : royale() ? pupKeys().filter(k => k !== 'ghost') : pupKeys();
 THEMES.light.p = PDEF.map(d => [d.color, d.ink]);
 THEMES.light.pups = Object.fromEntries(PUP_KEYS.map(k => [k, [PUPS[k].color, PUPS[k].ink]]));
 // Demo: Profilfarben je Schlüssel (profil.js); die ersten sechs sind genau die heutigen Platzfarben
@@ -2699,7 +2701,7 @@ function updPups(dt) {
       if (players.some(p => Math.hypot(p.x - x, p.y - y) < 140) || pups.some(u => u.x === x && u.y === y)) continue;
       if (sturm && !imRechteck(sturm.ziel, x, y)) continue;   // nur dort, wo die Zone bleibt
       // Tintenfresser ist selten und nie doppelt (nicht, solange einer jagt oder schon einer herumliegt)
-      const pool = bande() ? BANDE_PUPS : pupKeys();
+      const pool = feldPups();
       let type = fresserDemo ? 'fresser' : pool[Math.random() * pool.length | 0];
       if (type === 'klon' && Math.random() < 0.5) type = pool.filter(k => k !== 'klon' && k !== 'fresser')[Math.random() * (pool.length - 2) | 0];
       if (type === 'fresser' && (monster || pups.some(u => u.type === 'fresser') || (!fresserDemo && Math.random() < 0.6)))

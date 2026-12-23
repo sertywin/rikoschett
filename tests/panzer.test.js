@@ -2345,3 +2345,14 @@ test('Suchraster: Kugeln, Panzer und Strahlen finden dieselben Wände wie die vo
     }
   } finally { G(`modeKey = '${alt[0]}'; mapKind = '${alt[1]}'; tankCount = ${alt[2]}; newGame(false)`); }
 });
+test('Battle Royale: kein Geist auf dem Feld, in den anderen Modi schon', () => {
+  const alt = G(`[modeKey, mapKind, tankCount, demo]`);
+  const liegt = (m, d) => G(`(() => { demo = ${d}; modeKey = '${m}'; mapKind = 'maze'; tankCount = 2; target = 1; newGame(false); const da = new Set(pups.map(u => u.type));
+    for (let k = 0; k < 900; k++) { pups.length = 0; pupT = 0; updPups(0); pups.forEach(u => da.add(u.type)); } return [...da]; })()`);
+  try {
+    for (const d of [false, true]) {
+      const br = liegt('royale', d); ok(!br.includes('ghost'), 'Geist in Battle Royale'); eq(br.sort(), G(`pupKeys().filter(k => k !== 'ghost').sort()`), 'sonst fehlt etwas');
+      ok(liegt('classic', d).includes('ghost'), 'Geist fehlt in Klassisch');
+    }
+  } finally { G(`demo = ${alt[3]}; modeKey = '${alt[0]}'; mapKind = '${alt[1]}'; tankCount = ${alt[2]}; newGame(false)`); }
+});

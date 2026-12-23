@@ -106,7 +106,7 @@ zeichnet auf dem Handy in Bildschirmgröße (`planHoch`), auch quer; dort liegt 
 ist Platz für die Daumen, und ab drei Panzern stehen die Spieler als Raster über dem Feld (`drawHudHoch`).
 
 ## Power-ups
-Laser, 3-fach, Rakete, Minen, Schrot, Bohrer, Streubombe, Schild, Turbo, Geist, Verwirrung und der seltene **Tintenfresser**, der 30 Sekunden lang die Gegner jagt. Dazu:
+Laser, 3-fach, Rakete, Minen, Schrot, Bohrer, Streubombe, Schild, Turbo, Geist, Verwirrung und der seltene **Tintenfresser**, der 30 Sekunden lang die Gegner jagt. Den Geist gibt es im Battle Royale nicht. Dazu:
 
 - **Klon:** Ein zweiter Panzer in deiner Farbe fährt 30 Sekunden neben dir her und schießt mit, wenn du schießt. Ein Treffer zerstört nur ihn.
 - **Zielvisier:** Zeigt 20 Sekunden, wohin die nächste Kugel fliegt, bis zur ersten Wand.
