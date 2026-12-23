@@ -11,7 +11,7 @@
   // Demo: einheitliche Oberfläche aller Spiele (nur mit ?demo im Link)
   if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');
 </script>
-<script src="lib/peerjs.min.js"></script>
+<link rel="prefetch" href="lib/peerjs.min.js" as="script">
 <script src="netz.js"></script>
 <script src="profil.js"></script>
 <!-- Gefechtsplan-Menü (Schritte, Kacheln, Los), darüber das Apple-Aussehen der Sammlung (apfel/) -->
@@ -1236,6 +1236,7 @@ function syncMode() {
   $('howTwo').hidden = v !== '2'; $('howOnline').hidden = v !== 'online';
   const auf = v === 'online' && $('online').hidden;
   $('online').hidden = v !== 'online'; $('goWrap').hidden = v === 'online';
+  if (v === 'online') Apfel.wennPeer();   // Online-Baustein schon mal laden
   if (auf && gezeigt) Apfel.auftritt($('online').children, { weg: 12 });
 }
 function selectMode(v) { document.querySelector(`input[name=mode][value="${v}"]`).checked = true; syncMode(); if (v !== 'online') stopOnline(); }
@@ -1280,7 +1281,8 @@ let joinPatience = 0;    // per Link: so lange auf den Gastgeber warten (Zeitpun
 let onlineParams = null; // je Runde { pr, sf } vom Gastgeber
 const shareUrl = c => Netz.link('groessen.html', c, false);
 const netStatus = t => { $('netStatus').textContent = t; };
-const noPeer = () => netStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?');
+// Online-Baustein noch nicht da (Apfel.wennPeer lädt ihn): sagen, dass er lädt, und es danach tun, wenn man noch hier ist
+const noPeer = dann => Apfel.wennPeer(() => { if (!net && !$('start').hidden && document.querySelector('input[name=mode]:checked').value === 'online') dann(); else netStatus(''); }, () => netStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?'), () => netStatus('Einen Moment, die Online-Verbindung lädt noch…'));
 function onlineView(v) { $('onStart').hidden = v !== 'start'; $('onWait').hidden = v !== 'wait'; }
 // Gastgeber: an alle Mitspieler; Freund: an den Gastgeber
 const sendTo = Netz.senden;
@@ -1491,7 +1493,7 @@ function startOnlineGame(d, params) {
 
 // n: so viele Spieler erwartet der Gastgeber (aus der Lobby), sonst zwei
 function hostOnline(fixed, n) {
-  if (!window.Peer) return noPeer();
+  if (!window.Peer) return noPeer(() => hostOnline(fixed, n));
   teardownNet();
   const code = Netz.gueltig(fixed) ? fixed : Netz.code();
   netStatus('Spiel wird erstellt…');
@@ -1522,7 +1524,7 @@ function hostOnline(fixed, n) {
 // patient: per Link gekommen – warten, bis der Gastgeber das Spiel geöffnet hat (bis joinPatience)
 function joinOnline(code, patient) {
   if (patient !== true) joinPatience = 0;
-  if (!window.Peer) return noPeer();
+  if (!window.Peer) return noPeer(() => joinOnline(code, patient));
   teardownNet();
   netStatus('Verbinde mit ' + code + '…'); $('btnStop').hidden = false;
   const me = net = { role: 'guest', me: 1, n: 2, code, peer: null, conn: null, connected: false };

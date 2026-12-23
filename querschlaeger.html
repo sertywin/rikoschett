@@ -265,7 +265,7 @@
 </style>
 <script src="querschlaeger-regeln.js"></script>
 <script src="profil.js"></script>
-<script src="lib/peerjs.min.js"></script>
+<link rel="prefetch" href="lib/peerjs.min.js" as="script">
 <script src="netz.js"></script>
 <script src="apfel/apfel.js"></script>
 <script src="apfel/touch.js"></script>
@@ -968,7 +968,7 @@ function modusAnzeigen() {
   const m = modusWahl(), teile = [$('optAllein'), $('optGeraet'), $('hinweisGeraet'), $('online')], war = teile.map(x => x.hidden);
   $('optAllein').hidden = m !== 'allein'; $('optGeraet').hidden = $('hinweisGeraet').hidden = m !== 'geraet';
   $('online').hidden = m !== 'online'; $('goWrap').hidden = m === 'online'; $('kopfEinst').hidden = m === 'online';
-  if (m !== 'online') stopOnline();
+  if (m !== 'online') stopOnline(); else Apfel.wennPeer();   // Online-Baustein schon mal laden
   const n = +$('menschen').value;
   [...$('botsGeraet').options].forEach(o => { o.disabled = +o.value > 4 - n; });
   if (+$('botsGeraet').value > 4 - n) $('botsGeraet').value = String(4 - n);
@@ -1047,7 +1047,8 @@ let net = null;          // { role, me, n, code, peer, guests: Map<platz, conn>,
 let joinPatience = 0;
 const shareUrl = c => Netz.link('querschlaeger.html', c, DEMO);
 const netStatus = t => { $('netStatus').textContent = t; };
-const noPeer = () => netStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?');
+// Online-Baustein noch nicht da (Apfel.wennPeer lädt ihn): sagen, dass er lädt, und es danach tun, wenn man noch hier ist
+const noPeer = dann => Apfel.wennPeer(() => { if (!net && !$('start').hidden && modusWahl() === 'online') dann(); else netStatus(''); }, () => netStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?'), () => netStatus('Einen Moment, die Online-Verbindung lädt noch…'));
 function onlineView(v) { $('onStart').hidden = v !== 'start'; $('onWait').hidden = v !== 'wait'; }
 const sendTo = Netz.senden;
 function netSend(m) { Netz.anAlle(net, m); }
@@ -1263,7 +1264,7 @@ function profilAbbruch() {
 
 // lobby = aus der Lobby (?host=CODE&n=N): startet sofort, wenn alle da sind; sonst bis zu 4 Menschen und „Jetzt starten“
 function hostOnline(fixed, n, lobby = false) {
-  if (!window.Peer) return noPeer();
+  if (!window.Peer) return noPeer(() => hostOnline(fixed, n, lobby));
   teardownNet();
   const code = Netz.gueltig(fixed) ? fixed : Netz.code();
   netStatus('Spiel wird erstellt…');
@@ -1292,7 +1293,7 @@ function hostOnline(fixed, n, lobby = false) {
 }
 function joinOnline(code, patient) {
   if (patient !== true) joinPatience = 0;
-  if (!window.Peer) return noPeer();
+  if (!window.Peer) return noPeer(() => joinOnline(code, patient));
   teardownNet();
   netStatus('Verbinde mit ' + code + '…'); $('btnStop').hidden = false;
   onlineView('none');

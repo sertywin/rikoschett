@@ -78,7 +78,7 @@
     #zurueck{width:44px;padding:0;justify-content:center;font-size:0;gap:0}
   }
 </style>
-<script src="lib/peerjs.min.js"></script>
+<link rel="prefetch" href="lib/peerjs.min.js" as="script">
 <script src="profil.js"></script>
 <!-- Menü-Bausteine (plan.css/plan.js) und darüber der Apple-Look (apfel/); das Menü selbst zeichnet Rikoschett auf die Zeichenfläche -->
 <script>if (new URLSearchParams(location.search).has('demo')) document.documentElement.classList.add('ui-neu');</script>
@@ -5058,7 +5058,8 @@ function setStatus(t) { $('lobbyStatus').textContent = t; }
 function openLobby() {
   vsAI = false; aiCtl = [null, null];
   $('lobby').hidden = false; $('lobbyMain').hidden = false; $('lobbyWait').hidden = true;
-  setStatus(window.Peer ? '' : 'Online-Bibliothek konnte nicht geladen werden – bist du mit dem Internet verbunden?');
+  setStatus('');
+  Apfel.wennPeer(() => {}, () => { if (lobbyOpen() && !net) setStatus('Online-Bibliothek konnte nicht geladen werden – bist du mit dem Internet verbunden?'); });
   keys.clear(); SFX.click();
 }
 function closeLobby() {
@@ -5143,9 +5144,11 @@ function guestGone(slot) {
   if (players[slot]) { aiCtl[slot] = aiNew(slot, aiLevel); profilDefs(); }   // heißt ab jetzt überall „Computer“
   notice = { text: name + ' hat das Spiel verlassen – der Computer übernimmt', t: 6 };
 }
+// Online-Baustein noch nicht da (Apfel.wennPeer lädt ihn): sagen, dass er lädt, und es danach tun, wenn man noch hier ist
+const ohnePeer = dann => Apfel.wennPeer(() => { if (lobbyOpen() && !net) dann(); }, () => setStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.'), () => setStatus('Einen Moment, die Online-Verbindung lädt noch…'));
 // fixed: Code aus dem Startmenü (index.html), sonst ein neuer; n: so viele Spieler erwartet der Gastgeber (aus der Lobby), sonst zwei
 function hostGame(fixed, n) {
-  if (!window.Peer) return setStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.');
+  if (!window.Peer) return ohnePeer(() => hostGame(fixed, n));
   teardown();
   const code = typeof fixed === 'string' && fixed.length === 5 ? fixed : genCode();
   setStatus('Erstelle Spiel…');
@@ -5190,7 +5193,7 @@ function hostGame(fixed, n) {
 let joinPatience = 0;
 function joinGame(patient) {
   if (patient !== true) joinPatience = 0;
-  if (!window.Peer) return setStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.');
+  if (!window.Peer) return ohnePeer(() => joinGame(patient));
   const code = $('codeIn').value.trim().toUpperCase();
   if (code.length !== 5) return setStatus('Der Code hat 5 Zeichen');
   teardown();
@@ -5542,8 +5545,7 @@ $('btnLink').onclick = () => copyText(inviteLink(), 'Link kopiert – schick ihn
   openLobby();
   const run = h ? () => hostGame(code, +q.get('n')) : () => { joinPatience = Date.now() + 300000; joinGame(true); };
   if (!h) { $('codeIn').value = code; if (code.length !== 5) return; }
-  if (window.Peer) run();
-  else addEventListener('load', () => { if (window.Peer) run(); else setStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.'); });
+  run();
 })();
 function ambient(dt) {
   if (state === 'over') {

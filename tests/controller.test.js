@@ -20,6 +20,22 @@ const TESTKNOPF = `(() => { const b = document.createElement('button'); b.id = '
   b.addEventListener('click', () => __klicks++); b.addEventListener('keydown', e => { if (e.key === 'Escape') __esc++; });
   document.body.appendChild(b); b.focus(); })()`;
 
+// zuerst: spätere Prüfungen wandern durch die Lobby und laden den Baustein damit schon
+test('Online-Baustein: lädt erst bei Bedarf; wartet mehreres, zählt der letzte Aufruf; fehlt er, geht es beim nächsten Mal neu', async () => {
+  const alt = G(`window.Peer`);
+  G(`window.Peer = undefined; window.__pl = []; window.__ce = document.createElement;
+     document.createElement = function (n) { const e = __ce.call(document, n); if (n === 'script') Object.defineProperty(e, 'src', { set() { e.setAttribute('src', 'lib/gibt-es-nicht.js'); } }); return e; };`);
+  const bis = async f => { for (let i = 0; i < 200 && !f(); i++) await new Promise(r => setTimeout(r, 25)); };
+  try {
+    ok(!G(`document.querySelector('script[src*="peerjs"]')`), 'schon beim Laden der Seite gestartet');
+    G(`Apfel.wennPeer(() => __pl.push('ja'), () => __pl.push('nein'), () => __pl.push('warte'))`);
+    eq(G(`__pl`), ['warte']); await bis(() => G(`__pl.length`) > 1); eq(G(`__pl`), ['warte', 'nein'], 'ohne Netz');
+    G(`document.createElement = __ce; delete document.createElement; __pl.length = 0`);
+    G(`Apfel.wennPeer(() => __pl.push('eins')); Apfel.wennPeer(() => __pl.push('zwei')); Apfel.wennPeer()`);
+    await bis(() => G(`__pl.length`) > 0); await new Promise(r => setTimeout(r, 50)); eq(G(`__pl`), ['zwei'], 'letzter Aufruf');
+    eq(G(`typeof window.Peer`), 'function'); G(`Apfel.wennPeer(() => __pl.push('sofort'))`); eq(G(`__pl.length`), 2, 'da: gleich ausführen');
+  } finally { G(`delete document.createElement`); frame.contentWindow.Peer = alt; }
+});
 test('Controller: ohne Controller passiert nichts', () => {
   G(`Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[]})`);
   G(`document.activeElement && document.activeElement.blur()`);
@@ -218,4 +234,18 @@ test('Bewegung: Segment gleitet auch, wenn die Knöpfe neu gebaut werden; danach
     if (!G(`Apfel.ruhig() || document.hidden`)) { ok(G(`!!document.querySelector('#bs .a-gleiter')`), 'kein Gleiter'); G(`document.querySelector('#bs .a-gleiter').getAnimations().forEach(a => a.cancel())`); }
     eq(G(`document.querySelector('#bs [aria-pressed="true"]').textContent`), 'C');
   } finally { G(`document.getElementById('bs').remove()`); }
+});
+test('Leuchtring: Los und Zurück haben genau einen, auch nach neuem Text oder neu gebautem Knopf; Zweitknöpfe keinen', async () => {
+  const ringe = () => G(`[...document.querySelectorAll('#rt button, #rt a')].map(b => b.querySelectorAll(':scope > .a-ring').length)`);
+  const html = '<a class="a-zurueck" href="#">Alle Spiele</a><div class="a-los"><button class="a-knopf zweit">Online</button><button class="plan-go">Los</button></div>';
+  G(`(() => { const d = document.createElement('div'); d.id = 'rt'; d.innerHTML = '${html}'; document.body.append(d); })()`);
+  try {
+    await 0; eq(ringe(), [1, 0, 1], 'neu eingefügt');
+    G(`document.querySelector('#rt .plan-go').textContent = 'Weiter'`); await 0; eq(ringe(), [1, 0, 1], 'neuer Text');
+    eq(G(`document.querySelector('#rt .plan-go').textContent`), 'Weiter');
+    G(`document.getElementById('rt').innerHTML = document.getElementById('rt').innerHTML`); await 0; eq(ringe(), [1, 0, 1], 'neu gebaut');
+    // nur gedreht (Grafikkarte), kein Verlaufswinkel: der kostete bei jedem Bild neues Malen
+    const bew = G(`getComputedStyle(document.querySelector('#rt .plan-go > .a-ring')).animationName`); eq(bew, G(`Apfel.ruhig()`) ? 'none' : 'a-ring');
+    eq(G(`getComputedStyle(document.querySelector('#rt .plan-go'), '::before').animationName`), 'none', 'der Knauf dreht sich mit');
+  } finally { G(`document.getElementById('rt').remove()`); }
 });

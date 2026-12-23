@@ -666,3 +666,12 @@ test('Online: beim Freund laufen die anderen Figuren gleichmäßig, auch wenn di
     ok(r[0] > 2.2 && r[1] < 3.4, 'je Bild ' + r.map(v => v.toFixed(2)) + ' px, gleichmäßig wären 2,78');
   } finally { G(`setTempo(tempoKey)`); HK_ENDE(); }
 });
+test('Handy: Beitreten geht auch dann ins Vollbild, wenn der Online-Baustein noch lädt', () => {
+  G(`window.__m = [Finger.aktiv, Finger.vollbild, Apfel.wennPeer, window.Peer]; window.__voll = 0; Finger.aktiv = () => true; Finger.vollbild = () => { __voll++; };
+    Apfel.wennPeer = (ja, nein, warte) => { if (warte) warte(); }; window.Peer = undefined; state = 'lobby'; showCard('online')`);
+  try {
+    G(`card.querySelector('#codeIn').value = 'ABC'; card.querySelector('#join').click()`); eq(G(`__voll`), 0, 'Code unvollständig');
+    G(`card.querySelector('#codeIn').value = 'ABCDE'; card.querySelector('#join').click()`); eq(G(`__voll`), 1);
+    ok(/lädt noch/.test(G(`card.querySelector('#status').textContent`)), 'keine Meldung, dass er lädt');
+  } finally { G(`[Finger.aktiv, Finger.vollbild, Apfel.wennPeer, window.Peer] = __m; leaveOnline()`); }
+});
