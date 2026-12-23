@@ -63,11 +63,6 @@ Belege „Simulation“: Computer (Stufe Schwer) gegen Computer, direkt im Spiel
 - **Sinn? Ja.** Das gibt Gesprächsstoff am Spieleabend und ändert nichts an der Balance, also besteht keine Gefahr einer dominanten Strategie. Der Abpraller-Zähler je Kugel (`bn`) ist schon da.
 - **Aufwand:** klein bis mittel.
 
-### I2 · Modus „Bande“: nur Abpraller treffen · 2026-12-10 *(Idee Claude)*
-- **Was:** Eine Kugel trifft erst, wenn sie mindestens einmal abgeprallt ist. Direkte Schüsse prallen am Gegner wirkungslos ab oder verpuffen.
-- **Sinn? Ja, als eigener Modus.** Der Spielname verspricht Querschläger, heute gewinnt aber oft der direkte Schuss. **Prüfung auf dominante Strategien:** Direkte Sichtlinie wird sicher, Stehenbleiben Auge in Auge hilft aber nicht, weil jede Bande trifft. Man muss also Winkel denken, und das ist genau der Kern. Risiko: Für Neulinge ist es schwer, deshalb nur als Modus und nicht als Standard.
-- **Aufwand:** klein für die Regel, mittel für die KI (sie muss Schüsse mit 0 Abprallern verwerfen, das kann `aiTrace` schon zählen).
-
 ### I3 · Karte mit runden Pollern (Autoscooter) · 2026-12-10, angepasst 2026-12-13 *(Idee Claude)*
 - **Was:** Statt nur gerader Wände gibt es runde Hindernisse, an denen Kugeln schräg abprallen. Früher als „Tintenkleckse“ gedacht, auf dem Rummel passen gummierte Poller wie an der Autoscooter-Bahn besser.
 - **Sinn? Eher ja, aber erst als kurzer Prototyp.** Alle Wände sind heute waagrecht oder senkrecht, Abpraller sind daher immer Spiegelwinkel, die man irgendwann auswendig kennt. Runde Hindernisse bringen neue Winkel. Risiko: Es fühlt sich zufällig an. Ob das passiert, zeigt nur Anspielen.
@@ -87,7 +82,7 @@ Belege „Simulation“: Computer (Stufe Schwer) gegen Computer, direkt im Spiel
 1. ~~F1, F3, F5~~ erledigt
 2. ~~F2~~ erledigt
 3. Kleinigkeiten in einem Rutsch: F4 (Demo-Fehler), V6 (Ton-Knopf), V4 (Demo-Panzer abschalten oder neu), V5
-4. I1, danach V3, dann I2 als Demo
+4. I1, danach V3 (I2 ist erledigt)
 5. V1, V2 und V7 nach dem Anspielen entscheiden, I3 und I4 nur als Prototyp
 
 ## Erledigt
@@ -95,6 +90,12 @@ Belege „Simulation“: Computer (Stufe Schwer) gegen Computer, direkt im Spiel
 ### I5 · Klon und Zielvisier für alle · 2026-12-23
 - **Was:** Beide lagen bisher nur mit `?demo` auf dem Feld. Jetzt kommen sie in jedem Spiel vor, der Klon halb so oft wie die anderen. Minen, 3-fach und alle übrigen Power-ups bleiben, es sind also 14 statt 12. Die anderen Demo-Regeln (unsichtbarer Geist, kürzerer Tintenfresser) bleiben in der Demo.
 - **Gemessen:** Battle Royale mit zwölf Computern, Rechenzeit je Bild (Schwer/Extrem): ohne Klone 4,1/5,0 ms, mit vier Klonen 4,9/5,5 ms, mit zwölf 5,8/6,3 ms; 99 % der Bilder unter 13 ms. Den größten Teil machen die zusätzlichen Kugeln aus.
+
+### I2 · Modus „Bande“: nur Abpraller treffen · 2026-12-10 *(Idee Claude)*
+- **Was:** Eine Kugel trifft erst, wenn sie mindestens einmal abgeprallt ist. Direkte Schüsse prallen am Gegner wirkungslos ab oder verpuffen.
+- **Sinn? Ja, als eigener Modus.** Der Spielname verspricht Querschläger, heute gewinnt aber oft der direkte Schuss. **Prüfung auf dominante Strategien:** Direkte Sichtlinie wird sicher, Stehenbleiben Auge in Auge hilft aber nicht, weil jede Bande trifft. Man muss also Winkel denken, und das ist genau der Kern. Risiko: Für Neulinge ist es schwer, deshalb nur als Modus und nicht als Standard.
+- **Aufwand:** klein für die Regel, mittel für die KI (sie muss Schüsse mit 0 Abprallern verwerfen, das kann `aiTrace` schon zählen).
+- **Erledigt 2026-12-23 (Robins Wunsch), gleich für alle:** Direkte Schüsse verpuffen. Power-ups nur Laser (auch erst ab der ersten Wand), 3-fach, Schild, Turbo, Verwirrung. Computer gegen Computer dauern Runden je nach Stufe 20 bis 40 % länger als in Klassisch (Schwer 28 statt 20 s), keine hing fest. Mehr Power-ups oder mehr geplante Abpraller änderten daran kaum etwas, darum blieb beides wie in Klassisch. Beim Schützen selbst landen mehr Treffer: auf Schwer 22 statt 8 %.
 
 ### F2 · Der Computer spielt Hügel und Fahnenraub nicht · 2026-12-10
 - **Was:** Die KI kennt nur die Krone (König). Die Hügel-Zone und die Fahnen kommen in ihrer Zielwahl nicht vor. Sie jagt dort einfach Gegner.
