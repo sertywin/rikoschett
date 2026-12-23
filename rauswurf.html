@@ -1665,13 +1665,17 @@ function tick(now, drawIt = true) {
   netTick(now);
   if (drawIt && !verdeckt()) draw();
 }
-let lastFrame = 0, vorBild = 0;
+let lastFrame = 0, vorBild = 0, bewegt = 0, geruht = false;
+// Pause: die Welt steht, nur Wackeln und Trefferzittern laufen noch aus
+const steht = () => state === 'pause' && shake <= 0 && !players.some(p => p.flash > 0);
 function frame(now) {
   lastFrame = performance.now();
+  if (geruht) last = vorBild = now;   // die Wartezeit davor zählt weder für das Spiel noch für die Güte
   const g0 = Apfel.guete.stufe;
   if (!verdeckt() && Apfel.guete.melde(now - vorBild) !== g0) resize();
   vorBild = now;
-  touchSync(); tick(now); requestAnimationFrame(frame);
+  touchSync(); tick(now);
+  if (!steht()) bewegt = now;
 }
 showCard('menu');
 // Einladungslink: ?join=CODE tritt automatisch bei (wartet bis zu 5 Minuten auf den Gastgeber).
@@ -1687,7 +1691,10 @@ showCard('menu');
   const run = h ? () => hostGame(code) : () => { joinPatience = Date.now() + 300000; joinGame(code, true); };
   run();
 })();
-requestAnimationFrame(frame);
+// Ohne Freund im stillen Menü (dort wird nichts gezeichnet) und eine Sekunde nach Beginn der Pause: viermal je Sekunde nachsehen genügt
+const still = () => (geruht = !net && (state === 'menu' && verdeckt() || steht() && lastFrame - bewegt > 1000)) ? 250 : 0;
+if (Apfel.schleife) Apfel.schleife(frame, still);
+else requestAnimationFrame(function lauf(t) { requestAnimationFrame(lauf); frame(t); });   // noch die alte apfel.js im Zwischenspeicher
 </script>
 </body>
 </html>

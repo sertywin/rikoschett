@@ -173,6 +173,7 @@ Farbverlaufs zu animieren hielte das Handy im Menü dauernd mit Neumalen beschä
 | `Apfel.flip(eltern, aendern)` | umgeordnete Zeilen gleiten an ihren Platz (`data-flip` als Name) |
 | `Apfel.konfetti({farben, menge, x, y})` | Sieg; eine Zeichenfläche über allem, verschwindet von selbst |
 | `Apfel.weich(ist, ziel, dt, t)`, `Apfel.feder({steif, daempf})` | Zeichenflächen, bei jeder Bildrate gleich schnell |
+| `Apfel.schleife(bild, still)`, `Apfel.wecken()` | Bildschleife eines Spiels; nennt `still()` Millisekunden, ruht sie so lange oder bis zur nächsten Eingabe (stilles Menü, Pause) |
 | `Apfel.guete.melde(ms)`, `Apfel.guete.stufe` | je Bild melden; Stufe 1 und 2 heißen: Gerät kommt nicht nach, sparsamer zeichnen |
 
 Wer weniger Bewegung eingestellt hat, bekommt keine: kein Federn, kein Morphing, kein Wackeln

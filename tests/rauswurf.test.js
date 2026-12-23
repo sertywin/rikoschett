@@ -308,3 +308,12 @@ test('Hinter dem Menü wird die Arena nicht gezeichnet, im Spiel und hinter Paus
     G(`backToMenu(); startMatch()`); eq(gemalt(), true, 'beim Start'); G(`state = 'pause'; showCard('pause')`); eq(gemalt(), true, 'hinter Pause');
   } finally { ende(); }
 });
+test('Schleife ruht im stillen Menü und kurz nach der Pause, im Spiel und mit Freund nie', () => {
+  try {
+    ende(); eq(G(`still()`), 250, 'im Menü'); G(`net = { role: 'host' }`); eq(G(`still()`), 0, 'mit Freund'); G(`net = null; startMatch()`); eq(G(`still()`), 0, 'im Spiel');
+    G(`shake = 0; players.forEach(p => { p.flash = 0; }); pause(); lastFrame = bewegt + 500`); eq(G(`still()`), 0, 'Pause eben erst begonnen');
+    G(`lastFrame = bewegt + 1500`); eq(G(`still()`), 250, 'Pause'); G(`shake = 5`); eq(G(`still()`), 0, 'Pause, Bild wackelt noch');
+    // aufgewacht zählt die Wartezeit nicht als Spielzeit
+    G(`shake = 0; still(); state = 'play'; countT = -1; last = performance.now() - 250; window.__t = time; frame(performance.now())`); ok(G(`time - __t`) < 0.01, 'Sprung nach dem Aufwachen');
+  } finally { G(`net = null`); ende(); }
+});

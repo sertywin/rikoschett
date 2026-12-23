@@ -314,8 +314,6 @@ let leisteSync = () => {};
     if (demoKnopf.hidden === DEMO_URL) demoKnopf.hidden = !DEMO_URL;   // Demo-Knopf nur, wenn Rikoschett mit ?demo geöffnet wurde
     if (shownDemo !== demo) { shownDemo = demo; demoKnopf.textContent = demo ? 'Demo an' : 'Demo aus'; demoKnopf.setAttribute('aria-pressed', String(demo)); }
   };
-  const watch = () => { leisteSync(); requestAnimationFrame(watch); };
-  requestAnimationFrame(watch);
 })();
 // Geschoss-Arten: n=normal, p=Schrot, r=Rakete, d=Bohrer, c=Streubombe
 const BK = {
@@ -771,8 +769,74 @@ function renderWalls() {
   c.restore();
 }
 // ================== Physik-Helfer ==================
+// Suchraster: je Kästchen die Wände in der Nähe, in der Reihenfolge der Wandliste. So prüft jede Kugel und jeder Strahl nur ein paar
+// Wände statt aller (Battle Royale: weit über 100); Ergebnis und Rechenweg bleiben gleich. RN = Rand für Punktprüfungen (größer als jeder Radius)
+const RN = 30;
+function rasterNeu(ws, cs, rand) {
+  const x0 = OX - 100, y0 = OY - 100, sp = Math.ceil((COLS * CS + 200) / cs), ze = Math.ceil((ROWS * CS + 200) / cs);
+  const zellen = Array.from({ length: sp * ze }, () => []);
+  ws.forEach((w, i) => {
+    const c0 = clamp(Math.floor((w.x - rand - x0) / cs), 0, sp - 1), c1 = clamp(Math.floor((w.x + w.w + rand - x0) / cs), 0, sp - 1);
+    const r0 = clamp(Math.floor((w.y - rand - y0) / cs), 0, ze - 1), r1 = clamp(Math.floor((w.y + w.h + rand - y0) / cs), 0, ze - 1);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) zellen[r * sp + c].push(i);
+  });
+  return { ws, n: ws.length, cols: COLS, cs, x0, y0, sp, ze, zellen, listen: zellen.map(z => z.map(i => ws[i])) };
+}
+const passt = (g, ws) => g && g.ws === ws && g.n === ws.length && g.cols === COLS;
+let punktRaster = null; const strahlRaster = [null, null];   // Strahlen: echte Wände und die um den Kugelradius aufgeblähten (nav.infl)
+function wandNah(x, y, r) {   // alle Wände, die ein Kreis um (x, y) berühren kann
+  if (!passt(punktRaster, walls)) punktRaster = rasterNeu(walls, 50, RN);
+  const g = punktRaster, c = Math.floor((x - g.x0) / 50), z = Math.floor((y - g.y0) / 50);
+  return r <= RN && c >= 0 && c < g.sp && z >= 0 && z < g.ze ? g.listen[z * g.sp + c] : walls;
+}
+// Strahl gegen Rechteck: Rückgabe Strecke t oder -1, die getroffene Achse (1 = x, 2 = y) steht in rayAx
+let rayAx = 0;
+function rayT(ox, oy, dx, dy, w) {
+  let tmin = -Infinity, tmax = Infinity, ax = 0;
+  if (Math.abs(dx) < 1e-9) { if (ox < w.x || ox > w.x + w.w) return -1; }
+  else {
+    let t1 = (w.x - ox) / dx, t2 = (w.x + w.w - ox) / dx; if (t1 > t2) { const h = t1; t1 = t2; t2 = h; }
+    if (t1 > tmin) { tmin = t1; ax = 1; } if (t2 < tmax) tmax = t2;
+  }
+  if (tmax < 1e-6) return -1;
+  if (Math.abs(dy) < 1e-9) { if (oy < w.y || oy > w.y + w.h) return -1; }
+  else {
+    let t1 = (w.y - oy) / dy, t2 = (w.y + w.h - oy) / dy; if (t1 > t2) { const h = t1; t1 = t2; t2 = h; }
+    if (t1 > tmin) { tmin = t1; ax = 2; } if (t2 < tmax) tmax = t2;
+  }
+  if (tmax < tmin || tmin < 1e-6) return -1;
+  rayAx = ax;
+  return tmin;
+}
+// Nächste Wand auf dem Strahl vor der Strecke bis: Rückgabe t oder -1, die Achse steht in strahlAx. Geht Kästchen für Kästchen
+let strahlAx = 0;
+function strahl(ws, x, y, dx, dy, bis) {
+  const k = ws === walls ? 0 : 1;
+  if (!passt(strahlRaster[k], ws)) strahlRaster[k] = rasterNeu(ws, 100, 1);
+  const g = strahlRaster[k], cs = g.cs;
+  let c = Math.floor((x - g.x0) / cs), z = Math.floor((y - g.y0) / cs), best = bis, bi = -1;
+  if (!(c >= 0 && c < g.sp && z >= 0 && z < g.ze)) {   // außerhalb (oder keine Zahl): alle Wände
+    for (let i = 0; i < ws.length; i++) { const t = rayT(x, y, dx, dy, ws[i]); if (t >= 0 && t < best) { best = t; bi = i; strahlAx = rayAx; } }
+    return bi < 0 ? -1 : best;
+  }
+  const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, qx = Math.abs(dx) < 1e-9, qy = Math.abs(dy) < 1e-9;
+  const ddx = qx ? Infinity : cs / Math.abs(dx), ddy = qy ? Infinity : cs / Math.abs(dy);
+  let nx = qx ? Infinity : (g.x0 + (c + (dx > 0 ? 1 : 0)) * cs - x) / dx, ny = qy ? Infinity : (g.y0 + (z + (dy > 0 ? 1 : 0)) * cs - y) / dy;
+  for (;;) {
+    const zi = z * g.sp + c, idx = g.zellen[zi], li = g.listen[zi];
+    for (let j = 0; j < li.length; j++) {
+      const t = rayT(x, y, dx, dy, li[j]);
+      if (t >= 0 && (t < best || (t === best && bi >= 0 && idx[j] < bi))) { best = t; bi = idx[j]; strahlAx = rayAx; }
+    }
+    const raus = nx < ny ? nx : ny;
+    if (best <= raus) break;
+    if (nx < ny) { c += sx; nx += ddx; if (c < 0 || c >= g.sp) break; }
+    else { z += sy; ny += ddy; if (z < 0 || z >= g.ze) break; }
+  }
+  return bi < 0 ? -1 : best;
+}
 function hitsWall(x, y, r) {
-  for (const w of walls) {
+  for (const w of wandNah(x, y, r)) {
     const cx = clamp(x, w.x, w.x + w.w), cy = clamp(y, w.y, w.y + w.h);
     const dx = x - cx, dy = y - cy;
     if (dx * dx + dy * dy < r * r) return true;
@@ -780,7 +844,14 @@ function hitsWall(x, y, r) {
   return false;
 }
 function pushOut(o, r) {
-  for (let it = 0; it < 3; it++) for (const w of walls) {
+  const x0 = o.x, y0 = o.y, nah = wandNah(x0, y0, r);
+  if (nah === walls) return pushOutIn(o, r, walls);
+  pushOutIn(o, r, nah);
+  // weiter geschoben, als die Liste reicht: noch einmal mit allen Wänden
+  if (Math.abs(o.x - x0) > RN - r || Math.abs(o.y - y0) > RN - r) { o.x = x0; o.y = y0; pushOutIn(o, r, walls); }
+}
+function pushOutIn(o, r, ws) {
+  for (let it = 0; it < 3; it++) for (const w of ws) {
     const cx = clamp(o.x, w.x, w.x + w.w), cy = clamp(o.y, w.y, w.y + w.h);
     const dx = o.x - cx, dy = o.y - cy, d2 = dx * dx + dy * dy;
     if (d2 < r * r) {
@@ -792,21 +863,6 @@ function pushOut(o, r) {
       }
     }
   }
-}
-function rayRect(ox, oy, dx, dy, w) {
-  let tmin = -Infinity, tmax = Infinity, ax = 0;
-  if (Math.abs(dx) < 1e-9) { if (ox < w.x || ox > w.x + w.w) return null; }
-  else {
-    let t1 = (w.x - ox) / dx, t2 = (w.x + w.w - ox) / dx; if (t1 > t2) [t1, t2] = [t2, t1];
-    if (t1 > tmin) { tmin = t1; ax = 1; } tmax = Math.min(tmax, t2);
-  }
-  if (Math.abs(dy) < 1e-9) { if (oy < w.y || oy > w.y + w.h) return null; }
-  else {
-    let t1 = (w.y - oy) / dy, t2 = (w.y + w.h - oy) / dy; if (t1 > t2) [t1, t2] = [t2, t1];
-    if (t1 > tmin) { tmin = t1; ax = 2; } tmax = Math.min(tmax, t2);
-  }
-  if (tmax < tmin || tmin < 1e-6) return null;
-  return { t: tmin, ax };
 }
 function rayCircle(ox, oy, dx, dy, cx, cy, r) {
   const fx = ox - cx, fy = oy - cy, b = fx * dx + fy * dy, c = fx * fx + fy * fy - r * r, disc = b * b - c;
@@ -822,7 +878,8 @@ function traceRay(p, maxSeg, maxLen) {
   let rem = maxLen, hit = null;
   for (let seg = 0; seg < maxSeg && rem > 0; seg++) {
     let best = { t: rem, type: 'end' };
-    for (const w of walls) { const h = rayRect(x, y, dx, dy, w); if (h && h.t < best.t) best = { t: h.t, type: 'wall', ax: h.ax }; }
+    const wt = strahl(walls, x, y, dx, dy, rem);
+    if (wt >= 0) best = { t: wt, type: 'wall', ax: strahlAx };
     for (const q of players) {
       if (!q.alive || (q === p && seg === 0) || friendly(p, q)) continue;
       const t = rayCircle(x, y, dx, dy, q.x, q.y, TR);
@@ -1640,7 +1697,7 @@ function nearestEnemy(p, { alive = true, sight = false, from = p } = {}) {
 }
 const other = p => nearestEnemy(p, { alive: false });
 function wallAt(x, y, r) {
-  for (const w of walls) {
+  for (const w of wandNah(x, y, r)) {
     const cx = clamp(x, w.x, w.x + w.w), cy = clamp(y, w.y, w.y + w.h);
     const dx = x - cx, dy = y - cy;
     if (dx * dx + dy * dy < r * r) return w;
@@ -1650,8 +1707,7 @@ function wallAt(x, y, r) {
 function clearLine(x1, y1, x2, y2) {
   const d = Math.hypot(x2 - x1, y2 - y1); if (d < 1) return true;
   const dx = (x2 - x1) / d, dy = (y2 - y1) / d;
-  for (const w of walls) { const h = rayRect(x1, y1, dx, dy, w); if (h && h.t < d) return false; }
-  return true;
+  return strahl(walls, x1, y1, dx, dy, d) < 0;
 }
 function spawnBullet(p, a, kind, x, y, spdMul = 1, g = shotId) {
   const k = BK[kind], s = k.spd * spdMul;
@@ -1911,7 +1967,8 @@ function aiTrace(p, a, o, opt) {
   let len = 0, bounces = 0;
   for (let seg = 0; seg < opt.segs; seg++) {
     let t = opt.len - len, kind = 0, ax = 0;
-    for (const w of ws) { const h = rayRect(x, y, dx, dy, w); if (h && h.t < t) { t = h.t; kind = 1; ax = h.ax; } }
+    const wt = strahl(ws, x, y, dx, dy, t);
+    if (wt >= 0) { t = wt; kind = 1; ax = strahlAx; }
     const ft = opt.lead ? Math.min(1.2, (len + Math.hypot(o.x - x, o.y - y)) / opt.spd) * opt.lead : 0;
     const te = rayCircle(x, y, dx, dy, o.x + Math.cos(o.a) * o.v * ft, o.y + Math.sin(o.a) * o.v * ft, opt.hitR);
     if (te !== null && te < t) { t = te; kind = 2; }
@@ -2324,8 +2381,8 @@ function aiInterceptBullet(p, b) {
   if (b.dead || sp < 1 || blass(b)) return null;
   const ux = b.vx / sp, uy = b.vy / sp, dx = p.x - b.x, dy = p.y - b.y, along = dx * ux + dy * uy;
   if (along <= 0 || Math.abs(dx * uy - dy * ux) > TR + b.r + 3) return null;      // fliegt an uns vorbei
-  let tw = Infinity;
-  for (const w of nav.infl) { const h = rayRect(b.x, b.y, ux, uy, w); if (h && h.t < tw) tw = h.t; }
+  let tw = strahl(nav.infl, b.x, b.y, ux, uy, Infinity);
+  if (tw < 0) tw = Infinity;
   if (tw < along - TR) return null;                                               // prallt vorher ab: später
   const hitT = (along - TR - b.r) / sp, s = BK.n.spd, R0 = TR + 4;
   let a = Math.atan2(b.y - p.y, b.x - p.x), res = null;
@@ -2924,8 +2981,15 @@ let KZ = 0;
 const kz = () => KZ || K;
 function fontStr(size, weight, font) { return `${weight} ${Math.max(size, MIN_TEXT_PX / kz())}px ${font}`; }
 function text(t, x, y, size, color, weight = 500, align = 'center', font = UI) {
-  ctx.font = fontStr(size, weight, font); ctx.textAlign = align; ctx.textBaseline = 'middle';
-  ctx.fillStyle = color; ctx.fillText(t, x, y);
+  ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = color;
+  // Fahrende Kamera (Battle Royale): die Mindestgröße ergäbe in jedem Bild eine neue krumme Schriftgröße, und jede legt der Browser neu an.
+  // Darum die Schrift in Stufen von 4 px, den Rest macht der Maßstab; auf dem Bildschirm bleibt es genau dieselbe Größe
+  if (KZ && COLS > 12 && size * KZ < MIN_TEXT_PX) {
+    const f = MIN_TEXT_PX / KZ, g = Math.max(4, Math.round(f / 4) * 4);
+    ctx.save(); ctx.translate(x, y); ctx.scale(f / g, f / g);
+    ctx.font = `${weight} ${g}px ${font}`; ctx.fillText(t, 0, 0); ctx.restore(); return;
+  }
+  ctx.font = fontStr(size, weight, font); ctx.fillText(t, x, y);
 }
 // Große Momente (Ansagen, Siegername): fette Systemschrift wie ein Large Title
 function display(t, x, y, size, color, align = 'center') { text(t, x, y, size, color, 700, align, UI); }
@@ -4161,7 +4225,7 @@ function ringMerken(x, y, r) {
   ringOrt = { x, y, r, m, l, o, seit: uhr };
 }
 function ringDrehen() {
-  if (!ringOrt || menu || uhr - ringOrt.seit < 0.03) return;   // eine Umdrehung in 9 s: 30 Bilder je Sekunde sind glatt genug
+  if (!ringOrt || menu || uhr - ringOrt.seit < 0.026) return;   // eine Umdrehung in 9 s: 30 Bilder je Sekunde sind glatt genug
   ringOrt.seit = uhr;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(ringCv, ringOrt.l, ringOrt.o);
   ctx.setTransform(ringOrt.m); Apfel.ring(ctx, ringOrt.x, ringOrt.y, ringOrt.r, { symbol: 'spielen', dunkel: themeName === 'dark' }); ctx.restore();
@@ -5599,10 +5663,10 @@ function ambient(dt) {
   }
   updFx(dt);
 }
-let last = performance.now(), letztesBild = 0;
+let last = performance.now(), letztesBild = 0, ruht = false, bildRuht = false;
 function frame(now) {
-  requestAnimationFrame(frame);
-  if (Apfel.guete) Apfel.guete.melde(now - letztesBild);
+  leisteSync();
+  if (Apfel.guete) Apfel.guete.melde(ruht ? 0 : now - letztesBild);   // im stillen Menü sind die Abstände gewollt
   letztesBild = now;
   step(now, true);
 }
@@ -5633,10 +5697,12 @@ function step(now, draw) {
   if (draw) {
     szenenwechsel(); groesseSync();
     lebt = true;
-    try { if (!ruhtBild()) { render(); zeichnePadFokus(); drawBlende(); } } finally { lebt = bewegt = false; }
+    try { if (!(bildRuht = ruhtBild())) { render(); zeichnePadFokus(); drawBlende(); } } finally { lebt = bewegt = false; }
   }
   pressed.clear();
 }
+// Steht das Bild (ruhtBild), dreht nur noch der Ring in Los mit 30 Bildern je Sekunde: öfter braucht es die Schleife dann nicht. Die ersten 3 s läuft sie voll, damit Apfel.guete den Takt des Geräts kennt
+const still = () => (ruht = bildRuht && uhr > 3 && !net && !pads.length && !lobbyOpen()) ? 26 : 0;
 function groesseSync() { if (cv.width !== canvasW() || cv.height !== canvasH() || kMax() !== kMaxIst || feldOben() !== obenIst) resize(); } // auch bei neuer Monitor-Skalierung oder Menü/Spiel
 // Menü und Pause stehen meist still: Dann bleibt das letzte Bild stehen, statt es bis zu 144-mal je Sekunde gleich neu zu malen.
 // Der Schlüssel enthält alles, wovon das Bild abhängt; im Menü wird zur Sicherheit alle halbe Sekunde trotzdem neu gezeichnet.
@@ -5672,7 +5738,8 @@ cv.addEventListener('click', e => { if (hochGewischt) { hochGewischt = false; re
 // Canvas lädt Webfonts nicht von selbst nach, also explizit anfordern
 if (document.fonts) Promise.all([`400 16px ${UI}`, `500 16px ${UI}`, `600 16px ${UI}`, `700 16px ${UI}`, `500 16px ${MONO}`]
   .map(f => document.fonts.load(f).catch(() => {}))).then(() => { breiten.clear(); ebenenLeeren(); renderWalls(); });
-requestAnimationFrame(frame);
+if (Apfel.schleife) Apfel.schleife(frame, still);
+else requestAnimationFrame(function lauf(t) { requestAnimationFrame(lauf); frame(t); });   // noch die alte apfel.js im Zwischenspeicher
 </script>
 </body>
 </html>

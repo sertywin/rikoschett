@@ -651,6 +651,7 @@
     function verbunden() { var p = pads()[0]; return p ? String(p.id).split(' (')[0] : null; }
     function laufen() {
       if (schleife) return;
+      if (window.Apfel.wecken) window.Apfel.wecken();   // die Bildschleife des Spiels muss vor dieser hier dran sein, sonst startet Start das Spiel und hält es gleich wieder an
       var bild = function (t) { schleife = 0; if (!pads().length) return; schritt(t); schleife = requestAnimationFrame(bild); };
       schleife = requestAnimationFrame(bild);
     }
@@ -789,6 +790,17 @@
         for (var rest = Math.min(dt, 0.1); rest > 0; rest -= 1 / 120) { var h = Math.min(rest, 1 / 120); this.v += ((this.ziel - this.x) * k - this.v * c) * h; this.x += this.v * h; }
         return this.x;
       } };
+  };
+  // Bildschleife der Spiele: bild(jetzt) läuft je Bild, solange still() 0 liefert. Sonst ist erst nach so vielen ms das nächste
+  // dran, bei jeder Eingabe sofort. Ohne Bildschleife ruht im stillen Menü der ganze Hauptfaden (der Leuchtring dreht allein).
+  A.schleife = function (bild, still) {
+    var uhr = 0;
+    var lauf = function (t) { var ms = 0; try { bild(t); ms = still(); } finally { if (ms) uhr = setTimeout(weiter, Math.max(1, ms - (performance.now() - t))); else requestAnimationFrame(lauf); } };
+    var weiter = function () { if (uhr) { clearTimeout(uhr); uhr = 0; requestAnimationFrame(lauf); } };
+    ['pointerdown', 'pointermove', 'pointerup', 'click', 'keydown', 'keyup', 'wheel', 'touchstart', 'change', 'resize', 'gamepadconnected', 'focus'].forEach(function (e) { addEventListener(e, weiter, { capture: true, passive: true }); });
+    doc.addEventListener('visibilitychange', weiter);
+    A.wecken = weiter;
+    requestAnimationFrame(lauf);
   };
   // Kommt das Gerät nicht nach (im Schnitt über 21 ms je Bild), schaltet die Stufe hoch; die Spiele zeichnen dann sparsamer.
   // Bringt das nichts (das Gerät ist fest auf 30 Bilder gedrosselt, z. B. im Stromsparmodus), geht es zurück und bleibt dabei.
