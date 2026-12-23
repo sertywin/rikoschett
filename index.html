@@ -337,11 +337,29 @@
   .sitze select{width:100%;height:44px;padding:0 10px;border:0;border-radius:10px;background:var(--a-fuell3);color:var(--a-label);font:400 17px/22px var(--a-schrift);letter-spacing:-.43px}
   .sitze select:focus-visible{outline:4px solid var(--a-fokus)}
   .sitze .gegen{flex:none;color:var(--a-label2);font:400 15px/20px var(--a-schrift)}
+  .geraet .art{padding:16px 0 0}
+  .geraet .art .a-segmente + .a-segmente{margin-top:12px}
+  .partien.plan .spiel{flex:none}
+  .partien.plan .spiel small{display:block;font:400 13px/18px var(--a-schrift);letter-spacing:-.08px;color:var(--a-label2)}
+  .partien.plan .sieger{flex:1;text-align:right;white-space:normal}
+  .partien.plan .sieger b{font-weight:600;color:var(--a-label)}
+  /* Turnier: wer gerade dran ist, steht groß über den Spielen */
+  .turnier{margin:0 0 28px}
+  .tn-karte{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:20px 24px;padding:20px 24px}
+  .tn-text h2{margin:0;text-wrap:balance}
+  .tn-text h2 small{display:block;font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
+  .tn-text p{margin:4px 0 0;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
+  .tn-paar{display:grid;grid-template-columns:132px auto 132px;align-items:center;gap:8px;text-align:center}
+  .tn-paar.eins{grid-template-columns:132px}
+  .tn-paar .fig{display:grid;place-items:center}
+  .tn-paar b{display:block;margin-top:6px;font:600 17px/22px var(--a-schrift);letter-spacing:-.43px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tn-paar .gegen{font:400 15px/20px var(--a-schrift);color:var(--a-label2)}
+  .tn-knoepfe{display:grid;gap:10px;min-width:180px}
   .abend-ende{display:flex;justify-content:center;padding:6px 16px 8px}
   /* Siegerehrung am Ende des Abends: Podest mit den ersten drei */
   .ehrung .a-sheet{text-align:center}
   .ehrung h2{margin:4px 0 0;overflow-wrap:anywhere}
-  .ehrung .a-sub{margin:6px 0 0}
+  .ehrung .a-sub{margin:6px 0 0;text-wrap:balance}
   .podest{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:24px 0 20px;clip-path:inset(-40px -40px 0)}
   .podest div{flex:0 1 120px;min-width:0}
   .podest .fig{display:grid;place-items:center}
@@ -402,9 +420,9 @@
   /* ---------- Auftritt beim Öffnen: kurz nacheinander von unten, der Avatar springt auf ----------
      Als CSS, damit nichts erst steht und dann verschwindet. Bei der Überblendung aus einem Spiel fällt er weg. */
   @media (prefers-reduced-motion:no-preference){
-    html:not(.ohne-auftritt) :is(header > *:not(.titelzeile),h1,.start-schritt,.desk li,.plan-tasten,.unten > .invite,.rechts > .bereich){animation:auftritt .46s var(--a-morph) var(--nach,0s) backwards}
+    html:not(.ohne-auftritt) :is(header > *:not(.titelzeile),h1,.turnier,.start-schritt,.desk li,.plan-tasten,.unten > .invite,.rechts > .bereich){animation:auftritt .46s var(--a-morph) var(--nach,0s) backwards}
     html:not(.ohne-auftritt) .konto{animation:avatar-auf .55s var(--a-sprung) .1s backwards}
-    header .a-sub{--nach:.04s} .start-schritt{--nach:.07s} .desk li{--nach:.09s}
+    header .a-sub{--nach:.04s} .turnier{--nach:.06s} .start-schritt{--nach:.07s} .desk li{--nach:.09s}
     .desk li:nth-child(2){--nach:.13s} .desk li:nth-child(3){--nach:.17s} .desk li:nth-child(4){--nach:.21s}
     .plan-tasten{--nach:.24s} .unten > .invite{--nach:.25s} .rechts > .bereich{--nach:.29s} .rechts > .bereich + .bereich{--nach:.33s}
   }
@@ -424,6 +442,12 @@
     .desk{grid-template-columns:minmax(0,1fr);gap:16px}
     :root:root .karte-kopf kbd,.plan-tasten{display:none}
     .invite p.code{font-size:38px;line-height:46px}
+    .tn-karte{grid-template-columns:minmax(0,1fr);gap:16px;padding:18px 16px 16px;text-align:center}
+    .tn-paar{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+    .tn-paar.eins{grid-template-columns:minmax(0,1fr)}
+    .tn-knoepfe{display:flex;min-width:0}
+    .podest b{font-size:13px;line-height:18px;letter-spacing:-.08px}   /* zwölf Zeichen passen auch zu dritt nebeneinander */
+    .tn-knoepfe .a-knopf{flex:1 1 auto;padding:0 12px;white-space:nowrap}
     .inv-join .zeile-text{display:none}
     .invite #codeIn{max-width:none}
   }
@@ -434,6 +458,7 @@
   /* Einstellungen: Titel und Fertig bleiben beim Scrollen stehen (am Handy quer läge Fertig sonst schnell außerhalb) */
   .einst .a-sheet{overscroll-behavior:contain}
   .a-touch-aktiv .einst .a-sheet,.a-touch-aktiv .einst-seite[hidden]{padding-top:0}
+  .a-touch-aktiv .ehrung .a-sheet{padding-top:20px}   /* hier steht kein Kopf, der stehen bleibt */
   .a-touch-aktiv .einst-kopf{position:sticky;top:0;z-index:2;margin:0 -20px 8px;padding:12px 20px 8px;background:color-mix(in srgb,var(--a-bg) 94%,transparent)}
   .einst #einstSpiele > .a-kopf{margin-top:28px}
   @media (max-width:360px){.einst .a-segmente.breit label{flex:1 1 auto}}   /* „Automatisch“ braucht mehr Platz als „Hell“ */
@@ -463,6 +488,8 @@
     </div>
     <p class="a-sub"><span id="gruss">Was spielt ihr?</span> Allein, zu zweit an einem Gerät oder online mit Freunden.</p>
   </header>
+
+  <section class="turnier" id="turnier" aria-labelledby="turnierTitel" hidden></section>
 
   <ul class="desk">
     <li>
@@ -1338,7 +1365,7 @@
     const rang = el('ol', 'rang');
     stand.forEach((z, i) => {
       const li = el('li'), d = el('span', 'fig'); d.innerHTML = Apfel.figur(z.farbe, 24);
-      li.append(el('span', 'platz', String(stand.filter(y => y.punkte > z.punkte).length + 1)), d,   // gleich viele Siege, gleicher Platz
+      li.append(el('span', 'platz', String(z.rang || stand.filter(y => y.punkte > z.punkte).length + 1)), d,   // gleich viele Siege, gleicher Platz (nach einem Turnier zählt das Finale)
         el('span', 'nm', z.name), ' ', el('span', 'pkt', String(z.punkte)));
       rang.append(li);
     });
@@ -1404,19 +1431,20 @@
       (erste.length > 1 ? 'Je ' : '') + zahl(top, 'Sieg', 'Siege') + ' in ' + zahl(partien, 'Partie', 'Partien') + '.'];
   }
   // fertig: was „Abend beenden“ tut (ohne: nur ansehen, beim Freund). Schließen mit Escape oder daneben beendet nichts.
-  let ehrungVorher = null, ehrungFest = 0;
-  function ehrungZeigen(stand, partien, fertig) {
+  // turnier: { titel, satz, weiter, zu } nach einem Turnier; im Stand steht dann der Platz (rang) und was unter ihm auf der Stufe steht (wort)
+  let ehrungVorher = null, ehrungFest = 0, ehrungNach = null;
+  function ehrungZeigen(stand, partien, fertig, turnier = null) {
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-    const [titel, satz] = ehrungText(stand, partien), h = el('h2', 'a-titel a-titel2', titel); h.id = 'ehrungTitel';
+    const [titel, satz] = turnier ? [turnier.titel, turnier.satz] : ehrungText(stand, partien), h = el('h2', 'a-titel a-titel2', titel); h.id = 'ehrungTitel';
     const teile = [h, el('p', 'a-sub', satz)];
-    const rang = x => stand.filter(y => y.punkte > x.punkte).length + 1, oben = stand.slice(0, 3).filter(x => x.punkte > 0);
+    const rang = x => x.rang || stand.filter(y => y.punkte > x.punkte).length + 1, oben = stand.slice(0, 3).filter(x => x.rang || x.punkte > 0);
     if (oben.length) {
       const pod = el('div', 'podest');
       [1, 0, 2].filter(i => oben[i]).forEach(i => {
         const x = oben[i], r = rang(x), d = el('div'), f = el('span', 'fig'), s = el('div', 'stufe' + (x.farbe === 'gelb' ? ' hell' : ''), String(r));
         f.innerHTML = Apfel.figur(x.farbe, r === 1 ? 72 : 54);
         s.style.setProperty('--c', tonVar(x.farbe)); d.style.setProperty('--h', [0, 116, 88, 68][r] + 'px'); d.style.setProperty('--d', .25 + (3 - r) * .4 + 's');
-        s.append(el('small', '', x.punkte === 1 ? '1 Sieg' : x.punkte + ' Siege'));
+        s.append(el('small', '', x.wort ? x.wort : x.punkte === 1 ? '1 Sieg' : x.punkte + ' Siege'));
         d.append(f, el('b', '', x.name), s); pod.append(d);
       });
       teile.push(pod);
@@ -1429,10 +1457,12 @@
       teile.push(ol);
     }
     const row = el('div', 'reihe'), knopf = (t, f, cls) => { const b = el('button', 'a-knopf ' + cls, t); b.type = 'button'; b.onclick = f; row.append(b); return b; };
-    if (fertig) knopf('Weiterspielen', ehrungZu, 'zweit');
+    if (turnier) knopf('Frei weiterspielen', () => { ehrungZu(); turnier.weiter(); }, 'zweit');
+    else if (fertig) knopf('Weiterspielen', ehrungZu, 'zweit');
     const ok = knopf(fertig ? 'Abend beenden' : 'Fertig', () => { ehrungZu(); if (fertig) fertig(); }, '');
     $('ehrungBlatt').replaceChildren(...teile, row);
     if ($('ehrung').hidden) ehrungVorher = document.activeElement;
+    ehrungNach = turnier && turnier.zu;
     $('ehrung').hidden = false; ok.focus({ preventScroll: true }); $('ehrungBlatt').scrollTop = 0;   // kleines Handy: beim Sieger anfangen, nicht beim Knopf
     clearTimeout(ehrungFest);
     if (oben.length) ehrungFest = setTimeout(() => {   // steht der Erste oben, hüpft er und es gibt Konfetti in den Farben der Sieger
@@ -1447,6 +1477,7 @@
     $('ehrung').hidden = true; clearTimeout(ehrungFest);
     if (ehrungVorher && ehrungVorher.isConnected) ehrungVorher.focus();
     ehrungVorher = null;
+    if (ehrungNach) { const f = ehrungNach; ehrungNach = null; f(); }
   }
   $('ehrung').addEventListener('click', e => { if (e.target === $('ehrung')) ehrungZu(); });
   addEventListener('keydown', e => {
@@ -1484,7 +1515,7 @@
     const label = a.querySelector('.go span');
     label.dataset.start = label.textContent; label.dataset.vote = 'Wählen';
     // in der Lobby startet die Karte kein Spiel, sondern gibt die Stimme ab
-    a.addEventListener('click', e => { if (document.body.classList.contains('lobby-on')) { e.preventDefault(); castVote(g); } else merkeZuletzt(g); });
+    a.addEventListener('click', e => { if (document.body.classList.contains('lobby-on')) { e.preventDefault(); castVote(g); } else { merkeZuletzt(g); turnierMit(g); } });
   });
 
   const DROPPED = 'Jetzt seid ihr mehr – Formklau geht nur zu zweit. Stimm bitte nochmal ab.';
@@ -1652,7 +1683,7 @@
     const sichtbar = sichtbareBlaetter();
     const hit = !document.documentElement.classList.contains('ui-neu') && sichtbar.find(s => s.dataset.key === k);
     if (hit && document.body.classList.contains('lobby-on')) { castVote(gameOf(hit)); return; } // in der Lobby: Taste = Stimme
-    if (hit) { hit.focus(); merkeZuletzt(gameOf(hit)); location.href = hit.href; return; }
+    if (hit) { hit.focus(); merkeZuletzt(gameOf(hit)); turnierMit(gameOf(hit)); location.href = hit.href; return; }
     if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) {
       e.preventDefault();
       let i = sichtbar.indexOf(document.activeElement);
@@ -2084,9 +2115,11 @@
   // ---------- Spielabend an einem Gerät (profil.js, geraet…) ----------
   // Ohne Abend eine Zeile zum Starten, sonst Rangliste, wer gerade spielt (ab drei Leuten) und die letzten Partien.
   // Formklau, Rikoschett und Größen schätzen melden zu zweit an einem Gerät ihren Sieger selbst.
+  // Beim Turnier (profil.js, turnier…) steht die nächste Partie groß über den Spielen, hier unten Tabelle und Spielplan.
   let geraetForm = null, geraetZeile = 0;   // offenes Formular: [{id?, name, farbe}]
   function renderGeraet() {
     const box = $('geraet');
+    renderTurnier();
     if (lobby) { box.hidden = true; return; }
     box.hidden = false;
     if (geraetForm) { if (!box.querySelector('form')) geraetFormular(box); return; }
@@ -2098,13 +2131,14 @@
     if (!a) {
       const z = el('div', 'zeile'), i = el('span', 'ikone'), t = el('span', 'zeile-text');
       i.style.setProperty('--c', 'var(--a-orange)'); i.innerHTML = Apfel.symbol('pokal', 19);
-      t.append(el('span', 'a-headline', 'Spielabend an einem Gerät'), el('span', 'a-fussnote', 'Siege über alle Spiele zählen, am Ende gibt es einen Gesamtsieger'));
+      t.append(el('span', 'a-headline', 'Spielabend an einem Gerät'), el('span', 'a-fussnote', 'Frei spielen oder als Turnier, am Ende gibt es einen Gesamtsieger'));
       z.append(i, t, knopf('Starten', () => geraetAuf(null))); g.append(z);
       box.replaceChildren(g); return;
     }
-    const stand = Profil.geraetStand(a), [rang, partien] = abendListen(stand, a.liste.filter(z => GAMES[z.spiel]).slice(0, 3));
+    const t = a.turnier, stand = t ? Profil.turnierStand(a) : Profil.geraetStand(a), [rang, partien] = abendListen(stand, a.liste.filter(z => GAMES[z.spiel]).slice(0, 3));
     g.append(rang);
-    if (laeuft && a.leute.length > 2) {
+    if (t) g.append(turnierPlan(a));
+    else if (laeuft && a.leute.length > 2) {
       const s = el('div', 'sitze');
       [0, 1].forEach(p => {
         const l = el('label'), w = el('select'); l.append(el('span', 'sr', 'Spieler ' + (p + 1)), w);
@@ -2115,24 +2149,123 @@
       });
       g.append(s);
     }
-    if (a.liste.length) g.append(partien);
+    if (a.liste.length && !t) g.append(partien);
     const row = el('div', 'zettel-knoepfe');
     if (!laeuft) row.append(knopf('Weiterspielen', () => { Profil.geraetWeiter(); renderGeraet(); }));
-    row.append(knopf('Leute ändern', () => geraetAuf(a.leute), 'zweit'), knopf('Abend beenden', () => {
+    if (!t || !t.sieger.length) row.append(knopf('Leute ändern', () => geraetAuf(a.leute), 'zweit'));
+    row.append(knopf('Abend beenden', () => {
       const ende = () => { Profil.geraetEnde(); renderGeraet(); };
-      if (a.liste.length) ehrungZeigen(Profil.geraetStand(a), a.liste.length, ende); else ende();
+      if (t && t.sieger.length) turnierEhren(); else if (a.liste.length) ehrungZeigen(Profil.geraetStand(a), a.liste.length, ende); else ende();
     }, 'zweit'));
     const text = !laeuft ? 'Der Abend pausiert. Neue Partien zählen erst wieder, wenn ihr weiterspielt.'
+      : t ? { alle: 'Jeder spielt einmal gegen jeden.', kurz: 'Jeder spielt zwei ausgeloste Partien.', duell: 'Wer zuerst drei Partien gewinnt, gewinnt das Turnier.' }[t.art]
+        + (t.art === 'duell' ? '' : ' Die zwei mit den meisten Siegen kommen ins Finale. Bei Gleichstand zählt der direkte Vergleich, sonst gibt es ein Stechen.')
       : (a.leute.length > 2 ? 'Wählt oben, wer als Nächstes spielt. ' : '') + 'Spielt Formklau, Rikoschett oder Größen schätzen zu zweit, jeder Sieg zählt einen Punkt.';
     const vomFormular = !!box.querySelector('form');
     box.replaceChildren(g, el('p', 'hinweis', text), row);
     if (vomFormular) Apfel.auftritt(g.children, { weg: 8, dauer: 320 });
-    rangBewegen(rang, stand, 'geraet');
+    rangBewegen(rang, stand, t ? 'turnier' : 'geraet');
+  }
+  // ---------- Turnier: Karte „Als Nächstes“, Spielplan, Siegerehrung ----------
+  const wieViele = (n, e, m) => n + ' ' + (n === 1 ? e : m), undListe = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1] : l[0] || '';
+  // Anlass, Spiel und Satz zur Partie, die dran ist
+  function turnierText(a, p) {
+    const t = a.turnier, spiel = GAMES[p.spiel].name, name = id => a.leute.find(x => x.id === id).name, k = t.ko;
+    if (t.los) return [t.remis ? 'Kein Sieger' : 'Noch offen', spiel, p.art === 'stechen' ? 'Spielt noch mal oder lasst das Los entscheiden.'
+      : p.art === 'finale' ? 'Spielt noch mal. Überspringt ihr die Partie, teilen sich beide den Turniersieg.' : 'Spielt noch mal. Überspringt ihr die Partie, bekommt keiner den Punkt.'];
+    if (p.art === 'stechen') return ['Stechen', spiel, 'Gleich viele Siege. ' + (k.offen.length === 2 ? 'Wer gewinnt, ist im Finale.' : k.offen.length > 3 || k.plaetze === 1 ? 'Wer verliert, ist raus.'
+      : 'Wer gewinnt, ist im Finale, wer verliert, spielt noch gegen ' + name(k.offen.find(x => !p.wer.includes(x))) + '.')];
+    if (p.art === 'finale' && t.art === 'duell') return ['Entscheidung', spiel, 'Es steht unentschieden, diese Partie entscheidet.'];
+    if (p.art === 'finale') return ['Finale', spiel, !k.direkt.length || k.gleich.length < 2 ? 'Diese Partie entscheidet das Turnier.'
+      : undListe(k.gleich.map(name)) + ' hatten gleich viele Siege, der direkte Vergleich spricht für ' + undListe(k.direkt.map(name)) + '.'];
+    const l = t.plan.filter(x => x.art === 'runde'), nr = 'Partie ' + (l.indexOf(p) + 1) + ' von ' + (t.art === 'duell' ? 'höchstens ' : '') + l.length;
+    return ['Als Nächstes', spiel, nr];
+  }
+  let ehrenZeit = 0;
+  function renderTurnier() {
+    const box = $('turnier'), a = lobby ? null : Profil.geraetLaden(), t = a && a.turnier;
+    clearTimeout(ehrenZeit);
+    if (!t) { box.hidden = true; box.replaceChildren(); return; }
+    // die Siegerehrung kommt von selbst, bis sie einmal zu Ende angesehen ist (nach dem Auftritt der Seite; in einer Lobby nicht)
+    if (t.sieger.length && !t.geehrt) ehrenZeit = setTimeout(() => { if (!lobby && $('ehrung').hidden && $('einstellungen').hidden) turnierEhren(); }, ersterBlick ? 700 : 0);
+    const laeuft = Profil.geraetLaeuft(a), kenn = JSON.stringify([a, laeuft]);
+    if (!box.hidden && stehtSchon(box, kenn)) return;
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const p = Profil.turnierPartie(t), wer = (p ? p.wer : t.sieger).map(id => a.leute.find(x => x.id === id));
+    const karte = el('div', 'tn-karte a-gruppe'), texte = el('div', 'tn-text'), paar = el('div', 'tn-paar' + (wer.length < 2 ? ' eins' : '')), knoepfe = el('div', 'tn-knoepfe');
+    const [anlass, titel, satz] = p ? turnierText(a, p) : ['', ...turnierSieg(a)], h = el('h2', 'a-titel2');
+    if (anlass) h.append(el('small', '', anlass), el('span', 'sr', ': '));
+    h.append(titel); h.id = 'turnierTitel'; karte.stand = kenn;
+    texte.append(h, el('p', '', satz)); texte.setAttribute('aria-live', 'polite');
+    wer.forEach((x, i) => {
+      const d = el('div'), f = el('span', 'fig'); f.innerHTML = Apfel.figur(x.farbe, 56);
+      if (i) paar.append(' ', el('span', 'gegen', p ? 'gegen' : 'und'), ' ');
+      d.append(f, el('b', '', x.name)); paar.append(d);
+    });
+    const knopf = (t, f, cls = '') => { const b = el('button', 'a-knopf ' + cls, t); b.type = 'button'; b.onclick = f; knoepfe.append(b); return b; };
+    const danach = f => () => { f(); renderGeraet(); const b = box.querySelector('button'); if (b) b.focus({ preventScroll: true }); };   // die Karte ist neu gebaut
+    if (!p) { knopf('Siegerehrung', turnierEhren); knopf('Frei weiterspielen', danach(Profil.turnierEnde), 'zweit'); }
+    else if (!laeuft) knopf('Weiterspielen', danach(Profil.geraetWeiter));
+    else {
+      knopf(t.los ? 'Wiederholen' : 'Loslegen', () => { const s = document.querySelector('a.sheet.' + p.spiel); merkeZuletzt(p.spiel); turnierMit(p.spiel); location.href = s.href; });
+      if (t.los) knopf(p.art === 'stechen' ? 'Losen' : 'Überspringen', danach(Profil.turnierUeberspringen), 'zweit');
+    }
+    karte.append(texte, paar, knoepfe);
+    box.replaceChildren(karte); box.hidden = false;
+  }
+  // Ein Spiel wird geöffnet. Ist es im Turnier dran, gehört die Partie dazu, egal ob über „Loslegen“ oder die Karte des Spiels
+  function turnierMit(g) {
+    if (lobby || !Profil.geraetLaeuft(Profil.geraetLaden()) || !Profil.turnierLos(g)) return;
+    // im Menü des Spiels ist „Zu zweit“ schon gewählt, in Rikoschett ohne Computer und Teams (die Spiele merken sich ihre letzte Wahl hier)
+    try {
+      if (g === 'formklau') localStorage.setItem('formklau-wer', '2p');
+      if (g === 'groessen') localStorage.setItem('groessen-mode', '2');
+      const w = g === 'rikoschett' && JSON.parse(localStorage.getItem('rikoschett-wahl'));
+      if (w && typeof w === 'object') {
+        if (w.modeKey === 'royale') { w.modeKey = 'classic'; delete w.target; }
+        localStorage.setItem('rikoschett-wahl', JSON.stringify(Object.assign(w, { tankCount: 2, teamMode: false })));
+      }
+    } catch (e) {}
+  }
+  // Spielplan unter der Tabelle: Spiel, wer gegen wen, der Sieger fett. Wer gegangen ist, steht nicht mehr drin.
+  function turnierPlan(a) {
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const ol = el('ol', 'partien plan'), name = id => (a.leute.find(x => x.id === id) || {}).name;
+    ol.setAttribute('aria-label', 'Spielplan');
+    a.turnier.plan.filter(p => p.wer.every(name)).forEach(p => {
+      const li = el('li'), s = el('span', 'sieger');
+      if (p.sieger === '') s.textContent = 'übersprungen';
+      else {
+        s.append(el(p.sieger === p.wer[0] ? 'b' : 'span', '', name(p.wer[0])), ' gegen ', el(p.sieger === p.wer[1] ? 'b' : 'span', '', name(p.wer[1])));
+        if (p.sieger) s.append(el('span', 'sr', ', ' + name(p.sieger) + (p.los ? ' weiter durch das Los' : ' gewinnt')));
+      }
+      const spiel = el('span', 'spiel', GAMES[p.spiel].name);
+      if (p.art !== 'runde') spiel.append(el('span', 'sr', ', '), el('small', '', p.art === 'stechen' ? 'Stechen' : a.turnier.art === 'duell' ? 'Entscheidung' : 'Finale'));
+      li.append(spiel, el('span', 'sr', ', '), s); ol.append(li);
+    });
+    return ol;
+  }
+  function turnierSieg(a) {
+    const t = a.turnier, s = Profil.turnierStand(a), wer = undListe(s.filter(x => x.rang === 1).map(x => x.name)), n = t.plan.filter(p => p.sieger && !p.los).length;
+    const zwei = t.sieger.length > 1, gegner = s.find(x => x.rang === 2);
+    return [wer + (zwei ? ' teilen sich den Turniersieg' : ' gewinnt das Turnier'),
+      zwei ? 'Die letzte Partie habt ihr übersprungen.' : t.art === 'duell' ? s[0].punkte + ' zu ' + s[1].punkte + ' gegen ' + s[1].name + '.'
+        : 'Im Finale' + (gegner ? ' gegen ' + gegner.name : '') + ', nach ' + wieViele(n, 'Partie', 'Partien') + '.'];
+  }
+  function turnierEhren() {
+    const a = Profil.geraetLaden(), t = a && a.turnier;
+    if (!t || !t.sieger.length) return;
+    const [titel, satz] = turnierSieg(a), stand = Profil.turnierStand(a);
+    if (t.art !== 'duell') stand.forEach(x => { if (x.rang <= 2 && (x.rang === 1 || a.turnier.plan[a.turnier.plan.length - 1].wer.includes(x.id))) x.wort = x.rang === 1 ? 'Turniersieg' : 'Finale'; });
+    ehrungZeigen(stand, 0, () => { Profil.geraetEnde(); renderGeraet(); }, { titel, satz, weiter: () => { Profil.turnierEnde(); renderGeraet(); }, zu: () => { Profil.turnierGeehrt(); renderGeraet(); } });
   }
   function geraetAuf(leute) {
     const p = Profil.laden(), neu = () => ({ name: '', farbe: Profil.verteilen(geraetForm.map(x => x.farbe).concat(null), LOBBY_REIHE).pop() });
     geraetForm = leute ? leute.map(x => ({ ...x })) : [{ name: p ? p.name : '', farbe: p ? p.farbe : 'blau' }];
     while (geraetForm.length < 2) geraetForm.push(neu());
+    const a = leute && Profil.geraetLaden();
+    geraetForm.turnier = a ? a.turnier : null;   // das laufende
+    geraetForm.art = a && a.turnier ? a.turnier.art === 'kurz' ? 'kurz' : 'alle' : '';   // '' freies Spielen
     geraetFormular($('geraet'));
     const leer = [...$('geraet').querySelectorAll('input')].find(i => !i.value);
     if (leer) leer.focus();
@@ -2166,9 +2299,34 @@
       }
       zeilen.push(z);
     });
-    const alt = L.some(x => x.id);
-    row.append(knopf(alt ? 'Speichern' : 'Abend starten'));
-    if (L.length < Profil.GERAET_MAX) row.append(knopf('Person dazu', () => {
+    const alt = L.some(x => x.id), T = L.turnier, ungespielt = t => !t || !t.los && !t.plan.some(p => p.sieger !== null), frisch = ungespielt(T), los = knopf(alt ? 'Speichern' : 'Abend starten');
+    // Art des Abends: beim Starten frei oder Turnier; ab fünf Leuten lang oder kurz, solange noch keine Partie gestartet ist
+    const art = el('div', 'art'), artZeigen = () => {
+      const n = L.length, hinweis = el('p', 'hinweis'), wahl = (label, name, liste, wert, setzen) => {
+        const s = el('div', 'a-segmente breit'); s.setAttribute('role', 'radiogroup'); s.setAttribute('aria-label', label);
+        liste.forEach(([v, text]) => {
+          const l = el('label'), i = el('input'); i.type = 'radio'; i.name = name; i.value = v; i.checked = v === wert;
+          i.onchange = () => { setzen(v); artZeigen(); const j = art.querySelector('input[value="' + v + '"]'); if (j) j.focus(); };
+          l.append(i, el('span', '', text)); s.append(l);
+        });
+        return s;
+      };
+      art.replaceChildren();
+      if (!alt) art.append(wahl('Art des Abends', 'abendArt', [['frei', 'Freies Spielen'], ['turnier', 'Turnier']], L.art ? 'turnier' : 'frei', v => { L.art = v === 'turnier' ? 'alle' : ''; }));
+      if (L.art && frisch && n > 4) art.append(wahl('Länge des Turniers', 'abendLang', [['alle', 'Alle ' + n * (n - 1) / 2 + ' Partien'], ['kurz', 'Kurz, ' + n + ' Partien']], L.art, v => { L.art = v; }));
+      const finale = ', dann spielen die zwei Besten das Finale.';
+      hinweis.textContent = T && T.ko ? 'Die Runden sind gespielt, ins Turnier kommt niemand mehr dazu.'
+        : T && !frisch ? (n === 2 ? 'Zu zweit gewinnt, wer zuerst drei Siege hat.' : T.art === 'duell' ? 'Ab drei Leuten beginnt das Turnier von vorn.'
+          : 'Wer dazukommt, spielt mit. Geht jemand, zählen dessen Partien nicht mehr.')
+        : !L.art ? 'Ihr wählt selbst, wer was spielt. Jeder Sieg zählt einen Punkt.'
+        : n === 2 ? 'Formklau, Rikoschett und Größen schätzen im Wechsel. Wer zuerst drei Partien gewinnt, gewinnt das Turnier.'
+        : (L.art === 'kurz' && n > 4 ? 'Jeder spielt zwei ausgeloste Partien' : 'Jeder spielt einmal gegen jeden') + finale;
+      if (!alt || T) art.append(hinweis);
+      if (!alt) los.textContent = L.art ? 'Turnier starten' : 'Abend starten';
+    };
+    artZeigen();
+    row.append(los);
+    if (L.length < Profil.GERAET_MAX && !(T && T.ko)) row.append(knopf('Person dazu', () => {
       L.push({ name: '', farbe: Profil.verteilen(L.map(x => x.farbe).concat(null), LOBBY_REIHE).pop() }); geraetFormular(box, L.length - 1);
     }, 'zweit'));
     row.append(knopf('Abbrechen', zu, 'zweit'));
@@ -2176,11 +2334,14 @@
       e.preventDefault();
       const leer = L.findIndex(x => !Profil.name(x.name));
       if (leer >= 0) { err.textContent = 'Gib jeder Person einen Namen.'; const i = f.querySelectorAll('input')[leer]; i.focus(); Apfel.wackel(i); return; }
-      if (!Profil.geraetLeute(L)) { err.textContent = 'Zwei Personen heißen gleich. Gib einer einen anderen Namen.'; return; }
+      // offenes Formular nach der Rückkehr aus dem Spiel: Ein Turnier, das inzwischen läuft, wird nicht neu ausgelost
+      const neu = L.art && frisch && ungespielt((Profil.geraetLaden() || {}).turnier);
+      if (!Profil.geraetLeute(L, neu ? L.art : undefined)) { err.textContent = 'Zwei Personen heißen gleich. Gib einer einen anderen Namen.'; return; }
       zu();
+      if (!alt && L.art) { $('turnier').scrollIntoView({ behavior: Apfel.ruhig() ? 'auto' : 'smooth', block: 'center' }); $('turnier').querySelector('button').focus({ preventScroll: true }); }   // die erste Partie steht ganz oben
     };
     f.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); zu(); } };
-    Apfel.flip(g, () => { g.replaceChildren(...zeilen, err); f.append(g, row); box.replaceChildren(f); });
+    Apfel.flip(g, () => { g.replaceChildren(...zeilen, err); f.append(g, ...(art.childNodes.length ? [art] : []), row); box.replaceChildren(f); });
     if (!da) Apfel.auftritt(zeilen, { weg: 10, abstand: 45, dauer: 340 });
     if (fokus != null) f.querySelectorAll('input')[fokus].focus();
   }
