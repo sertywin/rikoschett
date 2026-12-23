@@ -10,4 +10,4 @@ Gilt im Startmenü (https://sertywin.github.io/rikoschett/), in der Lobby und in
 
 Mit dem Finger (`Finger.aktiv()`, siehe [apfel.md](apfel.md)) zeigt das Startmenü keine Tastenkappen, sagt „Tipp“ statt „Klick“, und in den Einstellungen bleiben Titel und „Fertig“ beim Scrollen stehen. Größen schätzen passt mit dem Finger ohne Scrollen auf den Bildschirm: am Handy quer liegen Stepper, „Festlegen“ und das Ergebnis rechts neben der Spielfläche; den Griff fasst man auch daneben an, dann bleibt er sichtbar.
 
-Online gilt, was der Gastgeber eingestellt hat. Tests: `tests/seite.html?t=lobby|groessen|hakenschlag|formklau` und `tests/run.html` im Browser, alle zusammen mit `node tests/alle.mjs`; online `node tests/lobby-e2e.mjs <URL des Startmenüs>`.
+Online gilt, was der Gastgeber eingestellt hat. Tests: `tests/seite.html?t=lobby|groessen|hakenschlag|formklau` und `tests/run.html` im Browser, alle zusammen mit `node tests/alle.mjs`; online `node tests/lobby-e2e.mjs "file:///…/index.html"` (die Profil- und Abend-Fälle starten dafür selbst einen kleinen Server und gehen nur lokal).
