@@ -1144,15 +1144,16 @@ test('KI zittert nicht vor einem Geist: fährt zur letzten bekannten Stelle, sta
     ok(G(`window.__near`) < 60, 'fährt nicht zur letzten bekannten Stelle: ' + Math.round(G(`window.__near`)));
   } finally { G(`aiThink = window.__o || aiThink; demo = false`); }
 });
-// ---- Zielvisier (Demo) ----
-test('Zielvisier: nur im Demo-Modus auf dem Feld und im Power-up-Fenster', () => {
+// ---- Zielvisier ----
+test('Klon und Zielvisier: für alle auf dem Feld und im Power-up-Fenster, kein anderes Power-up fällt dafür weg', () => {
   try {
-    G(`demo = false`);
-    ok(G(`!pupKeys().includes('visier')`), 'ohne Demo im Fenster');
-    G(`modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); freezeT=0; window.__seen = new Set(); for (let i = 0; i < 400; i++) { pups = []; monster = null; pupT = 0; updPups(0.01); if (pups[0]) window.__seen.add(pups[0].type); }`);
-    ok(G(`!window.__seen.has('visier')`), 'ohne Demo ausgelegt');
-    G(`demo = true; window.__seen = new Set(); for (let i = 0; i < 400; i++) { pups = []; monster = null; pupT = 0; updPups(0.01); if (pups[0]) window.__seen.add(pups[0].type); }`);
-    ok(G(`window.__seen.has('visier') && pupKeys().includes('visier')`), 'Demo: nie ausgelegt');
+    const roll = `modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); freezeT=0; window.__seen = {}; for (let i = 0; i < 3000; i++) { pups = []; monster = null; pupT = 0; updPups(0.01); if (pups[0]) window.__seen[pups[0].type] = (window.__seen[pups[0].type] || 0) + 1; }`;
+    G(`demo = false; ` + roll);
+    eq(G(`pupKeys()`), G(`Object.keys(PUPS)`), 'im Fenster fehlt etwas');
+    eq(G(`Object.keys(PUPS).filter(k => !window.__seen[k])`), [], 'nie ausgelegt');
+    ok(G(`window.__seen.klon < window.__seen.visier`), 'der Klon soll seltener sein: ' + G(`JSON.stringify(window.__seen)`));
+    G(`demo = true; ` + roll);
+    ok(G(`window.__seen.visier && window.__seen.klon`), 'Demo: nie ausgelegt');
   } finally { G(`demo = false`); }
 });
 test('Zielvisier: hält 20 s und zeigt die Schussbahn bis zur ersten Wand; ein Demo-Geist verrät sich damit nicht', () => {
@@ -1175,17 +1176,16 @@ test('Zielvisier: hält 20 s und zeigt die Schussbahn bis zur ersten Wand; ein D
 });
 test('Zielvisier online: der Schnappschuss überträgt die Restzeit', () => {
   try {
-    G(SNAP_HOST(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0; players[1].visT = 12.5`));
+    G(SNAP_HOST(`demo = false; modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0; players[1].visT = 12.5`));
     G(SNAP_CLIENT(2));
     eq(G(`players[1].visT`), 12.5);
   } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false`); }
 });
-// ---- Klon (Demo) ----
-const KLON = (extra = '') => G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=[null, null]; freezeT=0; pups=[]; pupT=999;
+// ---- Klon ----
+const KLON = (extra = '') => G(`demo = false; modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=[null, null]; freezeT=0; pups=[]; pupT=999;
   walls=walls.filter(w=>w.border); renderWalls(); navSync(); Object.assign(players[0],{x:400,y:400,a:0}); Object.assign(players[1],{x:1100,y:150,a:Math.PI}); ${extra}`);
-test('Klon: nur im Demo-Modus, erscheint neben dem Besitzer und hält 30 s', () => {
+test('Klon: erscheint neben dem Besitzer und hält 30 s', () => {
   try {
-    G(`demo = false`); ok(G(`!pupKeys().includes('klon')`), 'ohne Demo im Fenster');
     KLON(`pups=[{x:400,y:400,type:'klon',age:0,life:15}]`);
     G(`time += 1/60; update(1/60)`);
     eq(G(`clones.length`), 1, 'kein Klon');
@@ -1231,7 +1231,7 @@ test('Klon: ein Treffer zerstört nur ihn; stirbt der Besitzer oder läuft die Z
 });
 test('Klon online: Schnappschuss überträgt ihn, ungültige Besitzer werden verworfen; Zeichnen ohne Fehler', () => {
   try {
-    G(SNAP_HOST(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0; summonClone(players[1])`));
+    G(SNAP_HOST(`demo = false; modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0; summonClone(players[1])`));
     G(SNAP_CLIENT(2));
     ok(G(`clones.length === 1 && clones[0].owner === players[1]`), 'nicht übertragen');
     G(`render()`);
@@ -1243,9 +1243,9 @@ test('Klon online: Schnappschuss überträgt ihn, ungültige Besitzer werden ver
 test('Klon: Dauerlauf mit 6 Computern, alle mit Klon, in allen Modi', () => {
   const fails = [];
   try {
-    for (const mk of ['classic', 'hunt', 'koth', 'ctf', 'chaos', 'king']) {
+    for (const mk of ['classic', 'hunt', 'koth', 'ctf', 'chaos', 'king', 'bande']) {
       try {
-        G(`demo = true; modeKey='${mk}'; teamMode=false; mapKind='maze'; target=999; tankCount=6; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,1)); freezeT=0; players.forEach(p => summonClone(p))`);
+        G(`demo = false; modeKey='${mk}'; teamMode=false; mapKind='maze'; target=999; tankCount=6; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,1)); freezeT=0; players.forEach(p => summonClone(p))`);
         sim(12);
         G(`render()`);
         if (G(`state`) !== 'play') fails.push(mk + ': state=' + G(`state`));
@@ -2034,10 +2034,10 @@ test('Battle Royale: online kommen Feld, Zone, Abschüsse und Platz beim Freund 
 test('Menü: Battle Royale stellt zwölf Panzer ein und danach die alte Wahl zurück', () => {
   const vor = G(`({ modeKey, tankCount, teamMode, target })`);
   try {
-    G(`state = 'title'; modeKey = 'king'; tankCount = 4; teamMode = true; cycleMode(1)`); eq(G(`[modeKey, tankCount, teamMode, target, MODE().unit]`), ['royale', 12, false, 1, 'Sieg']);
+    G(`state = 'title'; modeKey = 'king'; tankCount = 4; teamMode = true; cycleMode(1); cycleMode(1)`); eq(G(`[modeKey, tankCount, teamMode, target, MODE().unit]`), ['royale', 12, false, 1, 'Sieg']);
     G(`stepTanks(-1)`); eq(G(`tankCount`), 10); eq(G(`tankOpts().map(o => o[0])`), [6, 8, 10, 12]);
     G(`cycleMode(1)`); eq(G(`[modeKey, tankCount, teamMode]`), ['classic', 4, true]);
-    G(`tankCount = 3; teamMode = false; cycleMode(-1); cycleMode(-3)`); eq(G(`[modeKey, tankCount]`), ['ctf', 2]); G(`cycleMode(-1)`); eq(G(`tankCount`), 3);
+    G(`tankCount = 3; teamMode = false; cycleMode(-1); cycleMode(-4)`); eq(G(`[modeKey, tankCount]`), ['ctf', 2]); G(`cycleMode(-1)`); eq(G(`tankCount`), 3);
   } finally { G(`({ modeKey, tankCount, teamMode, target } = ${JSON.stringify(vor)}); genMaze()`); }
 });
 test('Battle Royale: stehen zwei nur herum, endet die Runde trotzdem', () => ROYALE(() => {
@@ -2213,4 +2213,110 @@ test('Kopfzeile aus der Ebene: zeigt dieselben Texte und wird neu gezeichnet, so
     ok(kopf().includes('Spieler 1'), 'leer'); eq(kopf(), [], 'zeichnet ohne Änderung neu');
     G(`players[1].alive = false; players[1].respawnT = 1.5`); ok(kopf().some(t => /1.5|in 2/.test(t)), 'Wiedereinstieg fehlt');
   } finally { G(`modeKey = 'classic'; tankCount = 2; vsAI = false; aiCtl = [null, null]; state = 'title'; mkPlayers(); genMaze()`); }
+});
+
+// ---- Bande: nur Abpraller treffen ----
+// Offenes Feld (nur Rand), Spieler 1 bei (400, 400), Spieler 2 bei (800, 400), beide stehen; Kugeln laufen über simulate
+const BANDE = (extra = '', n = 2) => G(`net = null; demo = false; modeKey = 'bande'; mapKind = 'maze'; teamMode = false; target = 9; tankCount = ${n}; newGame(true); aiCtl = players.map(() => null); keys.clear();
+  freezeT = 0; pups = []; pupT = 999; walls = walls.filter(w => w.border); renderWalls(); navSync(); Object.assign(players[0], { x: 400, y: 400, a: 0 }); Object.assign(players[1], { x: 800, y: 400, a: Math.PI });
+  ${extra}`);
+const bandeEnde = () => G(`netSend = window.__s || netSend; net = null; demo = false; teamMode = false; modeKey = 'classic'; tankCount = 2; vsAI = false; aiCtl = [null, null]; clones = []; state = 'title'; mkPlayers(); genMaze()`);
+const bandeTest = (name, fn) => test('Bande: ' + name, () => { try { fn(); } finally { bandeEnde(); } });
+bandeTest('ein direkter Schuss verpufft am Gegner, nach der ersten Wand trifft er; in Klassisch trifft auch der direkte', () => {
+  const direkt = `fire(players[0]); for (let k = 0; k < 90; k++) { time += 1/60; update(1/60); }`;
+  BANDE(direkt);
+  eq(G(`[players[1].alive, bullets.length]`), [true, 0], 'direkt');
+  // von hinten über die rechte Wand: am Gegner vorbei, abprallen, treffen
+  BANDE(`shotId++; spawnBullet(players[0], 0, 'n', 900, 400); for (let k = 0; k < 60; k++) { time += 1/60; update(1/60); }`);
+  eq(G(`[players[1].alive, bullets.some(b => b.bn > 0)]`), [true, true], 'noch unterwegs, aber schon scharf');
+  sim(1.2); eq(G(`players[1].alive`), false, 'Abpraller trifft nicht');
+  BANDE(`modeKey = 'classic'; ` + direkt); eq(G(`players[1].alive`), false, 'Klassisch geändert');
+});
+bandeTest('blasse Kugeln verpuffen am eigenen Panzer und lassen den Schild heil, scharfe treffen auch einen selbst', () => {
+  BANDE(`const b = spawnBullet(players[0], 0, 'n', 382, 400); b.age = 1; updBullets(1/60)`);
+  eq(G(`[players[0].alive, bullets.length]`), [true, 0], 'eigener Panzer');
+  BANDE(`players[1].shieldT = 9; spawnBullet(players[0], 0, 'n', 782, 400); updBullets(1/60)`);
+  eq(G(`[players[1].shieldT, bullets.length]`), [9, 0], 'Schild verbraucht');
+  BANDE(`const b = spawnBullet(players[0], 0, 'n', 382, 400); b.age = 1; b.bn = 1; updBullets(1/60)`);
+  eq(G(`players[0].alive`), false, 'scharfe Kugel trifft den Schützen nicht');
+});
+bandeTest('Laser zählt erst ab der ersten Wand', () => {
+  BANDE(`players[0].weapon = 'laser'; players[0].ammo = 1; fire(players[0])`);
+  eq(G(`[players[1].alive, beams[0].pts.length]`), [true, 2], 'direkter Strahl geht nicht durch den Panzer');
+  // über die obere Wand gespiegelt: Winkel so, dass der Abpraller den Gegner trifft
+  BANDE(`const oben = walls.find(w => w.border && w.w > w.h).y + 8; players[0].a = Math.atan2(-(400 - oben), 200); players[0].weapon = 'laser'; players[0].ammo = 1; fire(players[0])`);
+  eq(G(`players[1].alive`), false, 'Abpraller trifft nicht');
+  G(`render()`);
+});
+bandeTest('Kugeln des Klons gelten genauso, und auch an einem Klon verpufft Blasses', () => {
+  BANDE(`summonClone(players[0]); Object.assign(clones[0], { x: 400, y: 500, a: 0, cd: 0 }); Object.assign(players[1], { x: 500, y: 500 }); cloneShoot(clones[0]); for (let k = 0; k < 30; k++) updBullets(1/60)`);
+  eq(G(`[players[1].alive, bullets.length]`), [true, 0], 'direkter Schuss des Klons');
+  BANDE(`summonClone(players[1]); Object.assign(clones[0], { x: 800, y: 500 }); spawnBullet(players[0], 0, 'n', 782, 500); updBullets(1/60)`);
+  eq(G(`[clones.length, bullets.length]`), [1, 0], 'blasse Kugel zerstört den Klon');
+  G(`const b = spawnBullet(players[0], 0, 'n', 782, 500); b.bn = 1; updBullets(1/60)`); eq(G(`clones.length`), 0, 'scharfe nicht');
+  // Zielvisier: ein Stück über die erste Wand hinaus, vorher blass
+  BANDE(`players[0].a = -0.6; players[0].visT = 9; window.__orl = ricochetLine; window.__rl = []; ricochetLine = (p, b, a) => window.__rl.push([p.length, b.length, a])`);
+  try { G(`drawLaserAim()`); const r = G(`window.__rl`); eq(r.map(x => x.slice(0, 2)), [[2, 0], [2, 2]]); ok(r[0][2] < r[1][2], 'erstes Stück nicht blasser'); } finally { G(`ricochetLine = window.__orl`); }
+});
+bandeTest('nur Laser, 3-fach, Schild, Turbo und Verwirrung liegen aus, auch in der Demo', () => {
+  for (const d of [false, true]) {
+    BANDE(`demo = ${d}; window.__seen = new Set(); for (let i = 0; i < 600; i++) { pups = []; pupT = 0; updPups(0.01); if (pups[0]) window.__seen.add(pups[0].type); }`);
+    eq(G(`[...window.__seen].sort()`), ['confuse', 'laser', 'shield', 'speed', 'triple'], 'Demo ' + d);
+  }
+});
+bandeTest('gezählt wird wie in Klassisch (ab 3 Panzern je Abschuss, dazu der Bonus), Zeitraffer inklusive', () => {
+  BANDE(`Object.assign(players[2], { x: 200, y: 600 }); hit(players[1], players[0], 1)`, 3);
+  eq(G(`[players[0].score, endT]`), [1, 0]);
+  G(`hit(players[2], players[0], 1)`); sim(2.4); eq(G(`[players[0].score, round]`), [3, 2], 'Bonuspunkt');
+  BANDE(`aiCtl = [null, aiNew(1, 1), aiNew(2, 1)]; players[0].alive = false`, 3); eq(G(`timeScale()`), 3);
+});
+bandeTest('Computer verwirft direkte Schüsse, auch auf Tuchfühlung, und findet den über die Wand', () => {
+  for (const l of [0, 1, 2, 3]) {
+    BANDE(`window.__r = (() => { const L = AI_LEVELS[${l}], s = aiPickShot(aiNew(0, ${l}), players[0], players[1], L, bfs(cellOf(400, 400), new Set()), null); return s && [s.r.bounces, Math.abs(angDiff(s.a, 0))]; })()`);
+    const r = G(`window.__r`); ok(r && r[0] >= 1 && r[1] > 0.1, G(`AI_LEVELS[${l}].name`) + ': ' + JSON.stringify(r));
+  }
+  eq(G(`aiShotNow(players[0], players[1], AI_LEVELS[3])`), false, 'Lauf zeigt direkt auf den Gegner');
+  G(`players[1].x = 436`); eq(G(`aiTrace(players[0], 0, players[1], { segs: 4, len: 1500, spd: 360, lead: 0, hitR: 21 }).hit`), 0, 'Tuchfühlung');
+});
+bandeTest('Computer weicht blassen Kugeln nicht aus und schießt sie nicht ab, scharfen und bald scharfen schon', () => {
+  const ev = extra => { BANDE(extra); return G(`!!aiEvade(players[1], { thr: 0, rot: 0 }, AI_LEVELS[3], 4)`); };
+  eq(ev(`const b = spawnBullet(players[0], 0, 'n', 700, 400); b.age = 1`), false, 'weicht einer blassen aus');
+  eq(ev(`const b = spawnBullet(players[0], 0, 'n', 700, 400); b.age = 1; b.bn = 1`), true, 'weicht einer scharfen nicht aus');
+  // noch blass, prallt aber gleich hinter ihm ab und kommt scharf zurück
+  eq(ev(`players[1].x = 1180; spawnBullet(players[0], 0.5, 'n', 1100, 300).age = 1`), true, 'sieht den Abpraller nicht kommen');
+  BANDE(`const b = spawnBullet(players[0], 0, 'n', 500, 400); b.age = 1`); eq(G(`aiInterceptBullet(players[1], bullets[0])`), null, 'fängt eine blasse ab');
+  G(`bullets[0].bn = 1`); ok(G(`!!aiInterceptBullet(players[1], bullets[0])`), 'fängt eine scharfe nicht ab');
+});
+bandeTest('Computer gegen Computer: jede Stufe entscheidet Runden, nie durch einen direkten Schuss', () => {
+  for (const l of [0, 1, 2]) {
+    const r = mitSaat(5, `net = null; demo = false; time = 0; modeKey = 'bande'; mapKind = 'random'; teamMode = false; target = 99; tankCount = 2; newGame(true); aiCtl = players.map((p, i) => aiNew(i, ${l}));
+      const h = hit; let direkt = 0; hit = (p, by, bn) => { if (!bn) direkt++; return h(p, by, bn); };
+      try { for (let k = 0; k < 120 * 60; k++) { time += 1/60; update(1/60); } } finally { hit = h; } return [round, direkt];`);
+    ok(r[0] >= 3, G(`AI_LEVELS[${l}].name`) + ': nur ' + (r[0] - 1) + ' Runden in 120 s'); eq(r[1], 0, 'direkte Treffer');
+  }
+});
+bandeTest('online: der Gast sieht, welche Kugel scharf ist, auch schon an der Wand; Unsinn gilt als blass', () => {
+  G(SNAP_HOST(`demo = false; modeKey = 'bande'; teamMode = false; tankCount = 2; newGame(false); freezeT = 0; walls = walls.filter(w => w.border); bullets = []; shotId++; spawnBullet(players[0], 0, 'n', 600, 300); spawnBullet(players[1], 0, 'n', 600, 500).bn = 2`));
+  eq(G(`window.__cap.B.map(b => b[9])`), [0, 1], 'Schnappschuss');
+  G(`window.__cap = JSON.parse(JSON.stringify(window.__cap)); window.__cap.T = undefined; window.__cap.E = [['L', 'quatsch'], ['L', [[1, 2]]], ['L', [[1, 2], null]], ['L', [[100, 200], [300, 200]]]]; beams = []`);
+  G(SNAP_CLIENT(2)); eq(G(`[modeKey, bullets.map(blass), beams.length]`), ['bande', [true, false], 1]);
+  G(`render()`);
+  G(`const b = { x: 1200, y: 300, vx: 360, vy: 0, r: 4, kind: 'n', bn: 0 }; window.__b = b; gastKugel(b, 0.02); window.__vor = blass(b); gastKugel(b, 0.3)`);
+  eq(G(`[window.__vor, blass(window.__b)]`), [true, false], 'wird beim Gast nicht an der Wand scharf');
+  for (const x of ['7', 'null', '"1"', '{}']) { G(SNAP_CLIENT(2, `window.__cap.B[1][9] = ${x}`)); eq(G(`blass(bullets[1])`), true, x); }
+  // die anderen Modi schicken nichts zusätzlich
+  G(SNAP_HOST(`modeKey = 'classic'; newGame(false); freezeT = 0; spawnBullet(players[0], 0, 'n', 600, 300)`)); eq(G(`window.__cap.B[0].length`), 9);
+  G(`netSend = window.__s; net = window.__n0`);
+});
+bandeTest('Menü: acht Modi, hochkant füllt die letzte Zeile die Breite, kein Name gestaucht', () => {
+  const alt = [frame.style.width, frame.style.height];
+  const breit = () => G(`(() => { const f = textFit, eng = []; textFit = (t, x, y, s, c, w, a, u, m) => { if (MODE_KEYS.some(k => MODES[k].name === t) && textW(t, s, w, u) > m) eng.push(t); return f(t, x, y, s, c, w, a, u, m); }; try { render(); } finally { textFit = f; } return eng; })()`);
+  try {
+    G(`demo = false; state = 'title'; menu = null; modeKey = 'bande'; resize(); render()`);
+    eq(G(`hotspots.filter(h => h.code.startsWith('Mode:')).length`), 8); eq(breit(), [], 'quer');
+    G(`pressed.add('Mode:classic'); handleMeta(); pressed.clear(); pressed.add('Mode:bande'); handleMeta(); pressed.clear()`); eq(G(`[modeKey, target]`), ['bande', 5]);
+    frame.style.width = '390px'; frame.style.height = '844px'; G(`resize(); render()`);
+    const r = G(`hotspots.filter(h => h.code.startsWith('Mode:')).map(h => [Math.round(h.x * K + VX), Math.round(h.y * K + VY), Math.round((h.x + h.w) * K + VX)])`);
+    eq([r[6][0], r[7][2]], [r[0][0], r[2][2]], 'letzte Zeile füllt nicht'); eq(r[6][1], r[7][1]); ok(r[6][2] < r[7][0], 'überlappen'); eq(breit(), [], 'hochkant');
+  } finally { frame.style.width = alt[0]; frame.style.height = alt[1]; G(`hoch.scroll = 0; resize(); render()`); }
 });
