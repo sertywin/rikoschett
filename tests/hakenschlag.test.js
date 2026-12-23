@@ -813,6 +813,14 @@ test('Zeitbombe: beim Üben gesperrt, mit Zeitbombe ist „Üben“ gesperrt, au
     G(`net = null; state = 'menu'; showCard('menu')`); eq(G(`[modeKey, botCount]`), ['bombe', 3]);
   } finally { HK_ART_ENDE(); }
 });
+test('Zeitbombe online: ist nach der Runde niemand mehr da, führt „Noch mal“ in die Lobby statt ins Leere', () => {
+  try {
+    HK_ART('bombe', 1); G(`net = { role: 'host', code: 'ABCDE', connected: true, clients: [] }; setBots(0); endMatch(); state = 'over'; showCard('over'); overAt = -9999; card.querySelector('#go').click()`);
+    eq(G(`[state, card.querySelector('#start').disabled, card.querySelector('#status').textContent]`), ['lobby', true, 'Die Zeitbombe geht erst ab zwei Spielern.']);
+    // mit Computergegnern geht es gleich weiter
+    G(`setBots(1); players = roster(); state = 'over'; showCard('over'); overAt = -9999; card.querySelector('#go').click()`); eq(G(`[state, players.length]`), ['count', 2]);
+  } finally { HK_ART_ENDE(); }
+});
 test('Zeitbombe: der Computer mit Bombe läuft auf den Nächsten zu, die anderen laufen weg', () => {
   try {
     for (const lv of ['leicht', 'mittel', 'schwer']) {

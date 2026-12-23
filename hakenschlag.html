@@ -160,8 +160,8 @@
   :root:root .plan-karte .plan-tile{gap:14px}
   /* Symbol der Spielart: weißes Zeichen auf farbigem Quadrat wie in den Einstellungen */
   .plan-karte .plan-ic.feld{width:40px;height:40px;padding:8px;box-sizing:border-box;border-radius:10px;color:#fff;background:var(--f,var(--a-blau))}
-  /* Kartenskizze: kleine Übersicht, Fels in Grau auf hellem Grund */
   :root:root .plan-karte .plan-tile:disabled{opacity:.45;cursor:default;transform:none}
+  /* Kartenskizze: kleine Übersicht, Fels in Grau auf hellem Grund */
   .plan-karte .plan-ic.skizze{width:84px;height:46px;border-radius:8px;background:var(--a-flaeche3)}
   .plan-karte .plan-ic.skizze g{fill:var(--a-grau2)}
   :root[data-theme="dark"] .plan-karte .plan-ic.skizze g{fill:var(--a-grau)}
@@ -1211,7 +1211,8 @@ function ziehen(rest, nicht) {
 }
 function startMatch() {
   if (net && net.role === 'client') return;   // beim Freund startet der Gastgeber
-  if (bombenArt() && rosterSize() < 2) return;   // allein in der Lobby
+  // allein geht die Bombe nicht; ist der letzte Freund nach der Runde gegangen, führt „Noch mal“ in die Lobby, dort steht warum
+  if (bombenArt() && rosterSize() < 2) { if (state === 'over') toLobby(); return; }
   players = roster();
   resetRound();
   const order = M.spawns.map((s, k) => k).sort(() => R() - 0.5);
@@ -3791,7 +3792,7 @@ function mapSkizze(k) {
   return `<svg class="plan-ic skizze" viewBox="-3 -3 ${w + 6} ${h + 6}" aria-hidden="true"><g>${r}</g></svg>`;
 }
 const planChips = (list, cur, attr, aus) => list.map(([k, label, tip]) =>
-  `<button class="plan-chip" data-${attr}="${k}"${aus !== undefined && String(k) === String(aus) ? ' disabled' : ''}  aria-pressed="${String(k) === String(cur)}"${tip ? ` title="${esc(tip)}"` : ''}>${label}</button>`).join('');
+  `<button class="plan-chip" data-${attr}="${k}"${aus !== undefined && String(k) === String(aus) ? ' disabled' : ''} aria-pressed="${String(k) === String(cur)}"${tip ? ` title="${esc(tip)}"` : ''}>${label}</button>`).join('');
 function planMenu(go) {
   return `
     <div class="a-leiste"><a class="home a-zurueck" href="index.html">Alle Spiele</a></div>
