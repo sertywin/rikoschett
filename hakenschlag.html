@@ -239,7 +239,7 @@
     .more > summary.a-zeile.mehr::after{transition:none}
   }
 </style>
-<script src="lib/peerjs.min.js"></script>
+<link rel="prefetch" href="lib/peerjs.min.js" as="script">
 <script src="profil.js"></script>
 <script src="plan.js"></script>
 <script src="apfel/apfel.js"></script>
@@ -2905,7 +2905,7 @@ function leaveOnline(msg = '') {
 }
 function openOnline() {
   audioInit(); SFX.click(); state = 'lobby'; showCard('online');
-  if (!window.Peer) lobbyStatus('Online-Bibliothek konnte nicht geladen werden – bist du mit dem Internet verbunden?');
+  Apfel.wennPeer(() => {}, () => { if (state === 'lobby' && !net) lobbyStatus('Online-Bibliothek konnte nicht geladen werden – bist du mit dem Internet verbunden?'); });
 }
 
 // ---------- Gastgeber ----------
@@ -2934,9 +2934,11 @@ function roster() {
   farbenVerteilen(ps, ps.map((p, i) => i === 0 ? ich && ich.farbe : p.remote && p.remote.pf ? p.remote.pf.farbe : null));
   return ps;
 }
+// Online-Baustein noch nicht da (Apfel.wennPeer lädt ihn): sagen, dass er lädt, und es danach tun, wenn man noch hier ist
+const ohnePeer = dann => Apfel.wennPeer(() => { if (state === 'lobby' && !net) dann(); }, () => lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.'), () => lobbyStatus('Einen Moment, die Online-Verbindung lädt noch…'));
 // fixed: Code aus der Lobby des Startmenüs (sonst ein neuer); auto: Runde startet von selbst, sobald der Freund da ist
 function hostGame(fixed, auto = false) {
-  if (!window.Peer) return lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.');
+  if (!window.Peer) return ohnePeer(() => hostGame(fixed, auto));
   teardown();
   const code = typeof fixed === 'string' && fixed.length === 5 ? fixed : genCode();
   lobbyStatus('Erstelle Spiel…');
@@ -3066,7 +3068,7 @@ function makeSnap() {
 function joinGame(raw, patient = 0) {
   const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   if (code.length !== 5) return lobbyStatus('Der Code hat 5 Zeichen.');
-  if (!window.Peer) return lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.');
+  if (!window.Peer) return ohnePeer(() => joinGame(code, patient));
   teardown();
   lobbyStatus('Verbinde…');
   const peer = new Peer({ debug: 0 });
@@ -3465,8 +3467,8 @@ function showOnlineCard(kind, neu) {
   if (codeIn) {
     codeIn.addEventListener('input', () => { codeIn.value = codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
     codeIn.addEventListener('keydown', e => { if (e.key === 'Enter') { keepName(); joinGame(codeIn.value); } else if (e.key === 'Escape') leaveOnline(); });
-    // beim Freund beginnt die Runde ohne sein Zutun: ins Vollbild geht es deshalb schon hier
-    on('join', () => { keepName(); joinGame(codeIn.value); if (net && Finger.aktiv()) Finger.vollbild(); });
+    // beim Freund beginnt die Runde ohne sein Zutun: ins Vollbild geht es deshalb schon hier (auch wenn der Online-Baustein noch lädt)
+    on('join', () => { keepName(); const ok = codeIn.value.length === 5; joinGame(codeIn.value); if (ok && Finger.aktiv()) Finger.vollbild(); });
   }
   const nameIn = card.querySelector('#nameIn');
   if (nameIn) nameIn.addEventListener('keydown', e => { if (e.key === 'Escape') leaveOnline(); });
@@ -3777,8 +3779,7 @@ showCard('menu');
   if (code.length !== 5) return lobbyStatus('Der Code im Link ist unvollständig.');
   const n = Math.min(4, Math.max(2, +q.get('n') || 2));   // so viele kommen aus der Lobby (2 bis 4)
   const go = h ? () => hostGame(code, n) : () => joinGame(code, Date.now() + 300000);
-  if (window.Peer) go();
-  else addEventListener('load', () => { if (window.Peer) go(); else lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.'); });
+  go();
 })();
 requestAnimationFrame(frame);
 </script>

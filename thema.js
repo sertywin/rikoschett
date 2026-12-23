@@ -55,6 +55,16 @@
     }
   };
 
+  // Die Schrift gleich mit anfordern: der Browser merkt sonst erst beim ersten Text, dass er sie braucht, und der Text springt
+  // spät um. Apple-Geräte haben ihre eigene Schrift und laden sie nicht; als Datei geöffnet geht es ohne.
+  var hier = document.currentScript;
+  if (hier && /^https?:$/.test(location.protocol) && !/Mac|iPhone|iPad|iPod/.test(navigator.platform)) {
+    var l = document.createElement('link');
+    l.rel = 'preload'; l.as = 'font'; l.type = 'font/woff2'; l.crossOrigin = 'anonymous';
+    l.href = new URL('schriften/inter-latin-wght-normal.woff2', hier.src).href;
+    document.head.appendChild(l);
+  }
+
   root.setAttribute('data-theme', bevorzugt());
   function folgen() { var t = bevorzugt(); if (t !== aktuell()) Thema.anwenden(t); }
   addEventListener('storage', function (e) { if (e.key === KEY) folgen(); });

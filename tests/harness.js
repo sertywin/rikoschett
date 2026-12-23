@@ -19,7 +19,7 @@ async function runAll(src, out) {
   const fails = [];
   let pass = 0;
   for (const t of tests) {
-    try { t.fn(); pass++; out(`ok   ${t.name}`); }
+    try { await t.fn(); pass++; out(`ok   ${t.name}`); }
     catch (e) { fails.push(t.name); out(`FAIL ${t.name}: ${e.message}`); }
   }
   out('');

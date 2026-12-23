@@ -438,7 +438,7 @@
   .einst #einstSpiele > .a-kopf{margin-top:28px}
   @media (max-width:360px){.einst .a-segmente.breit label{flex:1 1 auto}}   /* „Automatisch“ braucht mehr Platz als „Hell“ */
 </style>
-<script src="lib/peerjs.min.js"></script>
+<link rel="prefetch" href="lib/peerjs.min.js" as="script">
 <script src="profil.js"></script>
 <!-- Menü-Bausteine (plan.css/plan.js), darüber das Apple-Aussehen (apfel/, nach plan.css/plan.js laden) -->
 <link rel="stylesheet" href="plan.css">
@@ -854,7 +854,8 @@
   }
   const newLobby = (role, code, peer) => ({ role, me: role === 'host' ? 'host' : null, code, peer, conn: null, guests: new Map(), seq: 0,
     players: role === 'host' ? ['host'] : [], connected: false, votes: {}, voted: [], locked: false, round: 0, profile: {} });
-  const noPeer = () => lobbyStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?');
+  // Online-Baustein noch nicht da (Apfel.wennPeer lädt ihn): sagen, dass er lädt, und es danach tun, wenn man noch hier ist
+  const noPeer = dann => Apfel.wennPeer(() => { if (!lobby) dann(); }, () => lobbyStatus('Die Online-Verbindung konnte nicht geladen werden. Bist du mit dem Internet verbunden?'), () => lobbyStatus('Einen Moment, die Online-Verbindung lädt noch…'));
 
   function onLobbyConnected() {
     joinPatience = 0;
@@ -976,7 +977,7 @@
   // Ein neuer Code würde den Abend und die Freunde verlieren.
   const WIEDER_MS = 1500, WIEDER_BIS_MS = 300000;
   function openLobby(fixed, tries = 0, seit = Date.now()) {
-    if (!window.Peer) return noPeer();
+    if (!window.Peer) return noPeer(() => openLobby(fixed, tries, seit));
     teardownLobby();
     const code = typeof fixed === 'string' && /^[A-Z0-9]{5}$/.test(fixed) ? fixed : newCode();
     lobbyStatus(tries ? 'Lobby wird wieder geöffnet – der Code ist gerade noch belegt…' : 'Lobby wird erstellt…');
@@ -1025,7 +1026,7 @@
   // patient: per Link gekommen – warten, bis der Gastgeber seine Lobby geöffnet hat (bis joinPatience)
   function joinLobby(code, patient) {
     if (patient !== true) joinPatience = 0;
-    if (!window.Peer) return noPeer();
+    if (!window.Peer) return noPeer(() => joinLobby(code, patient));
     teardownLobby();
     lobbyStatus('Verbinde mit der Lobby ' + code + '…');
     const peer = new Peer({ debug: 0 });
@@ -1054,6 +1055,7 @@
   }
 
   $('btnLobby').onclick = () => openLobby();
+  $('codeIn').addEventListener('focus', () => Apfel.wennPeer());   // wer einen Code eintippt, geht gleich online
   $('btnLeave').onclick = () => { if (lobby && lobby.role === 'host') abend = null; leaveLobby(''); };   // der Abend bleibt gespeichert (Zettel im Startmenü)
   $('btnCopy').onclick = () => {
     const t = $('link').value;

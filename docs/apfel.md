@@ -24,6 +24,9 @@ Querschläger und Rauswurf brauchen die Menü-Bausteine aus `plan.css`/`plan.js`
 `thema.js` → `schriften/schriften.css` → `apfel/apfel.css` → `apfel/apfel.js`; ihre Kacheln und Segmented Controls
 sind `.a-kachel` und `.a-segmente`.
 
+Der Online-Baustein `lib/peerjs.min.js` steht nicht als Skript in den Seiten: Sein Start hält ein Handy eine gute Sekunde auf. Die Seiten
+holen die Datei nur vor (`<link rel="prefetch">`), gestartet wird sie von `Apfel.wennPeer(ja, nein, warte)`, sobald jemand auf Online geht.
+
 ## Farben
 
 Die iOS-Systemfarben, genau:
@@ -49,7 +52,7 @@ Rand. `Apfel.farben()` liefert dann dieselben Werte für Zeichenflächen, `Apfel
 ## Schrift
 
 Auf iPhone, iPad und Mac echtes **SF Pro** (die Systemschrift), sonst **Inter** aus `schriften/` (SF darf nicht
-mitgeliefert werden). Textstile wie in iOS: Large Title 34 px fett, Title 1 bis 3, Headline 17 px halbfett, Body 17 px,
+mitgeliefert werden; `thema.js` fordert sie dort gleich beim Laden mit an). Textstile wie in iOS: Large Title 34 px fett, Title 1 bis 3, Headline 17 px halbfett, Body 17 px,
 Fußnote 13 px, mit der Laufweite von SF. Codes und Punktestände in `ui-monospace` / SF Mono (Rückfall JetBrains Mono).
 
 ## Glas
@@ -154,6 +157,11 @@ Seitenfluss verschwindet sofort, sonst hielte es noch seinen Platz.
 
 **Seitenwechsel** (`@view-transition`): Ins Spiel kommt die neue Seite leicht aus der Tiefe, zurück zur Startseite andersherum.
 Hell/Dunkel überblendet beim Umstellen (`Thema.setzen`). Browser ohne View Transitions wechseln wie früher.
+
+**Leuchtring** (Zurück, Los): Der Knauf ist das `::before` des Knopfs und steht still. Darüber dreht sich `.a-ring`, ein eigenes
+Element, das `apfel.js` von selbst in jeden dieser Knöpfe legt. Eine reine Drehung macht die Grafikkarte allein; den Winkel des
+Farbverlaufs zu animieren hielte das Handy im Menü dauernd mit Neumalen beschäftigt. Eine Seite, die ihn still haben will (Formklau), setzt
+`.a-ring{animation:none}`.
 
 **Bausteine für die Spiele** (`apfel.js`), Grundsatz: Der Endzustand gilt sofort, nur die Darstellung holt weich nach.
 

@@ -169,7 +169,7 @@
     .keys > span:first-child{display:none}
   }
 </style>
-<script src="lib/peerjs.min.js"></script>
+<link rel="prefetch" href="lib/peerjs.min.js" as="script">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -1266,7 +1266,7 @@ function teardown() {
   try { n.conn && n.conn.close(); } catch (e) {}
   try { n.peer && n.peer.destroy(); } catch (e) {}
 }
-function openOnline() { audioInit(); SFX.click(); state = 'lobby'; showCard('online'); if (!window.Peer) lobbyStatus('Online-Bibliothek konnte nicht geladen werden – bist du mit dem Internet verbunden?'); }
+function openOnline() { audioInit(); SFX.click(); state = 'lobby'; showCard('online'); Apfel.wennPeer(() => {}, () => { if (state === 'lobby' && !net) lobbyStatus('Online-Bibliothek konnte nicht geladen werden – bist du mit dem Internet verbunden?'); }); }
 function leaveOnline(msg = '') {
   if (net && net.connected) { try { net.conn.send({ t: 'bye' }); } catch (e) {} }
   teardown(); notice = msg;
@@ -1289,9 +1289,11 @@ function wireConn(c) {
   c.on('close', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Die Verbindung zu deinem Freund wurde getrennt.'); });
   c.on('error', () => { if (net && net.conn === c && !net.toLobby) leaveOnline('Verbindungsfehler – Spiel beendet.'); });
 }
+// Online-Baustein noch nicht da (Apfel.wennPeer lädt ihn): sagen, dass er lädt, und es danach tun, wenn man noch hier ist
+const ohnePeer = dann => Apfel.wennPeer(() => { if (state === 'lobby' && !net) dann(); }, () => lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.'), () => lobbyStatus('Einen Moment, die Online-Verbindung lädt noch…'));
 // fixed: Code aus dem Startmenü, sonst ein neuer
 function hostGame(fixed) {
-  if (!window.Peer) return lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.');
+  if (!window.Peer) return ohnePeer(() => hostGame(fixed));
   teardown();
   const code = typeof fixed === 'string' && fixed.length === 5 ? fixed : genCode();
   lobbyStatus('Erstelle Spiel…');
@@ -1318,7 +1320,7 @@ function hostGame(fixed) {
 // Über einen Einladungslink wartet der Beitritt eine Weile, falls der Gastgeber das Spiel noch nicht offen hat
 function joinGame(code, patient) {
   if (patient !== true) joinPatience = 0;
-  if (!window.Peer) return lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.');
+  if (!window.Peer) return ohnePeer(() => joinGame(code, patient));
   code = String(code || '').trim().toUpperCase();
   if (code.length !== 5) return lobbyStatus('Der Code hat 5 Zeichen.');
   teardown();
@@ -1626,6 +1628,9 @@ function showCard(kind) {
 
 // ================== Schleife ==================
 let last = performance.now();
+// Das Menü (oder seine stille Kopie unter den Online-Sheets) liegt deckend über der Arena: dann nicht zeichnen. Beim
+// Einblenden steht darunter das letzte Bild des Spiels, beim Start zeichnet noch dasselbe Bild wieder.
+const verdeckt = () => (state === 'menu' && !ov.hidden) || !menuHinter.hidden;
 // drawIt = false: Gastgeber-Tab im Hintergrund, die Tasten des Freundes treiben das Spiel ohne Zeichnen weiter
 function tick(now, drawIt = true) {
   const dt = clamp((now - last) / 1000, 0, 0.05); last = Math.max(last, now);
@@ -1658,13 +1663,13 @@ function tick(now, drawIt = true) {
   if (state !== 'pause') auftakt = Math.max(0, auftakt - dt / 0.7);
   shake = Math.max(0, shake - dt * 40);
   netTick(now);
-  if (drawIt) draw();
+  if (drawIt && !verdeckt()) draw();
 }
 let lastFrame = 0, vorBild = 0;
 function frame(now) {
   lastFrame = performance.now();
   const g0 = Apfel.guete.stufe;
-  if (Apfel.guete.melde(now - vorBild) !== g0) resize();
+  if (!verdeckt() && Apfel.guete.melde(now - vorBild) !== g0) resize();
   vorBild = now;
   touchSync(); tick(now); requestAnimationFrame(frame);
 }
@@ -1680,8 +1685,7 @@ showCard('menu');
   if (j) card.querySelector('#codeIn').value = code;
   if (code.length !== 5) return lobbyStatus('Der Code im Link ist unvollständig.');
   const run = h ? () => hostGame(code) : () => { joinPatience = Date.now() + 300000; joinGame(code, true); };
-  if (window.Peer) run();
-  else addEventListener('load', () => { if (window.Peer) run(); else lobbyStatus('Online-Bibliothek nicht geladen – bitte Internetverbindung prüfen.'); });
+  run();
 })();
 requestAnimationFrame(frame);
 </script>

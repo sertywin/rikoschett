@@ -153,8 +153,8 @@ body:has(> .theme-toggle) .a-leiste,body:has(> .sound-toggle) .a-leiste{padding-
 /* im laufenden Spiel weg (die Seite setzt .away) */
 :root:root .theme-toggle.away,:root:root .sound-toggle.away,.a-leiste .away,.a-leiste.away{opacity:0;pointer-events:none;
   visibility:hidden;transition:opacity .2s,visibility 0s .2s}   /* unsichtbar heißt auch: per Tab nicht erreichbar */
-/* und der Ring dreht sich nicht weiter: sonst rechnet der Browser im Spiel je Bild die Seite neu */
-.a-leiste .away::before,.a-leiste.away .a-zurueck::before{animation-play-state:paused!important}
+/* und der Ring dreht sich nicht weiter */
+.a-leiste .away .a-ring,.a-leiste.away .a-ring{animation-play-state:paused!important}
 
 /* Zurück „Alle Spiele“: Glas-Kapsel; der Ringknauf mit Haus kommt weiter unten (Ringknauf) */
 .a-zurueck{display:inline-flex;align-items:center;gap:4px;height:44px;padding:0 16px 0 10px;border-radius:999px;box-sizing:border-box;
@@ -381,9 +381,14 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
 /* ---------- Ringknauf: Zurück und Los ----------
    Runder, leicht gewölbter Knauf mit silbernem Symbol (Haus = zurück zu den Spielen, Play = Los), darum ein schillernder
    Ring, der oben warm und links kühl leuchtet. Der Ring dreht seine Farben langsam (eine Runde in 9 s). Gilt für
-   .a-zurueck und für Los in der Los-Leiste (.a-los); Zeichenflächen nehmen Apfel.ring() mit denselben Farben. */
-@property --a-ring-w{syntax:'<angle>';inherits:false;initial-value:0deg}
+   .a-zurueck und für Los in der Los-Leiste (.a-los); Zeichenflächen nehmen Apfel.ring() mit denselben Farben.
+   Der Knauf (::before) steht still. Was sich dreht, ist ein eigenes Element darüber (.a-ring, legt apfel.js an): nur eine
+   Drehung, das macht die Grafikkarte allein. Den Winkel des Verlaufs zu drehen hieße, bei jedem Bild neu zu malen, und
+   das kostet auf dem Handy im Menü dauernd Akku. Ohne apfel.js zeigt der Knauf denselben Ring, nur stehend. */
 :root:root{
+  --a-ring-farben:conic-gradient(#fff 0turn,#ffc46b .05turn,#ff5a36 .1turn,var(--a-ring-pause) .18turn,var(--a-ring-pause) .32turn,
+    #3d8bff .39turn,#fff .46turn,#ffd07a .52turn,#ff4d6d .57turn,#8a5cff .63turn,var(--a-ring-pause) .7turn,var(--a-ring-pause) .84turn,
+    #4aa8ff .92turn,#fff 1turn);
   --a-knauf:radial-gradient(circle at 50% 28%,#ffffff,#e3e3e8 72%);
   --a-ring-pause:#d1d1d6;                          /* ruhige Stellen im Ring */
   --a-ring-glut:0 -5px 16px rgba(255,170,80,.30),-3px 2px 12px rgba(80,150,255,.20);
@@ -415,12 +420,16 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   content:"";flex:none;box-sizing:border-box;width:var(--a-knauf-g,34px);height:var(--a-knauf-g,34px);border-radius:50%;
   border:3px solid transparent;-webkit-mask:none;mask:none;
   background:var(--a-icon,var(--a-icon-haus)) center/46% no-repeat padding-box,var(--a-knauf) padding-box,
-    conic-gradient(from var(--a-ring-w),#fff 0turn,#ffc46b .05turn,#ff5a36 .1turn,var(--a-ring-pause) .18turn,var(--a-ring-pause) .32turn,
-      #3d8bff .39turn,#fff .46turn,#ffd07a .52turn,#ff4d6d .57turn,#8a5cff .63turn,var(--a-ring-pause) .7turn,var(--a-ring-pause) .84turn,
-      #4aa8ff .92turn,#fff 1turn) border-box;
-  box-shadow:var(--a-ring-glut),inset 0 1px 0 rgba(255,255,255,.2);
+    var(--a-ring-fest,var(--a-ring-farben)) border-box;
+  box-shadow:var(--a-ring-glut),inset 0 1px 0 rgba(255,255,255,.2)}
+/* liegt genau auf dem Rand des Knaufs: links so weit innen wie das Innenmaß des Knopfs, senkrecht mittig */
+.a-ring{position:absolute;left:var(--a-ring-x,5px);top:0;bottom:0;margin:auto 0;width:var(--a-knauf-g,34px);height:var(--a-knauf-g,34px);
+  border-radius:50%;pointer-events:none;background:var(--a-ring-farben);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 2.8px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 2.8px));
   animation:a-ring 9s linear infinite}
-@keyframes a-ring{to{--a-ring-w:360deg}}
+:is(.a-zurueck,.plan-go,.a-knopf):has(> .a-ring){--a-ring-fest:linear-gradient(transparent,transparent)}   /* nicht zwei Ringe übereinander */
+@keyframes a-ring{to{transform:rotate(1turn)}}
 .a-zurueck{position:relative;gap:10px;padding:0 18px 0 5px;box-shadow:var(--a-glasknopf-innen),var(--a-glas-schatten)}
 /* leuchtender Rand des Glasknopfs: 1,2 px, oben hell, unten in der Farbe des Knopfs */
 .a-zurueck::after,:root:root .a-los .plan-go:not(.zweit)::after,:root:root .a-los .a-knopf:not(.zweit):not(.glas)::after{
@@ -428,7 +437,7 @@ button.a-zeile:active,a.a-zeile:active{background:var(--a-fuell2)}
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 /* Los: Innenkapsel in der Glas-Leiste, Knauf links, Text rechts */
 :root:root .a-los .plan-go:not(.zweit),:root:root .a-los .a-knopf:not(.zweit):not(.glas){
-  --a-knauf-g:44px;--a-icon:var(--a-icon-spielen);position:relative;justify-content:flex-start;gap:12px;padding:0 22px 0 6px;
+  --a-knauf-g:44px;--a-ring-x:6px;--a-icon:var(--a-icon-spielen);position:relative;justify-content:flex-start;gap:12px;padding:0 22px 0 6px;
   height:56px;background:var(--a-glasknopf-ton),var(--a-ring-innen);color:var(--a-label);
   -webkit-backdrop-filter:var(--a-glas-blur);backdrop-filter:var(--a-glas-blur);
   box-shadow:var(--a-glasknopf-innen),var(--a-glasknopf-glut),var(--a-glas-schatten);transition:transform .5s var(--a-sprung),filter .2s}
@@ -583,5 +592,5 @@ html.apfel.a-ohne-glas,html.apfel.a-mehr-kontrast,html.apfel.a-ohne-glas[data-th
   :root:root .a-kachel:has(input:checked)::after,.a-sheet,.a-abdunkeln{animation:none}
   ::view-transition-old(root),::view-transition-new(root){animation:none}
   @view-transition{navigation:none}
-  .a-zurueck::before,:root:root .a-los .plan-go:not(.zweit)::before,:root:root .a-los .a-knopf:not(.zweit):not(.glas)::before{animation:none}
+  .a-ring{animation:none}
 }

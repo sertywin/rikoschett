@@ -26,6 +26,9 @@
 //   Apfel.weich(ist, ziel, dt, t): für Zeichenflächen: Wert dem Ziel nähern, nach t Sekunden zu 63 %, bei jeder Bildrate gleich
 //   Apfel.feder(o)               : gedämpfte Feder für Zeichenflächen { x, v, ziel, schritt(dt), setz(x) }, o: { x, steif, daempf }
 //   Apfel.guete                  : melde(ms) je gezeichnetem Bild; stufe 0 voll, 1 und 2 sparsamer, wenn das Gerät nicht nachkommt
+//   Apfel.wennPeer(ja, nein, warte): Online-Baustein (lib/peerjs.min.js) laden, falls er noch nicht da ist, dann ja(); solange er
+//                                  lädt: warte(); klappt es nicht: nein(). Wartet mehreres, zählt der letzte Aufruf.
+//                                  Ohne Angaben: nur schon mal laden
 //   Apfel.controller             : Controller bedient Menüs (schritt, menue(an), verbunden(), zuletzt()), siehe unten
 //   Von selbst: Sheets (.a-sheet) wachsen aus dem Knopf, der sie geöffnet hat; Scroll-Rand unter Leiste und Los;
 //   in Chromium brechen kleine Glasknöpfe das Licht am Rand (Safari behält die Unschärfe).
@@ -340,6 +343,22 @@
       return b;
     };
   }
+  // Der Online-Baustein (PeerJS) startet erst, wenn jemand auf Online geht: allein sein Start hält ein Handy eine gute Sekunde
+  // auf, und so lange stünde das Menü. Die Seiten holen die Datei nach dem Laden schon mal vor (<link rel="prefetch">).
+  // Klappt es nicht (kein Internet), versucht der nächste Aufruf es noch einmal.
+  var peerWunsch = 0, peerSkript = null;
+  window.Apfel.wennPeer = function (ja, nein, warte) {
+    var ich = ja ? ++peerWunsch : -1;
+    if (window.Peer) { if (ja) ja(); return; }
+    if (warte) warte();
+    if (!peerSkript) {
+      peerSkript = document.createElement('script'); peerSkript.src = 'lib/peerjs.min.js';
+      peerSkript.addEventListener('error', function () { this.remove(); peerSkript = null; });
+      document.head.appendChild(peerSkript);
+    }
+    var fertig = function () { if (ich !== peerWunsch) return; if (window.Peer) ja(); else if (nein) nein(); };
+    peerSkript.addEventListener('load', fertig); peerSkript.addEventListener('error', fertig);
+  };
   // ---------- Bewegung und Glas zum Anfassen ----------
   // (nur in einem echten Browser; der Mini-Browser der Node-Tests hat kein DOM)
   if (typeof document.createElement !== 'function' || typeof document.addEventListener !== 'function') return;
@@ -348,6 +367,26 @@
     if (e.key === 'spiele-profil') akzent(profilFarbe(e.newValue));   // Farbe in einem anderen Tab geändert
   });
   var bereit = function (f) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', f); else f(); };
+
+  // Leuchtring am Ringknauf (Zurück, Los): ein eigenes Element, das nur gedreht wird (apfel.css .a-ring). Die Seiten bauen ihre
+  // Knöpfe oft neu oder ersetzen den Text: der Beobachter legt den Ring dann noch vor dem nächsten Bild wieder an.
+  bereit(function () {
+    var KNAUF = '.a-zurueck,.a-los .plan-go:not(.zweit),.a-los .a-knopf:not(.zweit):not(.glas)';
+    var ringAn = function (el) {
+      for (var k = el.lastElementChild; k; k = k.previousElementSibling) if (k.className === 'a-ring') return;
+      var r = document.createElement('span'); r.className = 'a-ring'; r.setAttribute('aria-hidden', 'true');
+      el.appendChild(r);
+    };
+    var alle = function (n) {
+      if (n.nodeType !== 1) return;
+      if (n.matches(KNAUF)) ringAn(n);
+      [].forEach.call(n.querySelectorAll(KNAUF), ringAn);
+    };
+    alle(document.body);
+    new MutationObserver(function (liste) {
+      liste.forEach(function (m) { if (m.target.matches(KNAUF)) ringAn(m.target); [].forEach.call(m.addedNodes, alle); });
+    }).observe(document.body, { childList: true, subtree: true });
+  });
 
   // Scroll-Rand: zwei feste Bänder (apfel.css .a-rand), sichtbar nur, wenn Inhalt unter der Leiste oben bzw. unter
   // Los liegt. Seiten, die nicht scrollen (Spiele), bekommen nie ein Band.

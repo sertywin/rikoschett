@@ -301,3 +301,10 @@ test('Arena oder Gegner wählen lässt die Karte stehen (nur das Häkchen wechse
     eq(G(`[opp, mapKey, ...[...card.querySelectorAll('.opt[aria-pressed="true"]')].map(b => b.dataset.opp || b.dataset.map)]`), ['schwer', 'doppel', 'doppel', 'schwer']);
   } finally { G(`setMap('${alt[1]}'); setOpp('${alt[0]}')`); ende(); }
 });
+test('Hinter dem Menü wird die Arena nicht gezeichnet, im Spiel und hinter Pause schon', () => {
+  const gemalt = () => G(`(() => { const alt = g.setTransform; let n = 0; g.setTransform = function (...a) { n++; return alt.apply(this, a); }; try { tick(performance.now()); } finally { delete g.setTransform; } return n > 0; })()`);
+  try {
+    ende(); eq(gemalt(), false, 'im Menü'); G(`state = 'lobby'; showCard('online')`); eq(gemalt(), false, 'unter dem Online-Sheet');
+    G(`backToMenu(); startMatch()`); eq(gemalt(), true, 'beim Start'); G(`state = 'pause'; showCard('pause')`); eq(gemalt(), true, 'hinter Pause');
+  } finally { ende(); }
+});
