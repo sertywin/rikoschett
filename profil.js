@@ -210,6 +210,12 @@
     const p = turnierPartie(n);
     if (!n.sieger.length === !p) return null;   // entweder ist jemand dran, oder es gibt einen Sieger
     if (p && p.art === 'stechen' && !(n.ko && p.wer.every(x => n.ko.offen.includes(x)))) return null;
+    if (n.art !== 'duell') {   // in den Runden sind alle gleich oft dran, ins Finale kommt man nur danach, und dort fällt die Entscheidung
+      const l = runden(n), z = n.plan[n.plan.length - 1];
+      if (!n.ko && !ids.every(x => l.filter(q => q.wer.includes(x)).length === (n.art === 'kurz' ? 2 : ids.length - 1))) return null;
+      if (p && p.art === 'finale' && !(n.ko && p.wer.every(x => n.ko.weiter.includes(x)))) return null;
+      if (!p && !(n.ko && z && z.art === 'finale' && n.sieger.every(x => z.wer.includes(x)))) return null;
+    }
     if (!p || !n.los) n.los = n.remis = false;
     return n;
   }
@@ -374,7 +380,7 @@
     const a = geraetLaden();
     if (a && a.turnier && turnierPartie(a.turnier)) { turnierEintragen(a.turnier, '', a.leute.map(x => x.id)); geraetSpeichern(a); }
   }
-  function turnierGeehrt() { const a = geraetLaden(); if (a && a.turnier) { a.turnier.geehrt = true; geraetSpeichern(a); } }
+  function turnierGeehrt() { const a = geraetLaden(); if (a && a.turnier) { a.turnier.geehrt = true; setL(K_GERAET, JSON.stringify(a)); } }   // nur angesehen: Ein pausierter Abend bleibt pausiert
   // das Turnier ist vorbei oder abgesagt, der Abend geht als freies Spielen weiter; alle Siege bleiben
   function turnierEnde() { const a = geraetLaden(); if (a) { a.turnier = null; geraetSpeichern(a); } }
   // Tabelle: Siege in den Runden, am Ende mit rang (Sieger, Finalgegner, dann die anderen)

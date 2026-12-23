@@ -345,12 +345,12 @@
   .partien.plan .sieger b{font-weight:600;color:var(--a-label)}
   /* Turnier: wer gerade dran ist, steht groß über den Spielen */
   .turnier{margin:0 0 28px}
-  .tn-karte{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:20px 36px;padding:20px 24px}
+  .tn-karte{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:20px 24px;padding:20px 24px}
   .tn-text h2{margin:0;text-wrap:balance}
   .tn-text h2 small{display:block;font:600 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
   .tn-text p{margin:4px 0 0;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
-  .tn-paar{display:grid;grid-template-columns:112px auto 112px;align-items:center;gap:8px;text-align:center}
-  .tn-paar.eins{grid-template-columns:112px}
+  .tn-paar{display:grid;grid-template-columns:132px auto 132px;align-items:center;gap:8px;text-align:center}
+  .tn-paar.eins{grid-template-columns:132px}
   .tn-paar .fig{display:grid;place-items:center}
   .tn-paar b{display:block;margin-top:6px;font:600 17px/22px var(--a-schrift);letter-spacing:-.43px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .tn-paar .gegen{font:400 15px/20px var(--a-schrift);color:var(--a-label2)}
@@ -2299,7 +2299,7 @@
       }
       zeilen.push(z);
     });
-    const alt = L.some(x => x.id), T = L.turnier, frisch = !T || !T.los && !T.plan.some(p => p.sieger !== null), los = knopf(alt ? 'Speichern' : 'Abend starten');
+    const alt = L.some(x => x.id), T = L.turnier, ungespielt = t => !t || !t.los && !t.plan.some(p => p.sieger !== null), frisch = ungespielt(T), los = knopf(alt ? 'Speichern' : 'Abend starten');
     // Art des Abends: beim Starten frei oder Turnier; ab fünf Leuten lang oder kurz, solange noch keine Partie gestartet ist
     const art = el('div', 'art'), artZeigen = () => {
       const n = L.length, hinweis = el('p', 'hinweis'), wahl = (label, name, liste, wert, setzen) => {
@@ -2334,7 +2334,9 @@
       e.preventDefault();
       const leer = L.findIndex(x => !Profil.name(x.name));
       if (leer >= 0) { err.textContent = 'Gib jeder Person einen Namen.'; const i = f.querySelectorAll('input')[leer]; i.focus(); Apfel.wackel(i); return; }
-      if (!Profil.geraetLeute(L, L.art && frisch ? L.art : undefined)) { err.textContent = 'Zwei Personen heißen gleich. Gib einer einen anderen Namen.'; return; }
+      // offenes Formular nach der Rückkehr aus dem Spiel: Ein Turnier, das inzwischen läuft, wird nicht neu ausgelost
+      const neu = L.art && frisch && ungespielt((Profil.geraetLaden() || {}).turnier);
+      if (!Profil.geraetLeute(L, neu ? L.art : undefined)) { err.textContent = 'Zwei Personen heißen gleich. Gib einer einen anderen Namen.'; return; }
       zu();
       if (!alt && L.art) { $('turnier').scrollIntoView({ behavior: Apfel.ruhig() ? 'auto' : 'smooth', block: 'center' }); $('turnier').querySelector('button').focus({ preventScroll: true }); }   // die erste Partie steht ganz oben
     };

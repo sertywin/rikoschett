@@ -886,11 +886,21 @@ test('Turnier: Laden prüft alles, kaputte Turniere fallen weg, der Abend bleibt
     ok(kaputt('')[0], 'heil');
     for (const f of [`a.turnier = 'x'`, `t.art = 'liga'`, `t.plan = {}`, `t.plan = Array(41).fill(t.plan[0])`, `t.plan[0].spiel = 'hakenschlag'`, `t.plan[0].art = 'x'`, `t.plan[0].wer = [t.plan[0].wer[0]]`, `t.plan[0].wer[1] = t.plan[0].wer[0]`,
       `t.plan[0].wer[0] = 'zzzzzzzzzzzz'`, `t.plan[0].wer[0] = '<b>'`, `t.plan[0].sieger = 'zzzzzzzzzzzz'`, `t.plan[0].sieger = 1`, `t.plan.push(null)`, `t.sieger = ['zzzzzzzzzzzz']`, `t.sieger = null`, `t.sieger = [t.plan[0].wer[0]]`, `t.plan.forEach(p => { p.sieger = ''; })`,
-      `t.art = 'duell'`, `t.plan[0].art = 'stechen'`, `t.ko = { weiter: [], offen: [], plaetze: 9 }`, `t.ko = { weiter: 'x', offen: [], plaetze: 2 }`]) eq(kaputt(f), [null, 3], f);
+      `t.art = 'duell'`, `t.plan[0].art = 'stechen'`, `t.ko = { weiter: [], offen: [], plaetze: 9 }`, `t.ko = { weiter: 'x', offen: [], plaetze: 2 }`,
+      `t.plan[0].art = 'finale'`, `t.plan.pop()`, `t.plan = []; t.sieger = [a.leute[0].id]`, `t.plan.forEach(p => { p.sieger = p.wer[0]; }); t.sieger = [t.plan[0].wer[0]]`]) eq(kaputt(f), [null, 3], f);
     // gestartet, aber andere Leute auf den Plätzen: nicht gestartet
     eq(kaputt(`t.los = true; a.sitze = [t.plan[0].wer[0], a.leute.find(x => !t.plan[0].wer.includes(x.id)).id]`)[0].los, false);
     // ein Abend von früher ohne Turnier läuft weiter wie bisher
     G(`(() => { const a = JSON.parse(localStorage.getItem('spiele-abend-geraet')); delete a.turnier; localStorage.setItem('spiele-abend-geraet', JSON.stringify(a)); Profil.geraetErgebnis('formklau', [0]); })()`); eq(TN(`[t, a.liste.length]`), [null, 1]);
+  } finally { TN_WEG(); }
+});
+test('Turnier: offenes Formular nach einer Partie lost nichts neu aus; die Siegerehrung weckt keinen pausierten Abend', () => {
+  try {
+    TN_NEU(ABC.slice(0, 3)); GERAET_KNOPF('Leute ändern'); TN_SPIEL(TN_DRAN()[2][0]); G(`renderGeraet(); document.querySelector('#geraet form').requestSubmit()`);
+    eq(TN(`t.plan.map(p => !!p.sieger)`), [true, false, false], 'Sieg behalten');
+    TN_RUNDEN(ABC); TN_SPIEL(TN_DRAN()[2][0]);
+    G(`(() => { const a = JSON.parse(localStorage.getItem('spiele-abend-geraet')); a.zuletzt -= 13 * 3600e3; localStorage.setItem('spiele-abend-geraet', JSON.stringify(a)); Profil.turnierGeehrt(); })()`);
+    eq(TN(`[t.geehrt, Profil.geraetLaeuft(a)]`), [true, false]);
   } finally { TN_WEG(); }
 });
 const TN_KNOEPFE = () => G(`[...document.querySelectorAll('#turnier button')].map(b => b.textContent)`), TN_TITEL = () => G(`$('turnierTitel').textContent`);
