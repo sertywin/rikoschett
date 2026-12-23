@@ -64,6 +64,13 @@
   @media (max-width:600px){header:has(.konto-name:not(:empty)) > .a-sub{padding-right:96px}}
   .datum{margin:0 0 2px;font:600 13px/18px var(--a-schrift);letter-spacing:-.08px;text-transform:uppercase;color:var(--a-label2)}
   header .a-sub{margin:6px 0 0;max-width:70ch}
+  /* Tipp: eine kleine Zeile unter dem Satz und in der Lobby. Etwas kräftiger als --a-label2, damit die kleine Schrift gut lesbar bleibt */
+  .tipp{display:flex;min-height:20px;align-items:flex-start;gap:6px;margin:10px 0 0;max-width:70ch;font:400 14px/20px var(--a-schrift);letter-spacing:-.15px;
+    color:color-mix(in srgb,var(--a-label) 74%,transparent)}
+  .tipp[hidden]{display:none}
+  .invite .tipp{margin:0 16px 10px}   /* bündig mit der Überschrift darüber */
+  .tipp svg{flex:none;width:16px;height:20px;color:var(--a-orange)}
+  .tipp > span{min-width:0;text-wrap:pretty}
   /* Avatar wie die Apple-Account-Taste: Kreis mit Initiale in der Profilfarbe, ohne Profil eine graue Person */
   .avatar{--c:var(--a-grau);flex:none;width:60px;height:60px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;
     background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0)),var(--c);color:#fff;font:600 19px/1 var(--a-schrift);letter-spacing:0;
@@ -422,7 +429,7 @@
   @media (prefers-reduced-motion:no-preference){
     html:not(.ohne-auftritt) :is(header > *:not(.titelzeile),h1,.turnier,.start-schritt,.desk li,.plan-tasten,.unten > .invite,.rechts > .bereich){animation:auftritt .46s var(--a-morph) var(--nach,0s) backwards}
     html:not(.ohne-auftritt) .konto{animation:avatar-auf .55s var(--a-sprung) .1s backwards}
-    header .a-sub{--nach:.04s} .turnier{--nach:.06s} .start-schritt{--nach:.07s} .desk li{--nach:.09s}
+    header .a-sub{--nach:.04s} header .tipp{--nach:.05s} .turnier{--nach:.06s} .start-schritt{--nach:.07s} .desk li{--nach:.09s}
     .desk li:nth-child(2){--nach:.13s} .desk li:nth-child(3){--nach:.17s} .desk li:nth-child(4){--nach:.21s}
     .plan-tasten{--nach:.24s} .unten > .invite{--nach:.25s} .rechts > .bereich{--nach:.29s} .rechts > .bereich + .bereich{--nach:.33s}
   }
@@ -487,6 +494,7 @@
         </div></div>
     </div>
     <p class="a-sub"><span id="gruss">Was spielt ihr?</span> Allein, zu zweit an einem Gerät oder online mit Freunden.</p>
+    <p class="tipp" id="tipp"></p>
   </header>
 
   <section class="turnier" id="turnier" aria-labelledby="turnierTitel" hidden></section>
@@ -638,6 +646,7 @@
         <h2 id="invTitle">Online mit Freunden</h2>
         <p class="seats" id="seats" aria-live="polite"><span class="seat"></span><span class="seat"></span><span class="seat"></span><span class="seat"></span><span id="seatsText"></span></p>
       </div>
+      <p class="tipp" id="tippLobby" data-show="wait vote" hidden></p>
       <div class="inv-karte a-gruppe">
         <div class="inv-host zeile" data-show="start">
           <span class="ikone" id="ikoneHost"></span>
@@ -787,6 +796,50 @@
   const $ = id => document.getElementById(id);
   const playUrl = (g, q) => new URL(GAMES[g].dir + GAMES[g].page + '?' + q, location.href).href;
 
+  // ---------- Tipps: je Besuch einer im Kopf und je Lobby einer in ihrer Karte, reihum. Er bleibt stehen, solange er stimmt ----------
+  // [Text, wann er passt]; ohne Bedingung immer. Kurz halten (am Handy eine Zeile) und nur nennen, was es wirklich gibt.
+  const dunkel = () => document.documentElement.dataset.theme === 'dark';
+  const TIPPS = [
+    ['In den Einstellungen gibt es auch einen Dark Mode.', () => !dunkel()],
+    ['In den Einstellungen kannst du auf Hell umstellen.', dunkel],
+    ['Unten im Profil kannst du dir einen Namen geben.', () => !Profil.laden()],
+    ['Zu mehrt hier? Startet unten ein Turnier.', () => !Profil.geraetLaden()],
+    ['Probier in Rikoschett mal den Modus „Bande“.'],
+    ['Größen schätzen geht auch zu viert am Tisch.'],
+    ['Online spielen? Erstell unten eine Lobby.'],
+    ['Probier in Hakenschlag mal die „Zeitbombe“.'],
+    ['Hakenschlag geht auch mit einem Controller.'],
+    ['Zu viel Glas? Das geht in den Einstellungen aus.', () => !Apfel.ohneGlas()],
+  ];
+  const TIPPS_LOBBY = [
+    ['Mit dem Link geht es ganz ohne Code.', () => !!lobby && lobby.role === 'host'],
+    ['Nach dem Spiel kommt ihr wieder hierher.'],
+    ['Bei Gleichstand entscheidet das Los.'],
+    ['Formklau geht online nur zu zweit.'],
+    ['Name und Farbe änderst du unten im Profil.'],
+  ];
+  // Der nächste passende nach dem zuletzt gezeigten; die Stelle steht im Browser, damit jeder Besuch einen anderen bringt
+  function naechsterTipp(liste, merk) {
+    let nr = -1;
+    try { const v = localStorage.getItem(merk); if (/^\d+$/.test(v) && v < liste.length) nr = Number(v); } catch (e) {}
+    for (let i = 1; i <= liste.length; i++) {
+      const k = (nr + i) % liste.length;
+      if (liste[k][1] && !liste[k][1]()) continue;
+      try { localStorage.setItem(merk, k); } catch (e) {}
+      return liste[k];
+    }
+    return null;
+  }
+  const BIRNE = '<svg viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.8 13.5c0-1.7-2.3-2.5-2.3-5.2a4.5 4.5 0 0 1 9 0c0 2.7-2.3 3.5-2.3 5.2zM6.4 16.5h3.2"/></svg>';
+  let tippJetzt = null;
+  function tippZeigen(el, liste, merk) {
+    const t = naechsterTipp(liste, merk);
+    if (t) { el.innerHTML = BIRNE + '<span></span>'; el.lastChild.textContent = t[0]; }
+    el.hidden = !t; return t;
+  }
+  // Stimmt er nicht mehr (Dark Mode ist jetzt an, der Name steht), kommt an derselben Stelle der nächste
+  function tippPruefen() { if (!tippJetzt || tippJetzt[1] && !tippJetzt[1]()) tippJetzt = tippZeigen($('tipp'), TIPPS, 'spiele-tipp'); }
+
   // ---------- Bewegung: kleine Helfer der Startseite (Bausteine: apfel/apfel.js) ----------
   // Grundsatz wie dort: Text und Zustand gelten sofort, nur die Darstellung holt nach.
   const still = () => Apfel.ruhig() || document.hidden || !document.body.animate;
@@ -838,6 +891,8 @@
     const vorher = inv.dataset.view === view || still() ? null : teile();
     inv.dataset.view = view;
     document.body.classList.toggle('lobby-on', view === 'vote' || view === 'result');
+    if (view === 'start') $('tippLobby').hidden = true;
+    else if ($('tippLobby').hidden && lobby) tippZeigen($('tippLobby'), TIPPS_LOBBY, 'spiele-tipp-lobby');
     renderSeats();
     if (!vorher) return;
     gleich(() => {
@@ -1922,7 +1977,7 @@
   einst.querySelectorAll('input[name=einstThema]').forEach(r => r.addEventListener('change', () => {
     if (r.checked) Thema.setzen(r.value === 'auto' ? null : r.value);
   }));
-  $('einstGlas').addEventListener('change', () => Apfel.ohneGlas($('einstGlas').checked));
+  $('einstGlas').addEventListener('change', () => { Apfel.ohneGlas($('einstGlas').checked); tippPruefen(); });
   // Demo: derselbe Weg wie der Demo-Knopf oben, damit beide gleich bleiben
   $('einstDemo').addEventListener('change', () => {
     if ($('einstDemo').checked !== Profil.demo()) demoSchalter.click();
@@ -2034,6 +2089,7 @@
   }
   // Kopf, Begrüßung, eigene Farbe, Links und „Zuletzt gespielt“ nach Demo und Profil
   function renderProfil() {
+    tippPruefen();
     const an = profilAn(), demo = demoAn(), p = an ? Profil.laden() : null;
     Apfel.akzent((Profil.laden() || {}).farbe);   // Farbflächen hinter dem Glas folgen der Profilfarbe sofort
     demoSchalter.hidden = !DEMO_ADRESSE;
@@ -2119,6 +2175,7 @@
   let geraetForm = null, geraetZeile = 0;   // offenes Formular: [{id?, name, farbe}]
   function renderGeraet() {
     const box = $('geraet');
+    tippPruefen();
     renderTurnier();
     if (lobby) { box.hidden = true; return; }
     box.hidden = false;

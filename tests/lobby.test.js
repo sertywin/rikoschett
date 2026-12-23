@@ -958,3 +958,31 @@ test('Turnier: Siegerehrung kommt von selbst, bis sie geschlossen wurde; danach 
     EHRUNG_KNOPF('Abend beenden'); eq(G(`Profil.geraetLaden()`), null); ok(G(`$('turnier').hidden && $('geraet').textContent.includes('Starten')`));
   } finally { TN_WEG(); }
 });
+test('Tipps: je Besuch der nächste passende, kaputter Merker stört nicht', () => {
+  const alt = G(`[localStorage.getItem('spiele-tipp'), document.documentElement.dataset.theme]`);
+  try {
+    G(`localStorage.removeItem('spiele-tipp'); document.documentElement.dataset.theme = 'light'`);
+    const reihe = G(`Array.from({ length: 30 }, () => naechsterTipp(TIPPS, 'spiele-tipp')[0])`), hell = 'In den Einstellungen gibt es auch einen Dark Mode.';
+    eq(reihe[0], hell); ok(!reihe.includes('In den Einstellungen kannst du auf Hell umstellen.'), 'Hell-Tipp, obwohl hell ist');
+    ok(reihe.every((t, i) => !i || t !== reihe[i - 1]), 'zweimal derselbe hintereinander'); ok(new Set(reihe).size >= 7, 'zu wenige: ' + new Set(reihe).size);
+    for (const v of ['x', '-1', '999', '1.5', '']) { G(`localStorage.setItem('spiele-tipp', '${v}')`); eq(G(`naechsterTipp(TIPPS, 'spiele-tipp')[0]`), hell, 'Merker ' + v); }
+    ok(G(`[...TIPPS, ...TIPPS_LOBBY].every(t => t[0].length <= 52)`), 'ein Tipp ist zu lang für eine Zeile am Handy');
+  } finally { G(`document.documentElement.dataset.theme = '${alt[1]}'; ${alt[0] === null ? `localStorage.removeItem('spiele-tipp')` : `localStorage.setItem('spiele-tipp', '${alt[0]}')`}`); }
+});
+test('Tipps: stimmt einer nicht mehr, kommt der nächste; sonst bleibt er stehen', () => {
+  const alt = G(`document.documentElement.dataset.theme`), text = () => G(`$('tipp').textContent`);
+  try {
+    G(`document.documentElement.dataset.theme = 'light'; localStorage.removeItem('spiele-tipp'); tippJetzt = null; tippPruefen()`);
+    ok(text().includes('Dark Mode'), text()); G(`tippPruefen(); renderProfil()`); ok(text().includes('Dark Mode'), 'wechselt beim Lesen');
+    G(`document.documentElement.dataset.theme = 'dark'; tippPruefen()`); ok(!text().includes('Dark Mode') && text().length > 10, text()); eq(G(`$('tipp').hidden`), false);
+  } finally { G(`document.documentElement.dataset.theme = '${alt}'`); }
+});
+test('Tipps: in der Lobby einer in ihrer Karte, vorher und nachher keiner', () => {
+  const da = () => G(`$('tippLobby').getClientRects().length > 0`);
+  try {
+    G(`lobby = null; setLobbyView('start')`); eq(da(), false);
+    G(`lobby = newLobby('host', 'ABCDE', null); setLobbyView('wait')`); eq(da(), true);
+    const t = G(`$('tippLobby').textContent`); ok(t.length > 10); G(`setLobbyView('vote')`); eq(G(`$('tippLobby').textContent`), t, 'wechselt mitten in der Lobby');
+    G(`lobby = null; setLobbyView('start')`); eq(da(), false);
+  } finally { G(`lobby = null; setLobbyView('start')`); }
+});
