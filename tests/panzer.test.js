@@ -1144,15 +1144,16 @@ test('KI zittert nicht vor einem Geist: fährt zur letzten bekannten Stelle, sta
     ok(G(`window.__near`) < 60, 'fährt nicht zur letzten bekannten Stelle: ' + Math.round(G(`window.__near`)));
   } finally { G(`aiThink = window.__o || aiThink; demo = false`); }
 });
-// ---- Zielvisier (Demo) ----
-test('Zielvisier: nur im Demo-Modus auf dem Feld und im Power-up-Fenster', () => {
+// ---- Zielvisier ----
+test('Klon und Zielvisier: für alle auf dem Feld und im Power-up-Fenster, kein anderes Power-up fällt dafür weg', () => {
   try {
-    G(`demo = false`);
-    ok(G(`!pupKeys().includes('visier')`), 'ohne Demo im Fenster');
-    G(`modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); freezeT=0; window.__seen = new Set(); for (let i = 0; i < 400; i++) { pups = []; monster = null; pupT = 0; updPups(0.01); if (pups[0]) window.__seen.add(pups[0].type); }`);
-    ok(G(`!window.__seen.has('visier')`), 'ohne Demo ausgelegt');
-    G(`demo = true; window.__seen = new Set(); for (let i = 0; i < 400; i++) { pups = []; monster = null; pupT = 0; updPups(0.01); if (pups[0]) window.__seen.add(pups[0].type); }`);
-    ok(G(`window.__seen.has('visier') && pupKeys().includes('visier')`), 'Demo: nie ausgelegt');
+    const roll = `modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); freezeT=0; window.__seen = {}; for (let i = 0; i < 3000; i++) { pups = []; monster = null; pupT = 0; updPups(0.01); if (pups[0]) window.__seen[pups[0].type] = (window.__seen[pups[0].type] || 0) + 1; }`;
+    G(`demo = false; ` + roll);
+    eq(G(`pupKeys()`), G(`Object.keys(PUPS)`), 'im Fenster fehlt etwas');
+    eq(G(`Object.keys(PUPS).filter(k => !window.__seen[k])`), [], 'nie ausgelegt');
+    ok(G(`window.__seen.klon < window.__seen.visier`), 'der Klon soll seltener sein: ' + G(`JSON.stringify(window.__seen)`));
+    G(`demo = true; ` + roll);
+    ok(G(`window.__seen.visier && window.__seen.klon`), 'Demo: nie ausgelegt');
   } finally { G(`demo = false`); }
 });
 test('Zielvisier: hält 20 s und zeigt die Schussbahn bis zur ersten Wand; ein Demo-Geist verrät sich damit nicht', () => {
@@ -1175,17 +1176,16 @@ test('Zielvisier: hält 20 s und zeigt die Schussbahn bis zur ersten Wand; ein D
 });
 test('Zielvisier online: der Schnappschuss überträgt die Restzeit', () => {
   try {
-    G(SNAP_HOST(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0; players[1].visT = 12.5`));
+    G(SNAP_HOST(`demo = false; modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0; players[1].visT = 12.5`));
     G(SNAP_CLIENT(2));
     eq(G(`players[1].visT`), 12.5);
   } finally { G(`netSend=window.__s||netSend; net=window.__n0===undefined?net:window.__n0; demo = false`); }
 });
-// ---- Klon (Demo) ----
-const KLON = (extra = '') => G(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=[null, null]; freezeT=0; pups=[]; pupT=999;
+// ---- Klon ----
+const KLON = (extra = '') => G(`demo = false; modeKey='hunt'; teamMode=false; tankCount=2; newGame(true); aiCtl=[null, null]; freezeT=0; pups=[]; pupT=999;
   walls=walls.filter(w=>w.border); renderWalls(); navSync(); Object.assign(players[0],{x:400,y:400,a:0}); Object.assign(players[1],{x:1100,y:150,a:Math.PI}); ${extra}`);
-test('Klon: nur im Demo-Modus, erscheint neben dem Besitzer und hält 30 s', () => {
+test('Klon: erscheint neben dem Besitzer und hält 30 s', () => {
   try {
-    G(`demo = false`); ok(G(`!pupKeys().includes('klon')`), 'ohne Demo im Fenster');
     KLON(`pups=[{x:400,y:400,type:'klon',age:0,life:15}]`);
     G(`time += 1/60; update(1/60)`);
     eq(G(`clones.length`), 1, 'kein Klon');
@@ -1231,7 +1231,7 @@ test('Klon: ein Treffer zerstört nur ihn; stirbt der Besitzer oder läuft die Z
 });
 test('Klon online: Schnappschuss überträgt ihn, ungültige Besitzer werden verworfen; Zeichnen ohne Fehler', () => {
   try {
-    G(SNAP_HOST(`demo = true; modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0; summonClone(players[1])`));
+    G(SNAP_HOST(`demo = false; modeKey='hunt'; teamMode=false; tankCount=2; newGame(false); freezeT=0; summonClone(players[1])`));
     G(SNAP_CLIENT(2));
     ok(G(`clones.length === 1 && clones[0].owner === players[1]`), 'nicht übertragen');
     G(`render()`);
@@ -1245,7 +1245,7 @@ test('Klon: Dauerlauf mit 6 Computern, alle mit Klon, in allen Modi', () => {
   try {
     for (const mk of ['classic', 'hunt', 'koth', 'ctf', 'chaos', 'king']) {
       try {
-        G(`demo = true; modeKey='${mk}'; teamMode=false; mapKind='maze'; target=999; tankCount=6; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,1)); freezeT=0; players.forEach(p => summonClone(p))`);
+        G(`demo = false; modeKey='${mk}'; teamMode=false; mapKind='maze'; target=999; tankCount=6; newGame(true); aiCtl = players.map((p,i)=>aiNew(i,1)); freezeT=0; players.forEach(p => summonClone(p))`);
         sim(12);
         G(`render()`);
         if (G(`state`) !== 'play') fails.push(mk + ': state=' + G(`state`));

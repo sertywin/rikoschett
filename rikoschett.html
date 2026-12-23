@@ -238,11 +238,9 @@ const PUPS = {
   klon:    { label: 'Klon',       color: '#b86a1d', ink: '#94550f', time: 30, desc: 'Fährt 30 s als Trupp mit' },
 };
 const PUP_KEYS = Object.keys(PUPS);
-// Power-ups, die erst im Demo-Modus vorkommen (liegen nur dann auf dem Feld und stehen nur dann im Power-up-Fenster)
-const DEMO_PUPS = ['visier', 'klon'];
 // Im Demo-Modus herausgenommen (der Code bleibt, sie liegen nur nicht mehr aus und stehen nicht im Fenster)
 const DEMO_OFF = ['mine', 'triple'];
-const pupKeys = () => demo ? PUP_KEYS.filter(k => !DEMO_OFF.includes(k)) : PUP_KEYS.filter(k => !DEMO_PUPS.includes(k));
+const pupKeys = () => demo ? PUP_KEYS.filter(k => !DEMO_OFF.includes(k)) : PUP_KEYS;
 THEMES.light.p = PDEF.map(d => [d.color, d.ink]);
 THEMES.light.pups = Object.fromEntries(PUP_KEYS.map(k => [k, [PUPS[k].color, PUPS[k].ink]]));
 // Demo: Profilfarben je Schlüssel (profil.js); die ersten sechs sind genau die heutigen Platzfarben
@@ -874,7 +872,7 @@ const FRESS_T = 30, FRESS_R = 18, FRESS_SPEED = 195, FRESS_SAFE = 250;
 const FRESS_DEMO = { t: 20, full: 1, stun: 1.5, conf: 1.5 };   // conf: so lange verwirrt ihn das Verwirrungsfeld
 const fressT = () => demo ? FRESS_DEMO.t : FRESS_T;
 let monster = null;
-// Klon (Demo): ein zweiter Panzer in der Farbe seines Besitzers fährt 30 s als Trupp neben ihm her und schießt mit,
+// Klon: ein zweiter Panzer in der Farbe seines Besitzers fährt 30 s als Trupp neben ihm her und schießt mit,
 // wenn der Besitzer schießt. { owner, x, y, a, v, tread, cd, side, path, repath, alive }
 const KLON_T = 30, KLON_GAP = 46;
 let clones = [];
@@ -1424,7 +1422,7 @@ function drawFresser() {
   ctx.save(); ctx.strokeStyle = m.owner.def.color; ctx.lineWidth = 2; ctx.globalAlpha = 0.7;
   ctx.beginPath(); ctx.arc(m.x, m.y, FRESS_R + 7, -Math.PI / 2, -Math.PI / 2 + Math.min(1, Math.max(0, m.t) / fressT()) * 6.2832); ctx.stroke(); ctx.restore();
 }
-// ---- Klon (Demo) ----
+// ---- Klon ----
 // Formationsplatz: neben dem Besitzer (die Seite, auf der er erschienen ist); ist dort Wand, hinter ihm, sonst bei ihm
 function cloneSpot(c) {
   const o = c.owner, side = c.side || 1;
@@ -1508,7 +1506,7 @@ function updClones(dt) {
 function drawClones() {
   for (const c of clones) {
     const o = c.owner;
-    if (!c.alive || (o.cloneT < 2 && Math.sin(time * 20) < 0)) continue;
+    if (!c.alive || !sichtbar(c.x, c.y) || (o.cloneT < 2 && Math.sin(time * 20) < 0)) continue;
     const look = { i: o.i, x: c.x, y: c.y, a: c.a, def: o.def, ghostT: o.ghostT, protT: 0, shieldT: 0, confT: 0 };
     drawTank(look);
     const al = o.ghostT > 0 ? ghostAlpha(o) : 1;
@@ -3882,7 +3880,7 @@ function drawMenu() {
   hotspots = [];
   abdunkeln();
   if (fensterHochAn()) { drawMenuHoch(); return; }
-  // Power-up-Fenster: drei Spalten, so viele Zeilen wie nötig (im Demo-Modus kommen Einträge dazu), senkrecht mittig
+  // Power-up-Fenster: drei Spalten, so viele Zeilen wie nötig, senkrecht mittig
   const keysShown = pupKeys(), hP = 152 + Math.ceil(keysShown.length / 3) * 64;
   const spurH = 188, hS = 92 + 2 * spurH + 16 + 56;
   const h = menu === 'controls' ? 392 : menu === 'spuren' ? hS : hP, L = W / 2 - 416, top = menu === 'controls' ? 164 : (H - h) / 2, w = 832;
@@ -4413,8 +4411,9 @@ function drawMenuHoch() {
     : [spur ? SPUR_HINWEIS : 'Waffen gelten für ein paar Schüsse, Effekte für ein paar Sekunden. Sie erscheinen zufällig auf dem Feld.'])
     .map(t => zeilen(t, 13, 400, innen - 16));
   const textH = absaetze.reduce((a, z) => a + z.length * 18 + 8, 0);
-  const pk = steuerung || spur ? [] : pupKeys(), spalten = innen >= 420 ? 2 : 1;
-  const teilH = karten.length ? karten.reduce((a, [, z]) => a + karteH(z) + 12, 0) + 6 : steuerung ? 2 * 168 + 12 + 54 : spur ? Math.ceil(SPUR_KEYS.length / 2) * (spurH + 10) + 8 : Math.ceil(pk.length / spalten) * 48 + 10;
+  const pk = steuerung || spur ? [] : pupKeys(), spalten = innen >= 420 ? 2 : 1, pz = Math.ceil(pk.length / spalten);
+  const zh = clamp(Math.floor((platz - kopf - 22 - textH) / Math.max(1, pz)), 41, 48);   // Power-ups etwas enger, wenn sie sonst nicht auf ein normales Handy passen
+  const teilH = karten.length ? karten.reduce((a, [, z]) => a + karteH(z) + 12, 0) + 6 : steuerung ? 2 * 168 + 12 + 54 : spur ? Math.ceil(SPUR_KEYS.length / 2) * (spurH + 10) + 8 : pz * zh + 10;
   const ganz = kopf + teilH + textH + 12, h = Math.min(ganz, platz), top = oben + (platz - h) / 2;
   fensterHoch.max = Math.max(0, ganz - h);
   fensterHoch.scroll = clamp(fensterHoch.scroll, 0, fensterHoch.max);
@@ -4459,7 +4458,7 @@ function drawMenuHoch() {
     keyHints([{ keys: ['Esc', 'P'], label: 'Pause' }, { keys: ['M'], label: 'Ton' }], mitte, y + 348 + 26, 13);
   } else {
     pk.forEach((k, j) => {
-      const x = L + 20 + 15 + (j % spalten) * (innen / spalten), py = y + 20 + (j / spalten | 0) * 48, breit = innen / spalten - 50;
+      const x = L + 20 + 15 + (j % spalten) * (innen / spalten), py = y + 20 + (j / spalten | 0) * zh, breit = innen / spalten - 50;
       pupToken(k, x, py, 30);
       textFit(PUPS[k].label, x + 28, py - 9, 15, PUPS[k].ink, 600, 'left', UI, breit);
       textFit(pupDesc(k), x + 28, py + 10, 13, TEXT2, 400, 'left', UI, breit);

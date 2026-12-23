@@ -81,7 +81,7 @@ Belege „Simulation“: Computer (Stufe Schwer) gegen Computer, direkt im Spiel
 ### Abgelehnt (überlegt, aber ohne guten Grund)
 - **Sudden Death in Klassisch** (Feld wird nach X s kleiner): In der Simulation dauert eine Runde im Schnitt etwa 22 s und keine hängt fest. Es gibt kein Problem, das das lösen müsste.
 - **Power-up „Tintenwand“** (kurze Wand hinter sich ziehen) *(Idee Claude, verworfen)*: Es doppelt den Schild als Schutz, und bei Fahnenraub ließe sich damit die eigene Basis zumauern. Das wäre eine dominante Strategie.
-- **Einfach mehr Power-ups:** Es gibt schon 14. Jedes neue macht die anderen seltener, und die Demo nimmt gerade eher welche heraus. Neues nur, wenn es ein altes ersetzt.
+- **Einfach mehr Power-ups:** Es gibt schon 14. Jedes neue macht die anderen seltener, und die Demo nimmt gerade eher welche heraus. Neues nur, wenn es ein altes ersetzt. **Ausnahme 2026-12-23 (Robins Entscheidung):** Klon und Zielvisier kamen für alle dazu, ohne dass etwas wegfällt (siehe I5). Für alles Weitere gilt die Regel wieder.
 
 ## Empfohlene Reihenfolge
 1. ~~F1, F3, F5~~ erledigt
@@ -91,6 +91,10 @@ Belege „Simulation“: Computer (Stufe Schwer) gegen Computer, direkt im Spiel
 5. V1, V2 und V7 nach dem Anspielen entscheiden, I3 und I4 nur als Prototyp
 
 ## Erledigt
+
+### I5 · Klon und Zielvisier für alle · 2026-12-23
+- **Was:** Beide lagen bisher nur mit `?demo` auf dem Feld. Jetzt kommen sie in jedem Spiel vor, der Klon halb so oft wie die anderen. Minen, 3-fach und alle übrigen Power-ups bleiben, es sind also 14 statt 12. Die anderen Demo-Regeln (unsichtbarer Geist, kürzerer Tintenfresser) bleiben in der Demo.
+- **Gemessen:** Battle Royale mit zwölf Computern, Rechenzeit je Bild (Schwer/Extrem): ohne Klone 4,1/5,0 ms, mit vier Klonen 4,9/5,5 ms, mit zwölf 5,8/6,3 ms; 99 % der Bilder unter 13 ms. Den größten Teil machen die zusätzlichen Kugeln aus.
 
 ### F2 · Der Computer spielt Hügel und Fahnenraub nicht · 2026-12-10
 - **Was:** Die KI kennt nur die Krone (König). Die Hügel-Zone und die Fahnen kommen in ihrer Zielwahl nicht vor. Sie jagt dort einfach Gegner.

@@ -97,15 +97,18 @@ zeichnet auf dem Handy in Bildschirmgröße (`planHoch`), auch quer; dort liegt 
 ist Platz für die Daumen, und ab drei Panzern stehen die Spieler als Raster über dem Feld (`drawHudHoch`).
 
 ## Power-ups
-Laser, 3-fach, Rakete, Minen, Schrot, Bohrer, Streubombe, Schild, Turbo, Geist, Verwirrung und der seltene **Tintenfresser**, der 30 Sekunden lang die Gegner jagt. Die Übersicht steht im Menü unter „Power-ups“.
+Laser, 3-fach, Rakete, Minen, Schrot, Bohrer, Streubombe, Schild, Turbo, Geist, Verwirrung und der seltene **Tintenfresser**, der 30 Sekunden lang die Gegner jagt. Dazu:
+
+- **Klon:** Ein zweiter Panzer in deiner Farbe fährt 30 Sekunden neben dir her und schießt mit, wenn du schießt. Ein Treffer zerstört nur ihn.
+- **Zielvisier:** Zeigt 20 Sekunden, wohin die nächste Kugel fliegt, bis zur ersten Wand.
+
+Die Übersicht steht im Menü unter „Power-ups“.
 
 ## Demo-Modus
 Neues kommt zuerst in den Demo-Modus: https://sertywin.github.io/rikoschett/rikoschett.html?demo öffnen; dort schaltet der Knopf „Demo an“ oben in der Leiste ihn aus und wieder ein. Online gilt die Einstellung dessen, der das Spiel eröffnet. Zurzeit in der Demo:
 
 - **Geist:** ganz unsichtbar bis zum ersten Schuss (höchstens 30 s); auch der Tintenfresser sieht einen dann nicht.
 - **Tintenfresser:** jagt 20 s, frisst nur einen, Schüsse lähmen ihn länger, Verwirrung verwirrt ihn kurz mit.
-- **Zielvisier:** zeigt 20 s, wohin die nächste Kugel fliegt – bis zur ersten Wand.
-- **Klon:** ein zweiter Panzer fährt 30 s als Trupp neben dir her und schießt mit, wenn du schießt.
 - **Herausgenommen:** Minen und 3-fach.
 
 Mit `?demo&fresser` taucht der Tintenfresser alle paar Sekunden auf (zum Ausprobieren).
