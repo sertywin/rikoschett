@@ -629,13 +629,13 @@ test('Hover nur mit Mauszeiger (bliebe auf dem Handy nach dem Tippen hängen)', 
 
 // ---------- Spielabend an einem Gerät ----------
 const GERAET_KNOPF = t => G(`[...document.querySelectorAll('#geraet button')].find(b => b.textContent === '${t}').click()`);
-const GERAET_NAMEN = l => G(`(() => { const f = [...document.querySelectorAll('#geraet input')]; ${JSON.stringify(l)}.forEach((n, i) => { f[i].value = n; f[i].dispatchEvent(new Event('input')); }); document.querySelector('#geraet form').requestSubmit(); })()`);
+const GERAET_NAMEN = l => G(`(() => { const f = [...document.querySelectorAll('#geraet .person input')]; ${JSON.stringify(l)}.forEach((n, i) => { f[i].value = n; f[i].dispatchEvent(new Event('input')); }); document.querySelector('#geraet form').requestSubmit(); })()`);
 const GERAET_STAND = () => G(`[...document.querySelectorAll('#geraet .rang li')].map(li => li.querySelector('.nm').textContent + ' ' + li.querySelector('.pkt').textContent)`);
 test('Geräte-Abend: starten, Namen Pflicht und verschieden', () => {
   G(`lobby = null; Profil.geraetEnde(); Profil.speichern({ name: 'Robin', farbe: 'gruen' }); renderProfil()`);
   eq(G(`Profil.geraetPlaetze()`), null); eq(G(`Profil.geraetErgebnis('formklau', [0])`), null, 'zählt ohne Abend');
   GERAET_KNOPF('Starten');
-  eq(G(`[...document.querySelectorAll('#geraet input')].map(i => i.value)`), ['Robin', '']);
+  eq(G(`[...document.querySelectorAll('#geraet .person input')].map(i => i.value)`), ['Robin', '']);
   GERAET_NAMEN(['Robin', '  ']); ok(G(`document.querySelector('#geraet .fehler').textContent.includes('Namen')`)); eq(G(`Profil.geraetLaden()`), null);
   GERAET_NAMEN(['Robin', 'robin']); ok(G(`document.querySelector('#geraet .fehler').textContent.includes('gleich')`)); eq(G(`Profil.geraetLaden()`), null);
   GERAET_NAMEN(['Robin', 'Anna']);
@@ -763,8 +763,8 @@ test('Lobby: wer geht, ist sofort weg; die ausblendende Kopie ist für niemanden
 test('Geräte-Abend: Person entfernen behält Namen und Reihenfolge, die Nummer der Zeile wird nicht gespeichert', () => {
   try {
     G(`Profil.geraetEnde(); lobby = null; renderGeraet()`); GERAET_KNOPF('Starten'); GERAET_KNOPF('Person dazu');
-    G(`['Robin', 'Anna', 'Max'].forEach((n, i) => { const f = document.querySelectorAll('#geraet input')[i]; f.value = n; f.dispatchEvent(new Event('input')); }); document.querySelectorAll('#geraet .weg')[1].click()`);
-    eq(G(`[...document.querySelectorAll('#geraet input')].map(i => i.value)`), ['Robin', 'Max']);
+    G(`['Robin', 'Anna', 'Max'].forEach((n, i) => { const f = document.querySelectorAll('#geraet .person input')[i]; f.value = n; f.dispatchEvent(new Event('input')); }); document.querySelectorAll('#geraet .weg')[1].click()`);
+    eq(G(`[...document.querySelectorAll('#geraet .person input')].map(i => i.value)`), ['Robin', 'Max']);
     G(`document.querySelector('#geraet form').requestSubmit()`); eq(GERAET_STAND(), ['Robin 0', 'Max 0']);
     ok(!G(`localStorage.getItem('spiele-abend-geraet')`).includes('zeile'));
   } finally { G(`geraetForm = null; Profil.geraetEnde(); renderGeraet()`); }
@@ -781,4 +781,170 @@ test('Siegerehrung: Stufen fahren nacheinander hoch, der Erste zuletzt', () => {
     const d = G(`[...document.querySelectorAll('#ehrung .podest > div')].map(e => [e.querySelector('.stufe').firstChild.data, parseFloat(e.style.getPropertyValue('--d'))]).sort((a, b) => a[0] - b[0]).map(x => x[1])`);
     ok(d.length === 3 && d[0] > d[1] && d[1] > d[2] && d[0] + .7 <= 2, 'Reihenfolge: ' + d);
   } finally { G(`ehrungZu()`); }
+});
+// ---------- Turnier am Spielabend an einem Gerät ----------
+const TN_NEU = (namen, art = 'alle') => G(`Profil.geraetEnde(); lobby = null; geraetForm = null; Profil.geraetLeute(${JSON.stringify(namen)}.map((name, i) => ({ name, farbe: Profil.FARBEN[i] })), '${art}'); renderGeraet()`);
+const TN = x => G(`(() => { const a = Profil.geraetLaden(), t = a.turnier, n = id => (a.leute.find(x => x.id === id) || {}).name; return ${x}; })()`);
+const TN_DRAN = () => TN(`(p => p && [p.art, p.spiel, p.wer.map(n)])(t && Profil.turnierPartie(t))`);
+// alle offenen Runden spielen; wer: Rangfolge (der Bessere gewinnt immer) oder { 'Anna Ben': 'Ben' } je Paar
+const TN_SPIEL = sieger => { const [, spiel, wer] = TN_DRAN(); G(`Profil.turnierLos(); Profil.geraetErgebnis('${spiel}', [${wer.indexOf(sieger)}])`); };
+const TN_RUNDEN = wer => { for (let k = 0; k < 20 && TN_DRAN() && TN_DRAN()[0] === 'runde'; k++) { const [a, b] = TN_DRAN()[2]; TN_SPIEL(Array.isArray(wer) ? wer.find(x => x === a || x === b) : wer[[a, b].sort().join(' ')]); } };
+const TN_LEUTE = namen => G(`(() => { const a = Profil.geraetLaden(); return Profil.geraetLeute(${JSON.stringify(namen)}.map(name => a.leute.find(x => x.name === name) || { name, farbe: 'blau' })); })()`);
+const TN_WEG = () => G(`(() => { clearTimeout(ehrenZeit); ehrungNach = null; ehrungZu(); geraetForm = null; Profil.geraetEnde(); ['formklau-wer', 'groessen-mode', 'rikoschett-wahl', 'spiele-zuletzt'].forEach(k => localStorage.removeItem(k)); if ($('abendMeldung')) $('abendMeldung').hidden = true; renderGeraet(); })()`);
+const ABC = ['Anna', 'Ben', 'Cem', 'Dana', 'Emil', 'Finn'];
+test('Turnier: Plan jeder gegen jeden, Spiele reihum, alle gleich oft; kurz jeder zweimal; zu zweit auf drei Siege', () => {
+  try {
+    for (let n = 3; n <= 6; n++) for (const art of ['alle', 'kurz']) {
+      TN_NEU(ABC.slice(0, n), art);
+      const kurz = art === 'kurz' && n > 4, plan = TN(`t.plan.map(p => [p.wer.map(n), p.spiel])`), paare = plan.map(p => p[0].slice().sort().join());
+      eq(TN(`t.art`), kurz ? 'kurz' : 'alle'); eq(plan.length, kurz ? n : n * (n - 1) / 2); eq(new Set(paare).size, plan.length, 'Paar doppelt');
+      ABC.slice(0, n).forEach(x => eq(plan.filter(p => p[0].includes(x)).length, kurz ? 2 : n - 1, x));
+      eq(plan.map(p => p[1]), plan.map((_, i) => ['formklau', 'rikoschett', 'groessen'][i % 3]));
+      if (n > 4) for (let i = 2; i < plan.length; i++) ok(!plan[i][0].some(x => plan[i - 1][0].includes(x) && plan[i - 2][0].includes(x)), 'dreimal hintereinander');
+    }
+    TN_NEU(['Anna', 'Ben']); eq(TN(`[t.art, t.plan.length]`), ['duell', 5]);
+    eq(TN(`t.plan.map(p => n(p.wer[0]))`), ['Anna', 'Ben', 'Anna', 'Ben', 'Anna'], 'Plätze wechseln');
+  } finally { TN_WEG(); }
+});
+test('Turnier: gewertet wird nur die gestartete Partie im richtigen Spiel; Unentschieden bleibt offen, danach ist der Nächste dran', () => {
+  try {
+    TN_NEU(['Anna', 'Ben', 'Cem']); const [, , wer] = TN_DRAN();
+    G(`Profil.geraetErgebnis('formklau', [0])`); eq(TN(`a.liste.length`), 0, 'ohne Loslegen'); eq(G(`$('abendMeldung').textContent`), 'Zählt nicht fürs Turnier');
+    G(`Profil.turnierLos()`); eq(G(`Profil.geraetPlaetze().map(x => x.name)`), wer);
+    G(`Profil.geraetErgebnis('rikoschett', [0])`); eq(TN(`a.liste.length`), 0, 'falsches Spiel');
+    G(`Profil.geraetErgebnis('formklau', [], 'Computer')`); eq(TN(`[t.los, t.remis, a.liste[0].text]`), [true, true, 'Computer']);
+    G(`Profil.geraetErgebnis('formklau', [0, 1])`); eq(TN(`t.remis`), true, 'zwei Sieger sind kein Sieger');
+    G(`Profil.geraetErgebnis('formklau', [1])`); eq(TN(`[n(t.plan[0].sieger), t.los, a.punkte[t.plan[0].sieger]]`), [wer[1], false, 1]);
+    ok(G(`$('abendMeldung').textContent`).includes(wer[1])); eq(TN_DRAN()[1], 'rikoschett');
+    G(`Profil.geraetErgebnis('formklau', [0])`); eq(TN(`a.liste.length`), 3, 'Revanche zählt nicht'); eq(G(`Profil.geraetPlaetze().map(x => x.name)`), wer, 'in der Revanche dieselben Namen');
+  } finally { TN_WEG(); }
+});
+test('Turnier: die zwei Besten ins Finale, Siegerehrung nach dem Finale, nicht nach Siegen', () => {
+  try {
+    TN_NEU(ABC.slice(0, 4)); TN_RUNDEN(ABC);
+    eq(TN_DRAN()[0], 'finale'); eq(TN_DRAN()[2].slice().sort(), ['Anna', 'Ben']); TN_SPIEL('Ben');
+    eq(TN(`[t.sieger.map(n), Profil.turnierPartie(t)]`), [['Ben'], null]);
+    eq(TN(`Profil.turnierStand(a).map(x => [x.name, x.rang, x.punkte])`), [['Ben', 1, 2], ['Anna', 2, 3], ['Cem', 3, 1], ['Dana', 4, 0]]);
+  } finally { TN_WEG(); }
+});
+test('Turnier: Gleichstand vor dem Finale: erst direkter Vergleich, sonst Stechen, niemand kommt kampflos weiter', () => {
+  try {
+    // Ben und Cem je 2 Siege, aber nur ein Platz: Ben hat das direkte Duell gewonnen
+    TN_NEU(ABC.slice(0, 5)); TN_RUNDEN({ 'Anna Ben': 'Anna', 'Anna Cem': 'Anna', 'Anna Dana': 'Anna', 'Anna Emil': 'Anna', 'Ben Cem': 'Ben', 'Ben Dana': 'Ben', 'Ben Emil': 'Emil', 'Cem Dana': 'Cem', 'Cem Emil': 'Cem', 'Dana Emil': 'Dana' });
+    eq(TN_DRAN()[0], 'finale'); eq(TN_DRAN()[2].slice().sort(), ['Anna', 'Ben']); G(`renderGeraet()`); ok(G(`$('turnier').textContent`).includes('Ben und Cem hatten gleich viele Siege, der direkte Vergleich spricht für Ben.'));
+    // im Kreis geschlagen: Stechen, der Sieger ist im Finale, der Verlierer muss noch mal ran
+    TN_NEU(ABC.slice(0, 3)); TN_RUNDEN({ 'Anna Ben': 'Anna', 'Ben Cem': 'Ben', 'Anna Cem': 'Cem' });
+    const [art, , [x, y]] = TN_DRAN(), dritter = ABC.slice(0, 3).find(n => n !== x && n !== y); eq(art, 'stechen'); G(`renderGeraet()`); ok(G(`$('turnier').textContent`).includes('wer verliert, spielt noch gegen ' + dritter));
+    TN_SPIEL(x); eq([TN_DRAN()[0], TN_DRAN()[2].slice().sort()], ['stechen', [y, dritter].sort()]);
+    TN_SPIEL(dritter); eq([TN_DRAN()[0], TN_DRAN()[2].slice().sort()], ['finale', [x, dritter].sort()]);
+    // haben sie nicht gegeneinander gespielt (übersprungen), zählt der direkte Vergleich nicht
+    TN_NEU(ABC.slice(0, 3)); G(`for (let i = 0; i < 3; i++) Profil.turnierUeberspringen()`); eq(TN_DRAN()[0], 'stechen');
+    // Losen: jemand kommt weiter, ohne Sieg in der Tabelle
+    G(`Profil.turnierUeberspringen()`); eq(TN(`[t.ko.weiter.length, t.plan[3].los]`), [1, true]);
+    G(`Profil.turnierUeberspringen()`); eq(TN_DRAN()[0], 'finale'); G(`Profil.turnierUeberspringen()`); eq(TN(`[t.sieger.length, Profil.turnierStand(a).map(x => x.rang)]`), [2, [1, 1, 3]], 'ohne Finale teilen sich beide den Sieg');
+  } finally { TN_WEG(); }
+});
+test('Turnier zu zweit: vorbei nach drei Siegen, bei Gleichstand nach fünf Partien eine Entscheidung', () => {
+  try {
+    TN_NEU(['Anna', 'Ben']); TN_RUNDEN(['Ben']);
+    eq(TN(`[t.plan.length, t.sieger.map(n)]`), [3, ['Ben']]);
+    TN_NEU(['Anna', 'Ben']); ['Anna', 'Ben', 'Anna', 'Ben'].forEach(TN_SPIEL); G(`Profil.turnierUeberspringen()`);
+    eq([TN_DRAN()[0], TN_DRAN()[1]], ['finale', 'groessen']); G(`renderGeraet()`); ok(G(`$('turnier').textContent`).includes('Entscheidung')); TN_SPIEL('Anna');
+    eq(TN(`Profil.turnierStand(a).map(x => [x.name, x.rang, x.punkte])`), [['Anna', 1, 3], ['Ben', 2, 2]]);
+  } finally { TN_WEG(); }
+});
+test('Turnier: Leute kommen und gehen in den Runden', () => {
+  try {
+    TN_NEU(ABC.slice(0, 4)); TN_SPIEL(TN_DRAN()[2][0]); const [a, b] = TN(`t.plan[0].wer.map(n)`), rest = ABC.slice(0, 4).filter(x => x !== b);
+    TN_LEUTE(rest); eq(TN(`t.plan.map(p => p.sieger)`), [null, null, null], 'Partien gegen jemanden, der geht, zählen nicht');
+    TN_LEUTE([...rest, 'Neu']); eq(TN(`t.plan.length`), 6); ok(TN(`Profil.turnierStand(a).every(x => x.punkte === 0)`)); eq(TN(`a.punkte[a.leute.find(x => x.name === '${a}').id]`), 1, 'der Abend vergisst den Sieg nicht');
+    // eine gestartete Partie ist weg, wenn einer der beiden geht; sonst bleibt sie dran
+    G(`Profil.turnierLos()`); const vorn = TN_DRAN()[2]; TN_LEUTE([...rest, 'Neu', 'Finn']); eq([TN_DRAN()[2], TN(`t.los`)], [vorn, true]); eq(TN(`t.plan.length`), 10);
+    TN_LEUTE([...rest, 'Neu', 'Finn'].filter(x => x !== vorn[0])); eq(TN(`t.los`), false);
+    // kurz: auch nach Gehen und Kommen spielt jeder zweimal, kein Paar doppelt
+    TN_NEU(ABC, 'kurz'); TN_SPIEL(TN_DRAN()[2][0]);
+    for (const l of [['Anna', 'Cem', 'Dana', 'Emil', 'Finn'], ['Anna', 'Cem', 'Dana', 'Finn', 'Neu', 'Zoe']]) {
+      TN_LEUTE(l); const p = TN(`t.plan.map(p => p.wer.map(n))`); l.forEach(x => eq(p.filter(y => y.includes(x)).length, 2, x)); eq(new Set(p.map(y => y.slice().sort().join())).size, p.length);
+    }
+    // zu zweit übrig: auf drei Siege, das Duell zählt mit; wieder zu dritt: von vorn
+    TN_NEU(ABC.slice(0, 3)); TN_SPIEL(TN_DRAN()[2][0]); const zwei = TN(`t.plan[0].wer.map(n)`);
+    TN_LEUTE(zwei); eq(TN(`[t.art, t.plan.length, t.plan.filter(p => p.sieger).length]`), ['duell', 5, 1]);
+    TN_LEUTE([...zwei, 'Neu']); eq(TN(`[t.art, t.plan.length, t.plan.filter(p => p.sieger).length]`), ['alle', 3, 0]);
+  } finally { TN_WEG(); }
+});
+test('Turnier: wer nach den Runden geht, ändert nichts, außer er spielt noch um den Sieg', () => {
+  try {
+    TN_NEU(ABC.slice(0, 4)); TN_RUNDEN(ABC); TN_LEUTE(['Anna', 'Ben', 'Cem']);
+    eq([TN_DRAN()[0], TN_DRAN()[2].slice().sort()], ['finale', ['Anna', 'Ben']]); eq(TN(`Profil.turnierStand(a)[0].punkte`), 3); G(`renderGeraet()`); eq(G(`document.querySelectorAll('#geraet .plan li').length`), 4, 'Partien mit Dana stehen nicht mehr da');
+    TN_LEUTE(['Ben', 'Cem']); eq([TN_DRAN()[0], TN_DRAN()[2].slice().sort()], ['finale', ['Ben', 'Cem']], 'Cem rückt nach');
+    TN_SPIEL('Cem'); TN_LEUTE(['Ben', 'Neu']); eq(TN(`t`), null, 'ohne den Sieger gibt es kein Turnier mehr');
+  } finally { TN_WEG(); }
+});
+test('Turnier: Laden prüft alles, kaputte Turniere fallen weg, der Abend bleibt', () => {
+  try {
+    const kaputt = f => { TN_NEU(ABC.slice(0, 3)); G(`(() => { const a = JSON.parse(localStorage.getItem('spiele-abend-geraet')), t = a.turnier; ${f}; localStorage.setItem('spiele-abend-geraet', JSON.stringify(a)); })()`); return TN(`[t, a.leute.length]`); };
+    ok(kaputt('')[0], 'heil');
+    for (const f of [`a.turnier = 'x'`, `t.art = 'liga'`, `t.plan = {}`, `t.plan = Array(41).fill(t.plan[0])`, `t.plan[0].spiel = 'hakenschlag'`, `t.plan[0].art = 'x'`, `t.plan[0].wer = [t.plan[0].wer[0]]`, `t.plan[0].wer[1] = t.plan[0].wer[0]`,
+      `t.plan[0].wer[0] = 'zzzzzzzzzzzz'`, `t.plan[0].wer[0] = '<b>'`, `t.plan[0].sieger = 'zzzzzzzzzzzz'`, `t.plan[0].sieger = 1`, `t.plan.push(null)`, `t.sieger = ['zzzzzzzzzzzz']`, `t.sieger = null`, `t.sieger = [t.plan[0].wer[0]]`, `t.plan.forEach(p => { p.sieger = ''; })`,
+      `t.art = 'duell'`, `t.plan[0].art = 'stechen'`, `t.ko = { weiter: [], offen: [], plaetze: 9 }`, `t.ko = { weiter: 'x', offen: [], plaetze: 2 }`]) eq(kaputt(f), [null, 3], f);
+    // gestartet, aber andere Leute auf den Plätzen: nicht gestartet
+    eq(kaputt(`t.los = true; a.sitze = [t.plan[0].wer[0], a.leute.find(x => !t.plan[0].wer.includes(x.id)).id]`)[0].los, false);
+    // ein Abend von früher ohne Turnier läuft weiter wie bisher
+    G(`(() => { const a = JSON.parse(localStorage.getItem('spiele-abend-geraet')); delete a.turnier; localStorage.setItem('spiele-abend-geraet', JSON.stringify(a)); Profil.geraetErgebnis('formklau', [0]); })()`); eq(TN(`[t, a.liste.length]`), [null, 1]);
+  } finally { TN_WEG(); }
+});
+const TN_KNOEPFE = () => G(`[...document.querySelectorAll('#turnier button')].map(b => b.textContent)`), TN_TITEL = () => G(`$('turnierTitel').textContent`);
+test('Turnier im Startmenü: Freies Spielen ist vorgewählt, ab fünf Leuten gibt es die Kurzfassung', () => {
+  try {
+    G(`Profil.geraetEnde(); lobby = null; renderGeraet()`); GERAET_KNOPF('Starten');
+    eq(G(`document.querySelector('#geraet input[name=abendArt]:checked').value`), 'frei'); eq(G(`document.querySelectorAll('#geraet input[name=abendLang]').length`), 0);
+    G(`document.querySelector('#geraet input[value=turnier]').click()`); ok(G(`$('geraet').textContent`).includes('zuerst drei Partien')); eq(G(`document.querySelector('#geraet button[type=submit]').textContent`), 'Turnier starten');
+    for (let i = 0; i < 3; i++) GERAET_KNOPF('Person dazu');
+    eq(G(`[...document.querySelectorAll('#geraet .art label')].map(l => l.textContent)`), ['Freies Spielen', 'Turnier', 'Alle 10 Partien', 'Kurz, 5 Partien']);
+    G(`document.querySelector('#geraet input[value=kurz]').click()`); GERAET_NAMEN(ABC.slice(0, 5));
+    eq(TN(`[t.art, t.plan.length]`), ['kurz', 5]); ok(G(`!$('turnier').hidden && document.activeElement.textContent === 'Loslegen'`)); eq(G(`document.querySelectorAll('#geraet .plan li').length`), 5); eq(G(`document.querySelectorAll('#geraet select').length`), 0);
+    // noch nichts gespielt: Länge lässt sich noch ändern, danach nicht mehr
+    GERAET_KNOPF('Leute ändern'); G(`document.querySelector('#geraet input[value=alle]').click(); document.querySelector('#geraet form').requestSubmit()`); eq(TN(`[t.art, t.plan.length]`), ['alle', 10]);
+    // läuft schon die erste Partie, bleibt der Plan beim Umbenennen stehen
+    const dran = TN_DRAN()[2]; G(`Profil.turnierLos(); renderGeraet()`); GERAET_KNOPF('Leute ändern'); G(`document.querySelector('#geraet form').requestSubmit()`); eq([TN_DRAN()[2], TN(`t.los`)], [dran, true]);
+    TN_SPIEL(TN_DRAN()[2][0]); G(`renderGeraet()`); GERAET_KNOPF('Leute ändern'); eq(G(`document.querySelectorAll('#geraet .art input').length`), 0); G(`document.querySelector('#geraet form').requestSubmit()`); eq(TN(`t.plan.filter(p => p.sieger).length`), 1);
+    // freies Spielen bleibt, wie es war
+    TN_WEG(); GERAET_KNOPF('Starten'); GERAET_NAMEN(['Anna', 'Ben']); eq(TN(`t`), null); ok(G(`$('turnier').hidden`));
+  } finally { TN_WEG(); }
+});
+test('Turnier im Startmenü: Karte zur Partie, Wiederholen, Überspringen, Losen; nichts davon in einer Lobby', () => {
+  try {
+    TN_NEU(ABC.slice(0, 3)); eq(TN_TITEL(), 'Als Nächstes: Formklau'); eq(TN_KNOEPFE(), ['Loslegen']); eq(G(`[...document.querySelectorAll('#turnier .tn-paar b')].map(b => b.textContent)`), TN_DRAN()[2]);
+    G(`turnierMit('rikoschett')`); eq(TN(`t.los`), false, 'anderes Spiel'); G(`turnierMit('formklau'); renderGeraet()`); eq(TN_TITEL(), 'Noch offen: Formklau'); eq(TN_KNOEPFE(), ['Wiederholen', 'Überspringen']);
+    G(`Profil.geraetErgebnis('formklau', []); renderGeraet()`); eq(TN_TITEL(), 'Kein Sieger: Formklau');
+    G(`document.querySelectorAll('#turnier button')[1].click()`); eq(TN_TITEL(), 'Als Nächstes: Rikoschett'); ok(G(`document.activeElement.textContent === 'Loslegen'`)); ok(G(`$('geraet').textContent`).includes('übersprungen'));
+    G(`Profil.turnierUeberspringen(); Profil.turnierUeberspringen(); Profil.turnierLos(); renderGeraet()`); eq(TN_KNOEPFE(), ['Wiederholen', 'Losen']);
+    GERAET_KNOPF('Leute ändern'); eq(G(`[...document.querySelectorAll('#geraet form .zettel-knoepfe button')].map(b => b.textContent)`), ['Speichern', 'Abbrechen'], 'nach den Runden kommt niemand dazu'); GERAET_KNOPF('Abbrechen');
+    G(`lobby = newLobby('host', 'ABCDE', null); renderGeraet()`); ok(G(`$('turnier').hidden`)); G(`lobby = null; renderGeraet()`); ok(G(`!$('turnier').hidden`));
+    // pausierter Abend: erst „Weiterspielen“, eine Karte startet ihn nicht nebenbei
+    G(`(() => { const a = JSON.parse(localStorage.getItem('spiele-abend-geraet')); a.zuletzt -= 13 * 3600e3; a.turnier.los = false; localStorage.setItem('spiele-abend-geraet', JSON.stringify(a)); renderGeraet(); turnierMit(Profil.turnierPartie(a.turnier).spiel); })()`);
+    eq(TN_KNOEPFE(), ['Weiterspielen']); eq(TN(`t.los`), false); G(`document.querySelector('#turnier button').click()`); eq(TN_KNOEPFE(), ['Loslegen']);
+  } finally { G(`lobby = null`); TN_WEG(); }
+});
+test('Turnier: im Spiel ist „Zu zweit“ vorgewählt, Rikoschett ohne Computer und Teams, der Rest der Wahl bleibt', () => {
+  try {
+    TN_NEU(ABC.slice(0, 3)); G(`localStorage.setItem('rikoschett-wahl', JSON.stringify({ modeKey: 'hunt', mapKind: 'zufall', target: 20, tankCount: 6, teamMode: true, aiLevel: 2 })); turnierMit('formklau')`); eq(G(`localStorage.getItem('formklau-wer')`), '2p');
+    G(`Profil.turnierUeberspringen(); turnierMit('rikoschett')`); eq(G(`JSON.parse(localStorage.getItem('rikoschett-wahl'))`), { modeKey: 'hunt', mapKind: 'zufall', target: 20, tankCount: 2, teamMode: false, aiLevel: 2 });
+    G(`localStorage.setItem('rikoschett-wahl', JSON.stringify({ modeKey: 'royale', target: 3, tankCount: 12 })); turnierMit('rikoschett')`); eq(G(`JSON.parse(localStorage.getItem('rikoschett-wahl'))`), { modeKey: 'classic', tankCount: 2, teamMode: false });
+    G(`Profil.turnierUeberspringen(); turnierMit('groessen')`); eq(G(`localStorage.getItem('groessen-mode')`), '2');
+  } finally { TN_WEG(); }
+});
+test('Turnier: Siegerehrung kommt von selbst, bis sie geschlossen wurde; danach frei weiterspielen mit allen Siegen', async () => {
+  const warte = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    TN_NEU(ABC.slice(0, 4)); TN_RUNDEN(ABC); TN_SPIEL('Ben'); G(`renderGeraet()`); await warte(80);
+    ok(G(`!$('ehrung').hidden`)); eq(G(`$('ehrungTitel').textContent`), 'Ben gewinnt das Turnier'); eq(G(`document.querySelector('#ehrung .a-sub').textContent`), 'Im Finale gegen Anna, nach 7 Partien.');
+    eq(G(`[...document.querySelectorAll('#ehrung .podest > div')].map(d => d.querySelector('b').textContent + ' ' + d.querySelector('small').textContent)`), ['Anna Finale', 'Ben Turniersieg', 'Cem 1 Sieg']);
+    eq(TN(`t.geehrt`), false, 'Neuladen zeigt sie noch einmal'); G(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    eq(TN(`t.geehrt`), true); await warte(80); ok(G(`$('ehrung').hidden`)); eq(TN_TITEL(), 'Ben gewinnt das Turnier'); eq(TN_KNOEPFE(), ['Siegerehrung', 'Frei weiterspielen']);
+    GERAET_KNOPF('Abend beenden'); eq(G(`$('ehrungTitel').textContent`), 'Ben gewinnt das Turnier'); EHRUNG_KNOPF('Frei weiterspielen');
+    eq(TN(`t`), null); ok(G(`$('turnier').hidden`)); eq(GERAET_STAND(), ['Anna 3', 'Ben 3', 'Cem 1', 'Dana 0']);
+    TN_NEU(['Anna', 'Ben']); ['Anna', 'Ben', 'Anna', 'Anna'].forEach(TN_SPIEL); G(`renderGeraet()`); await warte(80); eq(G(`document.querySelector('#ehrung .a-sub').textContent`), '3 zu 1 gegen Ben.');
+    EHRUNG_KNOPF('Abend beenden'); eq(G(`Profil.geraetLaden()`), null); ok(G(`$('turnier').hidden && $('geraet').textContent.includes('Starten')`));
+  } finally { TN_WEG(); }
 });

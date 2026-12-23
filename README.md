@@ -27,6 +27,8 @@ Nur per Link, nicht im Startmenü:
 ## Online und Spieleabend
 Im Startmenü „Lobby erstellen“ und den Code oder Link an Freunde schicken; dort wird abgestimmt, was gespielt wird, und nach jeder Partie geht es zurück in die Lobby. Die Verbindung läuft per WebRTC (PeerJS) direkt zwischen den Browsern, online gilt, was der Gastgeber eingestellt hat. Profil, Farben und Abend-Wertung: [docs/spieleabend.md](docs/spieleabend.md).
 
+Zu mehreren an einem Gerät: Im Startmenü unter „Heute Abend“ einen Spielabend für zwei bis sechs Leute starten, frei oder als Turnier mit Spielplan, Finale und Siegerehrung.
+
 ## Demo-Modus
 Neues kommt zuerst hinter `?demo` (oder den Demo-Schalter im Spiel); ohne Demo bleibt alles, wie es war. Was gerade in der Demo steckt, steht bei den einzelnen Spielen.
 
