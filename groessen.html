@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover">
 <title>Größen schätzen</title>
-<meta name="description" content="Eins steht im echten Maßstab da, das andere ziehst du auf seine wahre Größe. Allein oder zu zweit.">
+<meta name="description" content="Eins steht im echten Maßstab da, das andere ziehst du auf seine wahre Größe. Allein, zu viert an einem Gerät, gegen den Computer oder online.">
 <script src="thema.js"></script>
 <link rel="stylesheet" href="schriften/schriften.css">
 <script>
@@ -93,6 +93,24 @@
   #raenge .jetzt .g-rang{font-weight:600}
   #raenge .a-wert{font-size:15px;letter-spacing:-.24px}
   .g-haken{display:grid;place-items:center;flex:none;width:20px;margin-left:-4px;color:var(--a-blau)}
+
+  /* ---------- Runde am Tisch: Plätze links, Stärke des Computers rechts ---------- */
+  .g-tisch > div > .a-kopf{margin-top:28px}
+  .g-tisch .a-zeile > :last-child{margin-left:auto}
+  .g-platz{display:flex;align-items:center;gap:10px;min-width:0}
+  .g-platz .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .g-platz .fig{display:grid;place-items:center;flex:none;width:24px;height:24px}
+  .g-platz .punkt{width:12px;height:12px;border-radius:50%;background:var(--pc)}
+  .g-tisch .a-segmente.breit{flex:1}
+  .g-tisch .a-segmente.breit label{flex:1 1 auto}   /* „Pi mal Daumen“ braucht mehr Platz als die anderen */
+
+  /* Gib das Gerät an …: deckt die Bühne zu, damit niemand sieht, was der Nächste schätzt (Leiste oben bleibt frei) */
+  .uebergabe{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:max(72px,env(safe-area-inset-top)) 24px 24px;background:var(--a-bg)}
+  .uebergabe > div{text-align:center;width:min(420px,100%);padding:28px 24px 24px;border-radius:var(--a-r-gruppe);background:var(--a-flaeche);box-shadow:var(--a-karte-schatten)}
+  .uebergabe p{margin:0 0 6px;font:700 28px/34px var(--a-schrift);letter-spacing:.36px;text-wrap:balance;overflow-wrap:anywhere}
+  .uebergabe p b{color:var(--c)}
+  .uebergabe small{display:block;margin-bottom:22px;font:400 15px/20px var(--a-schrift);letter-spacing:-.24px;color:var(--a-label2)}
+  .uebergabe .a-knopf{width:100%}
 
   /* ---------- Online zu zweit ---------- */
   .on-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -226,6 +244,8 @@
   td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   th:last-child,td:last-child{padding-right:0}
   td.c1{color:var(--p1)} td.c2{color:var(--p2)} td.c3{color:var(--p3)} td.c4{color:var(--p4)}
+  .kopf .fig,.sub.auch{display:none}
+  .kopf .punkt{width:10px;height:10px;border-radius:50%;background:var(--pc)}
   td .sub{color:var(--a-label2);font-size:13px;line-height:18px;letter-spacing:-.08px}
   tfoot td{font-weight:600;padding-bottom:12px}
   .g-ende .actions{margin-top:24px}
@@ -293,11 +313,33 @@
     html:not(.a-touch-aktiv) #revealUi .lines:has(li:nth-child(3)) .verdict{font-size:17px;line-height:22px;letter-spacing:-.43px}
     .a-touch-aktiv #revealUi.a-sheet{padding-top:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
   }
+  @media (min-width:901px) and (min-height:501px){
+    /* Tablet quer: ab drei Schätzungen wächst das Sheet auch mit dem Finger nach oben */
+    .a-touch-aktiv #revealUi.a-sheet:has(.lines li:nth-child(3)){inset:auto 0 0;min-height:114px;max-height:50vh;gap:12px 20px}
+    .a-touch-aktiv #revealUi .lines:has(li:nth-child(3)){gap:4px 24px}
+    .a-touch-aktiv #revealUi .lines:has(li:nth-child(3)) .verdict{font-size:17px;line-height:22px;letter-spacing:-.43px}
+  }
   @media (max-width:900px) and (orientation:portrait){
     /* statt fester Höhe: was Aufgabe und Knöpfe übrig lassen, höchstens quadratisch */
     .a-touch-aktiv #play .stage{flex:1 1 0;height:auto;min-height:210px;max-height:min(100vw,680px)}
   }
+  @media (max-width:480px){
+    /* ab drei Spielern ist für Namen kein Platz: oben und über der Tabelle steht die Figur (oder der Punkt) in der Farbe,
+       das richtige Maß rückt in der Tabelle unter den Namen des Dings */
+    .score:has(> :nth-child(3)) .n{display:none}
+    .viele .kopf .fig{display:inline-grid;place-items:center;height:18px;vertical-align:top}
+    .viele .kopf .n{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .viele .richtig{display:none}
+    .viele .sub.auch{display:inline}
+    .viele td,.viele th{padding-right:6px}
+    .viele td.num{font-size:13px;line-height:18px;letter-spacing:-.08px}
+    .viele td:first-child{hyphens:auto;overflow-wrap:anywhere}
+  }
   @media (max-width:380px){
+    .g-tisch .a-zeile,.g-platz{gap:6px}
+    .g-platz{font-size:14px;letter-spacing:-.24px}
+    .g-tisch .a-segmente.breit span{padding:0 5px;font-size:12px}
+    .g-tisch .a-segmente:not(.breit) span{padding:0 5px}   /* sonst bleiben vom Namen zwei Buchstaben */
     .a-touch-aktiv .task{font-size:17px;line-height:22px;letter-spacing:-.43px;margin-bottom:10px}
     .a-touch-aktiv #lock{font-size:15px;line-height:18px;white-space:normal}   /* „Festlegen, dann weitergeben“ in zwei Zeilen */
     .a-touch-aktiv .score .n{display:none}   /* Farbe oder Figur sagt, wessen Punkte es sind */
@@ -329,6 +371,14 @@
     .a-touch-aktiv #revealUi .lines .who{grid-column:1/3}
     .a-touch-aktiv #revealUi .lines .how-far{grid-column:1/-1;grid-row:3}
     .a-touch-aktiv #revealUi .lines .abw{margin:4px 0 6px}
+    /* ab drei Schätzungen ohne das Urteil: So stehen alle vier ohne Scrollen da */
+    .a-touch-aktiv #revealUi.a-sheet:has(.lines li:nth-child(3)){padding-top:52px}
+    .a-touch-aktiv #revealUi .lines:has(li:nth-child(3)) .verdict{display:none}
+    .a-touch-aktiv #revealUi .lines:has(li:nth-child(3)) li{padding:2px 0 1px}
+    .a-touch-aktiv #revealUi .lines:has(li:nth-child(3)) :is(.who,.how-far,.pts){font-size:13px;line-height:17px;letter-spacing:-.08px}
+    .a-touch-aktiv #revealUi .lines:has(li:nth-child(3)) .how-far{grid-row:2}
+    .a-touch-aktiv #revealUi .lines:has(li:nth-child(3)) .zusatz{display:none}   /* „(mit Quadriga)“ steht noch unten beim echten Maß */
+    .a-touch-aktiv #revealUi .lines:has(li:nth-child(3)) .abw{margin:3px 0 5px}
     .a-touch-aktiv #end{padding-top:max(12px,env(safe-area-inset-top))}
   }
 </style>
@@ -350,8 +400,54 @@
     <h3 class="plan-step"><i>1</i>Wer spielt?</h3>
     <div class="pick" role="radiogroup" aria-label="Spieler">
       <label><input type="radio" name="mode" value="1" checked><span>Allein</span></label>
-      <label><input type="radio" name="mode" value="2"><span>Zu zweit</span></label>
+      <label><input type="radio" name="mode" value="2"><span>Runde am Tisch</span></label>
       <label><input type="radio" name="mode" value="online"><span>Online</span></label>
+    </div>
+    <div class="g-spalten g-tisch" id="tisch" hidden>
+      <div>
+        <h3 class="a-kopf">Am Tisch</h3>
+        <ul class="a-liste">
+          <li class="a-zeile"><span>Plätze</span>
+            <div class="a-segmente" role="radiogroup" aria-label="Plätze">
+              <label><input type="radio" name="plaetze" value="2" checked><span>2</span></label>
+              <label><input type="radio" name="plaetze" value="3"><span>3</span></label>
+              <label><input type="radio" name="plaetze" value="4"><span>4</span></label>
+            </div></li>
+          <li class="a-zeile" data-platz="0"><span class="g-platz"></span>
+            <div class="a-segmente" role="radiogroup" aria-label="Platz 1">
+              <label><input type="radio" name="platz0" value="mensch" checked><span>Mensch</span></label>
+              <label><input type="radio" name="platz0" value="computer"><span>Computer</span></label>
+            </div></li>
+          <li class="a-zeile" data-platz="1"><span class="g-platz"></span>
+            <div class="a-segmente" role="radiogroup" aria-label="Platz 2">
+              <label><input type="radio" name="platz1" value="mensch" checked><span>Mensch</span></label>
+              <label><input type="radio" name="platz1" value="computer"><span>Computer</span></label>
+            </div></li>
+          <li class="a-zeile" data-platz="2" hidden><span class="g-platz"></span>
+            <div class="a-segmente" role="radiogroup" aria-label="Platz 3">
+              <label><input type="radio" name="platz2" value="mensch" checked><span>Mensch</span></label>
+              <label><input type="radio" name="platz2" value="computer"><span>Computer</span></label>
+            </div></li>
+          <li class="a-zeile" data-platz="3" hidden><span class="g-platz"></span>
+            <div class="a-segmente" role="radiogroup" aria-label="Platz 4">
+              <label><input type="radio" name="platz3" value="mensch" checked><span>Mensch</span></label>
+              <label><input type="radio" name="platz3" value="computer"><span>Computer</span></label>
+            </div></li>
+        </ul>
+        <p class="a-kopf-fuss" id="tischHinweis" hidden></p>
+      </div>
+      <div>
+        <h3 class="a-kopf">Wie gut schätzt der Computer?</h3>
+        <ul class="a-liste">
+          <li class="a-zeile">
+            <div class="a-segmente breit" role="radiogroup" aria-label="Wie gut schätzt der Computer?">
+              <label><input type="radio" name="stufe" value="daumen"><span>Pi mal Daumen</span></label>
+              <label><input type="radio" name="stufe" value="augenmass" checked><span>Augenmaß</span></label>
+              <label><input type="radio" name="stufe" value="zollstock"><span>Zollstock</span></label>
+            </div></li>
+        </ul>
+        <p class="a-kopf-fuss" id="stufeHinweis"></p>
+      </div>
     </div>
     <div class="online" id="online" hidden>
       <h3 class="a-kopf">Online</h3>
@@ -386,10 +482,10 @@
       <div>
         <h3 class="a-kopf">So geht’s</h3>
         <ul class="how a-liste">
-          <li class="a-zeile" data-sym="runden">8 Runden: Menschen, Tiere, Bauwerke, Fahrzeuge und Kleinkram.</li>
+          <li class="a-zeile" data-sym="runden"><span id="howRunden"></span></li>
           <li class="a-zeile" data-sym="ziehen">Beide Dinge lassen sich frei verschieben, auch übereinander. Am runden Griff ziehst du die Größe.</li>
           <li class="a-zeile" data-sym="punkte">Genau getroffen gibt 100 Punkte, wer dreimal so groß oder klein zieht, bekommt keine.</li>
-          <li class="a-zeile" data-sym="zwei" id="howTwo" hidden>Zu zweit zieht ihr nacheinander. Wer nicht dran ist, schaut weg.</li>
+          <li class="a-zeile" data-sym="zwei" id="howTisch" hidden><span id="howTischText"></span></li>
           <li class="a-zeile" data-sym="online" id="howOnline" hidden>Online schätzt ihr gleichzeitig, jeder auf seinem Gerät. Aufgedeckt wird, wenn beide festgelegt haben.</li>
         </ul>
       </div>
@@ -434,6 +530,12 @@
     </div>
   </section>
 
+  <!-- Runde am Tisch: Gerät weitergeben -->
+  <div class="uebergabe" id="uebergabe" role="dialog" aria-modal="true" aria-labelledby="uebergabeText" hidden>
+    <div><p id="uebergabeText"></p><small>Alle anderen schauen weg.</small>
+    <button class="a-knopf" id="bereit" type="button">Bereit<kbd class="hide-sm">Enter</kbd></button></div>
+  </div>
+
   <!-- Ende -->
   <section id="end" hidden>
     <div class="a-abdunkeln" aria-hidden="true"></div>
@@ -462,7 +564,8 @@
 // Die Dinge (Name, echtes Maß, Silhouette) stehen in groessen-dinge.js
 const ITEMS = window.GROESSEN_DINGE;
 
-const ROUNDS = 8;
+const ROUNDS = 8;                // allein, online und zu zweit am Tisch
+const ROUNDS_TISCH = 5;          // zu dritt und zu viert am Tisch: alle warten aufeinander
 const ZERO_AT = 3;               // so viel-mal daneben gibt 0 Punkte
 // Bühne in viewBox-Einheiten: die Höhe ist fest, die Breite folgt der Form der Bühne im Fenster,
 // damit die ganze Fläche genutzt wird (breiter Bildschirm = mehr Platz nebeneinander)
@@ -479,6 +582,13 @@ const PLAYERS = [
   { name: 'Spieler 3', short: '3', c: 'var(--p3)', cs: 'var(--p3-soft)', cls: 'c3' },
   { name: 'Spieler 4', short: '4', c: 'var(--p4)', cs: 'var(--p4-soft)', cls: 'c4' },
 ];
+// Computer am Tisch: Er schätzt die echte Größe mal einen Zufallsfaktor. streu = Streuung des Fehlers (natürlicher
+// Logarithmus, damit zu groß und zu klein gleich oft vorkommen)
+const STUFEN = {
+  daumen: { streu: 0.6, text: 'Liegt oft weit daneben.' },
+  augenmass: { streu: 0.3, text: 'Liegt meist im richtigen Bereich.' },
+  zollstock: { streu: 0.1, text: 'Liegt fast immer nah dran.' },
+};
 const SOLO = { name: 'Du', short: 'Du', c: 'var(--p2)', cs: 'var(--p2-soft)', cls: 'c2' };
 
 // ---------- Demo: Profil (profil.js) – Name und Farbe je Platz ----------
@@ -487,7 +597,7 @@ let DEMO = new URLSearchParams(location.search).has('demo');
 // Demo, einheitlich: Leertaste startet (wie in den anderen Spielen), Auswahl nur per Klick
 const UI_NEU = document.documentElement.classList.contains('ui-neu');
 if (UI_NEU) {
-  document.querySelectorAll('#go kbd, #again kbd').forEach(k => { k.textContent = 'Leertaste'; });
+  document.querySelectorAll('#go kbd, #again kbd, #bereit kbd').forEach(k => { k.textContent = 'Leertaste'; });
   document.querySelector('#again').firstChild.textContent = 'Noch mal';
 }
 {
@@ -495,7 +605,7 @@ if (UI_NEU) {
   // mit Symbolen in farbigen Quadraten (wie in den Einstellungen), Los schwebt unten rechts
   const WER = {
     '1': ['Allein', '8 Runden, nur du', 'person'],
-    '2': ['Zu zweit', 'nacheinander an einem Gerät', 'personen'],
+    '2': ['Runde am Tisch', '2 bis 4, auch mit Computer', 'personen'],
     online: ['Online', 'jeder an seinem Gerät', 'globus'],
   };
   document.querySelectorAll('#start .pick label').forEach(l => {
@@ -536,15 +646,23 @@ function profilFarben(farben) {
   }
 }
 new MutationObserver(() => profilFarben(pfFarben)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-// Namen und Farben für den Modus: allein Profilfarbe (über --p2), zu zweit Platz 1 = Profil, online vom Gastgeber
+// Runde am Tisch: der erste Mensch ist das Profil, die anderen bekommen freie Farben. Zwei Menschen sind im Spielabend
+// an einem Gerät die beiden, die dort gegeneinander gewählt sind (nur diese Partien zählen für den Abend)
+function profilTisch(s) {
+  if (!PF) return null;
+  const abend = zweiMenschen(s) && PF.geraetPlaetze(), p = PF.laden();
+  if (abend || !p) return abend || null;
+  const ich = s.findIndex(x => x.mensch), allein = s.filter(x => x.mensch).length === 1;   // einziger Mensch: bleibt „Du“
+  const f = PF.verteilen(s.map((_, i) => i === ich ? p.farbe : null), FARB_REIHE);
+  return s.map((_, i) => ({ id: i === ich ? p.id : null, name: i === ich && !allein ? p.name : null, farbe: f[i] }));
+}
+// Namen und Farben für den Modus: allein Profilfarbe (über --p2), am Tisch siehe profilTisch, online vom Gastgeber
 function profilAnwenden() {
   const p = PF ? PF.laden() : null;
   if (!PF) pfPlaetze = null;
   else if (mode === 'online') pfPlaetze = net && net.pf || null;
-  else if (mode !== 1 && PF.geraetPlaetze()) pfPlaetze = PF.geraetPlaetze();   // Spielabend an einem Gerät
-  else if (!p) pfPlaetze = null;
-  else if (mode === 1) pfPlaetze = [null, { id: p.id, name: null, farbe: p.farbe }];
-  else { const f = PF.verteilen([p.farbe, null], FARB_REIHE); pfPlaetze = [{ id: p.id, name: p.name, farbe: f[0] }, { id: null, name: null, farbe: f[1] }]; }
+  else if (mode === 2) pfPlaetze = profilTisch(sitze);
+  else pfPlaetze = p ? [null, { id: p.id, name: null, farbe: p.farbe }] : null;
   profilFarben(pfPlaetze ? pfPlaetze.map(x => x && x.farbe) : []);
 }
 // Gastgeber: Wünsche (eigener Sitz aus der Lobby, Profile der Mitspieler) auf verschiedene Farben verteilen
@@ -632,26 +750,61 @@ function howFar(guess, truth) {
 })();
 
 // ---------- Zustand ----------
-let mode = 1, deck = [], round = 0, totals = [0, 0], history = [];
+let mode = 1, deck = [], round = 0, runden = ROUNDS, totals = [0, 0], history = [];   // mode: 1 allein, 2 Runde am Tisch, 'online'
 let cur = null;   // { ref, tar, P, ax, kTrue, kMin, kMax, kStart, order, step, guesses, phase }
 let k = 1;        // aktueller Maßstab der rechten Silhouette (Pixel pro Pfad-Einheit)
 let pos = null;   // { ref:{x,y}, tar:{x,y} }: linke Unterkante der beiden Silhouetten, frei verschiebbar
 let drag = null;  // laufendes Ziehen: verschieben (ref/tar) oder Größe (size)
 
+// ---------- Runde am Tisch ----------
+// tisch: die Wahl im Menü (gespeichert), sitze: wer in der laufenden Partie sitzt [{ mensch, name, short }]
+const TISCH_MAX = 4;
+function tischPruefen(t) {
+  t = t && typeof t === 'object' ? t : {};
+  const n = [2, 3, 4].includes(t.n) ? t.n : 2, a = Array.isArray(t.art) ? t.art : [];
+  const art = Array.from({ length: TISCH_MAX }, (_, i) => a[i] === 'computer' ? 'computer' : 'mensch');
+  if (!art.slice(0, n).includes('mensch')) art[0] = 'mensch';   // mindestens ein Mensch
+  return { n, art, stufe: Object.hasOwn(STUFEN, t.stufe) ? t.stufe : 'augenmass' };
+}
+function sitzeBauen(t) {
+  const art = t.art.slice(0, t.n), menschen = art.filter(a => a === 'mensch').length, viele = t.n - menschen > 1;
+  let c = 0;
+  return art.map((a, i) => {
+    if (a === 'mensch') return menschen === 1 ? { mensch: true, name: 'Du', short: 'Du' } : { mensch: true, name: PLAYERS[i].name, short: PLAYERS[i].short };
+    c++;
+    return { mensch: false, name: viele ? 'Computer ' + c : 'Computer', short: viele ? 'C' + c : 'C' };
+  });
+}
+const zweiMenschen = s => s.length === 2 && s.every(x => x.mensch);
+const rundenAm = t => t.n > 2 ? ROUNDS_TISCH : ROUNDS;
+let tisch = tischPruefen(null), sitze = sitzeBauen(tisch);
+// der einzige Mensch am Tisch (heißt „Du“), sonst -1
+const einzelner = () => { const m = sitze.flatMap((x, i) => x.mensch ? [i] : []); return m.length === 1 ? m[0] : -1; };
+// Zufallsfaktor zur echten Größe (Normalverteilung nach Box und Muller)
+const computerFaktor = (stufe, zufall = Math.random) => Math.exp(STUFEN[stufe].streu * Math.sqrt(-2 * Math.log(1 - zufall())) * Math.cos(2 * Math.PI * zufall()));
+// Schätzung als Maßstab in der laufenden Runde. Größer als die Bühne kann auch ein Mensch nicht ziehen: dann ebenso weit zu klein
+function computerK() {
+  const f = computerFaktor(tisch.stufe), kk = cur.kTrue * (cur.kTrue * f > cur.kMax ? 1 / f : f);
+  return Math.max(cur.kMin, kk);
+}
+
 // online: Spieler 0 ist der Gastgeber, dann die anderen; die Namen aus Sicht des eigenen Geräts
 const whoHeute = p => mode === 1 ? SOLO
   : mode === 'online' ? { ...PLAYERS[p], name: p === net.me ? 'Du' : net.n > 2 ? 'Spieler ' + (p + 1) : 'Dein Freund', short: p === net.me ? 'Du' : net.n > 2 ? String(p + 1) : 'F' }
-  : PLAYERS[p];
+  : { ...PLAYERS[p], ...sitze[p] };
 // mit Profil: Profilname statt „Spieler 1“/„Dein Freund“; man selbst bleibt online „Du“
 const who = p => {
   const w = whoHeute(p), z = pfPlaetze && pfPlaetze[p];
   return z && z.name && mode !== 1 && !(mode === 'online' && p === net.me) ? { ...w, name: z.name } : w;
 };
+// Plätze in der Reihenfolge, in der Punktestand, Auflösung und Tabelle sie zeigen
+const spalten = () => mode === 1 ? [0] : mode === 'online' ? onlineCols() : sitze.map((_, i) => i);
 const guessMeters = kk => cur.tar.size * kk / cur.kTrue;
 
 function show(id) {
   const neu = $(id).hidden;
   for (const s of ['start', 'play', 'end']) $(s).hidden = s !== id;
+  $('uebergabe').hidden = true;
   $('play').inert = id === 'end';   // hinter dem Sheet vom Ende bleibt die letzte Runde zu sehen, aber nicht bedienbar
   if (enth && id !== 'play') { enth.t0 = -1e9; enthBild(performance.now()); }   // laufende Auflösung sofort fertig: sie bleibt hinter dem Endblatt zu sehen
   if (id !== 'play') { enth = null; geistWeg(); }
@@ -708,12 +861,12 @@ function shuffle(a) {
 }
 
 // Paare, die gut nebeneinander passen: das Größere ist 1,25- bis 10-mal so groß wie das Kleinere
-function buildDeck() {
+function buildDeck(n = ROUNDS) {
   const out = [];
   for (const tar of shuffle(ITEMS.slice())) {
     const refs = ITEMS.filter(r => r !== tar && (q => q >= 1.25 && q <= 10)(Math.max(r.big, tar.big) / Math.min(r.big, tar.big)));
     if (refs.length) out.push([refs[Math.floor(Math.random() * refs.length)], tar]);
-    if (out.length === ROUNDS) break;
+    if (out.length === n) break;
   }
   return out;
 }
@@ -724,8 +877,10 @@ function startGame() {
   stopOnline();
   mode = +v;
   try { localStorage.setItem('groessen-mode', mode); } catch (e) {}
-  deck = buildDeck();
-  round = 0; totals = [0, 0]; history = [];
+  if (mode === 2) sitze = sitzeBauen(tisch);
+  runden = mode === 2 ? rundenAm(tisch) : ROUNDS;
+  deck = buildDeck(runden);
+  round = 0; totals = mode === 2 ? sitze.map(() => 0) : [0, 0]; history = [];
   profilAnwenden();
   show('play');
   startRound();
@@ -749,11 +904,11 @@ function startRound() {
   const sf = mode === 'online' ? onlineParams[round].sf : (Math.random() < 0.5 ? rand(0.4, 0.7) : rand(1.35, 1.7));
   const kStart = Math.min(kMax, kTrue * sf);
   cur = { ref, tar, P, ax, kTrue, kMin, kMax, kStart,
-    order: mode === 1 ? [0] : mode === 'online' ? [net.me] : (round % 2 ? [1, 0] : [0, 1]),
+    order: mode === 1 ? [0] : mode === 'online' ? [net.me] : amZug(),
     step: 0, guesses: [null, null, null, null], phase: 'guess' };
   k = kStart;
   resetPos();
-  $('round').textContent = 'Runde ' + (round + 1) + ' von ' + ROUNDS;
+  $('round').textContent = 'Runde ' + (round + 1) + ' von ' + runden;
   $('guessUi').hidden = false; $('revealUi').hidden = true;
   $('stage').classList.remove('done');
   render();
@@ -761,6 +916,8 @@ function startRound() {
   $('stage').focus({ preventScroll: true });
 }
 
+// Am Tisch schätzen die Menschen reihum, jede zweite Runde rückwärts: So fängt an, wer das Gerät gerade hat
+const amZug = () => { const m = spalten().filter(i => sitze[i].mensch); return round % 2 ? m.reverse() : m; };
 const currentPlayer = () => cur.order[cur.step];
 const refK = () => cur.P * cur.ref.mpu;
 // Ausgangsstellung: beide auf dem Boden, Vergleichsding links
@@ -874,7 +1031,22 @@ function enthBild(t) {
 // Schildchen mit dem Maß über der Mitte des Dings
 function pillenOrt(kk) {
   const { tar, ax } = cur, gross = teile.gross;
-  return `translate(${Math.min(ax + tar.bb.w * kk / 2, VB.w - 90 * gross)} ${Math.max(VB.ground - tar.bb.h * kk - 14, 22 * gross)}) scale(${gross})`;
+  return `translate(${Math.min(ax + tar.bb.w * kk / 2, VB.w - 90 * gross) - teile.pilleLinks} ${Math.max(VB.ground - tar.bb.h * kk - 14, 22 * gross)}) scale(${gross})`;
+}
+
+// Namensschilder an der oberen rechten Ecke jeder Schätzung; liegen zwei fast gleich, rückt das größere schräg nach außen
+function namenOrte(gross) {
+  const { tar, ax } = cur, orte = {}, ab = 21 * gross;
+  let vor = null;
+  for (const p of cur.order.slice().sort((a, b) => cur.guesses[a] - cur.guesses[b])) {
+    const o = { x: ax + tar.bb.w * cur.guesses[p], y: VB.ground - tar.bb.h * cur.guesses[p] };
+    if (Object.values(orte).some(v => Math.hypot(o.x - v.x, o.y - v.y) < ab)) {
+      const rand = vor.x + ab * 0.8 > VB.w - 11 * gross;   // rechts kein Platz mehr: gerade nach oben
+      o.x = vor.x + (rand ? 0 : ab * 0.8); o.y = vor.y - (rand ? ab : ab * 0.6);
+    }
+    orte[p] = vor = o;
+  }
+  return orte;
 }
 
 function render() {
@@ -886,8 +1058,8 @@ function render() {
   // Aufgabe und wer dran ist
   $('task').innerHTML = `<span class="ref">${ref.name}</span> in echter Größe – wie groß ist <span class="tar">${tar.name}</span> daneben?`;
   if (guessing && mode === 2) {
-    const other = who(1 - currentPlayer());
-    $('turn').innerHTML = `<span class="who">${esc(pl.name)} ist dran</span> <span class="peek">· ${esc(cur.step ? other.name + ' hat schon festgelegt' : other.name + ', schau weg!')}</span>`;
+    const other = cur.order.length === 2 ? who(cur.order[1 - cur.step]).name : '';
+    $('turn').innerHTML = cur.order.length < 2 ? '' : `<span class="who">${esc(pl.name)} ist dran</span> <span class="peek">· ${esc(!other ? 'alle anderen schauen weg' : cur.step ? other + ' hat schon festgelegt' : other + ', schau weg!')}</span>`;
   } else $('turn').textContent = mode === 'online' && cur.phase === 'wait' ? 'Festgelegt. ' + waitText() : mode === 'online' && net && net.note ? net.note : '';
 
   // beim Schätzen frei verschoben, in der Auflösung wieder nebeneinander auf dem Boden
@@ -909,29 +1081,35 @@ function render() {
     s += `<circle class="knob"${att(g.knopf)}/><circle data-drag="size"${att(g.flaeche)} fill="transparent"/>`;
   } else {
     // Auflösung: Schätzungen halbdurchsichtig, die echte Größe gestrichelt darüber
+    let namen = '';
+    const orte = mode === 2 || many() ? namenOrte(gross) : {};   // Namensschild, sobald mehrere Schätzungen übereinanderliegen können
     for (const p of cur.order) {
       const w = who(p), kk = cur.guesses[p];
       s += itemG(tar, ax, kk, 'guess', `--c:${w.c};--cs:${w.cs}`);
-      if (mode === 2 || many()) { // Namensschild, sobald mehrere Schätzungen übereinanderliegen können
-        const x = ax + tar.bb.w * kk, y = VB.ground - tar.bb.h * kk;
-        s += `<g class="tag" style="--c:${w.c}" transform="translate(${x} ${y}) scale(${gross})"><circle r="10" fill="var(--c)"/><text class="who-tag" y="4" text-anchor="middle">${w.short}</text></g>`;
+      if (orte[p]) {
+        const { x, y } = orte[p];
+        namen += `<g class="tag" style="--c:${w.c}" transform="translate(${x} ${y}) scale(${gross})"><circle r="10" fill="var(--c)"/><text class="who-tag" y="4" text-anchor="middle">${w.short}</text></g>`;
       }
     }
     s += itemG(tar, ax, cur.kTrue, 'truth');
     const label = measure(tar, tar.size);
     teile.gross = gross;
     const tw = textBreite(label) + 26;
-    s += `<g class="pille" transform="${pillenOrt(cur.kTrue)}"><rect class="pill" x="${-tw / 2}" y="-17" width="${tw}" height="26" rx="13"/><text y="1" text-anchor="middle" class="pill-text">${label}</text></g>`;
+    teile.pilleLinks = 0;
+    const [px, py] = pillenOrt(cur.kTrue).match(/-?[\d.]+/g).map(Number);
+    for (const o of Object.values(orte)) if (Math.abs(o.y - (py - 4 * gross)) < 24 * gross) teile.pilleLinks = Math.max(teile.pilleLinks, px + (tw / 2 + 12) * gross - o.x);   // Namensschilder nicht verdecken
+    teile.pilleLinks = Math.max(0, Math.min(teile.pilleLinks, px - tw / 2 * gross - 4));
+    s += `<g class="pille" transform="${pillenOrt(cur.kTrue)}"><rect class="pill" x="${-tw / 2}" y="-17" width="${tw}" height="26" rx="13"/><text y="1" text-anchor="middle" class="pill-text">${label}</text></g>` + namen;
   }
   $('svg').innerHTML = s;
   const q = x => $('svg').querySelector(x);
-  teile = { gross, upx, linie: q('.guide'), ref: q('.item.ref'), tar: q('.item.live'), knopf: q('.knob'), flaeche: q('[data-drag=size]'),
+  teile = { gross, upx, pilleLinks: teile.pilleLinks || 0, linie: q('.guide'), ref: q('.item.ref'), tar: q('.item.live'), knopf: q('.knob'), flaeche: q('[data-drag=size]'),
     truth: q('.item.truth'), pille: q('.pille'), guess: [...$('svg').querySelectorAll('.item.guess')], tag: [...$('svg').querySelectorAll('.tag')] };
   if (enth) enthBild(performance.now()); else if (guessing) paarRein();
 
   st.setAttribute('aria-valuetext', guessing ? 'Größe ' + Math.round(k / cur.kMax * 100) + ' %' : measure(tar, tar.size));
   st.setAttribute('aria-disabled', String(!guessing));
-  $('lock').textContent = cur.phase === 'wait' ? 'Festgelegt' : mode === 2 && cur.step === 0 ? 'Festlegen, dann weitergeben' : 'Festlegen';
+  $('lock').textContent = cur.phase === 'wait' ? 'Festgelegt' : mode === 2 && cur.step < cur.order.length - 1 ? 'Festlegen, dann weitergeben' : 'Festlegen';
   $('lock').disabled = cur.phase === 'wait';
   renderScore();
 }
@@ -944,6 +1122,11 @@ function textBreite(t) {
   return messer.measureText(t).width;
 }
 
+// Figur der Profilfarbe, ohne Profil ein Punkt in der Farbe des Platzes
+const zeichen = (p, g) => {
+  const farbe = pfPlaetze && pfPlaetze[p] && pfPlaetze[p].farbe;
+  return `<span class="fig">${farbe ? Apfel.figur(farbe, g) : `<span class="punkt" style="--pc:${PLAYERS[p].c}"></span>`}</span>`;
+};
 // Punktestand oben in der Leiste (Glas): Farbpunkt oder Figur der Profilfarbe, Name, Punkte
 function renderScore() {
   const el = $('score');
@@ -953,7 +1136,7 @@ function renderScore() {
     return `<span class="s${p + 1}${k ? ' f' : ''}">${k ? `<span class="fig">${Apfel.figur(k, 20)}</span>` : ''}<span class="n">${esc(name)}</span><b data-p="${mode === 1 ? 0 : p}"></b></span>`;
   };
   const bild = mode === 1 ? zeile(1, 'Punkte')
-    : (mode === 'online' ? onlineCols() : [0, 1]).map(p => zeile(p, who(p).name)).join('');
+    : spalten().map(p => zeile(p, who(p).name)).join('');
   // nur neu aufbauen, wenn sich Namen oder Farben ändern; neue Punkte zählen hoch, sobald das Ding seine echte Größe hat
   const neu = bild !== standBild;
   if (neu) { el.innerHTML = bild; standBild = bild; }
@@ -992,19 +1175,35 @@ function lockIn() {
   cur.guesses[currentPlayer()] = k; kz = 0;
   Apfel.huepf($('lock'), 0.06);
   if (cur.step < cur.order.length - 1) {
-    altesPaarWeg(); tritt = performance.now();
     cur.step++; k = cur.kStart; resetPos();     // der Nächste fängt beim selben Start an
-    render();
-    Apfel.auftritt($('turn'), { weg: 8 }); Apfel.huepf($('turn'), 0.08);
-    $('stage').focus({ preventScroll: true });
+    cur.phase = 'gib';                          // unter dem Blatt lässt sich nichts ziehen
+    geistWeg(); tritt = -1e9; render();
+    const w = who(currentPlayer());
+    $('uebergabeText').innerHTML = `Gib das Gerät an <b style="--c:${w.c}">${esc(w.name)}</b>`;
+    $('uebergabe').hidden = false; $('play').inert = true;
+    Apfel.auftritt($('uebergabe').firstElementChild, { weg: 20 });
+    $('bereit').focus({ preventScroll: true });
     return;
   }
   reveal();
+}
+// Der Nächste hat das Gerät: Blatt weg, das Paar kommt wie zu Beginn einer Runde herein
+function bereit() {
+  if ($('uebergabe').hidden) return;
+  $('uebergabe').hidden = true; $('play').inert = false;
+  cur.phase = 'guess'; tritt = performance.now();
+  render();
+  Apfel.auftritt($('turn'), { weg: 8 }); Apfel.huepf($('turn'), 0.08);
+  $('stage').focus({ preventScroll: true });
 }
 
 function reveal() {
   const wer = mode === 'online' ? net.me : currentPlayer();   // dessen Ding steht gerade auf der Bühne
   cur.phase = 'reveal';
+  if (mode === 2) {   // jetzt erst schätzen die Computer: vorher gibt es nichts zu verraten
+    sitze.forEach((x, i) => { if (!x.mensch) cur.guesses[i] = computerK(); });
+    cur.order = spalten();
+  }
   const { tar, ref } = cur;
   geistWeg(); kz = 0; tritt = -1e9;
   // Lage der Bühne vor der Auflösung, x als Anteil der Breite (die Bühne kann dabei ihre Form ändern)
@@ -1017,7 +1216,7 @@ function reveal() {
     lines += `<li style="--c:${w.c}">
       <span class="verdict">${verdict(g, tar.size)}</span>
       <span class="who">${esc(w.name)}</span>
-      <span class="how-far">${measure(tar, g, 2)} · ${howFar(g, tar.size)}</span>
+      <span class="how-far">${measure(tar, g, 2).replace(/ \(.*\)/, '<span class="zusatz">$&</span>')} · ${howFar(g, tar.size)}</span>
       <span class="pts" data-pts="${pts}">+${pts}</span>
       ${balken(g / tar.size)}</li>`;
   }
@@ -1026,7 +1225,7 @@ function reveal() {
   $('facts').innerHTML = `<b>${tar.name}:</b> ${measure(tar, tar.size)} · <b>${ref.name}:</b> ${measure(ref, ref.size)}`;
   $('guessUi').hidden = true; $('revealUi').hidden = false;
   $('stage').classList.add('done');
-  $('next').textContent = round === ROUNDS - 1 ? 'Ergebnis' : 'Weiter';
+  $('next').textContent = round === runden - 1 ? 'Ergebnis' : 'Weiter';
   $('next').disabled = false;
   render();
   if (enth) {
@@ -1045,7 +1244,7 @@ function balken(r) {
 
 function next() {
   if (mode === 'online') return onlineReady();
-  round++; if (round < ROUNDS) startRound(); else finish();
+  round++; if (round < runden) startRound(); else finish();
 }
 
 // ---------- Bewertung am Ende ----------
@@ -1063,7 +1262,7 @@ const STAR = 'M12 1.8l3.1 6.4 7 1-5.1 4.9 1.2 7-6.2-3.3-6.2 3.3 1.2-7L1.9 9.2l7-
 function rating(p) {
   const rows = history.map(h => ({ name: h.tar.name, r: h.guesses[p] / h.tar.size }));
   const logs = rows.map(x => Math.log(x.r));
-  const pct = totals[p] / (ROUNDS * 100) * 100;
+  const pct = totals[p] / (runden * 100) * 100;
   const [, stars, title, comment] = RANKS.find(r => pct >= r[0]);
   // typische Abweichung und Neigung über das geometrische Mittel, damit zu groß und zu klein gleich zählen
   const off = Math.exp(logs.reduce((a, b) => a + Math.abs(b), 0) / rows.length) - 1;
@@ -1105,24 +1304,23 @@ function finish() {
     const ranked = onlineCols().sort((x, y) => totals[y] - totals[x]), top = totals[ranked[0]], first = ranked.filter(p => totals[p] === top);
     $('final').textContent = first.length > 1 ? `Unentschieden an der Spitze, ${top} Punkte!`
       : first[0] === net.me ? `Du hast gewonnen, ${top} Punkte!` : `${who(first[0]).name} gewinnt mit ${top} Punkten, du hast ${totals[net.me]}.`;
-  } else {
-    const [a, b] = totals;
-    $('final').textContent = a === b ? `Unentschieden, ${a} zu ${b}!` : `${who(a > b ? 0 : 1).name} gewinnt, ${Math.max(a, b)} zu ${Math.min(a, b)}!`;
-  }
-  // Konfetti: zu zweit für den Sieger, online nur auf seinem Gerät
+  } else $('final').textContent = tischErgebnis();
+  // Konfetti: am Tisch für den Sieger (nicht für den Computer), online nur auf seinem Gerät
   if (mode !== 1) {
-    const alle = mode === 'online' ? onlineCols() : [0, 1], top = Math.max(...alle.map(p => totals[p])), erste = alle.filter(p => totals[p] === top);
-    if (erste.length === 1 && (mode !== 'online' || erste[0] === net.me)) feier(farbeVon(erste[0]));
+    const alle = spalten(), top = Math.max(...alle.map(p => totals[p])), erste = alle.filter(p => totals[p] === top);
+    if (erste.length === 1 && (mode === 'online' ? erste[0] === net.me : sitze[erste[0]].mensch)) feier(farbeVon(erste[0]));
   }
   if (mode === 'online') profilErgebnis();
-  else if (mode !== 1 && PF) PF.geraetErgebnis('groessen', totals[0] === totals[1] ? [] : [totals[0] > totals[1] ? 0 : 1], 'Unentschieden');
-  const cols = mode === 1 ? [0] : mode === 'online' ? onlineCols() : [0, 1];
-  $('ratings').innerHTML = cols.map(rating).join('');
-  $('sumHead').innerHTML = `<tr><th>Ding</th><th class="num">Richtig</th>${cols.map(p =>
-    `<th class="num">${mode === 1 ? 'Dein Wert' : esc(who(p).name)}</th>`).join('')}</tr>`;
-  $('sumBody').innerHTML = history.map(h => `<tr><td>${h.tar.name}<br><span class="sub">neben ${h.ref.name}</span></td><td class="num">${fmt(h.tar.size)}</td>${cols.map(p =>
+  // Der Spielabend an einem Gerät kennt zwei Plätze: nur Partien zwischen zwei Menschen zählen
+  else if (mode === 2 && PF && zweiMenschen(sitze)) PF.geraetErgebnis('groessen', totals[0] === totals[1] ? [] : [totals[0] > totals[1] ? 0 : 1], 'Unentschieden');
+  const cols = spalten();
+  $('ratings').innerHTML = cols.filter(p => mode !== 2 || sitze[p].mensch).map(rating).join('');   // Computer haben keine Bewertung nötig
+  $('sumHead').innerHTML = `<tr><th>Ding</th><th class="num richtig">Richtig</th>${cols.map(p =>
+    `<th class="num${mode === 1 ? '' : ' kopf'}">${mode === 1 ? 'Dein Wert' : zeichen(p, 18) + `<span class="n">${esc(who(p).name)}</span>`}</th>`).join('')}</tr>`;
+  $('sumHead').parentElement.classList.toggle('viele', cols.length > 2);
+  $('sumBody').innerHTML = history.map(h => `<tr><td>${h.tar.name}<br><span class="sub auch">${fmt(h.tar.size)}, </span><span class="sub">neben ${h.ref.name}</span></td><td class="num richtig">${fmt(h.tar.size)}</td>${cols.map(p =>
     `<td class="num ${who(p).cls}">${fmt(h.guesses[p], 2)}<br>+${h.pts[p]}</td>`).join('')}</tr>`).join('');
-  $('sumFoot').innerHTML = `<tr><td>Gesamt</td><td></td>${cols.map(p => `<td class="num ${who(p).cls}">${totals[p]}</td>`).join('')}</tr>`;
+  $('sumFoot').innerHTML = `<tr><td>Gesamt</td><td class="richtig"></td>${cols.map(p => `<td class="num ${who(p).cls}">${totals[p]}</td>`).join('')}</tr>`;
   renderScore();
   $('again').disabled = false; $('again').firstChild.textContent = UI_NEU ? 'Noch mal' : 'Nochmal'; $('endNote').textContent = mode === 'online' && net && net.note ? net.note : '';
   $('toLobby').hidden = mode !== 'online'; $('toLobby').disabled = false; // online: weiterspielen oder zusammen zurück in die Lobby
@@ -1130,6 +1328,15 @@ function finish() {
   Apfel.auftritt([...document.querySelectorAll('#end .g-ende > :not(.g-griff):not(.actions):not(.ratings):not([hidden])'), ...$('ratings').children], { start: 120, abstand: 45 });
   Apfel.auftritt($('sumBody').children, { start: 420, abstand: 40, weg: 10 });
   $('again').focus({ preventScroll: true });
+}
+// Satz unter „Fertig“ für die Runde am Tisch
+function tischErgebnis() {
+  const rang = spalten().sort((x, y) => totals[y] - totals[x]), [erster, zweiter] = rang, top = totals[erster], ich = einzelner(), zuZweit = rang.length === 2;
+  if (top === totals[zweiter]) return zuZweit ? `Unentschieden, ${top} zu ${top}!` : `Unentschieden an der Spitze, ${top} Punkte!`;
+  const stand = zuZweit ? `, ${top} zu ${totals[zweiter]}!` : '';
+  if (erster === ich) return 'Du hast gewonnen' + (stand || `, ${top} Punkte!`);
+  const name = who(erster).name;
+  return (name === 'Computer' && !sitze[erster].mensch ? 'Der Computer' : name) + ' gewinnt' + (stand || ` mit ${top} Punkten` + (ich < 0 ? '!' : `, du hast ${totals[ich]}.`));
 }
 // Farbe eines Spielers als fester Wert (für die Zeichenfläche des Konfettis)
 const farbeVon = p => getComputedStyle(document.documentElement).getPropertyValue(who(p).c.replace(/^var\(|\)$/g, '')).trim() || Apfel.farben().blau;
@@ -1139,17 +1346,18 @@ function toStart() {
   const best = getBest();
   $('best').hidden = !best;
   $('best').textContent = 'Dein Rekord allein: ' + best + ' Punkte';
-  raengeZeigen(best);
+  profilFarben([]);   // die Farben der letzten Partie; im Menü zeigt der Tisch seine eigenen
+  menueZeigen();
   renderScore();
 }
 
 // Ränge neben „So geht’s“: die Bewertungen vom Ende als Liste (wie die Bestenlisten in Game Center).
-// Links die Sterne, rechts ab wie vielen Punkten; der Rang, den dein Rekord allein erreicht, hat ein Häkchen.
-function raengeZeigen(best) {
+// Links die Sterne, rechts ab wie vielen Punkten (n Runden); der Rang, den dein Rekord allein erreicht, hat ein Häkchen.
+function raengeZeigen(best, n) {
   const pct = best / (ROUNDS * 100) * 100, jetzt = best ? RANKS.find(r => pct >= r[0]) : null;
   const stern = an => `<svg viewBox="0 0 24 24"><path class="${an ? 'on' : 'off'}" d="${STAR}"/></svg>`;
   $('raenge').innerHTML = RANKS.map(([ab, sterne, titel], i) => {
-    const wert = ab ? 'ab ' + ab * ROUNDS : 'unter ' + RANKS[i - 1][0] * ROUNDS;
+    const wert = ab ? 'ab ' + ab * n : 'unter ' + RANKS[i - 1][0] * n;
     return `<li class="a-zeile${RANKS[i] === jetzt ? ' jetzt' : ''}">`
       + `<span class="g-sterne" role="img" aria-label="${sterne} von 5 Sternen">${Array.from({ length: 5 }, (_, j) => stern(j < sterne)).join('')}</span>`
       + `<span class="g-rang">${titel}</span><span class="a-wert a-zahl">${wert}</span>`
@@ -1207,6 +1415,7 @@ const einmal = f => () => {
 };
 $('go').onclick = startGame;
 $('lock').onclick = einmal(lockIn);
+$('bereit').onclick = einmal(bereit);
 $('next').onclick = einmal(next);
 const again = () => net && net.toLobby ? undefined : mode !== 'online' ? toStart() : net && net.gone ? leaveOnline('') : onlineAgain();
 $('again').onclick = einmal(again);
@@ -1233,12 +1442,52 @@ setInterval(() => halteSchritt(performance.now()), 16);
 
 function syncMode() {
   const v = document.querySelector('input[name=mode]:checked').value;
-  $('howTwo').hidden = v !== '2'; $('howOnline').hidden = v !== 'online';
-  const auf = v === 'online' && $('online').hidden;
-  $('online').hidden = v !== 'online'; $('goWrap').hidden = v === 'online';
+  $('howTisch').hidden = v !== '2'; $('howOnline').hidden = v !== 'online';
+  const auf = v === 'online' && $('online').hidden, tischAuf = v === '2' && $('tisch').hidden;
+  $('online').hidden = v !== 'online'; $('goWrap').hidden = v === 'online'; $('tisch').hidden = v !== '2';
+  menueZeigen();
+  if (tischAuf && gezeigt) Apfel.auftritt($('tisch').children, { weg: 12 });
   if (v === 'online') Apfel.wennPeer();   // Online-Baustein schon mal laden
   if (auf && gezeigt) Apfel.auftritt($('online').children, { weg: 12 });
 }
+// Alles im Menü, was von der Wahl abhängt: der Tisch mit Namen und Farben, die Zahl der Runden, die Ränge dazu
+function menueZeigen() {
+  const am = document.querySelector('input[name=mode]:checked').value === '2', n = am ? rundenAm(tisch) : ROUNDS;
+  raengeZeigen(getBest(), n);
+  $('howRunden').textContent = n + ' Runden: Menschen, Tiere, Bauwerke, Fahrzeuge und Kleinkram.';
+  if (!am) return;
+  const s = sitzeBauen(tisch), pf = profilTisch(s), computer = s.filter(x => !x.mensch).length, menschen = s.length - computer;
+  document.querySelector(`input[name=plaetze][value="${tisch.n}"]`).checked = true;
+  document.querySelector(`input[name=stufe][value="${tisch.stufe}"]`).checked = true;
+  document.querySelectorAll('#tisch [data-platz]').forEach((z, i) => {
+    z.hidden = i >= tisch.n;
+    if (z.hidden) return;
+    const farbe = pf && pf[i] && pf[i].farbe, [mensch, comp] = z.querySelectorAll('input');
+    z.querySelector('.g-platz').innerHTML = `<span class="fig">${farbe ? Apfel.figur(farbe, 22) : `<span class="punkt" style="--pc:${PLAYERS[i].c}"></span>`}</span><span class="n">${esc(pf && pf[i] && pf[i].name || s[i].name)}</span>`;
+    (s[i].mensch ? mensch : comp).checked = true;
+    comp.disabled = s[i].mensch && menschen === 1;   // einer muss ja schätzen
+  });
+  document.querySelectorAll('input[name=stufe]').forEach(x => { x.disabled = !computer; });
+  $('stufeHinweis').textContent = computer ? STUFEN[tisch.stufe].text : 'Setz einen Platz auf Computer, dann schätzt er mit.';
+  const abend = PF && PF.geraetPlaetze() && !zweiMenschen(s);
+  $('tischHinweis').textContent = abend ? 'Für den Spielabend zählen nur Partien zwischen zwei Menschen.' : '';
+  $('tischHinweis').hidden = !abend;
+  $('howTischText').textContent = [menschen > 1 ? 'Ihr schätzt nacheinander und gebt das Gerät weiter. Wer nicht dran ist, schaut weg.' : '',
+    computer ? (computer > 1 ? 'Die Computer schätzen' : 'Der Computer schätzt') + ' unsichtbar mit.' : ''].filter(Boolean).join(' ');
+}
+function tischSetzen(neu) {
+  tisch = tischPruefen({ ...tisch, ...neu });
+  try { localStorage.setItem('groessen-tisch', JSON.stringify(tisch)); } catch (e) {}
+  menueZeigen();
+}
+document.querySelectorAll('#tisch input').forEach(i => i.addEventListener('change', () => {
+  if (i.name === 'plaetze') tischSetzen({ n: +i.value });
+  else if (i.name === 'stufe') tischSetzen({ stufe: i.value });
+  else tischSetzen({ art: tisch.art.map((a, p) => i.name === 'platz' + p ? i.value : a) });
+}));
+try { tisch = tischPruefen(JSON.parse(localStorage.getItem('groessen-tisch'))); } catch (e) {}
+// Läuft ein Spielabend an einem Gerät, sitzen zuerst die zwei am Tisch, die dort gegeneinander gewählt sind
+if (PF && PF.geraetPlaetze()) tisch = { ...tisch, n: 2, art: tisch.art.map((a, i) => i < 2 ? 'mensch' : a) };
 function selectMode(v) { document.querySelector(`input[name=mode][value="${v}"]`).checked = true; syncMode(); if (v !== 'online') stopOnline(); }
 document.querySelectorAll('input[name=mode]').forEach(i => i.addEventListener('change', () => { syncMode(); if (i.value !== 'online') stopOnline(); }));
 try {
@@ -1256,6 +1505,10 @@ addEventListener('keydown', e => {
     if (e.target.type === 'text') return; // Code tippen
     if (!UI_NEU && (e.key === '1' || e.key === '2' || e.key === '3')) selectMode(e.key === '3' ? 'online' : e.key);
     if ((e.key === 'Enter' || (UI_NEU && e.key === ' ')) && !onButton) { e.preventDefault(); startGame(); }
+    return;
+  }
+  if (!$('uebergabe').hidden) {
+    if ((e.key === 'Enter' || e.key === ' ') && !onButton) { e.preventDefault(); bereit(); }
     return;
   }
   if (!$('end').hidden) {
@@ -1303,7 +1556,7 @@ function leaveOnline(msg = '') {
   profilAbbruch();   // mitten in der Partie: in der Abend-Wertung steht „–“
   if (net && net.connected) netSend({ t: 'bye' });
   teardownNet(); joinPatience = 0; $('btnStop').hidden = true; $('btnGoNow').hidden = true;
-  if (mode === 'online') mode = 2;
+  if (mode === 'online') mode = 1;
   selectMode('online'); onlineView('start'); toStart(); netStatus(msg);
 }
 // Das Spiel kann nicht weitergehen (Gastgeber allein übrig, oder der Gastgeber ist weg)
@@ -1466,7 +1719,7 @@ function maybeAdvance() {
 }
 function advance() {
   meReady = false; net.note = '';
-  round++; if (round < ROUNDS) startRound(); else finish();
+  round++; if (round < runden) startRound(); else finish();
 }
 // Nochmal: wenn alle wollen, mischt der Gastgeber neu
 function onlineAgain() {
@@ -1484,7 +1737,7 @@ function startOnlineGame(d, params) {
   otherQ = {}; readyBy = {}; againBy = new Set(); meReady = false; meAgain = false;
   net.started = true; net.note = ''; net.present = new Set(Array.from({ length: net.n }, (_, i) => i));
   mode = 'online'; deck = d; onlineParams = params;
-  round = 0; totals = Array(net.n).fill(0); history = [];
+  runden = ROUNDS; round = 0; totals = Array(net.n).fill(0); history = [];
   profilAnwenden();
   netStatus('');
   show('play');

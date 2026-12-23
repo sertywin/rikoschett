@@ -2039,7 +2039,7 @@
   // Spielerzahl je Karte (unten neben „Spielen“)
   const MARKEN = {
     formklau: '1–2 an einem Gerät · online zu zweit', rikoschett: '1–2 an einem Gerät · online bis 4',
-    groessen: '1–2 an einem Gerät · online bis 4', hakenschlag: 'allein gegen Computer · online bis 6',
+    groessen: '1–4 an einem Gerät · online bis 4', hakenschlag: 'allein gegen Computer · online bis 6',
   };
   sheets.forEach(a => {
     const m = document.createElement('p'); m.className = 'marken'; m.textContent = MARKEN[gameOf(a)] || '';

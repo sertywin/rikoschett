@@ -191,7 +191,7 @@ test('ganzes Spiel', async () => {
 });
 
 // ---------- Ohne Netz unverändert ----------
-test('allein und zu zweit wie bisher', async () => {
+test('allein und zu zweit am Tisch', async () => {
   const t = await tab();
   await t.go(BASE);
   await t.ev(`selectMode('1'); document.getElementById('go').click(); 0`);
@@ -200,7 +200,7 @@ test('allein und zu zweit wie bisher', async () => {
   await t.ev(`toStart(); selectMode('2'); document.getElementById('go').click(); 0`);
   await t.ev(`document.getElementById('lock').click(); 0`);
   if (await t.ev(REVEALED)) throw new Error('zu zweit nach dem ersten Festlegen schon aufgedeckt');
-  await t.ev(`document.getElementById('lock').click(); 0`);
+  await t.ev(`document.getElementById('bereit').click(); document.getElementById('lock').click(); 0`);   // dazwischen liegt das Übergabeblatt
   await until(t, `${REVEALED} && document.querySelectorAll('#lines li').length === 2`, 3000, 'cur.phase');
   await t.ev(`document.getElementById('next').click(); 0`);
   if (await t.ev('round') !== 1) throw new Error('Weiter geht zu zweit nicht');
