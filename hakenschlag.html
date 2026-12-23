@@ -687,6 +687,7 @@ function applyTheme(t) { document.documentElement.setAttribute('data-theme', t);
 Thema.anwenden = applyTheme;
 let mapCv = null;
 readColors();
+let leisteSync = () => {};   // einmal pro Bild (frame)
 (() => {
   // Lautsprecher im Stil von SF Symbols (speaker.wave.2 / .1 / .slash): an → leise → aus (auch mit M)
   const leise = Apfel.symbol('ton', 20).replace(/<path d="M15 8\.6[^>]*>/, '<path d="M15 8.6a4.8 4.8 0 0 1 0 6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>');
@@ -707,9 +708,8 @@ readColors();
     const playing = state === 'play' || state === 'count';
     syncSound();
     if (playing !== war) { war = playing; sb.classList.toggle('away', playing); document.body.classList.toggle('playing', playing); }
-    requestAnimationFrame(watch);
   };
-  requestAnimationFrame(watch);
+  leisteSync = watch;
 })();
 
 // ================== Größe ==================
@@ -3970,7 +3970,7 @@ let ruheT = 0, menuT = 0, warmNr = 0, bildVor = 0;
 function frame(now) {
   if (bildVor && (state === 'play' || state === 'count')) guetePruefen(now - bildVor);
   bildVor = now;
-  padTick(now); touchTick(now); tick(now); requestAnimationFrame(frame);
+  leisteSync(); padTick(now); touchTick(now); tick(now);
 }
 // Vorarbeit, solange man im Menü ruhig liest: die Karte malen und alles einmal klein zeichnen, was im Spiel vorkommt. Sonst baut die
 // Grafikkarte ihre Programme erst beim ersten Schuss, und das Bild steht dabei für über 100 ms
@@ -4032,7 +4032,10 @@ showCard('menu');
   const go = h ? () => hostGame(code, n) : () => joinGame(code, Date.now() + 300000);
   go();
 })();
-requestAnimationFrame(frame);
+// Stilles Menü ohne Freund und Controller, Karte und Vorarbeit fertig: viermal je Sekunde nachsehen genügt
+const still = () => state === 'menu' && !net && mapCv && warmNr >= WARM.length && !padVorher.length ? 250 : 0;
+if (Apfel.schleife) Apfel.schleife(frame, still);
+else requestAnimationFrame(function lauf(t) { requestAnimationFrame(lauf); frame(t); });   // noch die alte apfel.js im Zwischenspeicher
 </script>
 </body>
 </html>

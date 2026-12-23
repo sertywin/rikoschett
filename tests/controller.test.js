@@ -249,3 +249,14 @@ test('Leuchtring: Los und Zurück haben genau einen, auch nach neuem Text oder n
     eq(G(`getComputedStyle(document.querySelector('#rt .plan-go'), '::before').animationName`), 'none', 'der Knauf dreht sich mit');
   } finally { G(`document.getElementById('rt').remove()`); }
 });
+test('Apfel.schleife: ruht, solange still() Millisekunden nennt, und läuft bei einer Eingabe oder mit Controller sofort weiter', async () => {
+  const warte = ms => new Promise(r => setTimeout(r, ms));
+  G(`window.__n = 0; window.__ms = 5000; window.__wecken = Apfel.wecken; Apfel.schleife(() => { __n++; }, () => __ms)`);
+  try {
+    const bis = async n => { for (let i = 0; i < 60 && G(`__n`) < n; i++) await warte(25); return G(`__n`); };
+    eq(await bis(1), 1); await warte(150); eq(G(`__n`), 1, 'ruht nicht');
+    G(`dispatchEvent(new KeyboardEvent('keydown', { key: 'F13', code: 'F13' }))`); eq(await bis(2), 2, 'Taste weckt nicht');
+    G(`Apfel.wecken()`); eq(await bis(3), 3, 'wecken'); await warte(100); eq(G(`__n`), 3);
+    G(`__ms = 0; Apfel.wecken()`); ok(await bis(8) >= 8, 'läuft nicht durch');
+  } finally { G(`__ms = 1e9; Apfel.wecken = __wecken`); }
+});

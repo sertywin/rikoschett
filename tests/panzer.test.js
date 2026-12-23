@@ -2320,3 +2320,28 @@ bandeTest('Menü: acht Modi, hochkant füllt die letzte Zeile die Breite, kein N
     eq([r[6][0], r[7][2]], [r[0][0], r[2][2]], 'letzte Zeile füllt nicht'); eq(r[6][1], r[7][1]); ok(r[6][2] < r[7][0], 'überlappen'); eq(breit(), [], 'hochkant');
   } finally { frame.style.width = alt[0]; frame.style.height = alt[1]; G(`hoch.scroll = 0; resize(); render()`); }
 });
+test('Suchraster: Kugeln, Panzer und Strahlen finden dieselben Wände wie die volle Liste, auch nach zerstörten Wänden', () => {
+  const alt = G(`[modeKey, mapKind, tankCount]`);
+  try {
+    for (const [m, n] of [['classic', 2], ['chaos', 6], ['royale', 12]]) {
+      G(`modeKey = '${m}'; mapKind = 'maze'; tankCount = ${n}; target = 1; newGame(false)`);
+      for (let k = 0; k < 2; k++) {
+        const r = G(`(() => {
+          const alle = (x, y, r) => walls.some(w => { const dx = x - clamp(x, w.x, w.x + w.w), dy = y - clamp(y, w.y, w.y + w.h); return dx * dx + dy * dy < r * r; });
+          const weit = (x, y, dx, dy, bis) => { let b = bis, g = -1; for (const w of walls) { const t = rayT(x, y, dx, dy, w); if (t >= 0 && t < b) { b = t; g = rayAx; } } return g < 0 ? [-1, 0] : [b, g]; };
+          let punkt = 0, strahlen = 0, treffer = 0;
+          for (let i = 0; i < 4000; i++) {
+            const x = OX - 60 + Math.random() * (COLS * CS + 120), y = OY - 60 + Math.random() * (ROWS * CS + 120), r = 2 + Math.random() * 26;
+            if (hitsWall(x, y, r) !== alle(x, y, r)) punkt++;
+            const a = i % 5 ? Math.random() * 6.2832 : (i % 4) * Math.PI / 2, dx = Math.cos(a), dy = Math.sin(a), bis = i % 3 ? 900 : Infinity;
+            const s = weit(x, y, dx, dy, bis), t = strahl(walls, x, y, dx, dy, bis);
+            if (t !== s[0] || t >= 0 && strahlAx !== s[1]) strahlen++; else if (t >= 0) treffer++;
+          }
+          return [punkt, strahlen, treffer > 1000];
+        })()`);
+        eq(r, [0, 0, true], m + (k ? ' nach zerstörten Wänden' : ''));
+        G(`for (const w of walls.filter(w => !w.border).slice(0, 4)) breakWall(w)`);
+      }
+    }
+  } finally { G(`modeKey = '${alt[0]}'; mapKind = '${alt[1]}'; tankCount = ${alt[2]}; newGame(false)`); }
+});
