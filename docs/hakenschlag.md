@@ -27,6 +27,18 @@ Getestet Computer gegen Computer (Tempo 100 %, je drei Runden): alle Runden ende
 
 Getestet Computer gegen Computer (Tempo 100 %, je vier Runden, alle Karten): zu viert auf Mittel 44–120 s, zu sechst auf Schwer 27–68 s, im Duell auf Leicht 221 s bis zur vollen Zeit. In der Granatenphase erwischt es auf Mittel etwa acht Figuren in 20 Sekunden, mit Schrotflinte und Laser sieben bis acht, mit Hammer und Pistole rund fünf; kürzer als die anderen Phasen muss sie deshalb nicht sein.
 
+## Zeitbombe
+- Einer trägt eine tickende Bombe über dem Kopf; wer es ist und wie lange noch, steht oben links, liegt er außerhalb des Bildes, zeigt eine Bombe am Rand die Richtung. Die erste und jede weitere bekommt jemand Zufälliges.
+- Los wird man sie, indem man einen anderen **berührt**, mit dem **Hammer** trifft oder mit dem **Haken** packt. Wer sie gerade abgegeben hat, kann sie **2 Sekunden** lang nicht zurückbekommen.
+- Geht sie hoch, verliert der Träger einen Punkt, und wer sie ihm zugesteckt hat, bekommt einen (hat sie ihm niemand zugesteckt, bekommt keiner etwas). Fällt der Träger in den Rotstift, zählt das genauso. Wer ohne Bombe hineinfällt, verliert einen Punkt, sonst wäre ein Sturz der beste Fluchtweg; einen Punkt fürs Schubsen gibt es nicht.
+- Waffen schubsen nur, auch der zweite Scharfschuss. Deshalb liegen auf der Karte nur Waffen, keine Herzen und keine Rüstung.
+- Wer zuerst **5 Punkte** hat, gewinnt, sonst zählt der Stand nach 5 Minuten.
+- Unter „Üben“ gesperrt (und umgekehrt): Sie braucht mindestens einen Gegner. In der Lobby startet sie ab zwei Spielern.
+- **Zündzeit** (`zuend` in `MAP_SRC`): Tintenhöhle 17, Notizblock 15, Kästchen 13 Sekunden. Sie zählt im Tempo des Spiels, damit der Träger bei „Gemütlich“ genauso weit kommt; angezeigt werden echte Sekunden.
+- Computergegner: Wer sie trägt, jagt den, der auf dem kürzesten Weg liegt, nimmt den Hammer und wirft ab Mittel oft den Haken. Die anderen weichen aus, sobald der Träger näher als 8, 13 oder 18 Kästchen ist (Leicht, Mittel, Schwer): zu einem Platz, an dem sie vor ihm sind. Sonst laufen sie herum, nehmen Waffen mit und halten sich den Träger mit Schüssen vom Leib.
+
+Getestet Computer gegen Computer (Tempo 100 %, je fünf Runden auf allen Karten und Stufen mit 2, 3, 4 und 6 Figuren): Je Bombe wechselt sie im Schnitt 1,3- bis 6,5-mal den Besitzer, am seltensten im Duell auf Leicht (dort geht rund jede vierte beim Ersten hoch), am häufigsten zu sechst auf Schwer. Auf Leicht geben sie sie zu knapp drei Vierteln durch Berühren und Hammer weiter, auf Schwer zu gut vier Fünfteln mit dem Haken. Hängen blieb niemand. Gleich starke Computergegner nehmen sich die Punkte gegenseitig wieder ab: Nur etwa jede vierte Runde endet vor der Zeit mit 5 Punkten. Eine kürzere Zündzeit (8 bis 11 Sekunden) ändert daran wenig, dann gehen aber im Duell auf Leicht 30 bis 40 % der Bomben beim Ersten hoch.
+
 ## Üben und Tipps
 - **Üben** (Gegner: „Üben“): allein auf der Karte, ohne Zeit und ohne Ende. Zurück über Esc.
 - **Tipps**: In den ersten Runden steht unten im Bild ein Tipp nach dem anderen (Haken werfen, loslassen und nachspringen, Klebeband und Rotstift, Waffen wechseln, Gegner heranziehen). Jeder verschwindet, sobald man es einmal gemacht hat, spätestens nach 7–60 s. Der Stand bleibt gespeichert; die Taste `H` blendet sie aus, im Menü unter „Steuerung und Waffen“ lassen sie sich wieder einschalten. Der Tipp zum Heranziehen wartet auf eine Runde mit Gegnern, der zum Waffenwechseln auf eine, in der man die Waffe selbst wählt.
@@ -136,7 +148,7 @@ Beim Gast laufen die anderen Figuren und Haken auf einer geglätteten Uhr zwisch
 Karte, Grafik und Computergegner werden vorbereitet, solange man ruhig im Menü ist, damit der Rundenstart nicht hängt.
 
 ## Tests
-`node tests/hakenschlag-e2e.mjs "file:///…/hakenschlag.html" [Filter]` – 34 Fälle in Edge headless: Karten, Waffen, Haken, Tempo, Üben, Tipps, Rangliste, Menü, Ton, Flagge erobern, Computer gegen Computer und elf Online-Fälle, davon zwei mit künstlicher Verzögerung mit echten Verbindungen (brauchen Internet).
+`node tests/hakenschlag-e2e.mjs "file:///…/hakenschlag.html" [Filter]` – 35 Fälle in Edge headless: Karten, Waffen, Haken, Tempo, Üben, Tipps, Rangliste, Menü, Ton, Flagge erobern, Computer gegen Computer und zwölf Online-Fälle, davon zwei mit künstlicher Verzögerung mit echten Verbindungen (brauchen Internet).
 
 Bildschirmsteuerung, Profil und Controller: `node tests/alle.mjs hakenschlag`.
 
