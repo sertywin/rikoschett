@@ -303,8 +303,9 @@ solo('Rangliste und Anzeigen zeichnen in jeder Lage', async t => {
 });
 
 solo('Menü: passt auf einen Laptop, Auswahl und Tasten funktionieren', async t => {
-  const h = await t.ev(`card.offsetHeight`);
-  ok(h <= 700, 'Menü ist ' + h + ' px hoch');
+  // vier Spielarten brauchen zwei Reihen Kacheln; alles bis zum Tempo steht trotzdem ohne Scrollen im Bild
+  const [h, wahl] = await t.ev(`[card.offsetHeight, card.querySelector('.wahl').getBoundingClientRect().bottom]`);
+  ok(h <= 790, 'Menü ist ' + h + ' px hoch'); ok(wahl <= 720, 'die Auswahl reicht bis ' + wahl + ' px');
   const r = await t.ev(`(() => {
     const out = [];
     card.querySelector('[data-map="kaestchen"]').click(); out.push(mapKey);
@@ -618,6 +619,34 @@ test('Online: Flagge erobern – Spielart, Flaggen und Teamstand kommen beim Fre
     ok((await p.host.ev(`card.querySelector('h2').textContent`)).includes('Dein Team gewinnt'), 'beim Gastgeber (Blau) steht nicht „Dein Team gewinnt“');
     await a.ev(`leaveOnline(); true`);
     eq(await a.ev(`[mode, flags.length >= 0]`), ['dm', true], 'nach dem Verlassen gilt wieder die eigene Spielart:');
+    eq([...p.host.errors, ...a.errors], [], 'Fehler in der Konsole:');
+  } finally { await p.close(); }
+});
+
+test('Online: Waffenwechsel und Zeitbombe – gemeinsame Waffe, Ansage, Träger, Restzeit und Knall kommen beim Freund an', async () => {
+  const p = await party(1);
+  try {
+    const [a] = p.friends;
+    await p.host.ev(`card.querySelector('[data-mode="wechsel"]').click(); setMap('block'); setBots(1); roomChanged(); true`);
+    await until(a, `card.textContent.includes('Waffenwechsel')`, 8000, `card.textContent.slice(0, 200)`);
+    await p.host.ev(`startMatch(); true`);
+    await front(a);
+    await until(a, `state === 'play' && net.snapAt > 0`, 15000, `state`);
+    eq(await a.ev(`[mode, modeKey, items.every(i => !WPN[i.kind])]`), ['wechsel', 'dm', true], 'beim Freund:');
+    const kommt = await p.host.ev(`wechsel.t = 2.5; wechsel.next`);
+    await until(a, `wechsel.next === '${kommt}' && wechsel.t < 2.6 && drawAnsage(W / 2, 82) > 0`, 3000, `JSON.stringify(wechsel)`);
+    await until(a, `wechsel.w === '${kommt}' && players.every(q => q.wpn === '${kommt}')`, 6000, `JSON.stringify(wechsel)`);
+    // Zeitbombe: Robin steckt sie dem Freund zu, sie geht bei ihm hoch
+    await p.host.ev(`setMode('bombe'); setBots(1); startMatch(); true`);
+    await until(a, `mode === 'bombe' && state === 'play' && time > 0.2 && time < 6`, 15000, `mode + ' ' + state`);
+    await p.host.ev(`Object.assign(bombe, { by: players[0], von: null, t: 9 }); players[1].x = players[0].x + 20; players[1].y = players[0].y; true`);
+    await until(a, `bombe.by === players[myIdx] && bombe.t > 3`, 4000, `bombe.by && bombe.by.i`);
+    await p.host.ev(`Object.assign(bombe, { by: players[1], von: players[0], t: 0.2 }); true`);
+    await until(a, `players[0].score === 1 && players[1].score === -1 && !bombe.by`, 4000, `JSON.stringify(players.map(q => q.score))`);
+    await p.host.ev(`players[0].score = 2; Object.assign(bombe, { by: players[1], von: players[0], t: 0.05 }); true`);
+    await until(a, `state === 'over'`, 9000, `state`);
+    ok((await a.ev(`card.textContent`)).includes('Robin hat als Erstes 3 Punkte'), 'Ende beim Freund: ' + await a.ev(`card.textContent.slice(0, 160)`));
+    await a.ev(`leaveOnline(); true`); eq(await a.ev(`mode`), 'dm', 'nach dem Verlassen gilt wieder die eigene Spielart:');
     eq([...p.host.errors, ...a.errors], [], 'Fehler in der Konsole:');
   } finally { await p.close(); }
 });

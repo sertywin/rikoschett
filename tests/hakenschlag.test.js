@@ -178,7 +178,7 @@ test('Demo-Menü Gefechtsplan: Spielart und Karte als Kacheln, die Wahl zeigt da
   try {
     G(`net = null; setMode('dm'); setBots(3); showCard('menu')`);
     ok(G(`card.classList.contains('plan-karte')`), 'kein breites Menüblatt');
-    eq(G(`document.querySelectorAll('#card .plan-tile[data-mode]').length`), 2);
+    eq(G(`document.querySelectorAll('#card .plan-tile[data-mode]').length`), G(`Object.keys(MODES).length`));
     eq(G(`document.querySelectorAll('#card .plan-tile[data-map]').length`), G(`MAP_KEYS.length`));
     G(`document.querySelector('#card [data-mode="ctf"]').click()`);
     eq(G(`modeKey`), 'ctf');
@@ -674,4 +674,199 @@ test('Handy: Beitreten geht auch dann ins Vollbild, wenn der Online-Baustein noc
     G(`card.querySelector('#codeIn').value = 'ABCDE'; card.querySelector('#join').click()`); eq(G(`__voll`), 1);
     ok(/lädt noch/.test(G(`card.querySelector('#status').textContent`)), 'keine Meldung, dass er lädt');
   } finally { G(`[Finger.aktiv, Finger.vollbild, Apfel.wennPeer, window.Peer] = __m; leaveOnline()`); }
+});
+
+// ---------- Waffenwechsel ----------
+const HK_ART = (art, bots = 3, map = 'block') => G(`net = null; setMode('${art}'); setMap('${map}'); setBots(${bots}); hintsOn = false; startMatch(); state = 'play'; countT = -1; ov.hidden = true; acc = 0; held.clear()`);
+const HK_ART_ENDE = () => { G(`setTempo('ruhig'); setMap('hoehle'); hintsOn = true; hint = null`); HK_ENDE(); };
+// Was der Freund aus einem Paket des Gastgebers macht: dieselbe Runde noch einmal als Gast, Paket wie nach der Leitung (JSON)
+const HK_GAST = (aendern = '') => G(`(() => { const s = JSON.parse(JSON.stringify(makeSnap())), pl = players.map(p => ({ name: p.name, ai: !!p.ai })); ${aendern}
+  net = { role: 'client', code: 'ABCDE', snapAt: 0, hist: [], sent: [], seq: 0, rtt: 60, gap: 33, base: Infinity, late: 0 }; const art = mode; mode = 'dm';
+  beginClient({ t: 'start', map: mapKey, tempo: 1, mode: art, you: 1, pl }); applySnap(s); })()`);
+test('Waffenwechsel: jede Waffe kommt dran, nie dieselbe zweimal hintereinander, kein Scharfschützengewehr', () => {
+  try {
+    HK_ART('wechsel');
+    const r = G(`(() => { const o = []; for (let k = 0; k < 400; k++) { o.push(wechsel.w); const n = wechsel.next; wechsel = naechsteWaffe(wechsel); if (wechsel.w !== n) return 'andere als angesagt'; } return o; })()`);
+    ok(Array.isArray(r), r); ok(r.every((w, i) => w !== r[i - 1]), 'zweimal hintereinander');
+    eq([...new Set(r)].sort(), ['grenade', 'hammer', 'laser', 'pistol', 'shotgun']);
+    for (let i = 0; i + 5 <= r.length; i += 5) eq(new Set(r.slice(i, i + 5)).size, 5, 'Durchgang ab ' + i + ': ' + r.slice(i, i + 5));
+  } finally { HK_ART_ENDE(); }
+});
+test('Waffenwechsel: alle 20 echten Sekunden für alle eine neue, wechseln kann niemand, auch der Computer nicht', () => {
+  try {
+    HK_ART('wechsel', 5); G(`setTempo('gemuetlich'); window.__w = wechsel.next; window.__alt = wechsel.w`);
+    const lauf = s => G(`(() => { for (let k = 0; k < ${s} * tempo * 120; k++) { players[0].want = ORDER[k % 6]; step(DT); if (players.some(p => p.wpn !== wechsel.w || ORDER.some(w => p.has[w] !== (w === wechsel.w)))) return 'eigene Waffe nach ' + k + ' Schritten'; } return wechsel.w; })()`);
+    eq(lauf(19.5), G(`__alt`)); eq(lauf(1), G(`__w`));
+    G(`spawn(players[2])`); eq(G(`players[2].wpn`), G(`wechsel.w`), 'nach dem Wiedereinstieg');
+  } finally { HK_ART_ENDE(); }
+});
+test('Waffenwechsel: Munition geht nie aus, nur Herzen und Rüstung liegen herum, in den anderen Spielarten bleibt alles wie es war', () => {
+  try {
+    HK_ART('wechsel');
+    eq(G(`[...new Set(items.map(i => i.kind))].sort()`), ['armor', 'heart']);
+    eq(G(`(() => { const p = players[0]; for (const w of ['shotgun', 'grenade', 'laser', 'pistol']) { wechsel.w = w; gleicheWaffe(p); for (let k = 0; k < 40; k++) fire(p); if (p.ammo[w] !== AMMO_MAX) return w + ' ' + p.ammo[w]; } shots = []; return 'voll'; })()`), 'voll');
+    HK_ART('dm');
+    eq(G(`wechsel`), null); eq(G(`items.length`), G(`M.items.length`)); eq(G(`players[0].wpn`), 'pistol');
+    eq(G(`(() => { const p = players[0]; p.has.laser = true; p.wpn = 'laser'; p.ammo.laser = 3; fire(p); return p.ammo.laser; })()`), 2);
+  } finally { HK_ART_ENDE(); }
+});
+test('Waffenwechsel: große Einblendung nur in den letzten drei Sekunden, der Tipp zum Waffenwechsel wartet', () => {
+  try {
+    HK_ART('wechsel');
+    const hoehe = t => G(`(() => { wechsel.t = ${t}; return drawAnsage(W / 2, 82); })()`);
+    eq([hoehe(12), hoehe(3.1), hoehe(2.9), hoehe(0.2)], [0, 0, 84, 84]);
+    G(`hintsOn = true; hint = { i: HINTS.findIndex(h => h.eigeneWaffen), t: 0, acc: 0, okT: 0, wait: false }; stepHints(0.1)`); eq(G(`hint.wait`), true);
+    HK_ART('dm'); G(`hintsOn = true; hint = { i: HINTS.findIndex(h => h.eigeneWaffen), t: 0, acc: 0, okT: 0, wait: false }; stepHints(0.1)`); eq(G(`hint.wait`), false);
+  } finally { HK_ART_ENDE(); }
+});
+test('Waffenwechsel mit dem Finger: keine Leiste zum Umschalten, in den anderen Spielarten schon', () => {
+  try {
+    fpartie(); eq(G(`touchLeiste.hidden`), false);
+    G(`setMode('wechsel'); startMatch(); state = 'play'`); fbild(); eq(G(`[touchLeiste.hidden, getComputedStyle(touchLeiste).display]`), [true, 'none']);
+    G(`draw()`);
+  } finally { fende(); HK_ART_ENDE(); }
+});
+test('Waffenwechsel online: der Freund sieht dieselbe Waffe, dieselbe Ansage und dieselben Sachen; Unsinn aus der Leitung zählt nicht', () => {
+  try {
+    HK_ART('wechsel'); G(`wechsel = { w: 'laser', next: 'hammer', rest: [], t: 2.5 }; players.forEach(gleicheWaffe); window.__items = items.length`);
+    HK_GAST();
+    eq(G(`[mode, modeKey, wechsel.w, wechsel.next, wechsel.t, players.every(p => p.wpn === 'laser'), items.length === __items]`), ['wechsel', 'wechsel', 'laser', 'hammer', 2.5, true, true]);
+    ok(G(`drawAnsage(W / 2, 82)`) > 0, 'keine Ansage beim Freund');
+    for (const ww of [`['x', 2, 1]`, `[4, 5, 1]`, `[-1, 0, 1]`, `[4, null, 1]`, `'constructor'`, `null`]) {
+      G(`(() => { const s = { st: 1, ct: -1, mt: 100, tm: time, p: players.map(() => 0), s: [], it: [], e: [], ww: ${ww} }; applySnap(s); })()`);
+      eq(G(`[wechsel.w, wechsel.next]`), ['laser', 'hammer'], ww);
+    }
+    G(`applySnap({ st: 1, ct: -1, mt: 100, tm: time, p: players.map(() => 0), s: [], it: [], e: [], ww: [4, 0, 1e9] })`); eq(G(`wechsel.t`), 20);
+    G(`clientTick(0.05, performance.now())`); ok(G(`wechsel.t`) < 20, 'Zeit läuft beim Freund nicht weiter');
+  } finally { HK_ART_ENDE(); }
+});
+test('Waffenwechsel: Computer gegen Computer endet auf jeder Karte vor der Zeit mit 10 Punkten', () => {
+  try {
+    for (const k of G(`MAP_KEYS`)) {
+      HK_ART('wechsel', 3, k);
+      const r = G(`(() => { const e = emit; emit = () => {}; tempo = 1; players[0].ai = newAi(); try { let s = 0; while (winner === null && s++ < 300 * 120) step(DT); return [Math.round(s / 120), Math.max(...players.map(p => p.score))]; } finally { emit = e; } })()`);
+      ok(r[1] === 10, k + ': ' + r);
+    }
+  } finally { HK_ART_ENDE(); }
+});
+
+// ---------- Zeitbombe ----------
+// Runde ohne Computer: Alle stehen weit auseinander, players[wer] trägt die Bombe
+const HK_BOMBE = (n = 3, wer = 0) => { HK_ART('bombe', n); G(`players.forEach((p, i) => { p.ai = null; p.remote = null; Object.assign(p, { x: M.spawns[i].x, y: M.spawns[i].y, vx: 0, vy: 0, left: false, right: false, fire: false, hookHeld: false }); }); players.forEach(p => { if (p.i) p.remote = { rin: {}, inAt: performance.now() }; }); Object.assign(bombe, { by: players[${wer}], von: null, t: 10 })`); };
+const traeger = () => G(`bombe.by ? bombe.by.i : -1`);
+test('Zeitbombe: Berühren, Hammer und Haken geben sie weiter, zurück geht erst nach zwei Sekunden', () => {
+  try {
+    HK_BOMBE();
+    G(`players[1].x = players[0].x + 20; players[1].y = players[0].y; stepBombe(DT)`); eq([traeger(), G(`bombe.von.i`)], [1, 0], 'Berühren');
+    G(`time += 1.9; stepBombe(DT)`); eq(traeger(), 1, 'vor Ablauf der Sperre zurück');
+    G(`time += 0.2; stepBombe(DT)`); eq(traeger(), 0, 'nach der Sperre nicht zurück');
+    G(`Object.assign(players[1], M.spawns[1]); players[2].x = players[0].x + 45; players[2].y = players[0].y; Object.assign(players[0], { wpn: 'hammer', ax: 1, ay: 0 }); players[2].vx = 0; fire(players[0])`);
+    eq([traeger(), G(`players[2].hp`)], [2, 10], 'Hammer'); ok(G(`players[2].vx`) > 100, 'Hammer schubst nicht');
+    G(`time += 3; players[0].x = players[2].x + 200; players[0].y = players[2].y; Object.assign(players[2].hook, { st: 'grab', tgt: players[0], t: 0 }); players[2].hookHeld = true; stepHook(players[2], DT)`); eq(traeger(), 0, 'Haken');
+    // wer sie nicht hat, gibt auch nichts weiter – und Tote bekommen sie nicht
+    G(`time += 3; Object.assign(players[1].hook, { st: 'grab', tgt: players[2], t: 0 }); players[1].hookHeld = true; stepHook(players[1], DT); players[2].dead = true; zustecken(players[0], players[2])`); eq(traeger(), 0);
+  } finally { HK_ART_ENDE(); }
+});
+test('Zeitbombe: beim Knall verliert der Träger einen Punkt, wer sie ihm zugesteckt hat, bekommt einen; ohne Absender verliert nur er', () => {
+  try {
+    HK_BOMBE();
+    G(`bombe.von = players[2]; bombe.t = 0; stepBombe(DT)`);
+    eq(G(`[players.map(p => p.score), players[0].dead, players[0].deaths, players[2].kills, bombe.by]`), [[-1, 0, 1, 0], true, 1, 1, null]);
+    G(`(() => { for (let k = 0; k < 3 * 120; k++) step(DT); })()`); ok(traeger() >= 0, 'keine neue Bombe'); ok(G(`bombe.t > M.zuend - 3`), 'neue Bombe ohne volle Zeit'); eq(G(`players[0].dead`), false);
+    HK_BOMBE(); G(`bombe.t = 0; stepBombe(DT)`); eq(G(`players.map(p => p.score)`), [-1, 0, 0, 0]);
+  } finally { HK_ART_ENDE(); }
+});
+test('Zeitbombe: mit ihr in den Rotstift zählt wie der Knall, ohne sie kostet es nur einen Punkt', () => {
+  try {
+    HK_BOMBE(); G(`bombe.von = players[1]; players[0].lastHit = { by: 3, t: time, w: 'grenade' }; die(players[0], null, 'death')`);
+    eq(G(`[players.map(p => p.score), bombe.by]`), [[-1, 1, 0, 0], null]);
+    HK_BOMBE(); G(`players[2].lastHit = { by: 3, t: time, w: 'hook' }; die(players[2], null, 'death')`);
+    eq([G(`players.map(p => p.score)`), traeger()], [[0, 0, -1, 0], 0]);
+  } finally { HK_ART_ENDE(); }
+});
+test('Zeitbombe: Waffen schubsen nur, auch der zweite Scharfschuss; auf der Karte liegen nur Waffen', () => {
+  try {
+    HK_BOMBE(3, 3);
+    G(`(() => { const p = players[1]; for (let k = 0; k < 20; k++) for (const w of ['pistol', 'grenade', 'laser', 'sniper']) hurt(p, 6, players[0], w); explode(p.x + 10, p.y, 0); })()`);
+    G(`(() => { const [a, b] = players; a.x = 200; b.x = 260; a.y = b.y = 2 * TS; a.ax = 1; a.ay = 0; b.vx = b.vy = 0; for (let k = 0; k < 3; k++) beamShot(a, 210, 2 * TS, 'sniper'); })()`);
+    eq(G(`[players[1].hp, players[1].dead, players[1].sniped, players[0].score]`), [10, false, 0, 0]); ok(G(`Math.hypot(players[1].vx, players[1].vy)`) > 300, 'kein Schub');
+    ok(G(`items.length > 4 && items.every(i => WPN[i.kind])`), 'Herz oder Rüstung auf der Karte');
+  } finally { HK_ART_ENDE(); }
+});
+test('Zeitbombe: wer zuerst 3 Punkte hat, gewinnt', () => {
+  try {
+    HK_BOMBE(); G(`players[1].score = 1; bombe.von = players[1]; bombe.t = 0; stepBombe(DT)`); eq(G(`winner`), null); HK_BOMBE(); G(`players[1].score = 2; bombe.von = players[1]; bombe.t = 0; stepBombe(DT)`); eq(G(`winner && winner.map(p => p.i)`), [1]);
+    G(`showCard('over')`); ok(G(`card.textContent.includes('als Erstes 3 Punkte')`), G(`card.querySelector('p').textContent`));
+  } finally { HK_ART_ENDE(); }
+});
+test('Zeitbombe: beim Üben gesperrt, mit Zeitbombe ist „Üben“ gesperrt, auch über die Tasten und beim Laden', () => {
+  const taste = c => G(`dispatchEvent(new KeyboardEvent('keydown', { code: '${c}' })); held.clear()`), neu = !G(`UI_NEU`);
+  try {
+    G(`net = null; state = 'menu'; setMode('dm'); setBots(0); showCard('menu')`);
+    eq(G(`(() => { const k = card.querySelector('[data-mode="bombe"]'); k.click(); return [k.disabled, modeKey, k.textContent.includes('nur mit Gegnern')]; })()`), [true, 'dm', true]);
+    G(`setBots(1); showCard('menu'); card.querySelector('[data-mode="bombe"]').click()`); eq(G(`modeKey`), 'bombe');
+    eq(G(`[...card.querySelectorAll('[data-bots]')].map(b => b.disabled)`), [true, false, false, false]);
+    if (neu) { for (let k = 0; k < 6; k++) { taste('KeyG'); ok(G(`botCount`) > 0, 'Taste G wählt Üben'); } G(`setMode('dm'); setBots(0); showCard('menu')`); for (let k = 0; k < 6; k++) { taste('KeyS'); ok(G(`modeKey`) !== 'bombe', 'Taste S wählt die Zeitbombe'); } }
+    // in der Lobby „Auffüllen: nein“: dort startet sie erst zu zweit, zurück im Menü gibt es wieder Gegner
+    G(`setMode('bombe'); setBots(0); net = { role: 'host', code: 'ABCDE', connected: true, clients: [] }; state = 'lobby'; showCard('wait')`);
+    eq(G(`(() => { startMatch(); return [state, card.querySelector('#start').disabled]; })()`), ['lobby', true]);
+    G(`net = null; state = 'menu'; showCard('menu')`); eq(G(`[modeKey, botCount]`), ['bombe', 3]);
+  } finally { HK_ART_ENDE(); }
+});
+test('Zeitbombe online: ist nach der Runde niemand mehr da, führt „Noch mal“ in die Lobby statt ins Leere', () => {
+  try {
+    HK_ART('bombe', 1); G(`net = { role: 'host', code: 'ABCDE', connected: true, clients: [] }; setBots(0); endMatch(); state = 'over'; showCard('over'); overAt = -9999; card.querySelector('#go').click()`);
+    eq(G(`[state, card.querySelector('#start').disabled, card.querySelector('#status').textContent]`), ['lobby', true, 'Die Zeitbombe geht erst ab zwei Spielern.']);
+    // mit Computergegnern geht es gleich weiter
+    G(`setBots(1); players = roster(); state = 'over'; showCard('over'); overAt = -9999; card.querySelector('#go').click()`); eq(G(`[state, players.length]`), ['count', 2]);
+  } finally { HK_ART_ENDE(); }
+});
+test('Zeitbombe: der Computer mit Bombe läuft auf den Nächsten zu, die anderen laufen weg', () => {
+  try {
+    for (const lv of ['leicht', 'mittel', 'schwer']) {
+      const lauf = traegt => G(`(() => { setLevel('${lv}'); setBots(1); startMatch(); state = 'play'; const [a, b] = players, e = emit; emit = () => {}; tempo = 1; let sum = 0, n = 0;
+        try { for (let k = 0; k < 12; k++) { a.ai = null; b.ai = newAi(); Object.assign(a, { x: M.spawns[k % M.spawns.length].x, y: M.spawns[k % M.spawns.length].y, vx: 0, vy: 0, dead: false });
+          const t = [4, -4].map(q => a.x + q * TS).find(x => !boxHits(x, a.y, a.r) && los(a.x, a.y, x, a.y)); if (t === undefined) continue; Object.assign(b, { x: t, y: a.y, vx: 0, vy: 0, dead: false, ohneBis: 0 }); a.ohneBis = 0;
+          bombe.by = ${traegt} ? b : a; bombe.von = null; bombe.t = 99; const d0 = Math.hypot(a.x - b.x, a.y - b.y); a.remote = { rin: {}, inAt: performance.now() };
+          for (let i = 0; i < (${traegt} ? 360 : 200) && bombe.by === (${traegt} ? b : a); i++) step(DT); n++; sum += ${traegt} ? bombe.by === a : (bombe.by === a ? Math.hypot(a.x - b.x, a.y - b.y) : 0) - d0; } } finally { emit = e; } return sum / n; })()`);
+      HK_ART('bombe', 1); const hin = lauf(true), weg = lauf(false);
+      ok(hin >= 0.5, lv + ': Träger wird sie in drei Sekunden nur in ' + Math.round(hin * 100) + ' % los'); ok(weg > 60, lv + ': weicht nicht aus: ' + Math.round(weg));
+    }
+  } finally { G(`setLevel('mittel')`); HK_ART_ENDE(); }
+});
+test('Zeitbombe: Computer gegen Computer wechselt sie auf jeder Karte den Besitzer, keiner bleibt hängen', () => {
+  try {
+    for (const k of G(`MAP_KEYS`)) {
+      HK_ART('bombe', 3, k);
+      const r = G(`(() => { const e = emit, z = zustecken; let weiter = 0, steht = 0; emit = () => {}; zustecken = (p, q) => { const ja = z(p, q); weiter += ja; return ja; }; tempo = 1; players[0].ai = newAi(); const o = players.map(p => [p.x, p.y, 0]);
+        try { for (let s = 0; s < 90 * 120 && winner === null; s++) { step(DT); if (s % 60 === 0) players.forEach((p, i) => { if (p.dead || Math.hypot(p.x - o[i][0], p.y - o[i][1]) > 40) o[i] = [p.x, p.y, s]; else steht = Math.max(steht, s - o[i][2]); }); }
+          return [weiter, steht / 120, players.reduce((a, p) => a + p.deaths, 0)]; } finally { emit = e; zustecken = z; } })()`);
+      ok(r[0] >= 5 && r[2] >= 3, k + ': weitergegeben, raus ' + r); ok(r[1] < 6, k + ': steht ' + r[1] + ' s');
+    }
+  } finally { HK_ART_ENDE(); }
+});
+test('Zeitbombe: steigt jemand auf dem Platz des Trägers ein, fängt er nicht mit ihr an', () => {
+  try {
+    HK_ART('bombe'); G(`net = { role: 'host', code: 'ABCDE', clients: [] }; window.__cl = { conn: { open: false }, name: 'Max', idx: -1, rin: {} }; net.clients.push(__cl); Object.assign(bombe, { by: players.find(p => p.ai), von: null, t: 3 }); joinRunning(__cl)`);
+    eq([G(`__cl.idx > 0`), traeger()], [true, -1]);
+  } finally { HK_ART_ENDE(); }
+});
+test('Zeitbombe online: der Freund sieht Träger, Restzeit und Sachen; Unsinn aus der Leitung zählt nicht', () => {
+  try {
+    HK_ART('bombe'); G(`Object.assign(bombe, { by: players[1], t: 7.25 }); window.__items = items.length`); HK_GAST();
+    eq(G(`[mode, bombe.by.i, bombe.t, items.length === __items, bombe.by === players[myIdx]]`), ['bombe', 1, 7.25, true, true]);
+    G(`optik(0.016); draw()`); ok(G(`drawAnsage(W / 2, 82)`) > 0, 'keine Einblendung, dass man sie hat');
+    G(`clientTick(0.05, performance.now())`); ok(G(`bombe.t`) < 7.25, 'Zeit läuft beim Freund nicht weiter');
+    for (const bo of [`[99, 5]`, `['__proto__', 5]`, `['length', 5]`, `[1.5, 5]`, `[null, 'x']`, `[-1, 1e9]`]) {
+      eq(G(`(() => { applySnap({ st: 1, ct: -1, mt: 100, tm: time, p: players.map(() => 0), s: [], it: [], e: [], bo: ${bo} }); optik(0.016); draw(); return [bombe.by, bombe.t >= 0 && bombe.t <= M.zuend]; })()`), [null, true], bo);
+    }
+  } finally { HK_ART_ENDE(); }
+});
+test('Zeitbombe mit dem Finger, hell und dunkel, mit „Bewegung reduzieren“: alles wird gezeichnet', () => {
+  const t0 = THEMA(), bild = () => G(`(() => { for (const w of [0, 1, null]) { bombe.by = w === null ? null : players[w]; bombe.t = 2; if (w === 1) players[1].x = M.w - players[0].x; optik(0.016); draw(); } })()`);
+  try {
+    HK_ART('bombe'); for (const th of ['light', 'dark']) { G(`applyTheme('${th}')`); bild(); }
+    G(`window.__r = Apfel.ruhig; Apfel.ruhig = () => true`); bild(); G(`Apfel.ruhig = __r`);
+    for (const [b, h] of [[844, 390], [390, 844]]) { fpartie(b, h); G(`setMode('bombe'); startMatch(); state = 'play'`); fbild(); eq(G(`touchLeiste.hidden`), false); bild(); }
+  } finally { G(`if (window.__r) Apfel.ruhig = __r; applyTheme('${t0}')`); fende(); HK_ART_ENDE(); }
 });
