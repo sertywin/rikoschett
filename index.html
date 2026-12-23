@@ -524,7 +524,7 @@
         <div class="karte-text">
           <div class="karte-kopf"><span class="kategorie">Legespiel</span><kbd>F</kbd></div>
           <h2>Formklau</h2>
-          <p class="satz">Füll dein 4×4-Feld als Erster. Ihr nehmt aus demselben Pool und dürft euch die Formen klauen.</p>
+          <p class="satz">Füll dein Feld als Erster. Ihr nehmt aus demselben Pool und dürft euch die Formen klauen.</p>
           <div class="go"><span class="a-knopf laden">Spielen</span></div>
         </div>
       </a>
@@ -2070,7 +2070,7 @@
   // Spielerzahl je Karte (unten neben „Spielen“)
   const MARKEN = {
     formklau: '1–2 an einem Gerät · online zu zweit', rikoschett: '1–2 an einem Gerät · online bis 4',
-    groessen: '1–2 an einem Gerät · online bis 4', hakenschlag: 'allein gegen Computer · online bis 6',
+    groessen: '1–4 an einem Gerät · online bis 4', hakenschlag: 'allein gegen Computer · online bis 6',
   };
   sheets.forEach(a => {
     const m = document.createElement('p'); m.className = 'marken'; m.textContent = MARKEN[gameOf(a)] || '';
