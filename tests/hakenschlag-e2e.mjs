@@ -210,9 +210,11 @@ solo('Haken: hält am Block, rutscht am Klebeband ab, lässt sich im Rücklauf n
     // unter dem schwarzen Block oben links (Zeilen 3–4, Spalten 5–10)
     me.x = 7.5 * TS; me.y = 9 * TS; me.vx = me.vy = 0; aim(me, 0, -1); me.hook.st = 'idle';
     me.hookReq = true; held.add('Mouse2'); run(0.2);
-    const amBlock = me.hook.st, y0 = me.y; run(0.3); const gezogen = me.y < y0 - 20;
+    const amBlock = me.hook.st, y0 = me.y;
+    // loslassen, solange das Seil noch lang ist: nah am Block (unter rund 40 Einheiten) ist es im selben Schritt schon eingeholt
     held.delete('Mouse2'); step(DT); const los = me.hook.st;
-    aim(me, 0, -1); me.hookReq = true; held.add('Mouse2'); step(DT); const neu = me.hook.st; held.delete('Mouse2'); run(0.5);
+    aim(me, 0, -1); me.hookReq = true; held.add('Mouse2'); step(DT); const neu = me.hook.st;
+    run(0.4); const gezogen = me.y < y0 - 20; held.delete('Mouse2'); run(0.5);
     // Klebeband: Zeilen 8–9, Spalten 1–4, von unten
     me.x = 2.5 * TS; me.y = 12 * TS; me.vx = me.vy = 0; aim(me, 0, -1); me.hook.st = 'idle';
     me.hookReq = true; held.add('Mouse2');
@@ -520,6 +522,9 @@ test('Online: Treffer, Punkte und das Ende kommen bei allen an; „Noch mal“ s
     ok((await a.ev(`card.querySelector('h2').textContent`)).includes('Du gewinnst'), 'Mia sieht nicht, dass sie gewonnen hat');
     ok((await p.host.ev(`card.querySelector('h2').textContent`)).includes('Mia gewinnt'), 'Robin sieht nicht, dass Mia gewonnen hat');
     ok(await a.ev(`!card.querySelector('#go')`), 'die Freundin darf keinen „Noch mal“-Knopf haben');
+    // Gleich nach dem Ende (0,9 s) zählt ein Druck noch als Spieleingabe, erst danach als „Noch mal“
+    eq(await p.host.ev(`overAt = performance.now(); card.querySelector('#go').click(); state`), 'over', 'Druck gleich nach dem Ende:');
+    await until(p.host, `performance.now() - overAt > 950`, 5000, `performance.now() - overAt`);
     await p.host.ev(`card.querySelector('#go').click(); true`);
     await until(a, `(state === 'count' || state === 'play') && players[1].score === 0`, 10000, `state`);
     eq([...p.host.errors, ...a.errors], [], 'Fehler in der Konsole:');

@@ -3,11 +3,16 @@
 // Aufruf: node tests/lobby-e2e.mjs <URL des Startmenüs> [Name-Filter]
 //   lokal:  node tests/lobby-e2e.mjs "file:///D:/%23Claude.Code.Projekte/Rikoschett/index.html"
 //   live:   node tests/lobby-e2e.mjs "https://sertywin.github.io/rikoschett/"
+// Die Profil- und Abend-Fälle brauchen je Spieler eine eigene Herkunft: beim Aufruf mit file:// startet dafür ein eigener
+// kleiner Server; bei der Live-Seite scheitern sie mit einem Hinweis.
 // Braucht Internet (PeerJS-Server). Endet mit Code 1, wenn ein Fall scheitert.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const BASE = process.argv[2], FILTER = process.argv[3] || '';
 if (!BASE) { console.error('Aufruf: node tests/lobby-e2e.mjs <URL des Startmenüs> [Filter]'); process.exit(2); }
@@ -227,14 +232,14 @@ test('decideResult Zufall', async () => {
 
 test('gleiches Ziel', async () => {
   const { host, guest } = await pair();
-  // Gastgeber würfelt so, dass die Stimme des Freundes (Rikoschett) gewinnt – lokal gibt es nur Rikoschett neben dem Startmenü
+  // Gastgeber würfelt so, dass die Stimme des Freundes (Rikoschett) gewinnt – Formklau liegt lokal nicht immer daneben
   await host.ev(`lobbyRnd = () => 0.9; 0`);
   await host.ev(`castVote('formklau')`);
   await until(guest, `lobby.otherVoted === true`, 5000, 'lobby.otherVoted');
   await guest.ev(`castVote('rikoschett')`);
   await host.call('Page.bringToFront'); // jeder Spieler hat sein Gerät im Vordergrund; Hintergrund-Tabs bremsen Zeitgeber
   await until(host, `document.body.dataset.view === 'result'`, 5000, `[document.body.dataset.view, document.getElementById('voteTitle').textContent]`);
-  const IN_GAME = `/\\/rikoschett\\/index\\.html$|\\/index\\.html$/.test(location.pathname) && typeof net !== 'undefined' && net`;
+  const IN_GAME = `location.pathname.endsWith('/rikoschett.html') && typeof net !== 'undefined' && net`;
   await until(host, IN_GAME, 10000, 'location.pathname');
   await until(guest, IN_GAME, 10000, 'location.pathname');
   if (await host.ev('location.pathname') !== await guest.ev('location.pathname')) throw new Error('verschiedene Spiele');
@@ -608,18 +613,39 @@ test('Rikoschett wartet auf alle, kann aber früher starten', async () => {
 });
 
 // ---------- Demo: Profil (Name, Farbe) und offene Abstimmung ----------
-// Jeder Spieler eine eigene Herkunft (eigener localStorage); geht nur mit einem Server auf localhost
+// Jeder Spieler eine eigene Herkunft (eigener localStorage); geht nur mit einem Server auf diesem Rechner,
+// der auf allen vier Adressen antwortet (viele Server lauschen nur auf 127.0.0.1)
 const ORIGINS = ['localhost', '127.0.0.1', '127.0.0.2', '[::1]'];
+let lokal = BASE;   // beim Aufruf mit file:// die Adresse des eigenen Servers
+async function eigenerServer() {
+  if (!lokal.startsWith('file:')) return;
+  const datei = fileURLToPath(BASE), wurzel = dirname(datei);
+  const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+  const antwort = async (req, res) => {
+    try {
+      const f = resolve(wurzel, '.' + decodeURIComponent(new URL(req.url, 'http://x').pathname));
+      if (!f.startsWith(wurzel + sep)) throw new Error('außerhalb');
+      const inhalt = await readFile(f);
+      res.writeHead(200, { 'Content-Type': TYP[extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' }).end(inhalt);
+    } catch { res.writeHead(404).end(); }
+  };
+  const lausche = (adresse, p) => new Promise((ja, nein) => { const s = createServer(antwort); s.once('error', nein); s.listen(p, adresse, () => ja(s.address().port)); });
+  const p = await lausche('127.0.0.1', 0);
+  await lausche('127.0.0.2', p); await lausche('::1', p);
+  lokal = `http://localhost:${p}/${datei.slice(wurzel.length + 1)}`;
+}
 function at(k, q = '') {
-  const u = new URL(BASE);
-  if (!/^(localhost|127\.0\.0\.1)$/.test(u.hostname)) throw new Error('Profil-Fälle brauchen einen Server auf localhost');
+  const u = new URL(lokal);
+  if (!/^(localhost|127\.0\.0\.1)$/.test(u.hostname)) throw new Error('Profil-Fälle gehen nur lokal (file:// oder Server auf localhost)');
   u.hostname = ORIGINS[k]; u.search = q ? '?' + q : '';
   return u.href;
 }
 // Tab auf Herkunft k mit leerem Speicher und (optional) Profil
 async function spieler(k, p) {
+  await eigenerServer();
   const t = await tab();
   await t.go(at(k));
+  if (await t.ev('location.protocol') !== 'http:') throw new Error('der Server antwortet nicht auf ' + ORIGINS[k]);
   await t.ev(`localStorage.removeItem('spiele-profil'); localStorage.removeItem('spiele-zuletzt'); sessionStorage.clear();
     ${p ? `localStorage.setItem('spiele-profil', ${JSON.stringify(JSON.stringify(p))});` : ''} 0`);
   return t;
@@ -712,6 +738,8 @@ test('Abend: Rikoschett-Sieg zählt nach der Rückkehr einmal', async () => {
   for (const t of [a, b]) await t.close();
 });
 
+// Rangliste im Abend als „Name Siege“ (die Zahl zählt nach der Rückkehr erst hoch, deshalb mit until abfragen)
+const RANG = `[...document.querySelectorAll('#abend .rang li')].map(li => li.querySelector('.nm').textContent + ' ' + li.querySelector('.pkt').textContent).join(', ')`;
 test('Abend: drei Spiele hintereinander', async () => {
   const LISA = { id: 'cccccccccccc', name: 'Lisa', farbe: 'gruen' };
   const { ts } = await demoLobby([ROBIN, MAX, LISA]);
@@ -738,12 +766,15 @@ test('Abend: drei Spiele hintereinander', async () => {
   if (await a.ev(`players.slice(0, 3).map(p => p.name).sort().join()`) !== 'Lisa,Max,Robin') throw new Error('Hakenschlag: Namen ' + await a.ev(`players.map(p => p.name).join()`));
   await a.ev(`zurSpieleLobby(); 0`);
   for (const t of ts) await until(t, `${LOBBY} && ${PARTIEN}.includes('Hakenschlag / –')`, 40000, ABEND + ` + ' / ' + location.href`);
-  // Stand bei allen gleich: Robin 1, die anderen 0; neueste Partie oben
-  const stand = [];
-  for (const t of ts) stand.push(await t.ev(ABEND));
-  if (new Set(stand).size !== 1) throw new Error('Stand verschieden: ' + stand.join(' | '));
-  const partien = await ts[0].ev(PARTIEN);
-  if (!/Robin 1.*Max 0.*Lisa 0/.test(stand[0]) || partien.indexOf('Hakenschlag / –') > partien.indexOf('Größen schätzen / Robin')) throw new Error('Stand: ' + stand[0] + ' / ' + partien.join(', '));
+  // Stand und Partien bei allen gleich: Robin 1, die anderen 0; neueste Partie oben
+  for (const t of ts) {
+    await until(t, `${RANG} === 'Robin 1, Max 0, Lisa 0'`, 5000, RANG);
+    const partien = await t.ev(`${PARTIEN}.join(', ')`);
+    if (partien !== 'Hakenschlag / –, Größen schätzen / Robin') throw new Error('Partien: ' + partien);
+  }
+  // „Abend beenden“ hat nur der Gastgeber
+  const knopf = []; for (const t of ts) knopf.push(await t.ev(`!!document.querySelector('#abend .abend-ende button')`));
+  if (knopf.join() !== 'true,false,false') throw new Error('„Abend beenden“ bei: ' + knopf);
   for (const t of ts) await t.close();
 });
 
