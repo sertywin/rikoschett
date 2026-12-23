@@ -1043,6 +1043,7 @@ function namenOrte(gross) {
     if (Object.values(orte).some(v => Math.hypot(o.x - v.x, o.y - v.y) < ab)) {
       const rand = vor.x + ab * 0.8 > VB.w - 11 * gross;   // rechts kein Platz mehr: gerade nach oben
       o.x = vor.x + (rand ? 0 : ab * 0.8); o.y = vor.y - (rand ? ab : ab * 0.6);
+      if (o.y < 12 * gross && vor.x + ab < VB.w - 11 * gross) { o.x = vor.x + ab; o.y = Math.max(vor.y, 12 * gross); }   // oben kein Platz mehr: daneben
     }
     orte[p] = vor = o;
   }
@@ -1097,8 +1098,12 @@ function render() {
     const tw = textBreite(label) + 26;
     teile.pilleLinks = 0;
     const [px, py] = pillenOrt(cur.kTrue).match(/-?[\d.]+/g).map(Number);
-    for (const o of Object.values(orte)) if (Math.abs(o.y - (py - 4 * gross)) < 24 * gross) teile.pilleLinks = Math.max(teile.pilleLinks, px + (tw / 2 + 12) * gross - o.x);   // Namensschilder nicht verdecken
-    teile.pilleLinks = Math.max(0, Math.min(teile.pilleLinks, px - tw / 2 * gross - 4));
+    // das Maß weicht den Namensschildern auf seiner Höhe aus: nach links, ist dort kein Platz, nach rechts
+    const nah = Object.values(orte).filter(o => Math.abs(o.y - (py - 4 * gross)) < 24 * gross && Math.abs(o.x - px) < (tw / 2 + 12) * gross).map(o => o.x);
+    if (nah.length) {
+      const platz = px - tw / 2 * gross - 4, links = px + (tw / 2 + 12) * gross - Math.min(...nah), rechts = Math.max(...nah) + (tw / 2 + 12) * gross - px;
+      teile.pilleLinks = links <= platz || px + rechts + tw / 2 * gross > VB.w - 4 ? Math.max(0, Math.min(links, platz)) : -rechts;
+    }
     s += `<g class="pille" transform="${pillenOrt(cur.kTrue)}"><rect class="pill" x="${-tw / 2}" y="-17" width="${tw}" height="26" rx="13"/><text y="1" text-anchor="middle" class="pill-text">${label}</text></g>` + namen;
   }
   $('svg').innerHTML = s;
@@ -1170,6 +1175,7 @@ function setKweich(nk) {
 }
 let anschlag = 0;
 function lockIn() {
+  drag = null;   // ein Finger, der noch am Ding liegt, verschiebt es sonst für den Nächsten oder unter der Auflösung
   if (mode === 'online') return onlineLock();
   if (cur.phase !== 'guess') return;
   cur.guesses[currentPlayer()] = k; kz = 0;

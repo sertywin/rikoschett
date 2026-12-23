@@ -383,6 +383,28 @@ test('Tisch: Namensschilder liegen auch bei gleichen Schätzungen nebeneinander'
     for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) ok(Math.hypot(o[i][0] - o[j][0], o[i][1] - o[j][1]) > 18, 'Schilder ' + j + ' und ' + i);
   } finally { tischZurueck(); }
 });
+test('Tisch: wer beim Festlegen noch zieht, verschiebt dem Nächsten nichts', () => {
+  try {
+    amTisch('mm'); G(`setK(k); window.__cap = stage.hasPointerCapture; stage.hasPointerCapture = () => true`);
+    const zieh = () => G(`stage.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: 300, clientY: 200 }))`), griff = () => G(`drag = { which: 'ref', dx: 0, dy: 0, id: 7 }`);
+    griff(); G(`lockIn(); window.__pos = JSON.stringify(pos)`); zieh(); eq(G(`JSON.stringify(pos) === __pos`), true, 'unter dem Blatt'); G(`bereit()`); zieh(); eq(G(`JSON.stringify(pos) === __pos`), true, 'beim Nächsten');
+    griff(); G(`lockIn()`); eq(G(`[cur.phase, drag]`), ['reveal', null]);
+  } finally { G(`stage.hasPointerCapture = __cap; drag = null`); tischZurueck(); }
+});
+for (const [w, h] of [[390, 844], [844, 390]])
+  test(`Tisch: Schilder bleiben auf der Bühne und verdecken das Maß nicht (${w}×${h})`, () => mitFinger(w, h, () => {
+    try {
+      amTisch('mmmm');
+      // schmal und hoch neben dem Rand; hoch bis unter die Decke; niedrig und breit
+      for (const [ref, tar, q] of [['Burj Khalifa', 'Petronas Towers', [0.87, 1.14, 1.11, 0.89]], ['Mensch', 'Giraffe', [1.55, 1.56, 1.57, 1.58]], ['Freiheitsstatue (mit Sockel)', 'Empire State Building (mit Antenne)', [1.5, 1.55, 1.6, 0.7]]]) {
+        const r = G(`(() => { const d = n => ITEMS.find(x => x.name === n); deck[0] = [d('${ref}'), d('${tar}')]; round = 0; startRound(); relayout();
+          const q = ${JSON.stringify(q)}; while (cur.phase !== 'reveal') { if (cur.phase === 'gib') bereit(); setK(cur.kTrue * q[currentPlayer()]); lockIn(); }
+          enth = null; relayout(); render(); const b = e => e.getBoundingClientRect(), s = b($('stage')), t = [...document.querySelectorAll('.tag circle')].map(b), m = b(document.querySelector('.pill-text'));
+          return [t.every(x => x.top > s.top - 1 && x.right < s.right + 1), t.every(x => x.right < m.left + 1 || x.left > m.right - 1 || x.bottom < m.top + 1 || x.top > m.bottom - 1)]; })()`);
+        eq(r, [true, true], ref + ' / ' + tar);
+      }
+    } finally { tischZurueck(); }
+  }));
 // ---------- Bewegung ----------
 test('Ziehen ändert nur die Lage: dieselben Teile bleiben stehen, die Größe sitzt sofort', () => {
   runde(1); G(`window.__teil = document.querySelector('.item.live'); setK(k * 1.05)`);
