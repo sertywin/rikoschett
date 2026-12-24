@@ -22,6 +22,9 @@
   .w-klein{font-size:15px;line-height:20px;color:var(--a-label2);margin:12px 0 0}
   #stand{color:var(--a-label);font-weight:600}
   .a-knopf{text-decoration:none}
+  /* Zwei Wege zum Spiel: groß die ZIP, rechts daneben dezent itch.io mit seinem Hinweis darüber */
+  .w-wege{display:flex;flex-wrap:wrap;align-items:flex-end;gap:20px 28px}
+  .w-itch p{font-size:15px;line-height:20px;color:var(--a-label2);margin:0 0 8px}
   ol{list-style:none;margin:0;padding:0;counter-reset:s}
   li{counter-increment:s;display:flex;gap:14px;padding:14px 20px;font-size:17px;line-height:24px}
   li+li{border-top:.5px solid var(--a-trenner)}
@@ -45,7 +48,7 @@
   .w-version ul{margin:0;padding:0 0 0 20px}
   .w-version li{display:list-item;padding:3px 0;border:0;font-size:15px;line-height:21px}
   .w-version li::before{content:none}
-  @media (max-width:480px){.w-text .a-knopf{width:100%}}
+  @media (max-width:480px){.w-text .a-knopf,.w-itch{width:100%}}
 </style>
 </head>
 <body>
@@ -55,7 +58,13 @@
     <div class="w-text">
       <h1>Erster Schnee</h1>
       <p>Roll Schneebälle, bau Schneemänner und Iglus, fahr Schlitten und schau mit Krümel im alten Dorf vorbei.</p>
-      <a class="a-knopf" id="laden" href="https://github.com/sertywin/erster-schnee/releases/latest/download/Erster-Schnee.zip">Für Windows herunterladen</a>
+      <div class="w-wege">
+        <a class="a-knopf" id="laden" href="https://github.com/sertywin/erster-schnee/releases/latest/download/Erster-Schnee.zip">Für Windows herunterladen</a>
+        <div class="w-itch">
+          <p id="itchHinweis">Nicht notwendig, nur für automatische Updates:</p>
+          <a class="a-knopf zweit" href="https://astrowerk.itch.io/erster-schnee" aria-describedby="itchHinweis">Version auf itch.io</a>
+        </div>
+      </div>
       <p class="w-klein">ZIP-Datei, rund <span id="groesse">200</span> MB. Windows 10 oder 11, am besten mit eigener Grafikkarte.</p>
       <p class="w-klein" id="stand" aria-live="polite">Letzte neue Version: wird geladen …</p>
     </div>
