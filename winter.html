@@ -24,6 +24,7 @@
   .a-knopf{text-decoration:none}
   /* Zwei Wege zum Spiel: groß die ZIP, rechts daneben dezent itch.io mit seinem Hinweis darüber */
   .w-wege{display:flex;align-items:flex-end;gap:20px 28px} #laden{flex:none}
+  .w-fehler{margin:28px 4px 0;font-size:15px;line-height:20px;color:var(--a-label2)} .w-fehler a{color:var(--a-blau)}
   .w-itch{margin-left:auto;text-align:center}
   .w-itch p{font-size:15px;line-height:20px;color:var(--a-label2);margin:0 0 8px}
   ol{list-style:none;margin:0;padding:0;counter-reset:s}
@@ -92,6 +93,8 @@
     <dt>Q, F, X</dt><dd>Würfel formen, werfen, Schneeengel</dd>
     <dt>Esc</dt><dd>Menü. Ruckelt es, stell dort die Grafik niedriger.</dd>
   </dl>
+
+  <p class="w-fehler">Abgestürzt oder etwas kaputt? <a href="fehler.html">Fehler melden</a></p>
 </main>
 <script>
   // Zeitpunkt und Neuerungen kommen direkt aus den Releases von sertywin/erster-schnee, also von dort, wo auch der Download liegt.
