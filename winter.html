@@ -20,6 +20,7 @@
   h2{font-size:22px;line-height:28px;margin:32px 4px 12px}
   p{font-size:17px;line-height:24px;margin:0 0 20px;max-width:64ch}
   .w-klein{font-size:15px;line-height:20px;color:var(--a-label2);margin:12px 0 0}
+  #stand{color:var(--a-label);font-weight:600}
   .a-knopf{text-decoration:none}
   ol{list-style:none;margin:0;padding:0;counter-reset:s}
   li{counter-increment:s;display:flex;gap:14px;padding:14px 20px;font-size:17px;line-height:24px}
@@ -28,6 +29,22 @@
   dl{margin:0;display:grid;grid-template-columns:max-content 1fr;font-size:17px;line-height:24px}
   dt,dd{margin:0;padding:10px 20px;border-top:.5px solid var(--a-trenner)}
   dt{font-weight:600;padding-right:8px} dt:first-of-type,dt:first-of-type+dd{border-top:0}
+  /* Neueste Änderungen: zugeklappt eine Zeile, offen je Version eine Liste */
+  details{margin-top:32px}
+  summary{display:flex;align-items:center;gap:12px;padding:14px 20px;font-size:17px;line-height:24px;font-weight:600;cursor:pointer;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary:focus-visible{outline:3px solid var(--a-blau);outline-offset:-3px;border-radius:inherit}
+  summary .w-kurz{margin-left:auto;font-weight:400;color:var(--a-label2)}
+  summary svg{flex:none;width:12px;height:12px;color:var(--a-label2);transition:transform .2s}
+  details[open] summary svg{transform:rotate(90deg)}
+  @media (prefers-reduced-motion:reduce){summary svg{transition:none}}
+  .w-version{padding:16px 20px 18px;border-top:.5px solid var(--a-trenner)}
+  .w-version h3{font-size:17px;line-height:24px;margin:0}
+  .w-version h4{font-size:15px;line-height:20px;margin:12px 0 4px}
+  .w-version p{font-size:15px;line-height:20px;color:var(--a-label2);margin:0}
+  .w-version ul{margin:0;padding:0 0 0 20px}
+  .w-version li{display:list-item;padding:3px 0;border:0;font-size:15px;line-height:21px}
+  .w-version li::before{content:none}
   @media (max-width:480px){.w-text .a-knopf{width:100%}}
 </style>
 </head>
@@ -39,7 +56,8 @@
       <h1>Erster Schnee</h1>
       <p>Roll Schneebälle, bau Schneemänner und Iglus, fahr Schlitten und schau mit Krümel im alten Dorf vorbei.</p>
       <a class="a-knopf" id="laden" href="https://github.com/sertywin/erster-schnee/releases/latest/download/Erster-Schnee.zip">Für Windows herunterladen</a>
-      <p class="w-klein">ZIP-Datei, rund 190 MB. Windows 10 oder 11, am besten mit eigener Grafikkarte.</p>
+      <p class="w-klein">ZIP-Datei, rund <span id="groesse">200</span> MB. Windows 10 oder 11, am besten mit eigener Grafikkarte.</p>
+      <p class="w-klein" id="stand" aria-live="polite">Letzte neue Version: wird geladen …</p>
     </div>
   </div>
 
@@ -49,6 +67,11 @@
     <li><span>„Erster Schnee.exe“ doppelklicken. Du musst nichts installieren.</span></li>
     <li><span>Windows warnt beim ersten Mal, weil das Spiel selbst gemacht ist und keine gekaufte Signatur hat. Klick auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.</span></li>
   </ol>
+
+  <details class="a-karte" id="neues" hidden>
+    <summary><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5 8.5 6 4 10.5"/></svg>Neueste Änderungen<span class="w-kurz" id="neuesKurz"></span></summary>
+    <div id="neuesListe"></div>
+  </details>
 
   <h2>Steuerung</h2>
   <dl class="a-karte">
@@ -60,5 +83,61 @@
     <dt>Esc</dt><dd>Menü. Ruckelt es, stell dort die Grafik niedriger.</dd>
   </dl>
 </main>
+<script>
+  // Zeitpunkt und Neuerungen kommen direkt aus den Releases von sertywin/erster-schnee, also von dort, wo auch der Download liegt.
+  // Eine neue Version braucht hier deshalb keine Änderung. Im Text eines Releases zählen nur Zeilen mit „- “: unter einer Zeile
+  // „Neu:“ stehen neue Inhalte, unter „Behoben:“ die Fehlerbehebungen. Gibt es nur „Behoben:“, steht oben „nur Fehlerbehebungen“.
+  const REPO = 'sertywin/erster-schnee', $ = id => document.getElementById(id);
+  const neu = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+  const zip = r => (r.assets || []).find(a => /\.zip$/i.test(a.name));
+  // Ab wann es diese Datei gibt: Wird die ZIP in einem Release ausgetauscht, zählt der Austausch
+  const seit = r => new Date(Math.max(new Date(r.published_at), new Date(zip(r).updated_at)));
+  function wann(d) {
+    const tag = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), vor = Math.round((tag(new Date()) - tag(d)) / 864e5);
+    return (vor === 0 ? 'heute, ' : vor === 1 ? 'gestern, ' : '') + d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })
+      + ' um ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+  }
+  // Text eines Releases → [{ titel, fix, punkte }]
+  function abschnitte(text) {
+    const teile = []; let titel = 'Neu';
+    for (const z of String(text || '').split(/\r?\n/)) {
+      const punkt = z.match(/^\s*[-*]\s+(.+)/), kopf = z.match(/^\s*(?:#+\s*)?\**([^:*]{1,40}?):?\**:?\s*$/);
+      if (punkt) {
+        let t = teile[teile.length - 1];
+        if (!t || t.titel !== titel) teile.push(t = { titel, fix: /behoben|fehler|bug|fix/i.test(titel), punkte: [] });
+        t.punkte.push(punkt[1]);
+      } else if (kopf && /:\s*\**\s*$|^\s*#/.test(z)) titel = kopf[1].trim();
+    }
+    return teile;
+  }
+  // **fett** aus dem Release-Text, alles andere als reiner Text
+  function zeile(t) { const li = neu('li'); t.split(/\*\*(.+?)\*\*/).forEach((x, i) => { if (x) li.append(i % 2 ? neu('b', x) : x); }); return li; }
+  function version(r) {
+    const box = neu('section', '', 'w-version'), teile = abschnitte(r.body);
+    box.append(neu('h3', r.name || r.tag_name), neu('p', wann(seit(r))));
+    for (const t of teile) { const ul = neu('ul'); ul.append(...t.punkte.map(zeile)); box.append(neu('h4', t.titel), ul); }
+    return box;
+  }
+  function kurz(r) {
+    const teile = abschnitte(r.body), zahl = fix => teile.filter(t => t.fix === fix).reduce((n, t) => n + t.punkte.length, 0), n = zahl(false), f = zahl(true);
+    return n ? n + (n === 1 ? ' Neuerung' : ' Neuerungen') + (f ? ', ' + f + ' behoben' : '') : f ? 'nur Fehlerbehebungen' : '';
+  }
+  (async () => {
+    try {
+      const a = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=6', { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(10000) });
+      if (!a.ok) throw new Error('GitHub antwortet mit ' + a.status);
+      const alle = (await a.json()).filter(r => !r.draft && !r.prerelease && zip(r)).sort((x, y) => seit(y) - seit(x));
+      if (!alle.length) throw new Error('kein Release mit ZIP');
+      $('stand').textContent = 'Letzte neue Version: ' + wann(seit(alle[0]));
+      $('groesse').textContent = Math.round(zip(alle[0]).size / 1048576 / 10) * 10;
+      $('neuesKurz').textContent = kurz(alle[0]);
+      $('neuesListe').replaceChildren(...alle.map(version));
+      $('neues').hidden = false;
+    } catch (e) {   // offline, zu langsam oder zu viele Anfragen: Der Download geht trotzdem
+      const link = neu('a', 'auf GitHub'); link.href = 'https://github.com/' + REPO + '/releases';
+      $('stand').replaceChildren('Wann die letzte neue Version kam, steht ', link, '.');
+    }
+  })();
+</script>
 </body>
 </html>
