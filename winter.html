@@ -23,7 +23,8 @@
   #stand{color:var(--a-label);font-weight:600}
   .a-knopf{text-decoration:none}
   /* Zwei Wege zum Spiel: groß die ZIP, rechts daneben dezent itch.io mit seinem Hinweis darüber */
-  .w-wege{display:flex;flex-wrap:wrap;align-items:flex-end;gap:20px 28px}
+  .w-wege{display:flex;align-items:flex-end;gap:20px 28px} #laden{flex:none}
+  .w-itch{margin-left:auto;text-align:center}
   .w-itch p{font-size:15px;line-height:20px;color:var(--a-label2);margin:0 0 8px}
   ol{list-style:none;margin:0;padding:0;counter-reset:s}
   li{counter-increment:s;display:flex;gap:14px;padding:14px 20px;font-size:17px;line-height:24px}
@@ -48,7 +49,7 @@
   .w-version ul{margin:0;padding:0 0 0 20px}
   .w-version li{display:list-item;padding:3px 0;border:0;font-size:15px;line-height:21px}
   .w-version li::before{content:none}
-  @media (max-width:480px){.w-text .a-knopf,.w-itch{width:100%}}
+  @media (max-width:600px){.w-wege{flex-direction:column} .w-text .a-knopf,.w-itch{width:100%}}
 </style>
 </head>
 <body>
