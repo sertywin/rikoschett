@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- Versteckte Seite: Hier geben Spieler von „Erster Schnee“ ihren Fehlerbericht ab. Verlinkt nur aus dem Spiel und von winter.html. -->
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Fehler melden: Erster Schnee</title>
+<script src="thema.js"></script>
+<link rel="stylesheet" href="schriften/schriften.css">
+<link rel="stylesheet" href="apfel/apfel.css">
+<script src="apfel/apfel.js"></script>
+<style>
+  html{background:var(--a-bg)}
+  body{margin:0;min-height:100%;color:var(--a-label);font-family:var(--a-schrift)}
+  main{max-width:640px;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left));box-sizing:border-box}
+  h1{font-size:34px;line-height:41px;letter-spacing:-.02em;margin:8px 4px}
+  h2{font-size:22px;line-height:28px;margin:32px 4px 12px}
+  p{font-size:17px;line-height:24px;margin:0 4px 20px}
+  .f-karte{padding:20px}
+  .f-karte p:last-child,.f-info p:last-child{margin-bottom:0}
+  /* Ablagefläche: die ganze Fläche ist die Beschriftung der Dateiauswahl */
+  .f-ablage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:150px;padding:20px;box-sizing:border-box;text-align:center;
+    border:2px dashed var(--a-label3);border-radius:18px;cursor:pointer;font-size:17px;line-height:24px;transition:border-color .2s,background-color .2s;overflow-wrap:anywhere}
+  .f-ablage b{font-weight:600}
+  .f-ablage span{font-size:15px;line-height:20px;color:var(--a-label2)}
+  .f-ablage:hover,.f-ablage.drueber{border-color:var(--a-blau);background:var(--a-fuell3)}
+  #datei{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  #datei:focus-visible+.f-ablage{outline:4px solid var(--a-fokus);outline-offset:3px}
+  .f-frage{display:block;font-size:17px;line-height:24px;font-weight:600;margin:20px 0 8px}
+  textarea{display:block;width:100%;min-height:110px;box-sizing:border-box;padding:12px 14px;border:0;border-radius:14px;background:var(--a-fuell3);color:var(--a-label);
+    font:400 17px/24px var(--a-schrift);resize:vertical}
+  textarea::placeholder{color:var(--a-label2)}
+  textarea:focus-visible{outline:3px solid var(--a-blau);outline-offset:0}
+  #senden{width:100%;margin-top:20px}
+  #meldung{margin:14px 0 0;font-size:15px;line-height:20px;min-height:20px}
+  #meldung.rot{color:var(--a-rot);font-weight:600}
+  .f-info{padding:16px 20px}
+  .f-info p{font-size:15px;line-height:21px;margin:0 0 10px;color:var(--a-label2)}
+  .f-info code{font-size:14px;color:var(--a-label);overflow-wrap:anywhere}
+  #dankeKopf{margin:0 0 8px;outline:none}   /* bekommt nur den Fokus, damit Vorleser die Nachricht sagen */
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Fehler melden</h1>
+  <p>Ist „Erster Schnee“ abgestürzt oder stimmt etwas nicht? Schick uns den Bericht, dann gehen wir auf die Suche.</p>
+
+  <form class="a-karte f-karte" id="form">
+    <input type="file" id="datei" accept=".zip,application/zip">
+    <label class="f-ablage" for="datei" id="ablage"><b id="name">ZIP-Datei hierher ziehen</b><span id="groesse">oder klicken und auswählen</span></label>
+    <label class="f-frage" for="text">Was ist passiert?</label>
+    <textarea id="text" maxlength="2000" placeholder="Zum Beispiel: Ich habe auf dem Markt den sechsten Schneemann gebaut, dann war das Spiel weg."></textarea>
+    <button class="a-knopf" id="senden" type="submit">Bericht abschicken</button>
+    <p id="meldung" role="status" aria-live="polite"></p>
+  </form>
+
+  <section class="a-karte f-karte" id="danke" hidden>
+    <h2 tabindex="-1" id="dankeKopf">Danke, ist angekommen!</h2>
+    <p style="margin:0 0 20px">Dein Bericht hat die Nummer <b id="nummer"></b>. Du musst nichts weiter tun.</p>
+    <button class="a-knopf zweit" id="nochmal" type="button">Noch einen schicken</button>
+  </section>
+
+  <h2>So bekommst du die ZIP-Datei</h2>
+  <div class="a-karte f-info">
+    <p>Drück im Spiel auf Esc und dann oben auf „Fehler melden“. Nach einem Absturz fragt das Spiel beim nächsten Start von selbst. Die Datei liegt danach bei deinen Downloads.</p>
+    <p>Startet das Spiel gar nicht mehr? Drück die Windows-Taste und R, gib <code>%APPDATA%\Godot\app_userdata</code> ein und pack dort den Ordner „Erster Schnee“ mit einem Rechtsklick als ZIP-Datei.</p>
+  </div>
+
+  <h2>Was mit deinem Bericht passiert</h2>
+  <div class="a-karte f-info">
+    <p>Drin sind die Protokolle des Spiels, dein Spielstand, deine Einstellungen und Angaben zum Computer, etwa die Grafikkarte. Das Spiel streicht deinen Namen vorher heraus. Packst du den Ordner selbst, kann dein Benutzername darin stehen.</p>
+    <p>Der Bericht liegt bei Cloudflare, nur die Macher des Spiels können ihn lesen. Nach 60 Tagen wird er automatisch gelöscht.</p>
+  </div>
+</main>
+<script>
+  // Annahme: werkstatt/berichte im Projekt „Erster Schnee“ (Cloudflare Worker). Sie nimmt nur an und gibt nichts heraus.
+  const ANNAHME = 'https://schnee-berichte.robin03.workers.dev/bericht', MAX = 8 * 1024 * 1024, $ = id => document.getElementById(id);
+  const WARUM = { gross: 'Die Datei ist zu groß. Erlaubt sind 8 MB. Nimm am besten den Bericht, den das Spiel selbst packt.', oft: 'Das waren gerade viele Berichte hintereinander. Warte eine Minute und versuch es noch einmal.',
+    zip: 'Das ist keine heile ZIP-Datei. Pack sie noch einmal und versuch es erneut.', datei: 'Es fehlt noch die ZIP-Datei.', voll: 'Der Sammelpunkt ist gerade voll. Bitte versuch es morgen noch einmal.' };
+  let datei = null, sendet = false;
+  function sag(text, rot) { $('meldung').textContent = text; $('meldung').classList.toggle('rot', !!rot); }
+  function mb(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB'; }
+  function nimm(f) {
+    if (sendet) return;
+    datei = null; sag('');
+    if (f && !/\.zip$/i.test(f.name)) sag('Bitte eine ZIP-Datei nehmen.', true);
+    else if (f && f.size > MAX) sag(WARUM.gross, true);
+    else if (f) datei = f;
+    $('name').textContent = datei ? datei.name : 'ZIP-Datei hierher ziehen';
+    $('groesse').textContent = datei ? mb(datei.size) + ', zum Ändern klicken' : 'oder klicken und auswählen';
+  }
+  $('datei').addEventListener('change', e => { nimm(e.target.files[0]); e.target.value = ''; });
+  // Fallenlassen gilt auf der ganzen Seite: Daneben würde der Browser die ZIP sonst öffnen
+  let tiefe = 0;
+  const mitDatei = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  addEventListener('dragenter', e => { if (mitDatei(e)) { tiefe++; $('ablage').classList.add('drueber'); } });
+  addEventListener('dragleave', e => { if (mitDatei(e) && --tiefe <= 0) { tiefe = 0; $('ablage').classList.remove('drueber'); } });
+  addEventListener('dragover', e => { if (mitDatei(e)) e.preventDefault(); });
+  addEventListener('drop', e => { if (!mitDatei(e)) return; e.preventDefault(); tiefe = 0; $('ablage').classList.remove('drueber'); if ($('danke').hidden) nimm(e.dataTransfer.files[0]); });
+  $('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (sendet) return;
+    if (!datei) return sag(WARUM.datei, true);
+    sendet = true; $('senden').disabled = true; sag('Wird geschickt …');
+    try {
+      const form = new FormData();
+      form.append('zip', datei, 'bericht.zip'); form.append('text', $('text').value.trim());
+      const a = await fetch(ANNAHME, { method: 'POST', body: form, signal: AbortSignal.timeout(120000) });
+      const d = await a.json().catch(() => ({}));
+      if (!a.ok) throw { grund: d.fehler };
+      $('nummer').textContent = d.nummer; $('form').hidden = true; $('danke').hidden = false; $('dankeKopf').focus();
+    } catch (x) {
+      sag(WARUM[x && x.grund] || 'Das hat nicht geklappt. Prüf dein Internet und versuch es noch einmal. Deine Datei und dein Text sind noch da.', true);
+    } finally { sendet = false; $('senden').disabled = false; }
+  });
+  $('nochmal').addEventListener('click', () => { nimm(null); $('text').value = ''; $('danke').hidden = true; $('form').hidden = false; $('datei').focus(); });
+</script>
+</body>
+</html>
