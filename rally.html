@@ -17,6 +17,9 @@
   .w-bild{display:block;width:100%;height:auto;aspect-ratio:16/9}
   .w-text{padding:24px}
   h1{font-size:34px;line-height:41px;letter-spacing:-.02em;margin:0 0 8px}
+  .w-kopf{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:0 0 8px}
+  .w-kopf h1{margin:0}
+  .w-nummer{font-size:17px;line-height:24px;font-weight:600;color:var(--a-blau);border:1.5px solid currentColor;border-radius:99px;padding:3px 14px}
   h2{font-size:22px;line-height:28px;margin:32px 4px 12px}
   p{font-size:17px;line-height:24px;margin:0 0 20px;max-width:64ch}
   .w-wege{display:flex;flex-wrap:wrap;gap:12px}
@@ -54,14 +57,14 @@
   <div class="a-karte">
     <img class="w-bild" src="bilder/rally.jpg" width="1600" height="900" alt="Ein rotes Rallye-Auto mit Zusatzscheinwerfern fährt über eine Holzbrücke mit roten Stahlträgern, dahinter Herbstwald">
     <div class="w-text">
-      <h1>Rally</h1>
+      <div class="w-kopf"><h1>Rally</h1><span class="w-nummer" id="nummer" hidden></span></div>
       <p>Fahr über Schotter, Schlamm, Sand und Schnee, allein gegen die Zeit oder mit Freunden im selben Heimnetz. Auf der Insel Skarvik warten acht Rennen.</p>
       <div class="w-wege">
         <a class="a-knopf" id="laden" href="https://github.com/sertywin/rally/releases/latest/download/Rally.zip">Für Windows herunterladen</a>
         <a class="a-knopf zweit" id="ladenLinux" href="https://github.com/sertywin/rally/releases/latest/download/Rally-Linux.tar.gz">Für Linux herunterladen</a>
       </div>
       <p class="w-klein">ZIP-Datei, rund <span id="groesse">820</span> MB. Windows 10 oder 11, am besten mit eigener Grafikkarte.</p>
-      <p class="w-klein" id="stand" aria-live="polite">Letzte neue Version: wird geladen …</p>
+      <p class="w-klein" id="stand" aria-live="polite">Neueste Version wird geladen …</p>
     </div>
   </div>
 
@@ -86,7 +89,7 @@
 
   <h2>Zusammen spielen</h2>
   <ol class="a-karte">
-    <li><span>Alle laden dieselbe Version herunter und sind im selben Heimnetz.</span></li>
+    <li><span>Alle laden dieselbe Version herunter und sind im selben Heimnetz. Welche du hast, steht im Spiel unten in den Optionen.</span></li>
     <li><span>Einer wählt im Hauptmenü „Freunde“ und dort „Spiel eröffnen“. Fragt Windows nach dem Netzwerk, den Zugriff erlauben.</span></li>
     <li><span>Die anderen gehen auch auf „Freunde“ und wählen das Spiel in der Liste.</span></li>
     <li><span>Wer eröffnet hat, sucht unter „Rennen“ die Strecke aus. Dann fahren alle dorthin.</span></li>
@@ -107,6 +110,8 @@
   // „Neu:“ stehen neue Inhalte, unter „Behoben:“ die Fehlerbehebungen. Gibt es nur „Behoben:“, steht oben „nur Fehlerbehebungen“.
   const REPO = 'sertywin/rally', $ = id => document.getElementById(id);
   const neu = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+  // „v0.4“ → „Version 0.4“
+  const nummer = r => 'Version ' + r.tag_name.replace(/^v/i, '');
   const zip = r => (r.assets || []).find(a => /\.zip$/i.test(a.name));
   // Ab wann es diese Datei gibt: Wird die ZIP in einem Release ausgetauscht, zählt der Austausch
   const seit = r => new Date(Math.max(new Date(r.published_at), new Date(zip(r).updated_at)));
@@ -146,7 +151,9 @@
       if (!a.ok) throw new Error('GitHub antwortet mit ' + a.status);
       const alle = (await a.json()).filter(r => !r.draft && !r.prerelease && zip(r)).sort((x, y) => seit(y) - seit(x));
       if (!alle.length) throw new Error('kein Release mit ZIP');
-      $('stand').textContent = 'Letzte neue Version: ' + wann(seit(alle[0]));
+      $('nummer').textContent = nummer(alle[0]);
+      $('nummer').hidden = false;
+      $('stand').textContent = 'Neueste ' + nummer(alle[0]) + ' (' + wann(seit(alle[0])) + ')';
       $('groesse').textContent = Math.round(zip(alle[0]).size / 1048576 / 10) * 10;
       $('neuesKurz').textContent = kurz(alle[0]);
       $('neuesListe').replaceChildren(...alle.map(version));
