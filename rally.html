@@ -19,6 +19,7 @@
   h1{font-size:34px;line-height:41px;letter-spacing:-.02em;margin:0 0 8px}
   h2{font-size:22px;line-height:28px;margin:32px 4px 12px}
   p{font-size:17px;line-height:24px;margin:0 0 20px;max-width:64ch}
+  .w-wege{display:flex;flex-wrap:wrap;gap:12px}
   .w-klein{font-size:15px;line-height:20px;color:var(--a-label2);margin:12px 0 0}
   #stand{color:var(--a-label);font-weight:600}
   .a-knopf{text-decoration:none}
@@ -55,8 +56,11 @@
     <div class="w-text">
       <h1>Rally</h1>
       <p>Fahr über Schotter, Schlamm, Sand und Schnee, allein gegen die Zeit oder mit Freunden im selben Heimnetz. Auf der Insel Skarvik warten acht Rennen.</p>
-      <a class="a-knopf" id="laden" href="https://github.com/sertywin/rally/releases/latest/download/Rally.zip">Für Windows herunterladen</a>
-      <p class="w-klein">ZIP-Datei, rund <span id="groesse">360</span> MB. Windows 10 oder 11, am besten mit eigener Grafikkarte.</p>
+      <div class="w-wege">
+        <a class="a-knopf" id="laden" href="https://github.com/sertywin/rally/releases/latest/download/Rally.zip">Für Windows herunterladen</a>
+        <a class="a-knopf zweit" id="ladenLinux" href="https://github.com/sertywin/rally/releases/latest/download/Rally-Linux.tar.gz">Für Linux herunterladen</a>
+      </div>
+      <p class="w-klein">ZIP-Datei, rund <span id="groesse">820</span> MB. Windows 10 oder 11, am besten mit eigener Grafikkarte.</p>
       <p class="w-klein" id="stand" aria-live="polite">Letzte neue Version: wird geladen …</p>
     </div>
   </div>
@@ -73,11 +77,19 @@
     <div id="neuesListe"></div>
   </details>
 
+  <h2>Auf Linux</h2>
+  <ol class="a-karte">
+    <li><span>Archiv entpacken, zum Beispiel mit <code>tar xzf Rally-Linux.tar.gz</code>.</span></li>
+    <li><span>„Rally.x86_64“ starten. Du brauchst einen 64-Bit-PC mit Vulkan-Treiber.</span></li>
+    <li><span>Diese Fassung ist neu und noch nicht auf einem echten Linux-PC ausprobiert. Klappt etwas nicht, sag uns Bescheid.</span></li>
+  </ol>
+
   <h2>Zusammen spielen</h2>
   <ol class="a-karte">
     <li><span>Alle laden dieselbe Version herunter und sind im selben Heimnetz.</span></li>
-    <li><span>Einer drückt Start oder Esc, geht auf „Zusammen spielen“ und wählt „Spiel eröffnen“. Fragt Windows nach dem Netzwerk, den Zugriff erlauben.</span></li>
-    <li><span>Die anderen wählen das Spiel dort in der Liste.</span></li>
+    <li><span>Einer wählt im Hauptmenü „Freunde“ und dort „Spiel eröffnen“. Fragt Windows nach dem Netzwerk, den Zugriff erlauben.</span></li>
+    <li><span>Die anderen gehen auch auf „Freunde“ und wählen das Spiel in der Liste.</span></li>
+    <li><span>Wer eröffnet hat, sucht unter „Rennen“ die Strecke aus. Dann fahren alle dorthin.</span></li>
   </ol>
 
   <h2>Steuerung</h2>
